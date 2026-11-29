@@ -192,6 +192,7 @@ final class ReadingQualityTest extends TestCase {
 		file_put_contents($this->dir . '/cargos.json', json_encode($cargos));
 		[$code, $out, $err] = self::script('generate.php', $this->dir . '/cargos.json', $this->dir . '/out');
 		self::assertSame(2, $code, $out . $err);
+		self::assertDirectoryDoesNotExist($this->dir . '/out');
 		self::assertStringContainsString('role-enfermeria', $err);
 		self::assertFileDoesNotExist($this->dir . '/out/answer-key.json');
 	}
@@ -200,6 +201,7 @@ final class ReadingQualityTest extends TestCase {
 		file_put_contents($this->dir . '/cargos.json', '');
 		[$code] = self::script('generate.php', $this->dir . '/cargos.json', $this->dir . '/out');
 		self::assertSame(2, $code);
+		self::assertDirectoryDoesNotExist($this->dir . '/out');
 	}
 
 	/**
