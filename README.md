@@ -34,7 +34,7 @@ de este repositorio. «IA» se publica solo cuando pasen la revisión de privaci
 El arnés es el de Estadística. Con Docker, Node 24 y `make`:
 
 - `npm ci && npm run build`: el paquete de `js/`, que no se versiona.
-- `make test`: las compuertas estáticas, en un contenedor PHP sin Nextcloud.
+- `make test`: las compuertas estáticas y las pruebas de los scripts de `tools/`, en un contenedor PHP sin Nextcloud.
 - `make deps && make instance-up`: una instancia desechable de Nextcloud 34 con PostgreSQL 18 y Ollama en
   http://localhost:8093 (admin / admin), con el conector estándar apuntando al modelo fijado por su digest. El modelo
   (4,6 GB) se guarda en `~/.cache/ia-ollama` y sobrevive a `make instance-clean`.
@@ -43,3 +43,7 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
   mitad de otra y prueba una revisión con el modelo caído.
 - `make openapi`: regenera `openapi.json`.
 - `make instance-clean`: borra la instancia y su base de datos.
+- `tools/reading-quality/`: la prueba de calidad de las lecturas en la suite de pruebas
+  ([#17](https://github.com/APS-Conecta/ia/issues/17)). `generate.php` escribe los protocolos que le faltan a la suite y
+  la clave de respuestas con la fecha de vencimiento y los cargos de cada protocolo; `compare.php` compara con esa clave
+  las lecturas que muestra «Documentos» y decide la compuerta del 90 %. La cabecera de cada script dice cómo se usa.
