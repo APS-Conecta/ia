@@ -1,0 +1,153 @@
+{
+	"PRT-DIR-001 Derivación a SAPU y servicio de urgencia v2.docx": {
+		"folder": "Intranet/Documentos institucionales/Dirección/Protocolos",
+		"expires": "2028-08-03",
+		"cargos": [
+			"role-medico",
+			"role-enfermeria",
+			"role-matroneria",
+			"role-tens-procedimientos",
+			"role-administrativo-some"
+		]
+	},
+	"PRT-AM-001 EMPAM y evaluación funcional del adulto mayor v2.docx": {
+		"folder": "Programas/Adulto Mayor/Protocolos",
+		"expires": "2028-08-31",
+		"cargos": [
+			"role-enfermeria",
+			"role-kinesiologo",
+			"role-medico",
+			"role-terapeuta-ocupacional",
+			"role-trabajador-social",
+			"role-tens-procedimientos"
+		]
+	},
+	"PRT-CAL-006 Curaciones avanzadas de heridas y úlceras v1.docx": {
+		"folder": "Programas/Calidad y Seguridad/Protocolos",
+		"expires": "2028-11-02",
+		"cargos": [
+			"role-enfermeria",
+			"role-tens-procedimientos"
+		]
+	},
+	"PRT-AD-001 Examen de Medicina Preventiva del Adulto EMPA v2.docx": {
+		"folder": "Programas/Cardiovascular/Protocolos",
+		"expires": "2028-03-31",
+		"cargos": [
+			"role-enfermeria",
+			"role-matroneria",
+			"role-nutricionista",
+			"role-tens-procedimientos",
+			"role-administrativo-some"
+		]
+	},
+	"PRT-CV-001 Ingreso y control de HTA en PSCV v3.docx": {
+		"folder": "Programas/Cardiovascular/Protocolos",
+		"expires": "2029-03-01",
+		"cargos": [
+			"role-medico",
+			"role-enfermeria",
+			"role-nutricionista",
+			"role-tens-procedimientos",
+			"role-quimico-farmaceutico",
+			"role-administrativo-some"
+		]
+	},
+	"PRT-CV-003 Prevención y manejo del pie diabético v2.docx": {
+		"folder": "Programas/Cardiovascular/Protocolos",
+		"expires": "2028-09-30",
+		"cargos": [
+			"role-medico",
+			"role-enfermeria",
+			"role-podologo",
+			"role-tens-procedimientos"
+		]
+	},
+	"PRT-CV-004 Pesquisa y manejo de ERC en APS v1.pdf": {
+		"folder": "Programas/Cardiovascular/Protocolos",
+		"expires": "2028-06-01",
+		"cargos": [
+			"role-medico",
+			"role-enfermeria",
+			"role-nutricionista",
+			"role-quimico-farmaceutico"
+		]
+	},
+	"PRT-RE-001 Síndrome bronquial obstructivo en menores de 5 años v2.docx": {
+		"folder": "Programas/ERA-IRA/Protocolos",
+		"expires": "2028-05-04",
+		"cargos": [
+			"role-medico",
+			"role-kinesiologo",
+			"role-enfermeria",
+			"role-tens-procedimientos"
+		]
+	},
+	"PRT-RE-002 Neumonía adquirida en la comunidad ambulatoria en adultos v1.pdf": {
+		"folder": "Programas/ERA-IRA/Protocolos",
+		"expires": "2028-04-13",
+		"cargos": [
+			"role-medico",
+			"role-kinesiologo",
+			"role-enfermeria"
+		]
+	},
+	"PRT-IN-001 Control de salud infantil v2.docx": {
+		"folder": "Programas/Infantil/Protocolos",
+		"expires": "2028-08-31",
+		"cargos": [
+			"role-enfermeria",
+			"role-medico",
+			"role-nutricionista",
+			"role-educador-parvulos",
+			"role-tens-procedimientos",
+			"role-administrativo-some"
+		]
+	},
+	"PRT-MU-002 Regulación de la fertilidad v2.docx": {
+		"folder": "Programas/Mujer/Protocolos",
+		"expires": "2028-06-01",
+		"cargos": [
+			"role-matroneria",
+			"role-medico",
+			"role-tens-procedimientos",
+			"role-quimico-farmaceutico",
+			"role-administrativo-some"
+		]
+	},
+	"PRT-MU-003 Atención integral en climaterio v1.pdf": {
+		"folder": "Programas/Mujer/Protocolos",
+		"expires": "2028-03-16",
+		"cargos": [
+			"role-matroneria",
+			"role-medico",
+			"role-nutricionista",
+			"role-kinesiologo",
+			"role-psicologo"
+		]
+	},
+	"PRT-SM-001 Detección y manejo de depresión en APS v2.docx": {
+		"folder": "Programas/Salud Mental/Protocolos",
+		"expires": "2028-08-03",
+		"cargos": [
+			"role-medico",
+			"role-psicologo",
+			"role-trabajador-social",
+			"role-enfermeria",
+			"role-matroneria",
+			"role-terapeuta-ocupacional",
+			"role-tens-procedimientos",
+			"role-administrativo-some"
+		]
+	},
+	"PRT-SOME-002 Interconsultas SIC y garantías GES v2.pdf": {
+		"folder": "Unidades/SOME/Protocolos",
+		"expires": "2029-05-31",
+		"cargos": [
+			"role-medico",
+			"role-dentista",
+			"role-matroneria",
+			"role-administrativo-some"
+		]
+	}
+}
