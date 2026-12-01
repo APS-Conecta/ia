@@ -9,7 +9,8 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * Readings of the documents only an Automatic action watches (APS-Conecta/ia#42): the night's sweep
  * of the action folders lines them up, the run engine reads them in Off hours as an Editor group
- * member, and «Documentos» shows them with their Reading.
+ * member, and «Documentos» shows them with their Reading. A DOCX's expiry date counts when only its
+ * page header says it (APS-Conecta/ia#71).
  */
 final class ReadingRunTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
@@ -20,6 +21,7 @@ final class ReadingRunTest extends SeamTestCase {
 	private static string $ana;
 	private static string $admin;
 	private static string $expires;
+	private static string $headerExpires;
 	private static string $sentinel;
 
 	public static function setUpBeforeClass(): void {
@@ -42,6 +44,13 @@ final class ReadingRunTest extends SeamTestCase {
 		self::upload(self::$ana, 'Normas/higiene.txt', "Norma de higiene de manos\nDirigida a: Enfermera y TENS.\n"
 			. 'Lavarse las manos antes y después de cada atención (' . self::$sentinel . ").\n"
 			. 'Vigencia: esta norma vence el ' . self::spanishDate($expires) . ".\n");
+		// The suite's protocols state their expiry date in the page header alone.
+		$headerExpires = new \DateTimeImmutable('+40 days');
+		self::$headerExpires = $headerExpires->format('Y-m-d');
+		self::upload(self::$ana, 'Normas/curaciones.docx', self::docx(
+			'Vigencia: este protocolo vence el ' . self::spanishDate($headerExpires) . '.',
+			"Protocolo de curación avanzada de heridas\nDirigido a: Enfermera.\nLavar la herida por arrastre con suero fisiológico.",
+		));
 		self::upload(self::$ana, 'Normas/escaneado.pdf', (string)file_get_contents(__DIR__ . '/fixtures/escaneado.pdf'));
 		self::upload(self::$ana, 'Normas/fotos.png', 'not a document');
 		self::shareWithGroup(self::$ana, '/Normas', $editors);
@@ -51,21 +60,22 @@ final class ReadingRunTest extends SeamTestCase {
 
 	public function testNothingIsReadBeforeTheNightsSweep(): void {
 		self::tick();
-		self::assertSame(['escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses());
+		self::assertSame(['curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses());
 		self::assertSame(0, self::estado()['waiting']['reading']);
 	}
 
 	/** @depends testNothingIsReadBeforeTheNightsSweep */
 	public function testTheNightsSweepReadsEachDocumentOnlyAnActionWatches(): void {
 		self::sweep();
-		self::assertSame(['escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses(), 'the sweep only lines them up');
-		self::assertSame(2, self::estado()['waiting']['reading']);
+		self::assertSame(['curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses(), 'the sweep only lines them up');
+		self::assertSame(3, self::estado()['waiting']['reading']);
 
 		$row = self::shownAs('higiene.txt', 'read', self::READING);
 		self::assertSame(self::$expires, $row['expires']);
 		// A scan's Reading, without the Model. The sweep lines the two up in the folder listing's
 		// order, which Nextcloud leaves to the database: the scan may wait for the other's Reading.
 		self::shownAs('escaneado.pdf', 'scan', self::READING);
+		self::assertSame(self::$headerExpires, self::shownAs('curaciones.docx', 'read', self::READING)['expires'], 'the date its page header says');
 		self::assertSame([], array_diff($row['cargos'], self::CARGOS), 'it names only Cargos of the list');
 		self::assertContains('higiene.txt', self::names('expiring'), 'it expires within 30 days');
 		self::assertSame(in_array('Enfermera', $row['cargos'], true) ? ['higiene.txt'] : [], self::names('cargo'), "for Ana's Cargo when it names Enfermera");
@@ -92,6 +102,30 @@ final class ReadingRunTest extends SeamTestCase {
 		self::assertSame(1, self::estado()['waiting']['reading'], 'only the new version');
 		$row = self::shownAs('higiene.txt', 'read', self::READING);
 		self::assertNull($row['expires'], 'the new version says no date');
+	}
+
+	/** A DOCX whose page header is $header and whose body is $body's lines. */
+	private static function docx(string $header, string $body): string {
+		$w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+		$paragraphs = static fn (string $text): string => implode('', array_map(static fn (string $line): string => '<w:p><w:r><w:t>' . htmlspecialchars($line, ENT_XML1) . '</w:t></w:r></w:p>', explode("\n", $text)));
+		$path = tempnam(sys_get_temp_dir(), 'docx');
+		$zip = new \ZipArchive();
+		$zip->open($path, \ZipArchive::OVERWRITE);
+		$zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+			. '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+			. '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+			. '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>');
+		$zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+			. '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+		$zip->addFromString('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+			. '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>');
+		$zip->addFromString('word/header1.xml', "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:hdr $w>" . $paragraphs($header) . '</w:hdr>');
+		$zip->addFromString('word/document.xml', "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:document $w><w:body>" . $paragraphs($body)
+			. '<w:sectPr><w:headerReference w:type="default" r:id="rId1"/></w:sectPr></w:body></w:document>');
+		$zip->close();
+		$content = (string)file_get_contents($path);
+		unlink($path);
+		return $content;
 	}
 
 	/** @return list<string> the documents Ana's «Documentos» keeps under $filter */
