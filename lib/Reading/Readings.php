@@ -35,8 +35,12 @@ class Readings {
 		. 'VENCE: la fecha de vencimiento o de próxima revisión que dice el texto, como AAAA-MM-DD, o - si no la dice';
 	/** The establishment's Cargos, one per line, kept apart from the CARGOS answer line. */
 	private const CARGO_LIST = "Estos son los cargos del establecimiento, uno por línea:\n%s\n";
-	/** The Cargos of the document's scope («Alcance»), by the list's names, never by the signers. */
-	private const CARGOS = "\nCARGOS: los cargos de esa lista a quienes se aplica el documento según su alcance, separados por punto y coma, o - si ninguno\n"
+	/**
+	 * The document's scope («Alcance») in its own words first, then the list's Cargos that scope
+	 * includes, never the signers: the ALCANCE line itself is not kept.
+	 */
+	private const CARGOS = "\nALCANCE: a quiénes se aplica el documento, con sus propias palabras, o - si no lo dice\n"
+		. "CARGOS: los cargos de esa lista que ese alcance incluye, separados por punto y coma, o - si no incluye ninguno\n"
 		. 'En CARGOS escribe solo nombres de la lista, tal como están en ella, aunque el documento nombre a esas personas de otra forma, como en plural; no cuentes a quienes lo firman, elaboran o aprueban.';
 
 	public function __construct(
