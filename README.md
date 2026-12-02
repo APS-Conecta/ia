@@ -43,6 +43,8 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
   mitad de otra y prueba una revisión con el modelo caído.
 - `make openapi`: regenera `openapi.json`.
 - `make instance-clean`: borra la instancia y su base de datos.
+- Una segunda instancia corre junto a la primera si cada `make` recibe otro proyecto y otro puerto, por ejemplo
+  `make instance-up DEV_PROJECT=ia-dev-b DEV_PORT=8096`; las dos comparten el modelo de `~/.cache/ia-ollama`.
 - `tools/reading-quality/`: la prueba de calidad de las lecturas en la suite de pruebas
   ([#17](https://github.com/APS-Conecta/ia/issues/17)). `generate.php` escribe los protocolos que le faltan a la suite y
   la clave de respuestas con la fecha de vencimiento y los cargos de cada protocolo; `compare.php` compara con esa clave

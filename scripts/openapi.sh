@@ -7,10 +7,10 @@
 # its output is CI's drift gate. The app keeps no PHP dependencies and no composer autoloader at
 # runtime.
 #
-# Usage: scripts/openapi.sh     (override with IA_CONTAINER=…)
+# Usage: scripts/openapi.sh     (the instance of compose project DEV_PROJECT; override with IA_CONTAINER=…)
 set -euo pipefail
 
-CONTAINER="${IA_CONTAINER:-ia-dev-nextcloud-1}"
+CONTAINER="${IA_CONTAINER:-${DEV_PROJECT:-ia-dev}-nextcloud-1}"
 APP=/var/www/html/custom_apps/ia
 
 # Root, not www-data: this writes tools/ and openapi.json in the repo bind mount, which the

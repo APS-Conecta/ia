@@ -1,14 +1,21 @@
 # Local dev and test for «IA»: Estadística's harness, cloned (README, «Desarrollo»).
 #
 #   `make test`       the static gates in a bare PHP container, no Nextcloud.
-#   `make instance-*` a throwaway Nextcloud 34 + PostgreSQL 18 + Ollama (compose.dev.yaml).
+#   `make instance-*` a throwaway Nextcloud 34 + PostgreSQL 18 + Ollama (compose.dev.yaml), on DEV_PORT
+#                     (8093 by default).
 #   `make test-seam`  the one seam (gestion-aio#162): «IA»'s OCS API and occ against that
 #                     instance, with the real Model behind TaskProcessing and the standard
 #                     connector, as on the suite.
 
 IMG := ia-test
 DOCKER := docker run --rm -v "$(CURDIR)":/app -w /app $(IMG)
-COMPOSE := docker compose -f compose.dev.yaml
+# The instance's compose project and host port. A second instance runs beside the first when
+# both are set: make instance-up DEV_PROJECT=ia-dev-b DEV_PORT=8096
+DEV_PROJECT ?= ia-dev
+DEV_PORT ?= 8093
+# compose.dev.yaml reads DEV_PORT, scripts/openapi.sh reads DEV_PROJECT.
+export DEV_PROJECT DEV_PORT
+COMPOSE := docker compose -f compose.dev.yaml -p $(DEV_PROJECT)
 OCC := $(COMPOSE) exec --user www-data nextcloud php occ
 
 # The suite's Model, as gestion-aio's aps/provisionador/model.json pins it: Ollama pulls by tag
@@ -70,7 +77,7 @@ instance-up:
 	$(COMPOSE) restart nextcloud
 	$(COMPOSE) up -d --wait
 	$(COMPOSE) exec -d --user www-data nextcloud sh -c "$(WORKER)"
-	@echo "Instance ready at http://localhost:8093 (admin / admin)"
+	@echo "Instance ready at http://localhost:$(DEV_PORT) (admin / admin)"
 
 # Run any occ command:  make instance-occ CMD="app:list"
 instance-occ:
