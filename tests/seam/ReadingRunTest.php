@@ -15,7 +15,7 @@ namespace OCA\Ia\Tests\Seam;
  */
 final class ReadingRunTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
-	private const CARGOS = ['Enfermera', 'Médico', 'TENS'];
+	private const CARGOS = ['Enfermera', 'Médico', 'TENS', 'Administrativo SOME', 'Director/a de CESFAM', 'Jefe/a de SOME', 'Kinesiólogo/a', 'Matrona/Matrón', 'Nutricionista', 'Psicólogo/a'];
 	/** How long a short document's Reading may take behind the other Off-hours Runs, in seconds. */
 	private const READING = 600;
 
@@ -45,13 +45,15 @@ final class ReadingRunTest extends SeamTestCase {
 		self::upload(self::$ana, 'Normas/higiene.txt', "Norma de higiene de manos\nDirigida a: Enfermera y TENS.\n"
 			. 'Lavarse las manos antes y después de cada atención (' . self::$sentinel . ").\n"
 			. 'Vigencia: esta norma vence el ' . self::spanishDate($expires) . ".\n");
-		// The suite's protocols state their expiry date in the page header alone, and their «Alcance»
-		// names who they apply to in plural common nouns, not in the Cargo list's names.
+		// The suite's protocols state their expiry date in the page header alone; their «Alcance» names
+		// who they apply to in plural common nouns, not in the Cargo list's names, and their signers
+		// hold Cargos of the list.
 		$headerExpires = new \DateTimeImmutable('+40 days');
 		self::$headerExpires = $headerExpires->format('Y-m-d');
 		self::upload(self::$ana, 'Normas/curaciones.docx', self::docx(
 			'Vigencia: este protocolo vence el ' . self::spanishDate($headerExpires) . '.',
-			"Protocolo de curación avanzada de heridas\nAlcance\nSe aplica a las enfermeras y a los TENS del CESFAM que realizan curaciones.\n"
+			"Protocolo de curación avanzada de heridas\nElaborado por: Jefe/a de SOME\nAprobado por: Director/a de CESFAM\nAlcance\n"
+				. "Se aplica a las enfermeras, los médicos de sector y los TENS del CESFAM que realizan curaciones.\n"
 				. 'Lavar la herida por arrastre con suero fisiológico.',
 		));
 		self::upload(self::$ana, 'Normas/escaneado.pdf', (string)file_get_contents(__DIR__ . '/fixtures/escaneado.pdf'));
@@ -81,7 +83,7 @@ final class ReadingRunTest extends SeamTestCase {
 		$headerRow = self::shownAs('curaciones.docx', 'read', self::READING);
 		$headerCargos = $headerRow['cargos'];
 		sort($headerCargos);
-		self::assertSame(['expires' => self::$headerExpires, 'cargos' => ['Enfermera', 'TENS']], ['expires' => $headerRow['expires'], 'cargos' => $headerCargos],
+		self::assertSame(['expires' => self::$headerExpires, 'cargos' => ['Enfermera', 'Médico', 'TENS']], ['expires' => $headerRow['expires'], 'cargos' => $headerCargos],
 			'the date its page header says, and the Cargos of the list its «Alcance» names');
 		self::assertSame([], array_diff($row['cargos'], self::CARGOS), 'it names only Cargos of the list');
 		self::assertContains('higiene.txt', self::names('expiring'), 'it expires within 30 days');
