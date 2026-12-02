@@ -104,5 +104,4 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - A Reading of a DOCX reads its page headers before the body (#71): a protocol that states its expiry date only in its
   page header gets that date, and the page header's text counts toward the document's pages.
 - A Reading names a document's Cargos by the establishment's list, for whom its scope («Alcance») says it applies to
-  (#71): the list sits apart from the `CARGOS:` answer line, so the Model does not copy it whole, and a scope written
-  in plural common nouns maps to the list's names.
+  (#71): a scope written in plural common nouns maps to the list's names, and the document's signers are not counted.
