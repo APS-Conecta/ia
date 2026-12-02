@@ -51,8 +51,10 @@ test: build-test-image
 	$(DOCKER) sh -c "composer install --no-interaction --no-progress -q && vendor/bin/phpunit --configuration phpunit.xml --testdox"
 
 # js/ is built, not committed: the release builds it before packing. This asserts the bundle
-# and its licence file exist, the failure pack-app itself cannot see.
-BUNDLES := main.js main.js.LICENSE.txt admin.js admin.js.LICENSE.txt files.js files.js.LICENSE.txt flow.js flow.js.LICENSE.txt
+# and its licence file exist, the failure pack-app itself cannot see. The capture worklet bundles
+# no library, so it has no licence file.
+BUNDLES := main.js main.js.LICENSE.txt admin.js admin.js.LICENSE.txt files.js files.js.LICENSE.txt flow.js flow.js.LICENSE.txt \
+	escriba-worklet.js
 
 bundles:
 	npm run build

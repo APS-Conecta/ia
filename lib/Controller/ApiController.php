@@ -61,6 +61,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaReviewItem from ResponseDefinitions
  * @psalm-import-type IaEstado from ResponseDefinitions
  * @psalm-import-type IaEscribaMeeting from ResponseDefinitions
+ * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
  * @psalm-import-type IaPiece from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
@@ -206,11 +207,12 @@ class ApiController extends OCSController {
 
 	/**
 	 * The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an
-	 * Editor, and whether they may open «Estado» (an admin, or a group the admin page is delegated to)
+	 * Editor, whether they may open «Estado» (an admin, or a group the admin page is delegated to),
+	 * and whether «Escriba Virtual» shows (a provider takes the Speech model's tasks)
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{editorGroups: list<IaGroup>, admin: bool}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{editorGroups: list<IaGroup>, admin: bool, escriba: bool}, array{}>
 	 *
-	 * 200: The caller's Editor groups and whether «Estado» is theirs
+	 * 200: The caller's Editor groups, whether «Estado» is theirs and whether «Escriba Virtual» shows
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
@@ -219,6 +221,7 @@ class ApiController extends OCSController {
 		return new DataResponse([
 			'editorGroups' => $this->named($this->access->editorGroups($this->user())),
 			'admin' => $this->access->admin($this->user()),
+			'escriba' => $this->meetings->offered(),
 		]);
 	}
 
@@ -668,6 +671,20 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * The caller's Meetings, newest first, without their Pieces
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{meetings: list<IaEscribaMeetingItem>}, array{}>
+	 *
+	 * 200: The Meetings; none for anyone who never recorded one
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings')]
+	public function meetings(): DataResponse {
+		return new DataResponse(['meetings' => $this->meetings->mine($this->user())]);
+	}
+
+	/**
 	 * Start recording a Meeting, as its Secretario de actas
 	 *
 	 * @param string $title The Meeting's title, up to 200 characters
@@ -702,6 +719,23 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings/{id}')]
 	public function meeting(int $id, int $since = -1): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->one($this->user(), $id, $since)]), self::NO_MEETING);
+	}
+
+	/**
+	 * End one of the caller's Meetings: it stops recording, and its Pieces are transcribed
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, transcribing
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting is no longer recording
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/end')]
+	public function endMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->end($this->user(), $id)]), self::NO_MEETING);
 	}
 
 	/**

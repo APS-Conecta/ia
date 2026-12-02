@@ -521,6 +521,7 @@
                     "folder",
                     "state",
                     "startedAt",
+                    "endedAt",
                     "pieces"
                 ],
                 "properties": {
@@ -538,18 +539,64 @@
                     "state": {
                         "type": "string",
                         "enum": [
-                            "recording"
+                            "recording",
+                            "transcribing"
                         ]
                     },
                     "startedAt": {
                         "type": "integer",
                         "format": "int64"
                     },
+                    "endedAt": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
                     "pieces": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Piece"
                         }
+                    }
+                }
+            },
+            "EscribaMeetingItem": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "title",
+                    "folder",
+                    "state",
+                    "startedAt",
+                    "endedAt"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "folder": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "state": {
+                        "type": "string",
+                        "enum": [
+                            "recording",
+                            "transcribing"
+                        ]
+                    },
+                    "startedAt": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "endedAt": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
                     }
                 }
             },
@@ -1914,7 +1961,7 @@
         "/ocs/v2.php/apps/ia/api/v1/me": {
             "get": {
                 "operationId": "api-me",
-                "summary": "The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an Editor, and whether they may open «Estado» (an admin, or a group the admin page is delegated to)",
+                "summary": "The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an Editor, whether they may open «Estado» (an admin, or a group the admin page is delegated to), and whether «Escriba Virtual» shows (a provider takes the Speech model's tasks)",
                 "tags": [
                     "api"
                 ],
@@ -1940,7 +1987,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The caller's Editor groups and whether «Estado» is theirs",
+                        "description": "The caller's Editor groups, whether «Estado» is theirs and whether «Escriba Virtual» shows",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1963,7 +2010,8 @@
                                                     "type": "object",
                                                     "required": [
                                                         "editorGroups",
-                                                        "admin"
+                                                        "admin",
+                                                        "escriba"
                                                     ],
                                                     "properties": {
                                                         "editorGroups": {
@@ -1973,6 +2021,9 @@
                                                             }
                                                         },
                                                         "admin": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "escriba": {
                                                             "type": "boolean"
                                                         }
                                                     }
@@ -6330,6 +6381,104 @@
             }
         },
         "/ocs/v2.php/apps/ia/api/v1/meetings": {
+            "get": {
+                "operationId": "api-meetings",
+                "summary": "The caller's Meetings, newest first, without their Pieces",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The Meetings; none for anyone who never recorded one",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meetings"
+                                                    ],
+                                                    "properties": {
+                                                        "meetings": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/components/schemas/EscribaMeetingItem"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "post": {
                 "operationId": "api-start-meeting",
                 "summary": "Start recording a Meeting, as its Secretario de actas",
@@ -6582,6 +6731,189 @@
                     },
                     "404": {
                         "description": "No such Meeting of the caller's",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/ia/api/v1/meetings/{id}/end": {
+            "post": {
+                "operationId": "api-end-meeting",
+                "summary": "End one of the caller's Meetings: it stops recording, and its Pieces are transcribed",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "The Meeting's id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The Meeting, transcribing",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meeting"
+                                                    ],
+                                                    "properties": {
+                                                        "meeting": {
+                                                            "$ref": "#/components/schemas/EscribaMeeting"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such Meeting of the caller's",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The Meeting is no longer recording",
                         "content": {
                             "application/json": {
                                 "schema": {

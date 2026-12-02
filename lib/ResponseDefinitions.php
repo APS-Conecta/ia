@@ -211,12 +211,22 @@ namespace OCA\Ia;
  *     text: ?string,
  * }
  *
+ * @psalm-type IaEscribaMeetingItem = array{
+ *     id: int,
+ *     title: string,
+ *     folder: int,
+ *     state: 'recording'|'transcribing',
+ *     startedAt: int,
+ *     endedAt: ?int,
+ * }
+ *
  * @psalm-type IaEscribaMeeting = array{
  *     id: int,
  *     title: string,
  *     folder: int,
- *     state: 'recording',
+ *     state: 'recording'|'transcribing',
  *     startedAt: int,
+ *     endedAt: ?int,
  *     pieces: list<IaPiece>,
  * }
  *

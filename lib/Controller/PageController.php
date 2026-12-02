@@ -11,6 +11,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\FeaturePolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IRequest;
 use OCP\Util;
@@ -27,6 +28,11 @@ class PageController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/')]
 	public function index(): TemplateResponse {
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-main');
-		return new TemplateResponse(Application::APP_ID, 'index');
+		$response = new TemplateResponse(Application::APP_ID, 'index');
+		// «Escriba Virtual» records the Meeting from this page: Nextcloud's own policy denies the microphone.
+		$policy = new FeaturePolicy();
+		$policy->addAllowedMicrophoneDomain('\'self\'');
+		$response->setFeaturePolicy($policy);
+		return $response;
 	}
 }

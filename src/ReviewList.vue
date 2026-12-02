@@ -27,7 +27,7 @@
 					:name="review.name"
 					:href="`#revisiones/${review.id}`"
 					:details="STATES[review.state]"
-					@click="open($event, review.id)">
+					@click="openHere($event, `#revisiones/${review.id}`)">
 					<template #icon>
 						<NcIconSvgWrapper :path="mdiFileDocumentOutline" />
 					</template>
@@ -47,6 +47,7 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ocsGet } from './api.js'
+import { openHere } from './page.js'
 import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline } from './icons.js'
 import { askedText, moving, progress, STATES, underWay } from './reviews.js'
 
@@ -57,7 +58,7 @@ const POLL = 10
 export default {
 	name: 'ReviewList',
 	components: { NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard },
-	setup: () => ({ askedText, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, progress, STATES, underWay }),
+	setup: () => ({ askedText, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, openHere, progress, STATES, underWay }),
 	data: () => ({ state: 'loading', reviews: [], timer: null }),
 	mounted() {
 		this.load()
@@ -66,14 +67,6 @@ export default {
 		clearTimeout(this.timer)
 	},
 	methods: {
-		/** NcListItem opens a link in a new tab: a plain click opens the report here instead. */
-		open(event, id) {
-			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-				return
-			}
-			event.preventDefault()
-			window.location.hash = `#revisiones/${id}`
-		},
 		async load() {
 			try {
 				this.reviews = (await ocsGet('reviews')).reviews

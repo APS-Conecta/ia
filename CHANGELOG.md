@@ -107,3 +107,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   answer a Piece could not take is taken at the run engine's next tick. A folder in the «Recursos Humanos» folder is
   refused for a Meeting too. The dev instance runs the Speech
   model pinned beside the Model, and `make speech-check` proves it answers through TaskProcessing.
+- Recording in the browser (#56): «Escriba Virtual» shows in the navigation while a provider takes the Speech model's
+  tasks. «Nueva acta» takes the title, a Destination from Nextcloud's folder picker and the consent before «Comenzar
+  grabación»; the page captures the microphone through an AudioWorklet at 16 kHz mono, cuts a Piece on the first pause
+  from 10 seconds and at 30 seconds at the latest, and uploads the Pieces in order, sending again one that failed and
+  dropping one the server refuses. The recording view shows the time, the sound level and each Piece's text as it
+  arrives, the newest as «procesando…», and says the text runs behind from two Pieces waiting. «Terminar reunión»
+  asks first, sends the last Piece and moves the Meeting to transcribing; the home lists the person's Meetings by
+  state. API v1 lists a person's Meetings and ends one. Seam 2, headless Chromium with a synthetic meeting as the
+  microphone, runs in CI next to seam 1.

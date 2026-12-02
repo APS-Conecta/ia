@@ -1,0 +1,178 @@
+<template>
+	<div class="ia-page">
+		<NcEmptyContent v-if="state === 'missing'" name="No encontramos esa reunión.">
+			<template #icon>
+				<NcIconSvgWrapper :path="mdiMicrophoneMessage" />
+			</template>
+		</NcEmptyContent>
+		<NcLoadingIcon v-else-if="meeting === null" :size="44" />
+		<template v-else>
+			<h2>{{ meeting.title }}</h2>
+			<p class="ia-lead">
+				Comenzó el {{ when(meeting.startedAt) }} · {{ STATES[meeting.state] }}
+			</p>
+			<div v-if="meeting.state === 'recording'" class="ia-form">
+				<template v-if="here">
+					<p class="ia-chips">
+						<strong>Grabando</strong>
+						<span role="timer" aria-label="Tiempo grabado">{{ clock(recording.seconds) }}</span>
+					</p>
+					<div class="ia-meter"
+						role="meter"
+						aria-label="Nivel de sonido"
+						aria-valuemin="0"
+						aria-valuemax="100"
+						:aria-valuenow="Math.round(recording.level * 100)">
+						<div :style="{ transform: `scaleX(${recording.level})` }" />
+					</div>
+				</template>
+				<div class="ia-chips">
+					<NcButton variant="error" @click="confirming = true">
+						<template #icon>
+							<NcIconSvgWrapper :path="mdiStop" />
+						</template>
+						Terminar reunión
+					</NcButton>
+				</div>
+			</div>
+			<NcNoteCard v-if="waiting >= BEHIND" type="info" heading="El texto va atrasado">
+				El servidor está ocupado y el texto va {{ waiting }} partes atrás. La grabación está completa: el texto se pone al día solo.
+			</NcNoteCard>
+			<section>
+				<h3>Transcripción en vivo</h3>
+				<p class="ia-hint">
+					Aparece por partes, unos segundos después de cada pausa. No dice quién habló.
+				</p>
+				<ol class="ia-transcript" aria-label="Transcripción en vivo">
+					<li v-for="piece in settled" :key="piece.sequence">
+						<span class="ia-hint">{{ clock(piece.offset / 1000) }}</span>
+						<span v-if="piece.state === 'failed'" class="ia-hint">No se pudo transcribir esta parte.</span>
+						<span v-else>{{ piece.text }}</span>
+					</li>
+					<li v-if="waiting > 0" class="ia-hint">
+						procesando…
+					</li>
+				</ol>
+			</section>
+		</template>
+		<NcDialog v-if="confirming"
+			name="¿Terminar la reunión?"
+			message="Se detiene la grabación y se transcriben las últimas partes."
+			:buttons="[{ label: 'Seguir grabando' }, { label: 'Terminar reunión', variant: 'error', callback: end }]"
+			@closing="confirming = false" />
+	</div>
+</template>
+
+<script>
+import { showError } from '@nextcloud/dialogs'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import { ocsGet, ocsPost, refusal } from './api.js'
+import { clock, finish, recording, STATES } from './escriba.js'
+import { mdiMicrophoneMessage, mdiStop } from './icons.js'
+import { when } from './reviews.js'
+
+/** Seconds between two looks at the Meeting's Pieces. */
+const POLL = 3
+/** Pieces waiting for their text from which the text is running behind: one is always on its way. */
+const BEHIND = 2
+
+/**
+ * One Meeting: while this page records it, the time heard, the microphone's level and «Terminar
+ * reunión»; and its Pieces' texts as they arrive, the Pieces still waiting shown as «procesando…».
+ */
+export default {
+	name: 'EscribaMeeting',
+	components: { NcButton, NcDialog, NcEmptyContent, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard },
+	props: {
+		id: { type: Number, required: true },
+	},
+	setup: () => ({ BEHIND, clock, mdiMicrophoneMessage, mdiStop, recording, STATES, when }),
+	data: () => ({ state: 'loading', meeting: null, pieces: [], confirming: false, timer: null }),
+	computed: {
+		/** Whether this page records the Meeting. */
+		here() {
+			return recording.meeting === this.id
+		},
+		settled() {
+			return this.pieces.filter((piece) => piece.state !== 'transcribing')
+		},
+		/** The Pieces cut and not yet back as text: those this page cut, or those the server holds. */
+		waiting() {
+			return (this.here ? recording.cut - recording.refused : this.pieces.length) - this.settled.length
+		},
+		/** The sequence number up to which every Piece is settled: the next look asks only for those after it. */
+		since() {
+			const unsettled = this.pieces.findIndex((piece) => piece.state === 'transcribing')
+			const known = unsettled === -1 ? this.pieces : this.pieces.slice(0, unsettled)
+			return known.at(-1)?.sequence ?? -1
+		},
+	},
+	mounted() {
+		this.load()
+	},
+	unmounted() {
+		clearTimeout(this.timer)
+	},
+	methods: {
+		async load() {
+			const since = this.since
+			try {
+				const { meeting } = await ocsGet(`meetings/${this.id}?since=${since}`)
+				this.pieces = [...this.pieces.filter((piece) => piece.sequence <= since), ...meeting.pieces]
+				this.meeting = meeting
+			} catch (error) {
+				if (error?.response?.status === 404) {
+					this.state = 'missing'
+					return
+				}
+				console.error('ia: the Meeting did not load', error)
+			}
+			this.timer = setTimeout(this.load, POLL * 1000)
+		},
+		async end() {
+			try {
+				if (this.here) {
+					await finish()
+				}
+				await ocsPost(`meetings/${this.id}/end`)
+				window.location.hash = '#escriba'
+			} catch (error) {
+				showError(refusal(error) ?? 'No se pudo terminar la reunión. Vuelve a intentarlo en un momento.')
+			}
+		},
+	},
+}
+</script>
+
+<style scoped>
+.ia-meter {
+	height: calc(var(--default-grid-baseline) * 2);
+	max-width: 400px;
+	overflow: hidden;
+	border-radius: var(--border-radius-pill);
+	background: var(--color-background-darker);
+}
+
+.ia-meter > div {
+	height: 100%;
+	transform-origin: left;
+	background: var(--color-primary-element);
+}
+
+.ia-transcript {
+	padding: 0;
+	list-style: none;
+}
+
+.ia-transcript li {
+	display: flex;
+	gap: calc(var(--default-grid-baseline) * 3);
+	padding-block: calc(var(--default-grid-baseline) * 2);
+	border-bottom: 1px solid var(--color-border);
+}
+</style>

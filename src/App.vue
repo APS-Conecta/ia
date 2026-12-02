@@ -32,6 +32,15 @@
 						<NcIconSvgWrapper :path="mdiFileDocumentCheckOutline" />
 					</template>
 				</NcAppNavigationItem>
+				<!-- Only while a provider takes the Speech model's tasks. -->
+				<NcAppNavigationItem v-if="escriba"
+					name="Escriba Virtual"
+					href="#escriba"
+					:active="view.name.startsWith('escriba')">
+					<template #icon>
+						<NcIconSvgWrapper :path="mdiMicrophoneMessage" />
+					</template>
+				</NcAppNavigationItem>
 				<!-- Only Editors see this part. -->
 				<template v-if="editorGroups.length > 0">
 					<NcAppNavigationCaption name="Para editores" />
@@ -79,6 +88,9 @@
 				:selected="sidebar?.kind === 'document' ? sidebar.id : null"
 				@open="sidebar = { kind: 'document', id: $event }" />
 			<ReviewList v-else-if="view.name === 'revisiones'" />
+			<EscribaHome v-else-if="view.name === 'escriba'" />
+			<EscribaNew v-else-if="view.name === 'escriba-nueva'" />
+			<EscribaMeeting v-else-if="view.name === 'escriba-reunion'" :id="view.id" :key="view.id" />
 			<ReviewReport v-else :id="view.id" :key="view.id" />
 		</NcAppContent>
 		<BulletinSidebar v-if="sidebar?.kind === 'bulletin'"
@@ -122,21 +134,33 @@ import BulletinPage from './BulletinPage.vue'
 import BulletinSidebar from './BulletinSidebar.vue'
 import DocumentList from './DocumentList.vue'
 import DocumentSidebar from './DocumentSidebar.vue'
+import EscribaHome from './EscribaHome.vue'
+import EscribaMeeting from './EscribaMeeting.vue'
+import EscribaNew from './EscribaNew.vue'
 import ParaTi from './ParaTi.vue'
 import ReviewList from './ReviewList.vue'
 import ReviewReport from './ReviewReport.vue'
 import { ocsGet, ocsPost } from './api.js'
-import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiNewspaperVariantOutline, mdiPlus, mdiPulse, mdiRobotOutline, mdiStarOutline } from './icons.js'
+import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPlus, mdiPulse, mdiRobotOutline, mdiStarOutline } from './icons.js'
 import { reads, requestFailedText, requestedText } from './reviews.js'
 
 /** Each place's page heading, for screen readers. */
-const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas' }
+const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual' }
 
-/** The page's place, from the URL's hash: a section, one Bulletin or one Review in it, or one of a Bulletin's Editions. */
+/**
+ * The page's place, from the URL's hash: a section, one Bulletin or one Review in it, one of a
+ * Bulletin's Editions, or «Escriba Virtual»'s «Nueva acta» or one Meeting.
+ */
 function viewOf(hash) {
 	const [section, id, edition] = hash.replace(/^#\/?/, '').split('/')
 	if (section === 'acciones' || section === 'documentos') {
 		return { name: section }
+	}
+	if (section === 'escriba') {
+		if (id === 'nueva') {
+			return { name: 'escriba-nueva' }
+		}
+		return /^\d+$/.test(id ?? '') ? { name: 'escriba-reunion', id: Number(id) } : { name: 'escriba' }
 	}
 	const one = { boletines: 'boletin', revisiones: 'revision' }[section]
 	if (one === undefined) {
@@ -150,15 +174,16 @@ function viewOf(hash) {
 
 export default {
 	name: 'App',
-	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, DocumentList, DocumentSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
-	setup: () => ({ HEADINGS, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiNewspaperVariantOutline, mdiPlus, mdiPulse, mdiRobotOutline, mdiStarOutline, estadoUrl: generateUrl('/settings/admin/ia') }),
-	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: false, bulletins: [], sidebar: null, version: 0 }),
+	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, DocumentList, DocumentSidebar, EscribaHome, EscribaMeeting, EscribaNew, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
+	setup: () => ({ HEADINGS, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPlus, mdiPulse, mdiRobotOutline, mdiStarOutline, estadoUrl: generateUrl('/settings/admin/ia') }),
+	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: false, escriba: false, bulletins: [], sidebar: null, version: 0 }),
 	async mounted() {
 		window.addEventListener('hashchange', this.follow)
 		try {
 			const me = await ocsGet('me')
 			this.editorGroups = me.editorGroups
 			this.admin = me.admin
+			this.escriba = me.escriba
 		} catch (error) {
 			console.error('ia: who the caller is did not load', error)
 		}

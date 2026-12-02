@@ -10,7 +10,7 @@ use OCP\AppFramework\Db\Entity;
 
 /**
  * A Meeting (CONTEXT.md) its Secretario de actas records: its title, the folder its Acta goes to
- * (by file id), its state and when it started. Its Recording and Transcript are files in the
+ * (by file id), its state, when it started and when it ended. Its Recording and Transcript are files in the
  * Recordings account's home (ADR 0005), never columns here.
  *
  * @method string getSecretary()
@@ -23,9 +23,12 @@ use OCP\AppFramework\Db\Entity;
  * @method void setState(string $state)
  * @method int getStartedAt()
  * @method void setStartedAt(int $startedAt)
+ * @method ?int getEndedAt()
+ * @method void setEndedAt(?int $endedAt)
  */
 class Meeting extends Entity {
 	public const RECORDING = 'recording';
+	public const TRANSCRIBING = 'transcribing';
 
 	// Null until set: Entity writes only the fields a setter changed.
 	protected ?string $secretary = null;
@@ -33,9 +36,11 @@ class Meeting extends Entity {
 	protected ?int $folder = null;
 	protected ?string $state = null;
 	protected ?int $startedAt = null;
+	protected ?int $endedAt = null;
 
 	public function __construct() {
 		$this->addType('folder', 'integer');
 		$this->addType('startedAt', 'integer');
+		$this->addType('endedAt', 'integer');
 	}
 }

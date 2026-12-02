@@ -14,8 +14,9 @@ abrir. La interfaz está en español; todo lo demás, en inglés. Licencia AGPL-
 ediciones de los boletines que la persona lee, y revisa documentos PDF, DOCX, ODT, TXT y MD (los largos, fuera de
 horario) y, con acciones automáticas, los que llegan o cambian en una carpeta; los grupos editores preparan
 boletines, cuya edición se escribe fuera de horario y llega a sus lectores; en su página de administración se eligen
-los grupos editores y el fuera de horario. De «Escriba Virtual», hoy su API inicia una reunión, recibe sus piezas de
-audio y devuelve el texto de cada una, escrito por el modelo de voz. La especificación es
+los grupos editores y el fuera de horario. «Escriba Virtual», si hay un proveedor para el modelo de voz, graba una
+reunión en el navegador, muestra su texto por partes, escrito por el modelo de voz, y la termina; su página lista las
+reuniones de cada persona por estado. La especificación es
 [gestion-aio#162](https://github.com/APS-Conecta/gestion-aio/issues/162), y el trabajo pendiente está en los issues
 de este repositorio. «IA» se publica solo cuando pasen la revisión de privacidad
 ([gestion-aio#164](https://github.com/APS-Conecta/gestion-aio/issues/164)) y la prueba de calidad
@@ -43,6 +44,8 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
 - `make test-seam`: primero prueba que el modelo y el modelo de voz responden por TaskProcessing; luego la batería que
   ve «IA» como la ve una persona o un operador: su API OCS y occ; después detiene Ollama a mitad de una revisión,
   reinicia Nextcloud a mitad de otra y prueba una revisión con el modelo caído.
+- `make test-browser`: la segunda costura, Chromium sin interfaz (Playwright) en la página de «IA» de esa instancia,
+  con una reunión sintética como micrófono. Necesita el Chromium de Playwright (ver el objetivo en el `Makefile`).
 - `make openapi`: regenera `openapi.json`.
 - `make instance-clean`: borra la instancia y su base de datos.
 - Una segunda instancia corre junto a la primera si cada `make` recibe otro proyecto y otro puerto, por ejemplo
