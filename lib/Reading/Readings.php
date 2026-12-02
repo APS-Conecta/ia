@@ -37,11 +37,13 @@ class Readings {
 	private const CARGO_LIST = "Estos son los cargos del establecimiento, uno por línea:\n%s\n";
 	/**
 	 * The document's scope («Alcance») in its own words first, then the list's Cargos that scope
-	 * includes, never the signers: the ALCANCE line itself is not kept.
+	 * includes, never the signers, and none for a scope outside the list: the ALCANCE line itself
+	 * is not kept.
 	 */
 	private const CARGOS = "\nALCANCE: a quiénes se aplica el documento, con sus propias palabras, o - si no lo dice\n"
 		. "CARGOS: los cargos de esa lista que ese alcance incluye, separados por punto y coma, o - si no incluye ninguno\n"
-		. 'En CARGOS escribe solo nombres de la lista, tal como están en ella, aunque el documento nombre a esas personas de otra forma, como en plural; no cuentes a quienes lo firman, elaboran o aprueban.';
+		. 'En CARGOS escribe solo nombres de la lista, tal como están en ella, aunque el documento nombre a esas personas de otra forma, como en plural; no cuentes a quienes lo firman, elaboran o aprueban. '
+		. 'Escribe un cargo solo si ese alcance lo incluye; si el alcance es otro personal, como el de una empresa externa, o los pacientes, escribe CARGOS: -';
 
 	public function __construct(
 		private ReadingMapper $readings,
