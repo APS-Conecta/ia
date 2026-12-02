@@ -29,8 +29,8 @@ with the suite's local Model. The spec is APS-Conecta/gestion-aio#162; its ticke
 - **Theme only:** `src/` reads Nextcloud's CSS variables and never writes a colour or a font; the suite's theme gives
   the APS palette, Fraunces and Nunito Sans (`eslint.config.mjs` enforces it).
 - **One ticket per PR**, and it contains every change its description claims.
-- **The Model pin** (`MODEL`, `MODEL_DIGEST` in the Makefile) and the Ollama image in `compose.dev.yaml` follow the
-  suite's pins in gestion-aio; move them only when the suite moves.
+- **The Model pin** (`MODEL`, `MODEL_DIGEST` in the Makefile) and the Ollama and Speech model images in
+  `compose.dev.yaml` follow the suite's pins in gestion-aio; move them only when the suite moves.
 
 ## Agent skills
 

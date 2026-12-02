@@ -20,6 +20,14 @@ El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que 
         <job>OCA\Ia\BackgroundJob\RetentionJob</job>
         <job>OCA\Ia\BackgroundJob\ReadingSweepJob</job>
     </background-jobs>
+    <repair-steps>
+        <install>
+            <step>OCA\Ia\Migration\RecordingsAccount</step>
+        </install>
+        <post-migration>
+            <step>OCA\Ia\Migration\RecordingsAccount</step>
+        </post-migration>
+    </repair-steps>
     <settings>
         <admin>OCA\Ia\Settings\Admin</admin>
         <admin-section>OCA\Ia\Settings\AdminSection</admin-section>

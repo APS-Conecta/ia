@@ -1,11 +1,12 @@
 # «IA»
 
-These terms keep the meaning gestion-aio's `CONTEXT.md` gives them: «IA local», Model, Team and Cargo.
+These terms keep the meaning gestion-aio's `CONTEXT.md` gives them: «IA local», Model, Speech model, Team and Cargo.
 
 ## Language
 
 **«IA»**:
-The suite's own app, next to Assistant, that staff open from the menu to review documents and read Bulletins.
+The suite's own app, next to Assistant, that staff open from the menu to review documents, read Bulletins and turn
+Meetings into Actas.
 _Avoid_: Asistente, assistant, copiloto, chat
 
 **Assistant** (Asistente):
@@ -76,6 +77,86 @@ A member of an Editor group.
 
 **Reader** (lector):
 A member of a group that a Bulletin is for.
+
+### «Escriba Virtual»
+
+**«Escriba Virtual»**:
+The «IA» section where a Secretario de actas records a Meeting and gets its Acta.
+_Avoid_: Actas (as a section name), transcriptor, grabadora
+
+**Meeting** (reunión):
+A gathering of staff in one room, recorded by one device.
+_Avoid_: sesión, junta, call, llamada
+
+**Acta** (acta):
+The formal record of one Meeting in the classic acta format, without signatures, saved in a Destination and corrected
+by people in the file itself.
+_Avoid_: minuta, minutes, resumen de reunión
+
+**Acta anterior** (previous Acta):
+The Acta of the same meeting's previous session, whose Pendientes and Acuerdos the new Tabla takes up.
+
+**Destination** (destino):
+A folder where a person's Actas are saved; each person keeps a list of them, one the default.
+_Avoid_: carpeta de actas, ubicación
+
+**Secretario/a de actas** (Secretary):
+The person who records a Meeting and owns its Acta.
+_Avoid_: owner, grabador, quien graba
+
+**Asistentes** (attendees):
+The people present at a Meeting, as the Secretario de actas writes them; those who sent apologies go under «Se
+excusan».
+_Avoid_: participantes, invitados
+
+**Recording** (grabación):
+The audio of one Meeting, paused parts left out, kept only until its Acta is Finalizada.
+_Avoid_: audio file, archivo de audio
+
+**Piece** (pieza):
+One stretch of a Recording, cut on a pause and at most 30 seconds long, that the Speech model turns into text on its
+own.
+_Avoid_: chunk, fragmento, segmento
+
+**Recordings account** (cuenta de grabaciones):
+The account «IA» creates, disabled for login, whose home holds every Recording and Transcript and whose name every
+Piece's task carries; the suite's backup skips that home.
+_Avoid_: usuario de servicio, bot
+
+**Interrumpida** (interrupted Meeting):
+A Meeting whose recording was cut off and that neither its Secretario nor an admin has continued or ended yet; after
+seven days its Acta is written from what was recorded.
+_Avoid_: abandonada, cancelada
+
+**Finalizada** (finished Acta):
+An Acta whose Recording and Transcript are gone, by the Secretario's «Finalizar» or a day after; only its file remains.
+_Avoid_: cerrada, aprobada, archivada
+
+**Transcript** (transcripción):
+The text taken from a Recording, Piece by Piece, without saying who spoke.
+_Avoid_: acta, texto en bruto
+
+### Inside an Acta
+
+**Tabla** (tabla):
+The numbered list of a Meeting's topics.
+_Avoid_: agenda, orden del día
+
+**Desarrollo** (desarrollo):
+The account of what was said under each topic of the Tabla.
+_Avoid_: temas tratados, resumen
+
+**Acuerdo** (acuerdo):
+A decision the Meeting took, optionally with a responsible person and a deadline.
+_Avoid_: compromiso, tarea, task
+
+**Pendiente** (pendiente):
+A topic the Meeting left open, to be taken up at the next one.
+_Avoid_: tarea, to-do, acuerdo pendiente
+
+**Observación** (observación o alerta):
+An issue or compliance note the Meeting raised.
+_Avoid_: alerta as a separate kind, incidente
 
 ### Operations
 

@@ -14,7 +14,8 @@ abrir. La interfaz está en español; todo lo demás, en inglés. Licencia AGPL-
 ediciones de los boletines que la persona lee, y revisa documentos PDF, DOCX, ODT, TXT y MD (los largos, fuera de
 horario) y, con acciones automáticas, los que llegan o cambian en una carpeta; los grupos editores preparan
 boletines, cuya edición se escribe fuera de horario y llega a sus lectores; en su página de administración se eligen
-los grupos editores y el fuera de horario. La especificación es
+los grupos editores y el fuera de horario. De «Escriba Virtual», hoy su API inicia una reunión, recibe sus piezas de
+audio y devuelve el texto de cada una, escrito por el modelo de voz. La especificación es
 [gestion-aio#162](https://github.com/APS-Conecta/gestion-aio/issues/162), y el trabajo pendiente está en los issues
 de este repositorio. «IA» se publica solo cuando pasen la revisión de privacidad
 ([gestion-aio#164](https://github.com/APS-Conecta/gestion-aio/issues/164)) y la prueba de calidad
@@ -22,7 +23,7 @@ de este repositorio. «IA» se publica solo cuando pasen la revisión de privaci
 
 ## Documentos
 
-- [`CONTEXT.md`](CONTEXT.md): el vocabulario (revisión, boletín, edición, lectura, «Para ti»), en inglés.
+- [`CONTEXT.md`](CONTEXT.md): el vocabulario (revisión, boletín, edición, lectura, «Para ti», reunión, acta), en inglés.
 - [`docs/adr/`](docs/adr/): las decisiones.
 - [`openapi.json`](openapi.json): la API OCS, generada por `make openapi` desde el controlador, nunca a mano.
 - [`CHANGELOG.md`](CHANGELOG.md): qué cambió y cuándo.
@@ -35,12 +36,13 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
 
 - `npm ci && npm run build`: el paquete de `js/`, que no se versiona.
 - `make test`: las compuertas estáticas y las pruebas de los scripts de `tools/`, en un contenedor PHP sin Nextcloud.
-- `make deps && make instance-up`: una instancia desechable de Nextcloud 34 con PostgreSQL 18 y Ollama en
-  http://localhost:8093 (admin / admin), con el conector estándar apuntando al modelo fijado por su digest. El modelo
-  (4,6 GB) se guarda en `~/.cache/ia-ollama` y sobrevive a `make instance-clean`.
-- `make test-seam`: primero prueba que el modelo responde por TaskProcessing; luego la batería que ve «IA» como la ve
-  una persona o un operador: su API OCS y occ; después detiene Ollama a mitad de una revisión, reinicia Nextcloud a
-  mitad de otra y prueba una revisión con el modelo caído.
+- `make deps && make instance-up`: una instancia desechable de Nextcloud 34 con PostgreSQL 18, Ollama y el modelo de
+  voz en http://localhost:8093 (admin / admin), con el conector estándar apuntando al modelo y, por su dirección de
+  voz, al modelo de voz, cada uno fijado por su digest. El modelo (4,6 GB) se guarda en `~/.cache/ia-ollama` y
+  sobrevive a `make instance-clean`.
+- `make test-seam`: primero prueba que el modelo y el modelo de voz responden por TaskProcessing; luego la batería que
+  ve «IA» como la ve una persona o un operador: su API OCS y occ; después detiene Ollama a mitad de una revisión,
+  reinicia Nextcloud a mitad de otra y prueba una revisión con el modelo caído.
 - `make openapi`: regenera `openapi.json`.
 - `make instance-clean`: borra la instancia y su base de datos.
 - Una segunda instancia corre junto a la primera si cada `make` recibe otro proyecto y otro puerto, por ejemplo

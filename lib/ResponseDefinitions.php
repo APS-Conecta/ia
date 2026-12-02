@@ -203,6 +203,23 @@ namespace OCA\Ia;
  *     at: int,
  * }
  *
+ * @psalm-type IaPiece = array{
+ *     sequence: int,
+ *     offset: int,
+ *     duration: int,
+ *     state: 'transcribing'|'done'|'failed',
+ *     text: ?string,
+ * }
+ *
+ * @psalm-type IaEscribaMeeting = array{
+ *     id: int,
+ *     title: string,
+ *     folder: int,
+ *     state: 'recording',
+ *     startedAt: int,
+ *     pieces: list<IaPiece>,
+ * }
+ *
  * @psalm-type IaEstado = array{
  *     model: IaModelHealth,
  *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int},
