@@ -135,7 +135,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertNotSame('', trim((string)$piece['text']), 'spoken Spanish came back without text');
 	}
 
-	public function testAnAnswerThePieceCouldNotTakeIsTakenAtTheNextTick(): void {
+	public function testAnAnswerThePieceCouldNotTakeOutlivesRetentionAndIsTakenAtTheNextTick(): void {
 		$meeting = self::startMeeting();
 		// A folder where the Piece's text goes, made on disk as an operator could: storing the text fails.
 		$inTheWay = self::recordings() . "/$meeting/0.txt";
@@ -154,6 +154,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 		rmdir($inTheWay);
 		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
 
+		self::retention(0);
 		self::tick();
 		$piece = self::meeting(self::$secretary, $meeting)['pieces'][0];
 		self::assertSame('done', $piece['state']);

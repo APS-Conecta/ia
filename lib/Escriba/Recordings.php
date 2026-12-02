@@ -29,6 +29,14 @@ class Recordings {
 		return $this->folder($meetingId)->newFile("$sequence.wav", $audio)->getId();
 	}
 
+	/** Deletes the audio of the Meeting $meetingId's Piece $sequence, if putAudio stored it. */
+	public function removeAudio(int $meetingId, int $sequence): void {
+		$folder = $this->folder($meetingId);
+		if ($folder->nodeExists("$sequence.wav")) {
+			$folder->get("$sequence.wav")->delete();
+		}
+	}
+
 	/** Stores the text of the Meeting $meetingId's Piece $sequence. */
 	public function putText(int $meetingId, int $sequence, string $text): void {
 		$this->folder($meetingId)->newFile("$sequence.txt", $text);

@@ -7,8 +7,11 @@ declare(strict_types=1);
 namespace OCA\Ia\Run;
 
 use OCA\Ia\Bulletin\EditionRun;
+use OCA\Ia\Db\Piece;
+use OCA\Ia\Db\PieceMapper;
 use OCA\Ia\Db\Run;
 use OCA\Ia\Db\RunMapper;
+use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Model\Health;
 use OCA\Ia\Model\ModelGateway;
 use OCA\Ia\Settings\Settings;
@@ -23,7 +26,8 @@ use Throwable;
  * 1. **Recover.** A working Run whose task is missing, failed or cancelled is put back in line, an
  *    attempt spent. A task running longer than ModelGateway::STUCK is cancelled and its Run put
  *    back in line; a task still waiting in TaskProcessing's queue is never touched. An answer
- *    whose event was lost is taken.
+ *    whose event was lost is taken. A Piece being transcribed is triaged the same way, except
+ *    that a Piece whose task is missing, failed, cancelled or stuck fails (Meetings::recover).
  * 2. **Schedule.** Every waiting short Run is asked at once; an Edition past its date is marked
  *    late (EditionRun::overdue). In Off hours, the Editions due open their Runs; when no Off-hours
  *    Run is working, the next waiting one is asked: Reviews asked for by hand first, the Readings
@@ -31,12 +35,14 @@ use Throwable;
  *    in flight.
  * 3. **Fail.** The third failed attempt in a row fails a Run with its last error (Run::retry).
  *
- * A Run that can't be moved is logged by its id and the error's class only (a message may name a
- * file), and the tick goes on with the others.
+ * A Run or a Piece that can't be moved is logged by its id and the error's class only (a message
+ * may name a file), and the tick goes on with the others.
  */
 class Runs {
 	public function __construct(
 		private RunMapper $runs,
+		private PieceMapper $pieces,
+		private Meetings $meetings,
 		private ModelGateway $model,
 		private Kinds $kinds,
 		private EditionRun $editions,
@@ -55,6 +61,13 @@ class Runs {
 		}
 		foreach ($this->runs->inState(Run::WORKING) as $run) {
 			$this->move($run, $this->recover(...));
+		}
+		foreach ($this->pieces->transcribing() as $piece) {
+			try {
+				$this->meetings->recover($piece);
+			} catch (Throwable $e) {
+				$this->logger->error('The run engine could not move the Piece {piece}: {error}', ['piece' => $piece->getId(), 'error' => $e::class]);
+			}
 		}
 		try {
 			$this->editions->overdue($this->time->getDateTime());
@@ -88,9 +101,12 @@ class Runs {
 		}
 	}
 
-	/** @return list<int> the tasks something still waits for: the working Runs', and Health's probe */
+	/** @return list<int> the tasks something still waits for: the working Runs', the Pieces being transcribed, and Health's probe */
 	public function awaited(): array {
-		$tasks = array_values(array_filter(array_map(static fn (Run $run): ?int => $run->getTaskId(), $this->runs->inState(Run::WORKING))));
+		$tasks = array_values(array_filter([
+			...array_map(static fn (Run $run): ?int => $run->getTaskId(), $this->runs->inState(Run::WORKING)),
+			...array_map(static fn (Piece $piece): ?int => $piece->getTaskId(), $this->pieces->transcribing()),
+		]));
 		$probe = $this->health->awaited();
 		return $probe === null ? $tasks : [...$tasks, $probe];
 	}

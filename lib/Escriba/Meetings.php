@@ -18,6 +18,7 @@ use OCA\Ia\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\TaskProcessing\Task;
+use Throwable;
 
 /**
  * «Escriba Virtual»'s Meetings and their Pieces (spec ia#53): a Secretario de actas starts a
@@ -112,27 +113,57 @@ class Meetings {
 		$piece->setDurationMs($duration);
 		$piece->setState(Piece::TRANSCRIBING);
 		$this->pieces->insert($piece);
-		$file = $this->recordings->putAudio($meeting->getId(), $sequence, $audio);
-		$piece->setTaskId($this->model->transcribe($piece->getId(), $file));
+		try {
+			$file = $this->recordings->putAudio($meeting->getId(), $sequence, $audio);
+			$piece->setTaskId($this->model->transcribe($piece->getId(), $file));
+		} catch (Throwable $e) {
+			// No Piece is left without a task: the same sequence number again is taken anew.
+			$this->pieces->delete($piece);
+			$this->recordings->removeAudio($meeting->getId(), $sequence);
+			throw $e;
+		}
 		$this->pieces->update($piece);
 		return ['piece' => $this->pieceView($piece), 'created' => true];
 	}
 
 	/**
 	 * Takes the outcome of the Piece $pieceId's task: its text, stored in the Recordings account's
-	 * home, or its failure. The task is deleted either way, once the text is stored.
+	 * home, or its failure. The task is deleted either way, once the text is stored and before the
+	 * Piece's state.
 	 */
 	public function take(int $pieceId, Task $task, bool $failed): void {
 		$piece = $this->pieces->byId($pieceId);
-		if ($piece !== null) {
-			if (!$failed) {
-				$this->recordings->putText($piece->getMeetingId(), $piece->getSequence(), (string)($task->getOutput()['output'] ?? ''));
-			}
-			$piece->setState($failed ? Piece::FAILED : Piece::DONE);
-			$piece->setTaskId(null);
-			$this->pieces->update($piece);
+		if ($piece !== null && !$failed) {
+			$this->recordings->putText($piece->getMeetingId(), $piece->getSequence(), (string)($task->getOutput()['output'] ?? ''));
 		}
 		$this->model->forget($task);
+		if ($piece !== null) {
+			$this->settle($piece, $failed ? Piece::FAILED : Piece::DONE);
+		}
+	}
+
+	/**
+	 * The run engine's triage of a Piece being transcribed (Runs::tick), as for a Run's task
+	 * (ModelGateway::outcome): an answer whose event was lost is taken; a task that is gone, failed,
+	 * was cancelled or got stuck fails the Piece.
+	 */
+	public function recover(Piece $piece): void {
+		$task = $this->model->outcome($piece->getTaskId());
+		if ($task === null) {
+			return;
+		}
+		if ($task === false) {
+			$this->settle($piece, Piece::FAILED);
+			return;
+		}
+		$this->take($piece->getId(), $task, false);
+	}
+
+	/** Ends the Piece $piece as $state, with no task. */
+	private function settle(Piece $piece, string $state): void {
+		$piece->setState($state);
+		$piece->setTaskId(null);
+		$this->pieces->update($piece);
 	}
 
 	/** @return IaEscribaMeeting */

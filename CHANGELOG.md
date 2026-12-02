@@ -103,5 +103,7 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   gives the Meeting back with each Piece's text, written by the Speech model through TaskProcessing; anyone but its
   Secretario gets 404. A Piece's audio and text are files in the home of the Recordings account, which «IA» creates
   disabled for login, never in the database (ADR 0005); its task carries that account and is deleted once the text is
-  stored. A folder in the «Recursos Humanos» folder is refused for a Meeting too. The dev instance runs the Speech
+  stored. An upload whose task cannot be scheduled leaves no Piece, so the same sequence number is taken again, and an
+  answer a Piece could not take is taken at the run engine's next tick. A folder in the «Recursos Humanos» folder is
+  refused for a Meeting too. The dev instance runs the Speech
   model pinned beside the Model, and `make speech-check` proves it answers through TaskProcessing.

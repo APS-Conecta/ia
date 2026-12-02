@@ -41,6 +41,14 @@ class PieceMapper extends QBMapper {
 		}
 	}
 
+	/** @return list<Piece> the Pieces being transcribed */
+	public function transcribing(): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select('*')->from($this->getTableName())
+			->where($query->expr()->eq('state', $query->createNamedParameter(Piece::TRANSCRIBING)));
+		return $this->findEntities($query);
+	}
+
 	/** @return list<Piece> the Meeting's Pieces after the sequence number $since, in order */
 	public function after(int $meetingId, int $since): array {
 		$query = $this->db->getQueryBuilder();
