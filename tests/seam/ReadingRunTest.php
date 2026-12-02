@@ -75,10 +75,12 @@ final class ReadingRunTest extends SeamTestCase {
 		// A scan's Reading, without the Model. The sweep lines the two up in the folder listing's
 		// order, which Nextcloud leaves to the database: the scan may wait for the other's Reading.
 		self::shownAs('escaneado.pdf', 'scan', self::READING);
-		self::assertSame(self::$headerExpires, self::shownAs('curaciones.docx', 'read', self::READING)['expires'], 'the date its page header says');
+		$headerRow = self::shownAs('curaciones.docx', 'read', self::READING);
+		self::assertSame(self::$headerExpires, $headerRow['expires'], 'the date its page header says');
 		self::assertSame([], array_diff($row['cargos'], self::CARGOS), 'it names only Cargos of the list');
 		self::assertContains('higiene.txt', self::names('expiring'), 'it expires within 30 days');
-		self::assertSame(in_array('Enfermera', $row['cargos'], true) ? ['higiene.txt'] : [], self::names('cargo'), "for Ana's Cargo when it names Enfermera");
+		$forAna = array_keys(array_filter(['curaciones.docx' => $headerRow, 'higiene.txt' => $row], static fn (array $read): bool => in_array('Enfermera', $read['cargos'], true)));
+		self::assertEqualsCanonicalizing($forAna, self::names('cargo'), "for Ana's Cargo when it names Enfermera");
 		$document = self::ocs(self::$ana, 'GET', self::API . '/documents/' . $row['fileId'])['data']['document'];
 		self::assertNotSame('', trim((string)$document['summary']));
 
