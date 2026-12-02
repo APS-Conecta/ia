@@ -63,11 +63,7 @@ class Runs {
 			$this->move($run, $this->recover(...));
 		}
 		foreach ($this->pieces->transcribing() as $piece) {
-			try {
-				$this->meetings->recover($piece);
-			} catch (Throwable $e) {
-				$this->logger->error('The run engine could not move the Piece {piece}: {error}', ['piece' => $piece->getId(), 'error' => $e::class]);
-			}
+			$this->move($piece, $this->meetings->recover(...));
 		}
 		try {
 			$this->editions->overdue($this->time->getDateTime());
@@ -116,18 +112,20 @@ class Runs {
 	}
 
 	/**
-	 * Moves one Run with $step, so that a Run that can't be moved stops neither the tick nor the
-	 * others.
+	 * Moves one Run or Piece with $step, so that one that can't be moved stops neither the tick nor
+	 * the others.
 	 *
-	 * @param callable(Run): void $step
+	 * @template T of Run|Piece
+	 * @param T $item
+	 * @param callable(T): void $step
 	 * @return bool whether it moved
 	 */
-	private function move(Run $run, callable $step): bool {
+	private function move(Run|Piece $item, callable $step): bool {
 		try {
-			$step($run);
+			$step($item);
 			return true;
 		} catch (Throwable $e) {
-			$this->logger->error('The run engine could not move the Run {run}: {error}', ['run' => $run->getId(), 'error' => $e::class]);
+			$this->logger->error('The run engine could not move the {kind} {id}: {error}', ['kind' => $item instanceof Run ? 'Run' : 'Piece', 'id' => $item->getId(), 'error' => $e::class]);
 			return false;
 		}
 	}
