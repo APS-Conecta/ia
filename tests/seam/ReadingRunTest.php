@@ -10,7 +10,8 @@ namespace OCA\Ia\Tests\Seam;
  * Readings of the documents only an Automatic action watches (APS-Conecta/ia#42): the night's sweep
  * of the action folders lines them up, the run engine reads them in Off hours as an Editor group
  * member, and «Documentos» shows them with their Reading. A DOCX's expiry date counts when only its
- * page header says it (APS-Conecta/ia#71).
+ * page header says it, and its Cargos are the list's names for who its «Alcance» says it applies to
+ * (APS-Conecta/ia#71).
  */
 final class ReadingRunTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
@@ -44,12 +45,14 @@ final class ReadingRunTest extends SeamTestCase {
 		self::upload(self::$ana, 'Normas/higiene.txt', "Norma de higiene de manos\nDirigida a: Enfermera y TENS.\n"
 			. 'Lavarse las manos antes y después de cada atención (' . self::$sentinel . ").\n"
 			. 'Vigencia: esta norma vence el ' . self::spanishDate($expires) . ".\n");
-		// The suite's protocols state their expiry date in the page header alone.
+		// The suite's protocols state their expiry date in the page header alone, and their «Alcance»
+		// names who they apply to in plural common nouns, not in the Cargo list's names.
 		$headerExpires = new \DateTimeImmutable('+40 days');
 		self::$headerExpires = $headerExpires->format('Y-m-d');
 		self::upload(self::$ana, 'Normas/curaciones.docx', self::docx(
 			'Vigencia: este protocolo vence el ' . self::spanishDate($headerExpires) . '.',
-			"Protocolo de curación avanzada de heridas\nDirigido a: Enfermera.\nLavar la herida por arrastre con suero fisiológico.",
+			"Protocolo de curación avanzada de heridas\nAlcance\nSe aplica a las enfermeras y a los TENS del CESFAM que realizan curaciones.\n"
+				. 'Lavar la herida por arrastre con suero fisiológico.',
 		));
 		self::upload(self::$ana, 'Normas/escaneado.pdf', (string)file_get_contents(__DIR__ . '/fixtures/escaneado.pdf'));
 		self::upload(self::$ana, 'Normas/fotos.png', 'not a document');
@@ -76,7 +79,10 @@ final class ReadingRunTest extends SeamTestCase {
 		// order, which Nextcloud leaves to the database: the scan may wait for the other's Reading.
 		self::shownAs('escaneado.pdf', 'scan', self::READING);
 		$headerRow = self::shownAs('curaciones.docx', 'read', self::READING);
-		self::assertSame(self::$headerExpires, $headerRow['expires'], 'the date its page header says');
+		$headerCargos = $headerRow['cargos'];
+		sort($headerCargos);
+		self::assertSame(['expires' => self::$headerExpires, 'cargos' => ['Enfermera', 'TENS']], ['expires' => $headerRow['expires'], 'cargos' => $headerCargos],
+			'the date its page header says, and the Cargos of the list its «Alcance» names');
 		self::assertSame([], array_diff($row['cargos'], self::CARGOS), 'it names only Cargos of the list');
 		self::assertContains('higiene.txt', self::names('expiring'), 'it expires within 30 days');
 		$forAna = array_keys(array_filter(['curaciones.docx' => $headerRow, 'higiene.txt' => $row], static fn (array $read): bool => in_array('Enfermera', $read['cargos'], true)));
