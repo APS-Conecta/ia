@@ -15,7 +15,10 @@ namespace OCA\Ia\Tests\Seam;
  */
 final class ReadingRunTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
-	private const CARGOS = ['Enfermera', 'Médico', 'TENS', 'Administrativo SOME', 'Director/a de CESFAM', 'Jefe/a de SOME', 'Kinesiólogo/a', 'Matrona/Matrón', 'Nutricionista', 'Psicólogo/a'];
+	/** Ana's Cargo first, then Cargos as the suite names them (tests/tools/ReadingQualityTest.php). */
+	private const CARGOS = ['Enfermera', 'Médico', 'TENS', 'Abastecimiento y Finanzas', 'Administrativo SOME', 'Cirujano Dentista', 'Director/a de CESFAM',
+		'Educador/a de Párvulos', 'Jefe/a de SOME', 'Kinesiólogo/a', 'Matrona/Matrón', 'Nutricionista', 'Podólogo/a', 'Psicólogo/a',
+		'Químico Farmacéutico (Dir. Técnico Farmacia)', 'Terapeuta Ocupacional', 'Trabajador/a Social'];
 	/** How long a short document's Reading may take behind the other Off-hours Runs, in seconds. */
 	private const READING = 600;
 
@@ -56,6 +59,12 @@ final class ReadingRunTest extends SeamTestCase {
 				. "Se aplica a las enfermeras, los médicos de sector y los TENS del CESFAM que realizan curaciones.\n"
 				. 'Lavar la herida por arrastre con suero fisiológico.',
 		));
+		// The Reading quality test's protocol addressed to no Cargo of the list (PRT-GEN-005).
+		self::upload(self::$ana, 'Normas/aseo.txt', "Aseo terminal de salas clínicas por la empresa externa\n\nObjetivo\n"
+			. "Estandarizar el aseo terminal de las salas clínicas del CESFAM, para una atención segura.\n\nAlcance\n"
+			. "Dirigido a: el personal de la empresa externa de aseo contratada por el establecimiento.\n\nDesarrollo\n"
+			. "1. Antes de iniciar, el funcionario responsable revisa que cuente con los insumos y el registro del turno.\n"
+			. "2. Toda desviación del procedimiento se informa a la jefatura directa.\n");
 		self::upload(self::$ana, 'Normas/escaneado.pdf', (string)file_get_contents(__DIR__ . '/fixtures/escaneado.pdf'));
 		self::upload(self::$ana, 'Normas/fotos.png', 'not a document');
 		self::shareWithGroup(self::$ana, '/Normas', $editors);
@@ -65,15 +74,15 @@ final class ReadingRunTest extends SeamTestCase {
 
 	public function testNothingIsReadBeforeTheNightsSweep(): void {
 		self::tick();
-		self::assertSame(['curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses());
+		self::assertSame(['aseo.txt' => 'unread', 'curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses());
 		self::assertSame(0, self::estado()['waiting']['reading']);
 	}
 
 	/** @depends testNothingIsReadBeforeTheNightsSweep */
 	public function testTheNightsSweepReadsEachDocumentOnlyAnActionWatches(): void {
 		self::sweep();
-		self::assertSame(['curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses(), 'the sweep only lines them up');
-		self::assertSame(3, self::estado()['waiting']['reading']);
+		self::assertSame(['aseo.txt' => 'unread', 'curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses(), 'the sweep only lines them up');
+		self::assertSame(4, self::estado()['waiting']['reading']);
 
 		$row = self::shownAs('higiene.txt', 'read', self::READING);
 		self::assertSame(self::$expires, $row['expires']);
@@ -81,13 +90,17 @@ final class ReadingRunTest extends SeamTestCase {
 		// order, which Nextcloud leaves to the database: the scan may wait for the other's Reading.
 		self::shownAs('escaneado.pdf', 'scan', self::READING);
 		$headerRow = self::shownAs('curaciones.docx', 'read', self::READING);
+		$noCargoRow = self::shownAs('aseo.txt', 'read', self::READING);
 		$headerCargos = $headerRow['cargos'];
 		sort($headerCargos);
-		self::assertSame(['expires' => self::$headerExpires, 'cargos' => ['Enfermera', 'Médico', 'TENS']], ['expires' => $headerRow['expires'], 'cargos' => $headerCargos],
-			'the date its page header says, and the Cargos of the list its «Alcance» names');
+		self::assertSame(
+			['curaciones.docx' => ['expires' => self::$headerExpires, 'cargos' => ['Enfermera', 'Médico', 'TENS']], 'aseo.txt' => ['cargos' => []]],
+			['curaciones.docx' => ['expires' => $headerRow['expires'], 'cargos' => $headerCargos], 'aseo.txt' => ['cargos' => $noCargoRow['cargos']]],
+			'the date its page header says, and the Cargos of the list each «Alcance» names',
+		);
 		self::assertSame([], array_diff($row['cargos'], self::CARGOS), 'it names only Cargos of the list');
 		self::assertContains('higiene.txt', self::names('expiring'), 'it expires within 30 days');
-		$forAna = array_keys(array_filter(['curaciones.docx' => $headerRow, 'higiene.txt' => $row], static fn (array $read): bool => in_array('Enfermera', $read['cargos'], true)));
+		$forAna = array_keys(array_filter(['aseo.txt' => $noCargoRow, 'curaciones.docx' => $headerRow, 'higiene.txt' => $row], static fn (array $read): bool => in_array('Enfermera', $read['cargos'], true)));
 		self::assertEqualsCanonicalizing($forAna, self::names('cargo'), "for Ana's Cargo when it names Enfermera");
 		$document = self::ocs(self::$ana, 'GET', self::API . '/documents/' . $row['fileId'])['data']['document'];
 		self::assertNotSame('', trim((string)$document['summary']));
