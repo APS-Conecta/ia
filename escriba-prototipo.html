@@ -1,0 +1,1081 @@
+<title>Escriba Virtual</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap">
+<style>
+/* PROTOTYPE, throwaway. «Escriba Virtual», a section of «IA» (grill 2026-11-29). Base tokens, component CSS and the MDI helper
+   copied from the «IA» prototype; mirrors Nextcloud 34 + @nextcloud/vue 9 (NcContent > NcAppNavigation > NcAppContent > NcAppSidebar).
+   Example data; nothing is saved, nothing is recorded. */
+/* Light only (the suite enforces the light theme). Layout: Nextcloud shell = violet ground, 50px header, 12px-rounded container; the acta opens as a white page on Euro-Office's desk. */
+:root{
+  --color-background-plain:#5315a8; --color-main-background:#ffffff; --color-main-text:#101828; --color-text-maxcontrast:#485363;
+  --color-background-hover:#f5f5f5; --color-background-dark:#ededed; --color-background-darker:#dbdbdb;
+  --color-border:#ededed; --color-border-dark:#dbdbdb; --color-border-maxcontrast:#7d7d7d;
+  --color-primary-element:#7f21fe; --color-primary-element-hover:#6d12e8; --color-primary-element-text:#ffffff;
+  --color-primary-element-light:#f0e6ff; --color-primary-element-light-hover:#e5d4ff; --color-primary-element-light-text:#4a109c;
+  --color-error:#ea003e; --color-text-error:#b4002f; --color-error-bg:#fdeaf0; --color-on-error:#ffffff;
+  --color-warning:#e06f00; --color-warning-text:#9a4c00; --color-warning-bg:#fff3e6;
+  --color-success:#2d7b41; --color-success-text:#1f6a34; --color-success-bg:#e8f4ec;
+  --color-info:#0071ad; --color-info-text:#005b8c; --color-info-bg:#e6f1f7;
+  --color-box-shadow:rgba(16,24,40,.22); --color-header-text:#ffffff; --color-header-chip:#ffffff;
+  --color-toast-bg:#101828; --color-toast-text:#ffffff; --color-mask:rgba(0,0,0,.5);
+  --file-doc:#2a5699; --file-odt:#2f7fd8; --av-1:#0071ad; --av-2:#2d7b41; --av-text:#ffffff;
+  --desk:#e7e4ee; --paper:#ffffff; --ink:#1b1f27; --ink-muted:#4f5665; --paper-rule:#c6c9d2; --paper-head:#f0f0f4;
+  --border-radius-element:8px; --border-radius-large:10px; --border-radius-container:12px; --border-radius-container-large:16px; --border-radius-pill:100px;
+  --default-clickable-area:34px; --default-grid-baseline:4px; --header-height:50px; --app-navigation-width:300px; --sidebar-width:400px;
+  --font-face:"Nunito Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display:"Fraunces", Georgia, "Times New Roman", serif;
+  --font-paper:"Liberation Sans", Arial, Helvetica, sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{margin:0;background:var(--color-background-plain);color:var(--color-main-text);font-family:var(--font-face);font-size:15px;line-height:1.5;display:flex;flex-direction:column;box-sizing:border-box;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0 70px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--color-primary-element);outline-offset:2px}
+.mdi{display:inline-flex;flex:none;align-items:center;justify-content:center}
+.mdi svg{display:block;fill:currentColor}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;margin:0;line-height:1.25;text-wrap:balance}
+h2{font-size:20px} h3{font-size:16px}
+.muted{color:var(--color-text-maxcontrast)} .small{font-size:13px} .bold{font-weight:700}
+.tab-num{font-variant-numeric:tabular-nums}
+
+/* Header (NC 34 + side_menu + suite short name) */
+#header{flex:0 0 var(--header-height);height:var(--header-height);display:flex;align-items:center;gap:4px;color:var(--color-header-text);min-width:0;position:relative;z-index:20}
+.header-btn{background:transparent;border:0;color:var(--color-header-text);height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;border-radius:var(--border-radius-pill);cursor:pointer}
+.header-btn:hover,.header-btn[aria-expanded=true]{background:rgba(255,255,255,.16)}
+.logo{font-family:var(--font-display);font-weight:600;font-size:19px;white-space:nowrap;padding:0 8px 0 4px}
+.estab{font-family:var(--font-display);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;padding-left:10px;border-left:1px solid rgba(255,255,255,.35)}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:2px}
+.header-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--color-warning);box-shadow:0 0 0 2px var(--color-background-plain)}
+.header-rec{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--border-radius-pill);background:rgba(255,255,255,.16);font-weight:800;font-size:13px;border:0;color:var(--color-header-text);cursor:pointer;font-variant-numeric:tabular-nums}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none;background:var(--color-header-chip);color:var(--color-background-plain)}
+
+/* Popovers (NcPopover / NcActions menu) */
+.popover{position:absolute;background:var(--color-main-background);color:var(--color-main-text);border-radius:var(--border-radius-large);box-shadow:0 2px 14px var(--color-box-shadow);z-index:40;padding:4px;min-width:220px}
+.pop-anchor{position:relative;display:inline-flex}
+.menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--default-clickable-area);padding:0 12px 0 8px;border:0;background:none;border-radius:var(--border-radius-element);cursor:pointer;text-align:left;white-space:nowrap}
+.menu-item:hover{background:var(--color-background-hover)}
+.menu-item.error{color:var(--color-text-error)}
+.menu-sep{height:1px;background:var(--color-border);margin:4px 0}
+.notif-panel{right:0;top:46px;width:min(380px, calc(100vw - 32px));padding:0;overflow:hidden}
+.notif-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--color-border)}
+.notif{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid var(--color-border)}
+.notif:last-child{border-bottom:0}
+.notif .mdi{color:var(--color-text-maxcontrast);margin-top:2px}
+.apps-panel{left:0;top:46px;width:min(420px, calc(100vw - 32px));padding:10px}
+.apps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:4px}
+.app-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:0;background:none;border-radius:var(--border-radius-large);cursor:pointer;text-align:center;font-size:14px}
+.app-tile:hover{background:var(--color-background-hover)}
+.app-tile .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--color-primary-element-light);color:var(--color-primary-element-light-text)}
+.app-tile.current .ic{background:var(--color-primary-element);color:var(--color-primary-element-text)}
+
+/* Container */
+#content{flex:1;min-height:0;display:flex;background:var(--color-main-background);border-radius:var(--border-radius-container);overflow:hidden;position:relative;margin-bottom:8px}
+
+/* NcAppNavigation */
+.app-navigation{flex:0 0 var(--app-navigation-width);width:var(--app-navigation-width);box-sizing:border-box;border-right:1px solid var(--color-border);display:flex;flex-direction:column;background:var(--color-main-background);overflow:hidden}
+.app-navigation.collapsed{display:none}
+.nav-list{flex:1;overflow:auto;padding:var(--default-grid-baseline);display:flex;flex-direction:column;gap:2px}
+.nav-new{padding:8px 8px 4px}
+.nav-new .button{width:100%}
+.nav-entry{display:flex;align-items:center;min-height:var(--default-clickable-area);border-radius:var(--border-radius-element);border:0;background:none;cursor:pointer;width:100%;padding:0 8px 0 0;text-align:left;color:var(--color-main-text)}
+.nav-entry:hover{background:var(--color-background-hover)}
+.nav-entry .mdi{width:var(--default-clickable-area);height:var(--default-clickable-area)}
+.nav-entry .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-entry.active{background:var(--color-primary-element);color:var(--color-primary-element-text)}
+.nav-entry.active:hover{background:var(--color-primary-element-hover)}
+.nav-entry.sub{padding-left:22px;min-height:32px;font-size:14px}
+.nav-caption{font-weight:700;font-size:14px;color:var(--color-text-maxcontrast);padding:12px 10px 2px}
+.counter{min-width:18px;height:20px;padding:0 6px;border-radius:var(--border-radius-pill);display:inline-grid;place-items:center;font-size:12px;font-weight:800;background:var(--color-primary-element-light);color:var(--color-primary-element-light-text);box-sizing:border-box}
+.nav-entry.active .counter{background:var(--color-primary-element-text);color:var(--color-primary-element)}
+.counter.rec{background:var(--color-error);color:var(--color-on-error)}
+.nav-entry.active .counter.rec{background:var(--color-on-error);color:var(--color-error)}
+
+/* NcAppContent */
+.app-content{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column;position:relative}
+.content-bar{position:sticky;top:0;z-index:4;background:var(--color-main-background);display:flex;align-items:center;gap:8px;min-height:50px;padding:6px 16px 6px 8px;box-sizing:border-box;border-bottom:1px solid var(--color-border);flex-wrap:wrap}
+.content-bar .titles{flex:1;min-width:180px;padding-left:2px}
+.content-bar h2{font-size:19px}
+.content-bar .sub{font-size:13px;color:var(--color-text-maxcontrast)}
+.content-bar .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.page{padding:20px 24px 48px;display:flex;flex-direction:column;gap:26px;max-width:900px;width:100%;box-sizing:border-box}
+.section{display:flex;flex-direction:column;gap:8px;min-width:0}
+.section-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.prose{max-width:68ch;margin:0}
+
+/* NcButton */
+.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--default-clickable-area);padding:0 14px;border-radius:var(--border-radius-element);border:0;font-weight:700;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.button.has-icon{padding-left:8px}
+.button.icon-only{width:var(--default-clickable-area);padding:0}
+.button .mdi svg{width:20px;height:20px}
+.button.primary{background:var(--color-primary-element);color:var(--color-primary-element-text)}
+.button.primary:hover{background:var(--color-primary-element-hover)}
+.button.secondary{background:var(--color-primary-element-light);color:var(--color-primary-element-light-text)}
+.button.secondary:hover{background:var(--color-primary-element-light-hover)}
+.button.tertiary{background:transparent;color:var(--color-main-text)}
+.button.tertiary:hover{background:var(--color-background-hover)}
+.button.error{background:var(--color-error);color:var(--color-on-error)}
+.button.error:hover{filter:brightness(.92)}
+.button.small{min-height:28px;font-size:14px;padding:0 10px}
+.button.large{min-height:44px;padding:0 18px;font-size:16px}
+.button[disabled]{opacity:.5;cursor:not-allowed}
+
+/* NcListItem */
+.list{display:flex;flex-direction:column;gap:2px}
+.list-item{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:var(--border-radius-element);min-height:56px;box-sizing:border-box;position:relative}
+.list-item.clickable{cursor:pointer}
+.list-item.clickable:hover{background:var(--color-background-hover)}
+.list-item.selected{background:var(--color-primary-element-light)}
+.list-item .lead{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--color-background-dark);color:var(--color-main-text)}
+.list-item .lead.primary{background:var(--color-primary-element-light);color:var(--color-primary-element-light-text)}
+.list-item .lead.warning{background:var(--color-warning-bg);color:var(--color-warning-text)}
+.list-item .lead.error{background:var(--color-error-bg);color:var(--color-text-error)}
+.list-item .lead.success{background:var(--color-success-bg);color:var(--color-success-text)}
+.list-item .body{flex:1;min-width:0}
+.list-item .line-one{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.list-item .name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.list-item .details{font-size:13px;color:var(--color-text-maxcontrast);white-space:nowrap;flex:none}
+.list-item .subname{font-size:14px;color:var(--color-text-maxcontrast);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-item .extra{font-size:14px;margin-top:4px}
+.list-item .tail{display:flex;gap:4px;align-items:center;flex:none}
+.list-item.wrap .name,.list-item.wrap .subname{white-space:normal}
+.list-item.status-row{background:var(--color-error-bg)}
+.list-item.status-row:hover{background:var(--color-error-bg);filter:brightness(.98)}
+
+/* NcChip, NcNoteCard, NcLoadingIcon */
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:var(--border-radius-pill);font-size:13px;font-weight:700;background:var(--color-background-dark);color:var(--color-main-text);white-space:nowrap;box-sizing:border-box}
+.chip .mdi svg{width:16px;height:16px}
+.chip.primary{background:var(--color-primary-element-light);color:var(--color-primary-element-light-text)}
+.chip.warning{background:var(--color-warning-bg);color:var(--color-warning-text)}
+.chip.error{background:var(--color-error-bg);color:var(--color-text-error)}
+.chip.success{background:var(--color-success-bg);color:var(--color-success-text)}
+.chip .loading{width:14px;height:14px;border-width:2px}
+.note-card{display:flex;gap:12px;padding:12px 14px;border-radius:var(--border-radius-large);border-left:4px solid var(--note);background:var(--note-bg);--note:var(--color-info);--note-bg:var(--color-info-bg);--note-text:var(--color-info-text)}
+.note-card > .mdi{color:var(--note-text)}
+.note-card.warning{--note:var(--color-warning);--note-bg:var(--color-warning-bg);--note-text:var(--color-warning-text)}
+.note-card.error{--note:var(--color-error);--note-bg:var(--color-error-bg);--note-text:var(--color-text-error)}
+.note-card.success{--note:var(--color-success);--note-bg:var(--color-success-bg);--note-text:var(--color-success-text)}
+.note-card .body{flex:1;min-width:0;font-size:14px}
+.note-card .title{font-weight:800}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:48px 16px;color:var(--color-text-maxcontrast)}
+.loading{width:20px;height:20px;border-radius:50%;border:2px solid var(--color-primary-element-light-hover);border-top-color:var(--color-primary-element);animation:spin .9s linear infinite;flex:none;box-sizing:border-box}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Forms (NcTextField, NcTextArea, NcSelect, NcCheckboxRadioSwitch) */
+.form-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 24px;align-items:start}
+.span2{grid-column:1 / -1}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field-label{font-weight:700;font-size:14px}
+.hint{font-size:13px;color:var(--color-text-maxcontrast)}
+.input,.select,.textarea{width:100%;box-sizing:border-box;min-height:var(--default-clickable-area);border:2px solid var(--color-border-maxcontrast);border-radius:var(--border-radius-element);padding:4px 10px;background:var(--color-main-background);color:var(--color-main-text)}
+.textarea{min-height:120px;resize:vertical;padding:8px 10px;line-height:1.5}
+.input:hover,.select:hover,.textarea:hover{border-color:var(--color-primary-element)}
+.input:focus,.select:focus,.textarea:focus{border-color:var(--color-primary-element);outline:none;box-shadow:0 0 0 2px var(--color-primary-element-light)}
+.readonly{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:var(--border-radius-element);background:var(--color-background-hover);font-size:14px}
+.readonly .mdi{color:var(--color-text-maxcontrast)}
+.check{display:flex;gap:8px;align-items:flex-start;border:0;background:none;padding:6px 8px;border-radius:var(--border-radius-element);cursor:pointer;text-align:left;width:100%;color:inherit}
+.check:hover{background:var(--color-background-hover)}
+.check .mdi{color:var(--color-primary-element)}
+.check .lbl{padding-top:1px;min-width:0}
+.check.consent{background:var(--color-primary-element-light);padding:12px 14px}
+.check.consent:hover{background:var(--color-primary-element-light-hover)}
+.prev-box{border:1px solid var(--color-border-dark);border-radius:var(--border-radius-large);padding:12px 12px 8px;display:flex;flex-direction:column;gap:4px}
+.prev-box h4{margin:6px 8px 0;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--color-text-maxcontrast)}
+.form-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.linklike{border:0;background:none;padding:0;text-align:left;cursor:pointer;font-weight:700;color:inherit;text-decoration:underline;text-decoration-color:var(--color-border-maxcontrast);text-underline-offset:3px}
+
+/* Recorder */
+.rec-card{border:1px solid var(--color-border-dark);border-radius:var(--border-radius-container);padding:16px 18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px 24px;align-items:center}
+.rec-state{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rec-label{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px}
+.rec-dot{width:12px;height:12px;border-radius:50%;background:var(--color-error);animation:pulse 1.4s ease-in-out infinite;flex:none}
+.rec-dot.paused{background:var(--color-warning);animation:none}
+.rec-time{font-family:var(--font-display);font-size:36px;font-variant-numeric:tabular-nums;line-height:1.1}
+.meter{height:56px;display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;padding:0 4px}
+.meter .bar{flex:1 1 0;min-width:3px;max-width:8px;height:100%;border-radius:4px;background:var(--color-primary-element);transform-origin:center;transform:scaleY(var(--lo));animation:level var(--d) ease-in-out var(--dl) infinite alternate}
+@keyframes level{from{transform:scaleY(var(--lo))}to{transform:scaleY(var(--hi))}}
+.meter.paused .bar{animation:none;transform:scaleY(.08);background:var(--color-border-maxcontrast)}
+.rec-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.mic{display:inline-flex;gap:6px;align-items:center}
+.select.small-select{width:auto;min-height:28px;padding:0 6px;border-width:1px;font-size:13px}
+.only-phone{display:none!important}
+.switch-row{display:flex;gap:10px;align-items:flex-start;border:0;background:none;padding:6px 8px;border-radius:var(--border-radius-element);cursor:pointer;text-align:left;color:inherit;max-width:640px}
+.switch-row:hover{background:var(--color-background-hover)}
+.switch{width:36px;height:20px;border-radius:10px;background:var(--color-border-maxcontrast);position:relative;flex:none;margin-top:2px;transition:background .15s}
+.switch .knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--color-main-background);transition:left .15s}
+.switch-row[disabled]{cursor:not-allowed;opacity:.5}
+.dot.off{background:var(--color-border-maxcontrast)}
+.switch.on{background:var(--color-primary-element)} .switch.on .knob{left:18px}
+.dim{opacity:.5;pointer-events:none}
+.adm-fields{display:flex;flex-direction:column;gap:20px}
+.indent{padding-left:34px}
+.chip-x{border:0;background:none;cursor:pointer;padding:0 0 0 2px;color:inherit;display:inline-flex}
+.lh-preview{display:flex;gap:12px;align-items:center;background:var(--paper);color:var(--ink);border:1px solid var(--color-border-dark);border-bottom:2px solid var(--ink);border-radius:var(--border-radius-element);padding:12px 16px;max-width:460px;box-sizing:border-box}
+.lh-logo{width:40px;height:40px;border-radius:10px;background:var(--color-background-plain);color:var(--color-primary-element-text);display:grid;place-items:center;font-family:var(--font-display);font-weight:600;font-size:13px;flex:none}
+.lh-preview .lh-name{font-family:var(--font-paper);font-weight:700;font-size:15px}
+.lh-preview .lh-sub{font-family:var(--font-paper);font-size:12px;color:var(--ink-muted)}
+.disk{display:flex;flex-direction:column;gap:6px;max-width:460px}
+.disk .progress{flex:none;height:8px}
+.disk.low .progress > span{background:var(--color-error)}
+.settings-section h3{margin-top:8px}
+.rec-meta{grid-column:1 / -1;display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--color-text-maxcontrast);border-top:1px solid var(--color-border);padding-top:10px}
+.rec-meta span{display:inline-flex;gap:6px;align-items:center}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.transcript{display:flex;flex-direction:column;gap:2px}
+.piece{display:grid;grid-template-columns:70px minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:var(--border-radius-element);line-height:1.55}
+.piece .t{font-size:13px;color:var(--color-text-maxcontrast);font-variant-numeric:tabular-nums;padding-top:2px}
+.piece .txt{max-width:70ch}
+.piece.pending .txt{color:var(--color-text-maxcontrast);display:flex;gap:8px;align-items:center;font-style:italic}
+.piece.fresh{animation:fadein .5s ease-out}
+@keyframes fadein{from{background:var(--color-primary-element-light)}to{background:transparent}}
+button.piece{border:0;background:none;text-align:left;cursor:pointer;width:100%;color:inherit;font:inherit;font-size:14px}
+button.piece:hover{background:var(--color-background-hover)}
+button.piece.playing{background:var(--color-primary-element-light)}
+button.piece.playing .t{color:var(--color-primary-element-light-text);font-weight:800}
+
+/* Steps */
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;position:relative;padding-bottom:20px}
+.step:not(:last-child)::before{content:"";position:absolute;left:15px;top:34px;bottom:4px;width:2px;background:var(--color-border-dark)}
+.step.done:not(:last-child)::before{background:var(--color-primary-element)}
+.step .ico{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--color-background-dark);color:var(--color-text-maxcontrast)}
+.step.done .ico{background:var(--color-primary-element);color:var(--color-primary-element-text)}
+.step.now .ico{background:var(--color-primary-element-light);color:var(--color-primary-element-light-text)}
+.step .ttl{font-weight:800;padding-top:5px}
+.step.todo .ttl{color:var(--color-text-maxcontrast)}
+.notif-preview{border:1px solid var(--color-border-dark);border-radius:var(--border-radius-large);max-width:420px;box-shadow:0 2px 14px var(--color-box-shadow)}
+
+/* NcAppSidebar */
+.app-sidebar{flex:0 0 var(--sidebar-width);width:var(--sidebar-width);box-sizing:border-box;border-left:1px solid var(--color-border);overflow:auto;background:var(--color-main-background);display:flex;flex-direction:column}
+.app-sidebar > *{flex-shrink:0}
+.sidebar-header{display:flex;gap:4px;align-items:flex-start;padding:14px 10px 10px 16px}
+.sidebar-header .titles{flex:1;min-width:0}
+.sidebar-header h2{font-size:19px;overflow-wrap:anywhere}
+.sidebar-tabs{display:flex;gap:4px;padding:0 10px 8px;border-bottom:1px solid var(--color-border);overflow-x:auto}
+.sidebar-tab{flex:1;min-width:84px;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;border-radius:var(--border-radius-element);padding:6px 8px;cursor:pointer;font-size:13px;font-weight:700;color:var(--color-text-maxcontrast)}
+.sidebar-tab:hover{background:var(--color-background-hover)}
+.sidebar-tab[aria-selected=true]{background:var(--color-primary-element-light);color:var(--color-primary-element-light-text)}
+.sidebar-body{padding:16px;display:flex;flex-direction:column;gap:18px}
+.sidebar-foot{margin-top:auto;padding:12px 16px;border-top:1px solid var(--color-border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:6px 16px;font-size:14px;margin:0}
+.kv dt{color:var(--color-text-maxcontrast)}
+.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.path{display:flex;gap:8px;align-items:flex-start;font-size:14px;overflow-wrap:anywhere}
+.path .mdi{color:var(--file-odt)}
+.player{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--border-radius-large);background:var(--color-background-hover)}
+.progress{flex:1;height:6px;border-radius:3px;background:var(--color-background-darker);overflow:hidden;min-width:0}
+.progress > span{display:block;height:100%;background:var(--color-primary-element)}
+
+/* Dialog (NcDialog / FilePicker) */
+.modal-mask{position:fixed;inset:0;background:var(--color-mask);display:grid;place-items:center;z-index:50;padding:16px}
+.dialog{background:var(--color-main-background);border-radius:var(--border-radius-container-large);width:min(760px,100%);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
+.dialog.small{width:min(500px,100%)}
+.dialog-head{display:flex;align-items:center;gap:10px;padding:14px 12px 10px 20px}
+.dialog-head h2{flex:1}
+.dialog-text{padding:0 20px 16px;display:flex;flex-direction:column;gap:10px;font-size:15px}
+.dialog-main{display:flex;min-height:0;flex:1}
+.dialog-nav{flex:0 0 190px;padding:4px 8px;border-right:1px solid var(--color-border)}
+.dialog-content{flex:1;min-width:0;overflow:auto;padding:0 12px 12px}
+.breadcrumbs{display:flex;align-items:center;gap:2px;min-height:44px;flex-wrap:wrap;font-weight:700}
+.breadcrumbs .crumb{border:0;background:none;padding:4px 8px;border-radius:var(--border-radius-element);cursor:pointer;display:inline-flex;align-items:center}
+.breadcrumbs .crumb:hover{background:var(--color-background-hover)}
+.breadcrumbs .sep{color:var(--color-text-maxcontrast)}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--color-border);flex-wrap:wrap}
+
+/* Settings (NcSettingsSection) */
+.settings-section{padding:24px 28px;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:12px;max-width:900px}
+.settings-section:last-child{border-bottom:0}
+.settings-section > .desc{color:var(--color-text-maxcontrast);margin:0;max-width:72ch;font-size:14px}
+.status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--color-success);flex:none}
+.new-tag{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--color-primary-element-light-text);background:var(--color-primary-element-light);border-radius:var(--border-radius-pill);padding:2px 8px}
+
+/* Euro-Office */
+.office{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--desk)}
+.office-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--color-main-background);border-bottom:1px solid var(--color-border);flex-wrap:wrap}
+.office-name{flex:1;min-width:160px;display:flex;flex-direction:column}
+.office-name .bold{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.office-tabs{display:flex;gap:2px;padding:0 10px;background:var(--color-main-background);border-bottom:1px solid var(--color-border);overflow-x:auto}
+.office-tabs span{padding:7px 10px;font-size:13px;font-weight:700;color:var(--color-text-maxcontrast);white-space:nowrap}
+.office-tabs span.on{color:var(--color-primary-element-light-text);box-shadow:inset 0 -2px 0 var(--color-primary-element)}
+.office-tools{display:flex;gap:2px;padding:4px 10px;background:var(--color-main-background);border-bottom:1px solid var(--color-border);overflow-x:auto;align-items:center}
+.office-tools .tool{width:30px;height:30px;display:grid;place-items:center;border-radius:6px;color:var(--color-main-text);flex:none}
+.office-tools .tsep{width:1px;height:20px;background:var(--color-border-dark);margin:0 6px;flex:none}
+.office-tools .font{font-size:13px;border:1px solid var(--color-border-dark);border-radius:6px;padding:3px 8px;white-space:nowrap;flex:none}
+.avs{display:flex;align-items:center}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--av-text);border:2px solid var(--color-main-background);margin-left:-6px}
+.office-canvas{flex:1;overflow:auto;padding:24px 16px 48px}
+.paper{background:var(--paper);color:var(--ink);max-width:794px;margin:0 auto;padding:52px 64px 60px;box-sizing:border-box;box-shadow:0 2px 14px rgba(0,0,0,.2);font-family:var(--font-paper);font-size:14px;line-height:1.5}
+.paper .letterhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:20px;flex-wrap:wrap}
+.paper .lh-name{font-weight:700;font-size:15px}
+.paper .lh-sub{font-size:12px;color:var(--ink-muted)}
+.paper h1{font-family:var(--font-paper);font-size:17px;font-weight:700;text-align:center;letter-spacing:.03em;text-transform:uppercase;margin:0 0 16px}
+.paper .kvp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0 0 6px}
+.paper .kvp dt{font-weight:700}
+.paper .kvp dd{margin:0}
+.paper h2.sec{font-family:var(--font-paper);font-size:13.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:22px 0 8px;border-bottom:1px solid var(--paper-rule);padding-bottom:3px;line-height:1.4}
+.paper h3{font-family:var(--font-paper);font-size:14px;font-weight:700;margin:12px 0 4px}
+.paper p{margin:0 0 8px}
+.paper ol,.paper ul{margin:0 0 8px;padding-left:22px}
+.paper .tw{overflow-x:auto}
+.paper table{border-collapse:collapse;width:100%;min-width:0;font-size:13.5px}
+.paper th{color:var(--ink);background:var(--paper-head);font-weight:700;text-align:left;padding:5px 8px;border:1px solid var(--paper-rule);height:auto;white-space:normal}
+.paper td{border:1px solid var(--paper-rule);padding:5px 8px;height:auto;vertical-align:top}
+.paper td.n{width:34px;text-align:center}
+.paper td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+.paper .close{margin-top:18px}
+.paper .ai-line{margin-top:26px;font-size:12.5px;color:var(--ink-muted);font-style:italic;border-top:1px dashed var(--paper-rule);padding-top:8px}
+.paper ::selection{background:#d9c2ff}
+
+/* Prototype bar: not part of the design */
+.protobar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom, 0px));z-index:60;background:#101828;color:#ffffff;border-radius:16px;padding:6px 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;box-shadow:0 10px 28px rgba(0,0,0,.45);width:max-content;max-width:calc(100% - 32px);font-size:13px;box-sizing:border-box}
+.pb-rest{display:contents}
+.pb-toggle{display:none;background:#ffb36b;color:#101828;border:0;font-weight:800;border-radius:var(--border-radius-pill);padding:4px 12px;cursor:pointer}
+.pb-tag{background:#ffb36b;color:#101828;font-weight:800;border-radius:var(--border-radius-pill);padding:2px 10px;white-space:nowrap}
+.pb-seg{display:inline-flex;background:rgba(255,255,255,.12);border-radius:var(--border-radius-pill);padding:2px;flex-wrap:wrap}
+.pb-seg button{background:none;border:0;color:#ffffff;padding:3px 10px;border-radius:var(--border-radius-pill);cursor:pointer;font-weight:700}
+.pb-seg button[aria-pressed=true]{background:#ffffff;color:#101828}
+.pb-seg button[disabled]{opacity:.45;cursor:not-allowed}
+.toast{position:fixed;top:calc(56px + env(safe-area-inset-top, 0px));right:max(24px, env(safe-area-inset-right, 0px));background:var(--color-toast-bg);color:var(--color-toast-text);padding:10px 14px;border-radius:var(--border-radius-large);z-index:70;max-width:min(380px, calc(100vw - 48px));font-size:14px;box-shadow:0 8px 24px rgba(16,24,40,.3);display:flex;gap:12px;align-items:center}
+
+@media (prefers-reduced-motion: reduce){.loading,.rec-dot{animation:none}.piece.fresh{animation:none}.meter .bar{animation:none;transform:scaleY(var(--hi))}}
+@media (max-width: 1180px){
+  .app-sidebar{position:absolute;top:0;right:0;bottom:0;width:min(var(--sidebar-width),100%);box-shadow:-10px 0 28px rgba(16,24,40,.2);z-index:8}
+}
+@media (max-width: 800px){
+  html,body{height:auto}
+  body{display:block;padding-block:0 130px}
+  #content{min-height:calc(100vh - 140px);flex-direction:column;overflow:visible}
+  .app-navigation{width:auto;flex:none;border-right:0;border-bottom:1px solid var(--color-border)}
+  .app-navigation:not(.open){display:none}
+  .content-bar{position:static;padding:6px 10px}
+  .page{padding:16px 16px 40px}
+  .estab,.hide-sm{display:none}
+  .app-sidebar{position:fixed;inset:0;width:auto;z-index:45;padding-top:env(safe-area-inset-top, 0px);padding-bottom:env(safe-area-inset-bottom, 0px)}
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .rec-card{grid-template-columns:minmax(0,1fr)}
+  .rec-actions{display:grid;grid-template-columns:1fr 1fr}
+  .list-item{flex-wrap:wrap}
+  .list-item .body{flex:1 1 calc(100% - 52px)}
+  .list-item .tail{margin-left:52px;flex-wrap:wrap;flex:1 1 calc(100% - 52px);min-width:0}
+  .list-item .name,.list-item .subname{white-space:normal}
+  .app-sidebar{padding-bottom:calc(64px + env(safe-area-inset-bottom, 0px))}
+  .sidebar-foot{justify-content:flex-start}
+  .rec-actions .button{width:100%;padding:0 8px}
+  .only-phone{display:inline-flex!important}
+  .protobar{left:auto;right:max(12px, env(safe-area-inset-right, 0px));transform:none;width:auto;max-width:calc(100% - 24px);padding:4px}
+  .protobar:not(.open) .pb-rest{display:none}
+  .protobar.open{padding:6px 8px}
+  .pb-toggle{display:inline-flex}
+  .kv{grid-template-columns:1fr}
+  .dialog-nav{display:none}
+  .settings-section{padding:18px 16px}
+  .paper{padding:28px 20px 36px}
+  .office-canvas{padding:12px 8px 32px}
+}
+</style>
+
+<div id="header"></div>
+<main id="content"></main>
+<div id="layer"></div>
+<div class="protobar" id="protobar" role="toolbar" aria-label="Controles del prototipo"></div>
+
+<script>
+/* ---------- Material Design Icons (the set Nextcloud uses), only the ones needed ---------- */
+const MDI = {"mdiAccountMultipleOutline":"M13.07 10.41A5 5 0 0 0 13.07 4.59A3.39 3.39 0 0 1 15 4A3.5 3.5 0 0 1 15 11A3.39 3.39 0 0 1 13.07 10.41M5.5 7.5A3.5 3.5 0 1 1 9 11A3.5 3.5 0 0 1 5.5 7.5M7.5 7.5A1.5 1.5 0 1 0 9 6A1.5 1.5 0 0 0 7.5 7.5M16 17V19H2V17S2 13 9 13 16 17 16 17M14 17C13.86 16.22 12.67 15 9 15S4.07 16.31 4 17M15.95 13A5.32 5.32 0 0 1 18 17V19H22V17S22 13.37 15.94 13Z","mdiAccountGroupOutline":"M12,5A3.5,3.5 0 0,0 8.5,8.5A3.5,3.5 0 0,0 12,12A3.5,3.5 0 0,0 15.5,8.5A3.5,3.5 0 0,0 12,5M12,7A1.5,1.5 0 0,1 13.5,8.5A1.5,1.5 0 0,1 12,10A1.5,1.5 0 0,1 10.5,8.5A1.5,1.5 0 0,1 12,7M5.5,8A2.5,2.5 0 0,0 3,10.5C3,11.44 3.53,12.25 4.29,12.68C4.65,12.88 5.06,13 5.5,13C5.94,13 6.35,12.88 6.71,12.68C7.08,12.47 7.39,12.17 7.62,11.81C6.89,10.86 6.5,9.7 6.5,8.5C6.5,8.41 6.5,8.31 6.5,8.22C6.2,8.08 5.86,8 5.5,8M18.5,8C18.14,8 17.8,8.08 17.5,8.22C17.5,8.31 17.5,8.41 17.5,8.5C17.5,9.7 17.11,10.86 16.38,11.81C16.5,12 16.63,12.15 16.78,12.3C16.94,12.45 17.1,12.58 17.29,12.68C17.65,12.88 18.06,13 18.5,13C18.94,13 19.35,12.88 19.71,12.68C20.47,12.25 21,11.44 21,10.5A2.5,2.5 0 0,0 18.5,8M12,14C9.66,14 5,15.17 5,17.5V19H19V17.5C19,15.17 14.34,14 12,14M4.71,14.55C2.78,14.78 0,15.76 0,17.5V19H3V17.07C3,16.06 3.69,15.22 4.71,14.55M19.29,14.55C20.31,15.22 21,16.06 21,17.07V19H24V17.5C24,15.76 21.22,14.78 19.29,14.55M12,16C13.53,16 15.24,16.5 16.23,17H7.77C8.76,16.5 10.47,16 12,16Z","mdiAlertCircleOutline":"M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z","mdiAlertOutline":"M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16","mdiApps":"M16,20H20V16H16M16,14H20V10H16M10,8H14V4H10M16,8H20V4H16M10,14H14V10H10M4,14H8V10H4M4,20H8V16H4M10,20H14V16H10M4,8H8V4H4V8Z","mdiArrowLeft":"M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z","mdiBellOutline":"M10 21H14C14 22.1 13.1 23 12 23S10 22.1 10 21M21 19V20H3V19L5 17V11C5 7.9 7 5.2 10 4.3V4C10 2.9 10.9 2 12 2S14 2.9 14 4V4.3C17 5.2 19 7.9 19 11V17L21 19M17 11C17 8.2 14.8 6 12 6S7 8.2 7 11V18H17V11Z","mdiCalendarOutline":"M12 12H17V17H12V12M19 3H18V1H16V3H8V1H6V3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3M19 5V7H5V5H19M5 19V9H19V19H5Z","mdiCheck":"M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z","mdiCheckCircleOutline":"M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z","mdiCircleOutline":"M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z","mdiClockOutline":"M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z","mdiClose":"M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z","mdiCogOutline":"M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M10,22C9.75,22 9.54,21.82 9.5,21.58L9.13,18.93C8.5,18.68 7.96,18.34 7.44,17.94L4.95,18.95C4.73,19.03 4.46,18.95 4.34,18.73L2.34,15.27C2.21,15.05 2.27,14.78 2.46,14.63L4.57,12.97L4.5,12L4.57,11L2.46,9.37C2.27,9.22 2.21,8.95 2.34,8.73L4.34,5.27C4.46,5.05 4.73,4.96 4.95,5.05L7.44,6.05C7.96,5.66 8.5,5.32 9.13,5.07L9.5,2.42C9.54,2.18 9.75,2 10,2H14C14.25,2 14.46,2.18 14.5,2.42L14.87,5.07C15.5,5.32 16.04,5.66 16.56,6.05L19.05,5.05C19.27,4.96 19.54,5.05 19.66,5.27L21.66,8.73C21.79,8.95 21.73,9.22 21.54,9.37L19.43,11L19.5,12L19.43,13L21.54,14.63C21.73,14.78 21.79,15.05 21.66,15.27L19.66,18.73C19.54,18.95 19.27,19.04 19.05,18.95L16.56,17.95C16.04,18.34 15.5,18.68 14.87,18.93L14.5,21.58C14.46,21.82 14.25,22 14,22H10M11.25,4L10.88,6.61C9.68,6.86 8.62,7.5 7.85,8.39L5.44,7.35L4.69,8.65L6.8,10.2C6.4,11.37 6.4,12.64 6.8,13.8L4.68,15.36L5.43,16.66L7.86,15.62C8.63,16.5 9.68,17.14 10.87,17.38L11.24,20H12.76L13.13,17.39C14.32,17.14 15.37,16.5 16.14,15.62L18.57,16.66L19.32,15.36L17.2,13.81C17.6,12.64 17.6,11.37 17.2,10.2L19.31,8.65L18.56,7.35L16.15,8.39C15.38,7.5 14.32,6.86 13.12,6.62L12.75,4H11.25Z","mdiCreation":"M19,1L17.74,3.75L15,5L17.74,6.26L19,9L20.25,6.26L23,5L20.25,3.75M9,4L6.5,9.5L1,12L6.5,14.5L9,20L11.5,14.5L17,12L11.5,9.5M19,15L17.74,17.74L15,19L17.74,20.25L19,23L20.25,20.25L23,19L20.25,17.74","mdiDeleteOutline":"M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5Z","mdiDotsHorizontal":"M16,12A2,2 0 0,1 18,10A2,2 0 0,1 20,12A2,2 0 0,1 18,14A2,2 0 0,1 16,12M10,12A2,2 0 0,1 12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12M4,12A2,2 0 0,1 6,10A2,2 0 0,1 8,12A2,2 0 0,1 6,14A2,2 0 0,1 4,12Z","mdiFileDocumentCheckOutline":"M23.5 17L18.5 22L15 18.5L16.5 17L18.5 19L22 15.5L23.5 17M6 2C4.89 2 4 2.9 4 4V20C4 21.11 4.89 22 6 22H13.81C13.45 21.38 13.2 20.7 13.08 20H6V4H13V9H18V13.08C18.33 13.03 18.67 13 19 13C19.34 13 19.67 13.03 20 13.08V8L14 2M8 12V14H16V12M8 16V18H13V16Z","mdiFileDocumentMultipleOutline":"M16 0H8C6.9 0 6 .9 6 2V18C6 19.1 6.9 20 8 20H20C21.1 20 22 19.1 22 18V6L16 0M20 18H8V2H15V7H20V18M4 4V22H20V24H4C2.9 24 2 23.1 2 22V4H4M10 10V12H18V10H10M10 14V16H15V14H10Z","mdiFileDocumentOutline":"M6,2A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6M6,4H13V9H18V20H6V4M8,12V14H16V12H8M8,16V18H13V16H8Z","mdiFileDocumentEditOutline":"M8,12H16V14H8V12M10,20H6V4H13V9H18V12.1L20,10.1V8L14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H10V20M8,18H12.1L13,17.1V16H8V18M20.2,13C20.3,13 20.5,13.1 20.6,13.2L21.9,14.5C22.1,14.7 22.1,15.1 21.9,15.3L20.9,16.3L18.8,14.2L19.8,13.2C19.9,13.1 20,13 20.2,13M20.2,16.9L14.1,23H12V20.9L18.1,14.8L20.2,16.9Z","mdiFileTableBoxOutline":"M19 3H5C3.89 3 3 3.89 3 5V19C3 20.11 3.89 21 5 21H19C20.11 21 21 20.11 21 19V5C21 3.89 20.11 3 19 3M19 19H5V5H19V19M9 18H6V16H9V18M13 18H10V16H13V18M9 15H6V13H9V15M13 15H10V13H13V15M9 12H6V10H9V12M13 12H10V10H13V12Z","mdiFolder":"M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z","mdiFolderOutline":"M20,18H4V8H20M20,6H12L10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6Z","mdiFolderPlusOutline":"M13 19C13 19.34 13.04 19.67 13.09 20H4C2.9 20 2 19.11 2 18V6C2 4.89 2.89 4 4 4H10L12 6H20C21.1 6 22 6.89 22 8V13.81C21.39 13.46 20.72 13.22 20 13.09V8H4V18H13.09C13.04 18.33 13 18.66 13 19M20 18V15H18V18H15V20H18V23H20V20H23V18H20Z","mdiFolderAccountOutline":"M15 14C16.33 14 19 14.67 19 16V17H11V16C11 14.67 13.67 14 15 14M15 13C16.11 13 17 12.11 17 11S16.11 9 15 9C13.9 9 13 9.89 13 11C13 12.11 13.9 13 15 13M22 8V18C22 19.11 21.11 20 20 20H4C2.9 20 2 19.11 2 18V6C2 4.89 2.9 4 4 4H10L12 6H20C21.11 6 22 6.9 22 8M20 8H4V18H20V8Z","mdiFormatListBulleted":"M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z","mdiHistory":"M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3","mdiHomeOutline":"M12 5.69L17 10.19V18H15V12H9V18H7V10.19L12 5.69M12 3L2 12H5V20H11V14H13V20H19V12H22","mdiInformationOutline":"M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z","mdiLightningBoltOutline":"M11 9.47V11H14.76L13 14.53V13H9.24L11 9.47M13 1L6 15H11V23L18 9H13V1Z","mdiLogout":"M17 7L15.59 8.41L18.17 11H8V13H18.17L15.59 15.58L17 17L22 12M4 5H12V3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H12V19H4V5Z","mdiMagnify":"M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z","mdiMenu":"M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z","mdiMessageOutline":"M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2M20 16H5.2L4 17.2V4H20V16Z","mdiMicrophone":"M12,2A3,3 0 0,1 15,5V11A3,3 0 0,1 12,14A3,3 0 0,1 9,11V5A3,3 0 0,1 12,2M19,11C19,14.53 16.39,17.44 13,17.93V21H11V17.93C7.61,17.44 5,14.53 5,11H7A5,5 0 0,0 12,16A5,5 0 0,0 17,11H19Z","mdiMicrophoneOutline":"M17.3,11C17.3,14 14.76,16.1 12,16.1C9.24,16.1 6.7,14 6.7,11H5C5,14.41 7.72,17.23 11,17.72V21H13V17.72C16.28,17.23 19,14.41 19,11M10.8,4.9C10.8,4.24 11.34,3.7 12,3.7C12.66,3.7 13.2,4.24 13.2,4.9L13.19,11.1C13.19,11.76 12.66,12.3 12,12.3C11.34,12.3 10.8,11.76 10.8,11.1M12,14A3,3 0 0,0 15,11V5A3,3 0 0,0 12,2A3,3 0 0,0 9,5V11A3,3 0 0,0 12,14Z","mdiMicrophoneMessage":"M8,7A2,2 0 0,1 10,9V14A2,2 0 0,1 8,16A2,2 0 0,1 6,14V9A2,2 0 0,1 8,7M14,14C14,16.97 11.84,19.44 9,19.92V22H7V19.92C4.16,19.44 2,16.97 2,14H4A4,4 0 0,0 8,18A4,4 0 0,0 12,14H14M21.41,9.41L17.17,13.66L18.18,10H14A2,2 0 0,1 12,8V4A2,2 0 0,1 14,2H20A2,2 0 0,1 22,4V8C22,8.55 21.78,9.05 21.41,9.41Z","mdiNewspaperVariantOutline":"M20 5L20 19L4 19L4 5H20M20 3H4C2.89 3 2 3.89 2 5V19C2 20.11 2.89 21 4 21H20C21.11 21 22 20.11 22 19V5C22 3.89 21.11 3 20 3M18 15H6V17H18V15M10 7H6V13H10V7M12 9H18V7H12V9M18 11H12V13H18V11Z","mdiOpenInNew":"M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z","mdiPause":"M14,19H18V5H14M6,19H10V5H6V19Z","mdiPlay":"M8,5.14V19.14L19,12.14L8,5.14Z","mdiStop":"M18,18H6V6H18V18Z","mdiRecordRec":"M12.5,5A7.5,7.5 0 0,0 5,12.5A7.5,7.5 0 0,0 12.5,20A7.5,7.5 0 0,0 20,12.5A7.5,7.5 0 0,0 12.5,5M7,10H9A1,1 0 0,1 10,11V12C10,12.5 9.62,12.9 9.14,12.97L10.31,15H9.15L8,13V15H7M12,10H14V11H12V12H14V13H12V14H14V15H12A1,1 0 0,1 11,14V11A1,1 0 0,1 12,10M16,10H18V11H16V14H18V15H16A1,1 0 0,1 15,14V11A1,1 0 0,1 16,10M8,11V12H9V11","mdiPulse":"M3,13H5.79L10.1,4.79L11.28,13.75L14.5,9.66L17.83,13H21V15H17L14.67,12.67L9.92,18.73L8.94,11.31L7,15H3V13Z","mdiRadioboxBlank":"M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z","mdiRadioboxMarked":"M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7Z","mdiRefresh":"M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z","mdiStar":"M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z","mdiStarOutline":"M12,15.39L8.24,17.66L9.23,13.38L5.91,10.5L10.29,10.13L12,6.09L13.71,10.13L18.09,10.5L14.77,13.38L15.76,17.66M22,9.24L14.81,8.63L12,2L9.19,8.63L2,9.24L7.45,13.97L5.82,21L12,17.27L18.18,21L16.54,13.97L22,9.24Z","mdiTextBoxOutline":"M5,3C3.89,3 3,3.89 3,5V19C3,20.11 3.89,21 5,21H19C20.11,21 21,20.11 21,19V5C21,3.89 20.11,3 19,3H5M5,5H19V19H5V5M7,7V9H17V7H7M7,11V13H17V11H7M7,15V17H14V15H7Z","mdiViewDashboardOutline":"M19,5V7H15V5H19M9,5V11H5V5H9M19,13V19H15V13H19M9,17V19H5V17H9M21,3H13V9H21V3M11,3H3V13H11V3M21,11H13V21H21V11M11,15H3V21H11V15Z","mdiWifiOff":"M2.28,3L1,4.27L2.47,5.74C2.04,6 1.61,6.29 1.2,6.6L3,9C3.53,8.6 4.08,8.25 4.66,7.93L6.89,10.16C6.15,10.5 5.44,10.91 4.8,11.4L6.6,13.8C7.38,13.22 8.26,12.77 9.2,12.47L11.75,15C10.5,15.07 9.34,15.5 8.4,16.2L12,21L14.46,17.73L17.74,21L19,19.72M12,3C9.85,3 7.8,3.38 5.9,4.07L8.29,6.47C9.5,6.16 10.72,6 12,6C15.38,6 18.5,7.11 21,9L22.8,6.6C19.79,4.34 16.06,3 12,3M12,9C11.62,9 11.25,9 10.88,9.05L14.07,12.25C15.29,12.53 16.43,13.07 17.4,13.8L19.2,11.4C17.2,9.89 14.7,9 12,9Z","mdiCellphone":"M17,19H7V5H17M17,1H7C5.89,1 5,1.89 5,3V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V3C19,1.89 18.1,1 17,1Z","mdiCheckboxBlankOutline":"M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3M19,5V19H5V5H19Z","mdiCheckboxMarked":"M10,17L5,12L6.41,10.58L10,14.17L17.59,6.58L19,8M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3Z","mdiChevronRight":"M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z","mdiFormatBold":"M13.5,15.5H10V12.5H13.5A1.5,1.5 0 0,1 15,14A1.5,1.5 0 0,1 13.5,15.5M10,6.5H13A1.5,1.5 0 0,1 14.5,8A1.5,1.5 0 0,1 13,9.5H10M15.6,10.79C16.57,10.11 17.25,9 17.25,8C17.25,5.74 15.5,4 13.25,4H7V18H14.04C16.14,18 17.75,16.3 17.75,14.21C17.75,12.69 16.89,11.39 15.6,10.79Z","mdiFormatItalic":"M10,4V7H12.21L8.79,15H6V18H14V15H11.79L15.21,7H18V4H10Z","mdiFormatUnderline":"M5,21H19V19H5V21M12,17A6,6 0 0,0 18,11V3H15.5V11A3.5,3.5 0 0,1 12,14.5A3.5,3.5 0 0,1 8.5,11V3H6V11A6,6 0 0,0 12,17Z","mdiFormatListNumbered":"M7,13V11H21V13H7M7,19V17H21V19H7M7,7V5H21V7H7M3,8V5H2V4H4V8H3M2,17V16H5V20H2V19H4V18.5H3V17.5H4V17H2M4.25,10A0.75,0.75 0 0,1 5,10.75C5,10.95 4.92,11.14 4.79,11.27L3.12,13H5V14H2V13.08L4,11H2V10H4.25Z","mdiTable":"M5,4H19A2,2 0 0,1 21,6V18A2,2 0 0,1 19,20H5A2,2 0 0,1 3,18V6A2,2 0 0,1 5,4M5,8V12H11V8H5M13,8V12H19V8H13M5,14V18H11V14H5M13,14V18H19V14H13Z","mdiUndo":"M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z","mdiRedo":"M18.4,10.6C16.55,9 14.15,8 11.5,8C6.85,8 2.92,11.03 1.54,15.22L3.9,16C4.95,12.81 7.95,10.5 11.5,10.5C13.45,10.5 15.23,11.22 16.62,12.38L13,16H22V7L18.4,10.6Z","mdiCloudCheckOutline":"M13 19C13 19.34 13.04 19.67 13.09 20H6.5C5 20 3.69 19.5 2.61 18.43C1.54 17.38 1 16.09 1 14.58C1 13.28 1.39 12.12 2.17 11.1S4 9.43 5.25 9.15C5.67 7.62 6.5 6.38 7.75 5.43S10.42 4 12 4C13.95 4 15.6 4.68 16.96 6.04C18.32 7.4 19 9.05 19 11C20.15 11.13 21.1 11.63 21.86 12.5C22.37 13.07 22.7 13.71 22.86 14.42C21.82 13.54 20.5 13 19 13C18.89 13 18.79 13 18.68 13C18.62 13 18.56 13 18.5 13H17V11C17 9.62 16.5 8.44 15.54 7.46C14.56 6.5 13.38 6 12 6S9.44 6.5 8.46 7.46C7.5 8.44 7 9.62 7 11H6.5C5.53 11 4.71 11.34 4.03 12.03C3.34 12.71 3 13.53 3 14.5S3.34 16.29 4.03 17C4.71 17.66 5.53 18 6.5 18H13.09C13.04 18.33 13 18.66 13 19M17.75 19.43L16.16 17.84L15 19L17.75 22L22.5 17.25L21.34 15.84L17.75 19.43Z","mdiAccountOutline":"M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,6A2,2 0 0,0 10,8A2,2 0 0,0 12,10A2,2 0 0,0 14,8A2,2 0 0,0 12,6M12,13C14.67,13 20,14.33 20,17V20H4V17C4,14.33 9.33,13 12,13M12,14.9C9.03,14.9 5.9,16.36 5.9,17V18.1H18.1V17C18.1,16.36 14.97,14.9 12,14.9Z","mdiFileDocument":"M13,9H18.5L13,3.5V9M6,2H14L20,8V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V4C4,2.89 4.89,2 6,2M15,18V16H6V18H15M18,14V12H6V14H18Z","mdiPaletteOutline":"M12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2C17.5,2 22,6 22,11A6,6 0 0,1 16,17H14.2C13.9,17 13.7,17.2 13.7,17.5C13.7,17.6 13.8,17.7 13.8,17.8C14.2,18.3 14.4,18.9 14.4,19.5C14.5,20.9 13.4,22 12,22M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C12.3,20 12.5,19.8 12.5,19.5C12.5,19.3 12.4,19.2 12.4,19.1C12,18.6 11.8,18.1 11.8,17.5C11.8,16.1 12.9,15 14.3,15H16A4,4 0 0,0 20,11C20,7.1 16.4,4 12,4M6.5,10C7.3,10 8,10.7 8,11.5C8,12.3 7.3,13 6.5,13C5.7,13 5,12.3 5,11.5C5,10.7 5.7,10 6.5,10M9.5,6C10.3,6 11,6.7 11,7.5C11,8.3 10.3,9 9.5,9C8.7,9 8,8.3 8,7.5C8,6.7 8.7,6 9.5,6M14.5,6C15.3,6 16,6.7 16,7.5C16,8.3 15.3,9 14.5,9C13.7,9 13,8.3 13,7.5C13,6.7 13.7,6 14.5,6M17.5,10C18.3,10 19,10.7 19,11.5C19,12.3 18.3,13 17.5,13C16.7,13 16,12.3 16,11.5C16,10.7 16.7,10 17.5,10Z","mdiPlus":"M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"};
+const ic = (n, s = 20) => `<span class="mdi" aria-hidden="true"><svg viewBox="0 0 24 24" width="${s}" height="${s}"><path d="${MDI[n] || ''}"/></svg></span>`;
+
+/* ---------- example data (fictional CESFAM, fictional people) ---------- */
+const ESTAB = 'CESFAM Ejemplo';
+const ME = { name: 'Marcela Pino', initials: 'MP', cargo: 'Enfermera coordinadora' };
+const YEAR = '2026';
+
+const LINES = {
+  sol: [
+    'Buenos días, partimos la reunión del sector Sol. Hoy vemos tres temas: la extensión horaria de diciembre, el rescate de inasistentes del programa cardiovascular y la campaña de invierno.',
+    'Primero la extensión horaria. Para diciembre tenemos cubiertos los martes y jueves, pero faltan dos sábados.',
+    'Yo puedo tomar el sábado 12 si me dejan compensar el lunes siguiente.',
+    'Perfecto, Marcela, entonces quedas tú el sábado 12 y el 19 lo vemos con la jefatura.',
+    'Sobre los inasistentes del programa cardiovascular: este mes son cuarenta y dos personas sin control hace más de seis meses.',
+    'Propongo que el equipo de TENS haga los llamados la próxima semana y que el administrativo agende directo.',
+    'De acuerdo. Ojo que para las visitas domiciliarias no tenemos vehículo los miércoles.',
+    'Eso hay que informarlo a la dirección, porque afecta la meta de visitas integrales.',
+    'Lo dejamos como pendiente para el consejo técnico.',
+    'Último tema, la campaña de invierno. Según lo informado, la vacuna llega la segunda semana de marzo.',
+    'Javiera, ¿puedes coordinar el vacunatorio móvil en los colegios del sector?',
+    'Sí, lo coordino yo, pero necesito el listado de colegios actualizado antes del 15 de enero.',
+  ],
+  ct: [
+    'Buenos días a todos. Damos inicio al consejo técnico de noviembre. Partimos con la lectura del acta anterior.',
+    'Del acta anterior quedaba el calendario de vacunación de invierno: enfermería lo envió el viernes a los sectores.',
+    'Pasamos a las metas sanitarias. Al corte de octubre vamos en un ochenta y uno por ciento en la meta de compensación de diabetes.',
+    'Hay que reforzar el rescate de inasistentes. Propongo que cada sector entregue su lista el 4 de diciembre.',
+    'Sobre la campaña de invierno 2027, la coordinación queda en manos de la enfermera de vacunatorio.',
+    'Calidad recuerda que desde el 1 de diciembre se usa el formulario único de consentimiento informado.',
+    'En varios: la sala de reuniones del segundo piso queda sin proyector hasta nuevo aviso.',
+    'Siendo las diez veinticinco, se levanta la sesión. La próxima reunión es el jueves 10 de diciembre.',
+  ],
+};
+const CT_TIMES = ['00:00:15', '00:04:40', '00:12:05', '00:19:30', '00:31:10', '00:48:22', '01:02:40', '01:21:55'];
+
+const BODY = {
+  ct: {
+    tabla: ['Lectura del acta anterior y seguimiento de acuerdos.', 'Metas sanitarias: corte de octubre.', 'Campaña de invierno 2027.', 'Varios.'],
+    desarrollo: [
+      ['Lectura del acta anterior y seguimiento de acuerdos', 'Se da lectura al acta del 12 de noviembre. Enfermería informa que el calendario de vacunación de invierno se envió a los sectores el viernes 20 de noviembre; con esto se cumple el acuerdo 2 de esa acta.'],
+      ['Metas sanitarias: corte de octubre', 'Al corte de octubre, la meta de compensación de diabetes alcanza un 81 %. El equipo plantea reforzar el rescate de personas inasistentes a control en todos los sectores.'],
+      ['Campaña de invierno 2027', 'La coordinación de la campaña queda a cargo de la enfermera de vacunatorio. Aún no se confirma la fecha de llegada de las vacunas.'],
+      ['Varios', 'Calidad recuerda que desde el 1 de diciembre se usa el formulario único de consentimiento informado. La sala de reuniones del segundo piso queda sin proyector hasta nuevo aviso.'],
+    ],
+    acuerdos: [
+      ['Cada sector entrega su lista de personas inasistentes a control.', 'Jefaturas de sector', '04-12-2026'],
+      ['Presentar el plan de la campaña de invierno 2027 en el próximo consejo.', 'Enfermera de vacunatorio', '10-12-2026'],
+      ['Difundir en cada sector el formulario único de consentimiento informado.', 'Rodrigo Saavedra', '01-12-2026'],
+    ],
+    pendientes: ['Fecha de llegada de las vacunas de la campaña de invierno.', 'Reposición del proyector de la sala de reuniones.'],
+    obs: ['La meta de compensación de diabetes va bajo lo esperado al corte de octubre.', 'Desde el 1 de diciembre rige el formulario único de consentimiento informado.'],
+    proxima: 'Jueves 10 de diciembre de 2026, 09:00 h, sala de reuniones del segundo piso.',
+  },
+  sol: {
+    tabla: ['Extensión horaria de diciembre.', 'Rescate de personas inasistentes del programa cardiovascular.', 'Campaña de invierno.'],
+    desarrollo: [
+      ['Extensión horaria de diciembre', 'Los martes y jueves de diciembre están cubiertos; faltan dos sábados. Marcela Pino toma el sábado 12 y compensa el lunes 14. El sábado 19 se verá con la jefatura.'],
+      ['Rescate de personas inasistentes del programa cardiovascular', 'Este mes hay 42 personas sin control hace más de seis meses. El equipo TENS hará los llamados la próxima semana y el administrativo agendará directamente. El sector no cuenta con vehículo para visitas domiciliarias los miércoles.'],
+      ['Campaña de invierno', 'La vacuna llegaría la segunda semana de marzo. Javiera Núñez coordina el vacunatorio móvil en los colegios del sector y necesita el listado de colegios actualizado.'],
+    ],
+    acuerdos: [
+      ['Cubrir la extensión horaria del sábado 12 de diciembre, con compensación el lunes 14.', 'Marcela Pino', '12-12-2026'],
+      ['Llamar a las 42 personas inasistentes y agendar sus controles.', 'Equipo TENS y administrativo del sector', '04-12-2026'],
+      ['Coordinar el vacunatorio móvil en los colegios del sector.', 'Javiera Núñez', '15-01-2027'],
+    ],
+    pendientes: ['Cobertura de la extensión horaria del sábado 19 de diciembre, que se verá con la jefatura.', 'Falta de vehículo para visitas domiciliarias los miércoles, que se llevará al consejo técnico.', 'Listado actualizado de colegios del sector, antes del 15 de enero.'],
+    obs: ['Sin vehículo los miércoles se afecta la meta de visitas domiciliarias integrales.'],
+    proxima: 'Por definir.',
+  },
+  ct9: { pendientes: ['Calendario de vacunación de invierno para los sectores.'], acuerdos: [['Enviar el calendario de vacunación de invierno a los sectores.', 'Enfermería', '20-11-2026']] },
+  luna: { pendientes: ['Horario del taller de autocuidado.'], acuerdos: [['Actualizar el tarjetero de personas con enfermedades crónicas del sector.', 'TENS del sector', '30-11-2026']] },
+};
+
+const ACTAS = {
+  sol: { title: 'Sector Sol', kind: 'sol', status: 'rec', dateLong: 'Jueves 26 de noviembre de 2026', when: 'Hoy', start: '11:55', lugar: 'Sala de reuniones del sector Sol', preside: 'Andrea Morales — Jefa del sector Sol', dest: 'Sectores/Sol/Actas',
+    asis: ['Andrea Morales — Jefa del sector Sol', 'Marcela Pino — Enfermera coordinadora', 'Felipe Castro — Médico', 'Javiera Núñez — TENS', 'Luis Espinoza — Administrativo', 'Sofía Reyes — Nutricionista'], exc: ['Tomás Lagos — Kinesiólogo'], tabla: [] },
+  cal: { title: 'Comité de calidad', kind: 'ct', status: 'draft', when: 'Hoy', start: '10:45', end: '11:50', dest: 'Dirección/Actas', eta: 'Lista en unos 10 minutos' },
+  ct10: { title: 'Consejo técnico', kind: 'ct', status: 'ready', dateLong: 'Jueves 26 de noviembre de 2026', when: 'Hoy', start: '09:02', end: '10:25', dur: '1 h 23 min', durSec: 83 * 60 + 10, lugar: 'Sala de reuniones, segundo piso', preside: 'Dra. Carolina Fuentes — Directora', dest: 'Dirección/Actas', file: 'Acta Consejo técnico 2026-11-26.odt', hours: 22, deleteOn: 'mañana a las 10:41',
+    asis: ['Carolina Fuentes — Directora', 'Jorge Muñoz — Subdirector administrativo', 'Marcela Pino — Enfermera coordinadora', 'Daniela Rojas — Enfermera del sector Sol', 'Andrés Vidal — Médico, jefe del sector Luna', 'Paula Herrera — Químico farmacéutica', 'Rodrigo Saavedra — Encargado de calidad', 'Camila Araya — Representante TENS'],
+    exc: ['Pedro Soto — Kinesiólogo (feriado legal)', 'Valentina Ortiz — Psicóloga (capacitación)'], tabla: [] },
+  luna: { title: 'Sector Luna', kind: 'luna', status: 'done', when: '18 nov', start: '14:00', end: '15:10', dest: 'Sectores/Luna/Actas', file: 'Acta Sector Luna 2026-11-18.odt', finalized: '19 nov', auto: true, lugar: 'Box de reuniones del sector Luna', preside: 'Andrés Vidal — Jefe del sector Luna' },
+  ct9: { title: 'Consejo técnico', kind: 'ct9', status: 'done', when: '12 nov', start: '09:00', end: '10:40', dest: 'Dirección/Actas', file: 'Acta Consejo técnico 2026-11-12.odt', finalized: '12 nov', lugar: 'Sala de reuniones, segundo piso', preside: 'Dra. Carolina Fuentes — Directora' },
+};
+const ORDER = ['sol', 'cal', 'ct10', 'luna', 'ct9'];
+const STATUS = {
+  rec: ['Grabando', 'error', 'mdiRecordRec'], stt: ['Transcribiendo', 'primary', ''], draft: ['Redactando acta', 'primary', ''],
+  int: ['Interrumpida', 'warning', 'mdiAlertOutline'], ready: ['Lista', 'success', 'mdiCheck'], done: ['Finalizada', '', 'mdiCheckCircleOutline'],
+};
+const FOLDERS = { root: ['Dirección', 'Programas', 'Sectores', 'Unidades'], Programas: ['Adulto mayor', 'Cardiovascular', 'Infantil', 'Salud mental'], Sectores: ['Luna', 'Sol', 'Estrella'] };
+
+/* ---------- state ---------- */
+const S = {
+  screen: 'ia', view: { s: 'home' }, side: null, tab: 'acta', pop: null, modal: null, navOpen: false, navCollapsed: false, officeId: 'ct10',
+  dests: [{ path: 'Dirección/Actas', who: 'Dirección y jefaturas', def: true }, { path: 'Programas/Cardiovascular/Actas', who: 'Todo el personal' }, { path: 'Sectores/Sol/Actas', who: 'Todo el personal' }],
+  live: { id: 'sol', sec: 2533, paused: false, sim: 'normal', next: 6, backlog: 0, queued: 0,
+    pieces: LINES.sol.slice(0, 6).map((txt, i) => ({ t: ['00:00:08', '00:03:41', '00:09:15', '00:14:02', '00:21:37', '00:27:50'][i], txt })) },
+  proc: null, play: null, pickerAt: 'root', newSeq: 0,
+  notes: [{ icon: 'mdiFileDocumentEditOutline', title: 'El acta está lista: Consejo técnico', body: 'Guardada en Dirección/Actas como «Acta Consejo técnico 2026-11-26.odt». Revísala y corrígela en Euro-Office.', time: 'hoy, 10:41', act: 'side:ct10', btn: 'Ver acta' }], unread: true,
+  form: null,
+  admin: { enabled: true, who: 'all', groups: ['Jefaturas', 'Sector Sol', 'Programa Cardiovascular'], lowDisk: false, mem: false, drafting: 0,
+    fails: [{ id: 'f1', what: 'Acta «Comité de farmacia» · Paula Herrera', why: 'No se pudo redactar: el modelo no respondió en 15 minutos, 3 intentos.', when: 'hoy, 07:58' }],
+    cuts: [{ key: 'c1', who: 'Javiera Núñez', title: 'Reunión de TENS', cut: 'hoy a las 08:47', len: '00:31:10', age: 'hace 4 horas', old: false, ends: 'el jueves 3 de diciembre' },
+      { key: 'c2', who: 'Felipe Castro', title: 'Reunión clínica del sector Estrella', cut: 'el martes 24 a las 15:20', len: '00:12:40', age: 'hace 2 días', old: true, ends: 'el martes 1 de diciembre' }] },
+};
+const blankForm = () => ({ title: '', prev: '', lugar: '', preside: '', asis: '', exc: '', tabla: '', dest: (S.dests.find((d) => d.def) || S.dests[0] || {}).path || '', consent: false, picks: {}, mic: 'equipo' });
+
+const pad = (n) => String(n).padStart(2, '0');
+const hms = (s) => `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+const addMin = (hhmm, m) => { const [h, mm] = hhmm.split(':').map(Number); const t = h * 60 + mm + m; return `${pad(Math.floor(t / 60) % 24)}:${pad(t % 60)}`; };
+const recording = () => S.live && S.live.id && ACTAS[S.live.id] && ACTAS[S.live.id].status === 'rec';
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const piecesOf = (a) => a.pieces || LINES.ct.map((txt, i) => ({ t: CT_TIMES[i], txt }));
+const secOf = (t) => { const [h, m, s] = t.split(':').map(Number); return h * 3600 + m * 60 + s; };
+const METER = Array.from({ length: 36 }, (_, i) => { /* calm level meter: fixed per-bar ranges, CSS does the motion */
+  const env = Math.sin(Math.PI * (i + 0.5) / 36); const j = ((i * 37) % 11) / 10;
+  const lo = (0.12 + 0.12 * j).toFixed(2); const hi = (0.3 + 0.62 * env * (0.55 + 0.45 * j)).toFixed(2);
+  return `<span class="bar" style="--lo:${lo};--hi:${hi};--d:${(1.3 + j * 1.1).toFixed(2)}s;--dl:-${(j * 1.7).toFixed(2)}s"></span>`; }).join('');
+const escribaOn = () => S.admin.enabled && !S.admin.mem;
+const MEM_MSG = 'Escriba Virtual no está disponible en este servidor: tiene 12 GiB de memoria y necesita 14 GiB. «IA» sigue funcionando.';
+const KEEP = 'un día después de que el acta queda lista';
+const splitPerson = (line) => { const i = line.indexOf(' — '); return i < 0 ? [line, ''] : [line.slice(0, i), line.slice(i + 3)]; };
+
+/* ---------- component helpers, named after @nextcloud/vue ---------- */
+const NcButton = (type, label, act, icon = '', aria = '', extra = '') => `<button class="button ${type} ${icon ? 'has-icon' : ''} ${label ? '' : 'icon-only'}" data-act="${act}" ${label ? '' : `aria-label="${aria}" title="${aria}"`} ${extra}>${icon ? ic(icon) : ''}${label ? `<span>${label}</span>` : ''}</button>`;
+function NcActions(key, items, label = 'Acciones') {
+  const open = S.pop === 'act:' + key;
+  return `<span class="pop-anchor" data-keep>${NcButton('tertiary', '', 'pop:act:' + key, 'mdiDotsHorizontal', label)}
+    ${open ? `<div class="popover" role="menu" style="right:0;top:38px">${items.map((it) => it === '-' ? '<div class="menu-sep"></div>' :
+      `<button class="menu-item ${it.error ? 'error' : ''}" role="menuitem" data-act="${it.act}">${ic(it.icon)}<span>${it.label}</span></button>`).join('')}</div>` : ''}</span>`;
+}
+const NcChip = (text, type = '', icon = '') => `<span class="chip ${type}">${icon === 'loading' ? '<span class="loading"></span>' : icon ? ic(icon, 16) : ''}${text}</span>`;
+const NOTE_ICON = { warning: 'mdiAlertOutline', error: 'mdiAlertCircleOutline', success: 'mdiCheckCircleOutline', info: 'mdiInformationOutline' };
+const NcNoteCard = (type, html, title = '', id = '') => `<div class="note-card ${type}" role="note" ${id ? `id="${id}"` : ''}>${ic(NOTE_ICON[type])}<div class="body">${title ? `<div class="title">${title}</div>` : ''}${html}</div></div>`;
+function NcListItem({ icon, lead = '', name, sub = '', details = '', extra = '', act = '', tail = '', wrap = false, cls = '' }) {
+  return `<div class="list-item ${act ? 'clickable' : ''} ${wrap ? 'wrap' : ''} ${cls}" ${act ? `data-act="${act}" role="button" tabindex="0"` : ''}>
+    <span class="lead ${lead}">${ic(icon)}</span><div class="body"><div class="line-one"><span class="name">${name}</span>${details ? `<span class="details">${details}</span>` : ''}</div>
+    ${sub ? `<div class="subname">${sub}</div>` : ''}${extra ? `<div class="extra">${extra}</div>` : ''}</div>${tail ? `<div class="tail" data-keep>${tail}</div>` : ''}</div>`;
+}
+const navEntry = (act, name, icon, active, counter = '', cls = '') =>
+  `<button class="nav-entry ${cls} ${active ? 'active' : ''}" data-act="${act}" ${active ? 'aria-current="page"' : ''}>${icon ? ic(icon) : ''}<span class="name">${name}</span>${counter}</button>`;
+const contentBar = (title, sub = '', acts = '', back = '') => `<div class="content-bar">${NcButton('tertiary', '', 'toggle-nav', 'mdiMenu', 'Abrir o cerrar la navegación')}${back}
+    <div class="titles"><h2>${title}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="acts">${acts}</div></div>`;
+const backBtn = (act) => NcButton('tertiary', '', act, 'mdiArrowLeft', 'Volver');
+const statusChip = (a) => { const [l, t, i] = STATUS[a.status]; return NcChip(l, t, i || 'loading'); };
+const checkbox = (on, act, label, cls = '') => `<button class="check ${cls}" role="checkbox" aria-checked="${on}" data-act="${act}">${ic(on ? 'mdiCheckboxMarked' : 'mdiCheckboxBlankOutline')}<span class="lbl">${label}</span></button>`;
+
+/* ---------- «IA»: navigation ---------- */
+function iaNavigation() {
+  const v = S.view.s; const inEscriba = ['home', 'new', 'rec', 'proc'].includes(v);
+  const other = (name) => `toast:«${name}» es otra sección de «IA»: está en el prototipo de «IA».`;
+  return `<nav class="app-navigation ${S.navCollapsed ? 'collapsed' : ''} ${S.navOpen ? 'open' : ''}" aria-label="«IA»">
+    ${escribaOn() ? `<div class="nav-new">${NcButton('primary', 'Nueva acta', 'view:new', 'mdiPlus')}</div>` : ''}
+    <div class="nav-list">
+      ${navEntry(other('Para ti'), 'Para ti', 'mdiStarOutline', false)}
+      ${navEntry(other('Boletines'), 'Boletines', 'mdiNewspaperVariantOutline', false)}
+      ${navEntry(other('Revisiones'), 'Revisiones', 'mdiFileDocumentCheckOutline', false)}
+      ${escribaOn() ? navEntry('view:home', 'Escriba Virtual', 'mdiMicrophoneMessage', inEscriba, recording() ? '<span class="counter rec" title="Grabando">REC</span>' : '') : ''}
+      ${escribaOn() ? navEntry('view:dests', 'Destinos', 'mdiFolderOutline', v === 'dests', `<span class="counter">${S.dests.length}</span>`, 'sub') : ''}
+      <div class="nav-caption">Para editores</div>
+      ${navEntry(other('Documentos'), 'Documentos', 'mdiFileDocumentMultipleOutline', false)}
+      ${navEntry(other('Acciones automáticas'), 'Acciones automáticas', 'mdiLightningBoltOutline', false)}
+    </div></nav>`;
+}
+
+/* ---------- Escriba Virtual: pages ---------- */
+function actaRow(id) {
+  const a = ACTAS[id];
+  const time = a.end ? `${a.start}–${a.end}` : `desde las ${a.start}`;
+  const sub = `${a.when} · ${time} · ${a.dest}`;
+  if (a.status === 'rec') {
+    return NcListItem({ icon: 'mdiMicrophone', lead: 'error', cls: 'status-row', name: esc(a.title), sub, act: 'view:rec',
+      details: `<span class="tab-num" id="home-rec-timer">${hms(S.live.sec)}</span>`, tail: NcChip(S.live.paused ? 'En pausa' : 'Grabando', S.live.paused ? 'warning' : 'error', S.live.paused ? 'mdiPause' : 'mdiRecordRec') + NcButton('primary small', 'Volver a la grabación', 'view:rec') });
+  }
+  if (a.status === 'int') {
+    const L = a.saved || S.live;
+    return NcListItem({ icon: 'mdiMicrophoneOutline', lead: 'warning', name: esc(a.title), sub, wrap: true,
+      extra: `<span class="small muted">Se interrumpió a las ${a.cut}, con ${hms(L.sec)} grabados. Lo que alcanzó a enviarse está guardado.</span><br><span class="small">${ic('mdiClockOutline', 14)} Se terminará sola ${a.ends || 'el jueves 3 de diciembre'} si nadie la continúa.</span>`,
+      tail: NcChip('Interrumpida', 'warning', 'mdiAlertOutline') + NcButton('primary small', 'Continuar grabación', 'continue:' + id, 'mdiMicrophone') +
+        NcActions('int' + id, [{ icon: 'mdiStop', label: 'Terminar y escribir el acta', act: 'ask-stop-int:' + id }]) });
+  }
+  const tail = statusChip(a) + (a.status === 'ready' ? NcButton('tertiary', '', 'office:' + id, 'mdiOpenInNew', 'Abrir en Euro-Office') : '');
+  const extra = a.status === 'draft' || a.status === 'stt' ? `<span class="small muted">${a.eta || ''}</span>` : a.status === 'ready' ? `<span class="small muted">La grabación se borra en ${a.hours} h o al finalizar.</span>` : a.status === 'done' ? `<span class="small muted">${a.auto ? `La grabación y la transcripción se borraron solas el ${a.finalized}, un día después.` : `Finalizada el ${a.finalized}: grabación y transcripción borradas.`}</span>` : '';
+  const act = a.status === 'ready' || a.status === 'done' ? 'side:' + id : 'proc:' + id;
+  return NcListItem({ icon: a.status === 'done' ? 'mdiFileDocumentOutline' : 'mdiFileDocumentEditOutline', lead: a.status === 'ready' ? 'success' : a.status === 'done' ? '' : 'primary',
+    name: esc(a.title), sub, extra, tail, act, cls: S.side === id ? 'selected' : '', wrap: false });
+}
+function pageHome() {
+  const ids = ORDER.filter((id) => ACTAS[id]);
+  const rec = ids.filter((id) => ['rec', 'int'].includes(ACTAS[id].status));
+  const busy = ids.filter((id) => ['stt', 'draft'].includes(ACTAS[id].status));
+  const ready = ids.filter((id) => ACTAS[id].status === 'ready');
+  const done = ids.filter((id) => ACTAS[id].status === 'done');
+  const block = (title, list, hint = '') => list.length ? `<div class="section"><div class="section-head"><h3>${title}</h3>${hint ? `<span class="hint">${hint}</span>` : ''}</div><div class="list">${list.map(actaRow).join('')}</div></div>` : '';
+  return contentBar('Escriba Virtual', 'Graba una reunión en la sala y recibe su acta en tu carpeta de actas.') +
+    `<div class="page">
+      ${block('Ahora', rec)}
+      ${block('En curso', busy, 'Te avisaremos cuando el acta esté en su carpeta.')}
+      ${block('Listas para revisar', ready, 'Se corrigen en el archivo, con Euro-Office.')}
+      ${block('Finalizadas', done)}
+      <p class="hint prose">Solo tú ves esta lista. El acta queda con los permisos de su carpeta.</p>
+    </div>`;
+}
+
+function pageNew() {
+  if (!S.form) S.form = blankForm();
+  const f = S.form;
+  const prevOpts = ORDER.filter((id) => ['ready', 'done'].includes(ACTAS[id].status));
+  const prev = f.prev ? ACTAS[f.prev] : null;
+  const pb = prev ? BODY[prev.kind === 'ct' ? 'ct' : prev.kind] : null;
+  const prevBox = pb ? `<div class="prev-box"><div class="small muted" style="padding:0 8px">Del acta del ${prev.when}, como quedó en su archivo después de las correcciones. Marca lo que quieras llevar a la Tabla.</div>
+      <h4>Pendientes</h4>${pb.pendientes.map((p, i) => checkbox(!!f.picks['p' + i], 'pick:p' + i, esc(p))).join('')}
+      <h4>Acuerdos</h4>${pb.acuerdos.map((x, i) => checkbox(!!f.picks['a' + i], 'pick:a' + i, `${esc(x[0])} <span class="muted small">· ${esc(x[1])} · ${x[2]}</span>`)).join('')}</div>` : '';
+  const busy = recording();
+  const cut = ORDER.find((id) => ACTAS[id] && ACTAS[id].status === 'int');
+  const ready = f.consent && f.title.trim() && !busy && !S.admin.lowDisk;
+  return contentBar('Nueva acta', 'Completa lo que no se dice en la reunión. Lo demás lo escribe la IA desde la grabación.', '', backBtn('view:home')) +
+    `<div class="page">
+      ${S.admin.lowDisk ? NcNoteCard('error', 'Queda menos de 1 GB libre en el servidor. Avisa a un administrador.', 'No se puede comenzar una grabación') : ''}
+      ${!busy && cut ? NcNoteCard('info', `«${esc(ACTAS[cut].title)}» quedó interrumpida. Puedes <button class="linklike" data-act="continue:${cut}">continuar su grabación</button>: sigue en la misma reunión y la misma acta.`, 'Hay una reunión interrumpida') : ''}
+      ${busy ? NcNoteCard('warning', `Ya estás grabando «${ACTAS[S.live.id].title}». Este equipo graba una reunión a la vez: termínala antes de comenzar otra. <button class="linklike" data-act="view:rec">Ir a la grabación</button>`, 'Hay una grabación en curso') : ''}
+      <div class="form-grid">
+        <div class="field span2"><label class="field-label" for="f-prev">Acta anterior</label>
+          <select class="select" id="f-prev" data-bind="prev"><option value="">Ninguna: es la primera de esta reunión</option>${prevOpts.map((id) => `<option value="${id}" ${f.prev === id ? 'selected' : ''}>${ACTAS[id].title} · ${ACTAS[id].when}</option>`).join('')}</select>
+          <span class="hint">Copia el título, el lugar, quién preside, el destino y los asistentes, y ofrece sus Pendientes y Acuerdos para la Tabla.</span></div>
+        <div class="field"><label class="field-label" for="f-title">Título o tipo de reunión</label><input class="input" id="f-title" data-bind="title" value="${esc(f.title)}" placeholder="Por ejemplo: Consejo técnico">
+          <span class="hint">Aparece como «ACTA DE REUNIÓN — ${esc((f.title || 'Consejo técnico').toUpperCase())}».</span></div>
+        <div class="field"><label class="field-label" for="f-lugar">Lugar</label><input class="input" id="f-lugar" data-bind="lugar" value="${esc(f.lugar)}" placeholder="Por ejemplo: Sala de reuniones, segundo piso"></div>
+        <div class="field"><label class="field-label" for="f-preside">Preside</label><input class="input" id="f-preside" data-bind="preside" value="${esc(f.preside)}" placeholder="Nombre — Cargo"></div>
+        <div class="field"><span class="field-label">Fecha y hora</span><div class="readonly">${ic('mdiClockOutline')}<span>Se asignan al comenzar la grabación, en hora de Chile. La hora de término, al terminar.</span></div></div>
+        <div class="field"><label class="field-label" for="f-asis">Asistentes</label><textarea class="textarea" id="f-asis" data-bind="asis" placeholder="Una persona por línea: Nombre — Cargo">${esc(f.asis)}</textarea>
+          ${prev ? '<span class="hint">Copiados del acta anterior: corrige quién vino hoy.</span>' : ''}</div>
+        <div class="field"><label class="field-label" for="f-exc">Se excusan</label><textarea class="textarea" id="f-exc" data-bind="exc" placeholder="Una persona por línea: Nombre — Cargo (motivo)">${esc(f.exc)}</textarea></div>
+        ${prevBox ? `<div class="field span2"><span class="field-label">Pendientes y acuerdos del acta anterior</span>${prevBox}</div>` : ''}
+        <div class="field span2"><label class="field-label" for="f-tabla">Tabla <span class="muted">(opcional)</span></label><textarea class="textarea" id="f-tabla" data-bind="tabla" placeholder="Un tema por línea">${esc(f.tabla)}</textarea>
+          <span class="hint">Si la dejas vacía, la IA arma la Tabla con los temas que se trataron.</span></div>
+        <div class="field"><label class="field-label" for="f-dest">Destino</label><select class="select" id="f-dest" data-bind="dest">${S.dests.map((d) => `<option value="${esc(d.path)}" ${f.dest === d.path ? 'selected' : ''}>${esc(d.path)}${d.def ? ' (predeterminado)' : ''}</option>`).join('')}</select>
+          <span class="hint">Se guarda como «Acta ${esc(f.title.trim() || 'Título')} 2026-11-26.odt». <button class="linklike" data-act="view:dests">Administrar destinos</button></span></div>
+        <div class="field"><label class="field-label" for="f-mic">Micrófono</label><select class="select" id="f-mic" data-bind="mic"><option value="equipo">Micrófono del equipo (predeterminado)</option><option value="usb">Micrófono de conferencia USB</option></select>
+          <span class="hint">Pon el equipo al centro de la mesa.</span></div>
+        <div class="span2">${checkbox(f.consent, 'consent', `<strong>Informé a los asistentes que la reunión será grabada.</strong><br><span class="hint">El acta lo deja escrito. La grabación queda solo en este servidor y se borra al finalizar el acta o ${KEEP}.</span>`, 'consent')}</div>
+      </div>
+      <div class="form-foot">${NcButton('primary large', 'Comenzar grabación', 'start', 'mdiMicrophone', '', ready ? '' : 'disabled')}
+        <span class="hint">${S.admin.lowDisk ? 'Falta espacio en el servidor.' : busy ? 'Termina la grabación en curso para comenzar otra.' : !f.title.trim() ? 'Falta el título.' : !f.consent ? 'Falta confirmar que informaste la grabación.' : 'Listo para grabar.'}</span></div>
+    </div>`;
+}
+
+function liveNote() {
+  const L = S.live;
+  if (L.sim === 'offline') return NcNoteCard('warning', `La grabación sigue en este equipo. ${L.queued ? `${L.queued} ${L.queued === 1 ? 'parte espera' : 'partes esperan'} para enviarse` : 'Las partes nuevas esperan'} al volver la conexión. No cierres esta pestaña.`, 'Sin conexión: guardando en este equipo', 'live-note');
+  if (L.sim === 'behind') return NcNoteCard('info', `El servidor está ocupado y el texto va ${Math.max(1, L.backlog)} ${L.backlog === 1 ? 'parte' : 'partes'} atrás. La grabación está completa: el texto se pone al día, y el acta se escribe cuando termine.`, 'El texto va atrasado', 'live-note');
+  if (L.paused) return NcNoteCard('info', 'Lo que se diga mientras está en pausa no se graba ni queda en el acta.', 'En pausa', 'live-note');
+  return '<div id="live-note"></div>';
+}
+function liveList() {
+  const L = S.live; const done = L.next >= LINES[ACTAS[L.id].kind === 'ct' ? 'ct' : 'sol'].length;
+  const pending = L.paused ? '' : L.sim === 'offline' ? `<div class="piece pending"><span class="t">${hms(L.sec)}</span><span class="txt">${ic('mdiWifiOff', 18)}guardado en este equipo, se transcribe al volver la conexión</span></div>`
+    : `<div class="piece pending"><span class="t">${hms(L.sec)}</span><span class="txt">${done ? 'escuchando…' : `<span class="loading"></span>procesando…${L.sim === 'behind' && L.backlog ? ` (${L.backlog} en espera)` : ''}`}</span></div>`;
+  return L.pieces.map((p, i) => `<div class="piece ${p.fresh ? 'fresh' : ''}"><span class="t">${p.t}</span><span class="txt">${p.mark ? `<em class="muted">${esc(p.txt)}</em>` : esc(p.txt)}</span></div>`).join('') + pending;
+}
+function recStatus() {
+  const L = S.live;
+  const [label, cls] = L.paused ? ['En pausa', 'paused'] : L.sim === 'offline' ? ['Grabando · sin conexión', ''] : ['Grabando', ''];
+  return `<div class="rec-label"><span class="rec-dot ${cls}"></span><span>${label}</span></div><div class="rec-time" id="rec-timer">${hms(L.sec)}</div>`;
+}
+function pageRec() {
+  if (!recording()) return pageHome();
+  const a = ACTAS[S.live.id]; const L = S.live;
+  return contentBar(esc(a.title), `${a.dest} · comenzó a las ${a.start}, hora de Chile`, '', backBtn('view:home')) +
+    `<div class="page">
+      <div class="rec-card">
+        <div class="rec-state" id="rec-status" aria-live="polite">${recStatus()}</div>
+        <div class="meter ${L.paused ? 'paused' : ''}" aria-hidden="true">${METER}</div>
+        <div class="rec-actions">${L.paused ? NcButton('secondary large', 'Reanudar', 'resume', 'mdiPlay') : NcButton('secondary large', 'Pausar', 'pause', 'mdiPause')}${NcButton('error large', 'Terminar reunión', 'ask-stop', 'mdiStop')}</div>
+        <div class="rec-meta"><label class="mic" for="rec-mic">${ic('mdiMicrophoneOutline', 16)}<span>Micrófono:</span><select class="select small-select" id="rec-mic"><option>Micrófono del equipo</option><option>Micrófono de conferencia USB</option></select></label><span class="only-phone">${ic('mdiCellphone', 16)}En un teléfono, deja la pantalla encendida: si se bloquea, la grabación se detiene. Escriba Virtual la mantiene encendida mientras graba.</span><span>${ic('mdiInformationOutline', 16)}Si se cierra esta pestaña, la grabación se interrumpe; puedes continuarla desde Escriba Virtual.</span></div>
+      </div>
+      ${liveNote()}
+      <div class="section"><div class="section-head"><h3>Transcripción en vivo</h3><span class="hint">Aparece por partes, unos segundos después de cada pausa. No dice quién habló.</span></div>
+        <div class="transcript" id="live-list" aria-live="polite">${liveList()}</div></div>
+    </div>`;
+}
+
+function pageProc(id) {
+  const a = ACTAS[id];
+  const step = S.proc && S.proc.id === id ? S.proc.step : a.status === 'draft' ? 3 : a.status === 'stt' ? 2 : 4;
+  const end = a.end || addMin(a.start, 50);
+  const st = (n) => n < step ? 'done' : n === step ? (step === 4 && a.status === 'ready' ? 'done' : 'now') : 'todo';
+  const icon = (n) => st(n) === 'done' ? ic('mdiCheck', 18) : st(n) === 'now' ? '<span class="loading"></span>' : ic('mdiCircleOutline', 16);
+  const file = a.file || `Acta ${a.title} 2026-11-26.odt`;
+  const steps = [
+    ['Reunión terminada', `${a.end ? `De ${a.start} a ${end}` : ''}`],
+    ['Transcribiendo', st(2) === 'now' ? 'Poniéndose al día con las últimas partes de la grabación.' : st(2) === 'done' ? 'Transcripción completa.' : ''],
+    ['Redactando el acta', st(3) === 'now' ? 'La IA ordena la transcripción en Tabla, Desarrollo, Acuerdos, Pendientes y Observaciones.' : st(3) === 'done' ? 'Acta redactada.' : 'Suele tomar entre 15 y 30 minutos.'],
+    [`Guardada en ${a.dest}`, st(4) === 'done' ? `${file}` : ''],
+  ];
+  const isReady = a.status === 'ready';
+  return contentBar(esc(a.title), `${a.when} · ${a.start}–${end} · ${a.dest}`, '', backBtn('view:home')) +
+    `<div class="page">
+      <ol class="steps">${steps.map(([t, d], i) => `<li class="step ${st(i + 1)}"><span class="ico">${icon(i + 1)}</span><div><div class="ttl">${t}</div>${d ? `<div class="small muted">${esc(d)}</div>` : ''}</div></li>`).join('')}</ol>
+      ${isReady ? `<div class="form-foot">${NcButton('primary large', 'Abrir en Euro-Office', 'office:' + id, 'mdiOpenInNew')}${NcButton('secondary large', 'Ver detalles', 'side:' + id, 'mdiInformationOutline')}</div>`
+        : `<p class="prose muted">Puedes cerrar esta página o seguir trabajando: te avisaremos con una notificación cuando el acta esté en su carpeta. <span class="small">(En este prototipo tarda unos segundos.)</span></p>
+        <div class="section"><span class="hint">Así llega el aviso:</span><div class="notif-preview"><div class="notif">${ic('mdiFileDocumentEditOutline')}<div style="flex:1;min-width:0"><div class="bold">El acta está lista: ${esc(a.title)}</div><div class="small muted">Guardada en ${esc(a.dest)}. Revísala y corrígela en Euro-Office.</div><div class="form-foot" style="margin-top:6px">${NcButton('primary small', 'Ver acta', 'noop')}<span class="small muted">ahora</span></div></div></div></div></div>`}
+    </div>`;
+}
+
+function pageDests() {
+  return contentBar('Destinos', 'Las carpetas donde se guardan tus actas', NcButton('primary', 'Agregar destino', 'open-picker', 'mdiFolderPlusOutline'), backBtn('view:home')) +
+    `<div class="page">
+      <p class="prose">Elige una carpeta por programa, sector o reunión. La predeterminada aparece elegida en cada acta nueva, y puedes cambiarla al comenzar.</p>
+      <div class="list">${S.dests.map((d, i) => { const n = Object.values(ACTAS).filter((a) => a.dest === d.path).length;
+        return NcListItem({ icon: 'mdiFolder', lead: 'primary', name: esc(d.path), sub: d.fresh ? '«Actas» se crea al guardar la primera acta' : `${n} ${n === 1 ? 'acta' : 'actas'} en ${YEAR}`,
+        tail: (d.def ? NcChip('Predeterminado', 'primary', 'mdiStar') : NcButton('tertiary small', 'Usar como predeterminado', 'def:' + i, 'mdiStarOutline')) +
+          NcActions('d' + i, [{ icon: 'mdiStarOutline', label: 'Usar como predeterminado', act: 'def:' + i }, '-', { icon: 'mdiDeleteOutline', label: 'Quitar de mis destinos', act: 'rm:' + i, error: true }], 'Acciones del destino') }); }).join('')}</div>
+      ${NcNoteCard('info', 'Cada acta queda con los permisos de su carpeta: quien puede abrir la carpeta puede leer y corregir el acta. Quitar un destino no mueve ni borra las actas que ya tiene.', 'Quién puede leer las actas')}
+    </div>`;
+}
+
+/* ---------- sidebar ---------- */
+function sideActa(id) {
+  const a = ACTAS[id]; if (!a) return '';
+  const done = a.status === 'done';
+  const tabs = done ? [] : [['acta', 'Acta', 'mdiFileDocumentOutline'], ['trans', 'Transcripción', 'mdiTextBoxOutline']];
+  const tab = done ? 'acta' : S.tab;
+  let body;
+  if (tab === 'trans') {
+    const p = S.play && S.play.id === id ? S.play : { t: 0, playing: false, i: -1 };
+    const total = a.durSec || 3600;
+    body = `<div class="player">${NcButton('primary', '', p.playing ? 'pause-play' : 'play-main:' + id, p.playing ? 'mdiPause' : 'mdiPlay', p.playing ? 'Pausar' : 'Reproducir')}
+        <div class="progress" aria-hidden="true"><span id="play-bar" style="width:${Math.min(100, p.t / total * 100).toFixed(1)}%"></span></div><span class="small tab-num" id="play-time">${hms(p.t)} / ${hms(total)}</span></div>
+      <span class="hint">Toca una parte para escucharla desde ahí. La transcripción no dice quién habló.</span>
+      <div class="transcript">${piecesOf(a).map((x, i) => `<button class="piece ${p.i === i ? 'playing' : ''}" data-act="play:${id}:${i}"><span class="t">${x.t}</span><span class="txt">${esc(x.txt)}</span></button>`).join('')}</div>`;
+  } else {
+    const file = a.file || `Acta ${a.title} 2026-11-26.odt`;
+    body = `${NcButton('primary large', 'Abrir en Euro-Office', 'office:' + id, 'mdiOpenInNew')}
+      <div class="path">${ic('mdiFileDocument')}<span>${esc(a.dest)}/<strong>${esc(file)}</strong></span></div>
+      <dl class="kv"><dt>Estado</dt><dd>${statusChip(a)}</dd><dt>Fecha</dt><dd>${a.dateLong || a.when}</dd><dt>Horario</dt><dd>${a.start} a ${a.end} h${a.dur ? ` · ${a.dur}` : ''}</dd>
+        <dt>Pueden abrirla</dt><dd>Quienes abren ${esc(a.dest)}</dd></dl>
+      ${done ? NcNoteCard('success', `${a.auto ? `La grabación y la transcripción se borraron solas el ${a.finalized}, ${KEEP}.` : `Finalizada el ${a.finalized}. La grabación y la transcripción se borraron.`} El archivo sigue en su carpeta y se puede corregir.`)
+        : NcNoteCard('warning', `Se borran en <strong>${a.hours} horas</strong> (${a.deleteOn}), o antes, cuando finalices el acta. Hasta entonces puedes escuchar partes o rehacer el acta.`, 'La grabación se borra en 1 día')}
+      ${done ? '' : `<div class="section"><h3>¿Quedó mal el acta?</h3><p class="small muted prose">«Rehacer acta» escribe otra vez el acta desde la transcripción en un archivo nuevo junto al actual. El archivo actual y sus correcciones no se tocan.</p>
+        <div>${NcButton('secondary', 'Rehacer acta', 'ask-redo:' + id, 'mdiRefresh')}</div></div>`}`;
+  }
+  return `<aside class="app-sidebar" aria-label="${esc(a.title)}"><div class="sidebar-header"><div class="titles"><h2>${esc(a.title)}</h2><div class="small muted">${a.when} · ${a.start}–${a.end} · ${esc(a.dest)}</div></div>${NcButton('tertiary', '', 'close-side', 'mdiClose', 'Cerrar la barra lateral')}</div>
+    ${tabs.length ? `<div class="sidebar-tabs" role="tablist">${tabs.map(([k, l, i]) => `<button class="sidebar-tab" role="tab" aria-selected="${tab === k}" data-act="tab:${k}">${ic(i)}<span>${l}</span></button>`).join('')}</div>` : ''}
+    <div class="sidebar-body">${body}</div>${done ? '' : `<div class="sidebar-foot">${NcButton('secondary', 'Finalizar', 'ask-final:' + id, 'mdiCheckCircleOutline')}</div>`}</aside>`;
+}
+
+function screenIA() {
+  const v = S.view; let page;
+  if (v.s === 'new') page = pageNew();
+  else if (v.s === 'rec') page = pageRec();
+  else if (v.s === 'proc') page = pageProc(v.id);
+  else if (v.s === 'dests') page = pageDests();
+  else page = pageHome();
+  if (!escribaOn()) page = contentBar('Escriba Virtual') + `<div class="empty">${ic('mdiMicrophoneOutline', 48)}<h2>${S.admin.mem ? 'Escriba Virtual no está disponible' : 'Escriba Virtual está desactivada'}</h2><p class="prose">${S.admin.mem ? 'Este servidor no tiene memoria suficiente para grabar y transcribir reuniones.' : 'Un administrador la desactivó.'} Las actas ya guardadas siguen en sus carpetas.</p></div>`;
+  return iaNavigation() + `<section class="app-content">${page}</section>` + (S.side && v.s === 'home' ? sideActa(S.side) : '');
+}
+
+/* ---------- Euro-Office ---------- */
+function renderActa(a) {
+  const b = BODY[a.kind === 'sol' ? 'sol' : 'ct'];
+  const tabla = a.tabla && a.tabla.length ? a.tabla : b.tabla;
+  const end = a.end || addMin(a.start, 59);
+  const rows = (lines) => lines.map((l) => { const [n, c] = splitPerson(l); return `<tr><td>${esc(n)}</td><td>${esc(c)}</td></tr>`; }).join('');
+  return `<article class="paper" aria-label="Acta ${esc(a.title)}">
+    <div class="letterhead"><div><div class="lh-name">${ESTAB}</div><div class="lh-sub">Red de atención primaria</div></div></div>
+    <h1>Acta de reunión — ${esc(a.title)}</h1>
+    <dl class="kvp"><dt>Fecha</dt><dd>${a.dateLong}</dd><dt>Horario</dt><dd>${a.start} a ${end} h</dd><dt>Lugar</dt><dd>${esc(a.lugar || '')}</dd><dt>Preside</dt><dd>${esc(a.preside || '')}</dd><dt>Secretario/a de actas</dt><dd>${ME.name} — ${ME.cargo}</dd></dl>
+    <h2 class="sec">Asistentes</h2><div class="tw"><table><thead><tr><th>Nombre</th><th>Cargo / Representación</th></tr></thead><tbody>${rows(a.asis || [])}</tbody></table></div>
+    <p style="margin-top:8px"><strong>Se excusan:</strong> ${(a.exc || []).length ? (a.exc || []).map(esc).join('; ') + '.' : 'nadie.'}</p>
+    <h2 class="sec">Tabla</h2><ol>${tabla.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+    <h2 class="sec">Desarrollo</h2>${b.desarrollo.map(([h, t], i) => `<h3>${i + 1}. ${esc(h)}</h3><p>${esc(t)}</p>`).join('')}
+    <h2 class="sec">Acuerdos y compromisos</h2><div class="tw"><table><thead><tr><th>N°</th><th>Acuerdo</th><th>Responsable</th><th>Plazo</th></tr></thead>
+      <tbody>${b.acuerdos.map((x, i) => `<tr><td class="n">${i + 1}</td><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td class="d">${x[2]}</td></tr>`).join('')}</tbody></table></div>
+    <h2 class="sec">Pendientes</h2><ul>${b.pendientes.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+    <h2 class="sec">Observaciones y alertas</h2><ul>${b.obs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+    <h2 class="sec">Próxima reunión</h2><p>${esc(b.proxima)}</p>
+    <p class="close">Se levanta la sesión a las ${end} h.</p>
+    <p class="ai-line">Borrador redactado con IA a partir de la grabación; revisado por …</p>
+  </article>`;
+}
+function screenOffice() {
+  const a = ACTAS[S.officeId] || ACTAS.ct10;
+  const file = a.file || `Acta ${a.title} 2026-11-26.odt`;
+  const tool = (i, l) => `<span class="tool" title="${l}">${ic(i, 18)}</span>`;
+  return `<section class="office" aria-label="Euro-Office">
+    <div class="office-bar">${NcButton('tertiary', '', 'office-back', 'mdiArrowLeft', 'Volver')}<span class="mdi" style="color:var(--file-odt)">${ic('mdiFileDocument', 26)}</span>
+      <div class="office-name"><span class="bold">${esc(file)}</span><span class="small muted">Euro-Office · ${esc(a.dest)}</span></div>
+      <span class="chip success hide-sm">${ic('mdiCloudCheckOutline', 16)}Cambios guardados</span>
+      <span class="avs" title="Editando ahora: Marcela Pino, Daniela Rojas"><span class="av" style="background:var(--av-1)">MP</span><span class="av" style="background:var(--av-2)">DR</span></span>
+      ${NcButton('tertiary', '', 'toast:Prototipo: compartir es la función de Nextcloud.', 'mdiAccountMultipleOutline', 'Compartir')}</div>
+    <div class="office-tabs" aria-hidden="true"><span>Archivo</span><span class="on">Inicio</span><span>Insertar</span><span>Diseño</span><span>Referencias</span><span>Revisión</span><span>Ver</span></div>
+    <div class="office-tools" aria-hidden="true">${tool('mdiUndo', 'Deshacer')}${tool('mdiRedo', 'Rehacer')}<span class="tsep"></span><span class="font">Liberation Sans</span><span class="font">11</span><span class="tsep"></span>${tool('mdiFormatBold', 'Negrita')}${tool('mdiFormatItalic', 'Cursiva')}${tool('mdiFormatUnderline', 'Subrayado')}<span class="tsep"></span>${tool('mdiFormatListBulleted', 'Viñetas')}${tool('mdiFormatListNumbered', 'Numeración')}${tool('mdiTable', 'Tabla')}</div>
+    <div class="office-canvas">${renderActa(a)}</div>
+  </section>`;
+}
+
+/* ---------- admin: «IA» settings, delegable (IDelegatedSettings) ---------- */
+const GROUPS = ['Jefaturas', 'Dirección', 'Sector Sol', 'Sector Luna', 'Sector Estrella', 'Programa Cardiovascular', 'Programa Infantil', 'SOME'];
+const switchCtl = (on, act, label, hint = '', disabled = false) => `<button class="switch-row" role="switch" aria-checked="${on}" data-act="${act}" ${disabled ? 'disabled' : ''}><span class="switch ${on ? 'on' : ''}" aria-hidden="true"><span class="knob"></span></span><span class="lbl"><strong>${label}</strong>${hint ? `<br><span class="hint">${hint}</span>` : ''}</span></button>`;
+const radio = (on, act, label) => `<button class="check" role="radio" aria-checked="${on}" data-act="${act}">${ic(on ? 'mdiRadioboxMarked' : 'mdiRadioboxBlank')}<span class="lbl">${label}</span></button>`;
+function cutRows() {
+  const live = ORDER.filter((id) => ACTAS[id] && ACTAS[id].status === 'int')
+    .map((id) => ({ key: 'acta:' + id, who: ME.name, title: ACTAS[id].title, cut: `hoy a las ${ACTAS[id].cut}`, len: hms((ACTAS[id].saved || S.live).sec), age: 'hace unos minutos', old: false, ends: ACTAS[id].ends || 'el jueves 3 de diciembre' }));
+  return live.concat(S.admin.cuts);
+}
+function screenSettings() {
+  const A = S.admin; const off = !A.enabled || A.mem;
+  const drafting = Object.values(ACTAS).filter((a) => ['stt', 'draft'].includes(a.status)).length + A.drafting;
+  const waiting = recording() && S.live.sim === 'behind' ? S.live.backlog || 1 : 0;
+  const cuts = cutRows();
+  const nav = `<nav class="app-navigation ${S.navOpen ? 'open' : ''}" aria-label="Configuración"><div class="nav-list">
+    <div class="nav-caption">Personal</div>${navEntry('toast:Página de Nextcloud.', 'Información personal', 'mdiAccountOutline', false)}
+    <div class="nav-caption">Administración</div>${navEntry('toast:Página de Nextcloud.', 'Información general', 'mdiInformationOutline', false)}
+    ${navEntry('toast:Página de Nextcloud: Diseño (nombre, logo y colores).', 'Diseño', 'mdiPaletteOutline', false)}${navEntry('toast:Página de Nextcloud.', 'Inteligencia artificial', 'mdiCreation', false)}${navEntry('noop', '«IA»', 'mdiPulse', true)}</div></nav>`;
+  const estado = `<div class="settings-section"><h2>Estado</h2>
+      <dl class="kv"><dt>Modelo</dt><dd><span class="status"><span class="dot"></span><strong>Disponible</strong><span class="muted">gemma4:e2b en «IA local», en este servidor · respondió hace 2 minutos</span></span></dd>
+        <dt>Modelo de voz</dt><dd>${A.mem ? '<span class="status"><span class="dot off"></span><strong>No instalado</strong><span class="muted">el servidor no tiene memoria suficiente</span></span>' : '<span class="status"><span class="dot"></span><strong>Disponible</strong><span class="muted">transcripción en español, en este servidor · respondió hace 1 minuto</span></span>'}</dd>
+        <dt>Trabajo en línea</dt><dd><span class="chips">${NcChip(`${waiting} ${waiting === 1 ? 'pieza' : 'piezas'} en espera`, waiting ? 'warning' : '')}${NcChip(`${drafting} ${drafting === 1 ? 'acta' : 'actas'} por redactar`, drafting ? 'primary' : '')}</span></dd></dl>
+      <h3>Fallas</h3>
+      ${A.fails.length ? `<div class="list">${A.fails.map((f) => NcListItem({ icon: 'mdiAlertCircleOutline', lead: f.retry ? 'primary' : 'error', name: esc(f.what), sub: f.retry ? 'Reintentando ahora.' : esc(f.why), details: f.when, wrap: true,
+        tail: f.retry ? NcChip('Reintentando', 'primary', 'loading') : NcButton('secondary small', 'Reintentar', 'adm-retry:' + f.id, 'mdiRefresh') })).join('')}</div>` : '<p class="hint" style="margin:0">Sin fallas.</p>'}
+      <h3>Reuniones interrumpidas</h3>
+      <p class="desc">Sin contenido: quién grababa, el título y cuánto se grabó. Quien grababa recibe un aviso a la mañana siguiente y puede continuarlas. Después de 7 días sin que nadie las continúe, el acta se escribe sola con lo grabado.</p>
+      ${cuts.length ? `<div class="list">${cuts.map((c) => NcListItem({ icon: 'mdiMicrophoneOutline', lead: c.old ? 'warning' : '', name: esc(c.title), wrap: true,
+        sub: `${esc(c.who)} · se cortó ${c.cut} · ${c.len} grabados · ${c.age}`, extra: `${c.old ? NcChip('Más de 1 día', 'warning', 'mdiAlertOutline') + ' ' : ''}<span class="small muted">Se terminará sola ${c.ends} si nadie la continúa.</span>`,
+        tail: NcButton('secondary small', 'Terminar y escribir el acta', 'adm-end:' + c.key, 'mdiFileDocumentEditOutline') + NcButton('tertiary small', 'Borrar grabación', 'adm-askdel:' + c.key, 'mdiDeleteOutline') })).join('')}</div>` : '<p class="hint" style="margin:0">Ninguna.</p>'}
+    </div>`;
+  const groupsPicker = A.who === 'groups' ? `<div class="indent chips">${A.groups.map((g, i) => `<span class="chip primary">${ic('mdiAccountGroupOutline', 16)}${esc(g)}<button class="chip-x" aria-label="Quitar ${esc(g)}" data-act="adm-rmg:${i}">${ic('mdiClose', 16)}</button></span>`).join('') || '<span class="hint">Ningún grupo: nadie puede grabar.</span>'}</div>
+      <div class="indent"><select class="select" id="adm-addg" data-adm="addg" aria-label="Agregar un grupo" style="max-width:320px"><option value="">Agregar un grupo…</option>${GROUPS.filter((g) => !A.groups.includes(g)).map((g) => `<option>${esc(g)}</option>`).join('')}</select></div>` : '';
+  const escriba = `<div class="settings-section"><h2>Escriba Virtual</h2>
+      <p class="desc">Graba reuniones en sala y escribe su acta en la carpeta que elige quien graba. Los cambios se guardan solos.</p>
+      ${A.mem ? NcNoteCard('warning', MEM_MSG) : ''}
+      ${switchCtl(A.enabled && !A.mem, 'adm-toggle', 'Activar Escriba Virtual', A.mem ? '' : off ? 'Desactivada: nadie puede grabar. Las actas ya guardadas siguen en sus carpetas.' : '', A.mem)}
+      <div class="adm-fields ${off ? 'dim' : ''}" ${off ? 'aria-disabled="true"' : ''}>
+        <div class="field"><span class="field-label" id="adm-who">Quién puede usarla</span><div role="radiogroup" aria-labelledby="adm-who">${radio(A.who === 'all', 'adm-who:all', 'Todo el personal')}${radio(A.who === 'groups', 'adm-who:groups', 'Grupos elegidos')}</div>${groupsPicker}</div>
+        <div class="field"><span class="field-label">Membrete</span>
+          <div class="lh-preview"><span class="lh-logo" aria-hidden="true">APS</span><div><div class="lh-name">${ESTAB}</div><div class="lh-sub">Red de atención primaria</div></div></div>
+          <span class="hint">Así empieza cada acta: el nombre y el logo de Nextcloud. <button class="linklike" data-act="toast:Abre Configuración de administración › Diseño.">Cambiar en Diseño</button></span></div>
+        <dl class="kv"><dt>Idioma</dt><dd>Español</dd><dt>Tiempo de guarda</dt><dd>La grabación y la transcripción se borran al finalizar el acta o un día después de que queda lista.</dd></dl>
+        <div class="field"><span class="field-label">Espacio para grabaciones</span>
+          <div class="disk ${A.lowDisk ? 'low' : ''}"><div class="progress" role="img" aria-label="${A.lowDisk ? '99' : '68'} % del disco usado"><span style="width:${A.lowDisk ? 99.3 : 68}%"></span></div>
+            <div class="small tab-num">Libre: <strong>${A.lowDisk ? '0,8 GB' : '38,4 GB'}</strong> de 120 GB · grabaciones: ${A.lowDisk ? '3,1 GB' : '1,2 GB'}</div></div>
+          ${A.lowDisk ? NcNoteCard('error', 'Con menos de 1 GB libre no se puede comenzar una grabación. Libera espacio en el servidor o borra grabaciones interrumpidas.', 'Queda poco espacio') : '<span class="hint">Con menos de 1 GB libre no se puede comenzar una grabación.</span>'}
+          <span class="hint">Las grabaciones se guardan en el disco del servidor, fuera de los archivos: no entran en las copias de seguridad.</span></div>
+      </div></div>`;
+  const offh = `<div class="settings-section"><h2>Fuera de horario</h2><p class="desc">Los boletines y las acciones automáticas corren en este horario. Las actas no esperan: se redactan apenas termina la reunión.</p>
+      <div class="form-foot"><label class="field-label" for="off-from">Desde</label><input class="input" id="off-from" value="22:00" inputmode="numeric" style="width:5.5em"><label class="field-label" for="off-to">hasta</label><input class="input" id="off-to" value="06:00" inputmode="numeric" style="width:5.5em"><span class="hint">hora de Chile</span></div></div>`;
+  return nav + `<section class="app-content">${contentBar('«IA»', 'Configuración de administración delegada', '')}${estado}${escriba}${offh}</section>`;
+}
+
+/* ---------- header, layers, bar ---------- */
+function renderHeader() {
+  const apps = [['mdiHomeOutline', 'Intranet', 'toast:Intranet (IntraVox).'], ['mdiViewDashboardOutline', 'Panel', 'toast:Panel de Nextcloud.'], ['mdiFolderOutline', 'Archivos', 'toast:Archivos de Nextcloud.'], ['mdiCalendarOutline', 'Calendario', 'toast:Calendario.'],
+    ['mdiMessageOutline', 'Talk', 'toast:Talk.'], ['mdiCreation', '«IA»', 'goto:ia'], ['mdiFileTableBoxOutline', 'Estadística', 'toast:Estadística.']];
+  return `<span class="pop-anchor" data-keep><button class="header-btn" data-act="pop:apps" aria-expanded="${S.pop === 'apps'}" aria-label="Aplicaciones">${ic('mdiApps', 22)}</button>
+      ${S.pop === 'apps' ? `<div class="popover apps-panel" role="menu"><div class="apps-grid">${apps.map(([i, n, a]) => `<button class="app-tile ${n === '«IA»' && S.screen === 'ia' ? 'current' : ''}" data-act="${a}"><span class="ic">${ic(i, 22)}</span>${n}</button>`).join('')}</div></div>` : ''}</span>
+    <span class="logo">APS Conecta</span><span class="estab">${ESTAB}</span>
+    <div class="header-right">
+      ${recording() ? `<button class="header-rec" data-act="goto:rec" title="Volver a la grabación">${ic('mdiRecordRec', 16)}<span id="hdr-rec-timer">${hms(S.live.sec)}</span></button>` : ''}
+      <button class="header-btn hide-sm" data-act="toast:Búsqueda unificada de Nextcloud." aria-label="Buscar">${ic('mdiMagnify', 22)}</button>
+      <span class="pop-anchor" data-keep><button class="header-btn" data-act="pop:notif" aria-expanded="${S.pop === 'notif'}" aria-label="Notificaciones" style="position:relative">${ic('mdiBellOutline', 22)}${S.unread ? '<span class="header-dot"></span>' : ''}</button>
+        ${S.pop === 'notif' ? `<div class="popover notif-panel" role="dialog" aria-label="Notificaciones"><div class="notif-head"><strong>Notificaciones</strong></div>
+          ${S.notes.map((x) => `<div class="notif">${ic(x.icon)}<div style="flex:1;min-width:0"><div class="bold">${esc(x.title)}</div><div class="small muted">${esc(x.body)}</div><div class="form-foot" style="margin-top:6px">${NcButton('primary small', x.btn, x.act)}<span class="small muted">${x.time}</span></div></div></div>`).join('')}</div>` : ''}</span>
+      <span class="pop-anchor" data-keep><button class="header-btn" data-act="pop:user" aria-expanded="${S.pop === 'user'}" aria-label="Menú de ${ME.name}"><span class="avatar">${ME.initials}</span></button>
+        ${S.pop === 'user' ? `<div class="popover" role="menu" style="right:0;top:46px"><div style="padding:8px 12px"><div class="bold">${ME.name}</div><div class="small muted">${ME.cargo}</div></div><div class="menu-sep"></div>
+          <button class="menu-item" data-act="goto:settings">${ic('mdiCogOutline')}Configuración de administración</button><div class="menu-sep"></div><button class="menu-item" data-act="toast:Prototipo.">${ic('mdiLogout')}Cerrar sesión</button></div>` : ''}</span>
+    </div>`;
+}
+
+function renderLayer() {
+  const m = S.modal; if (!m) return '';
+  const [kind, ...rest] = m.split(':'); const id = rest.join(':');
+  const small = (title, text, foot) => `<div class="modal-mask" data-act="close-modal"><div class="dialog small" role="dialog" aria-modal="true" aria-label="${title}" data-inside>
+    <div class="dialog-head"><h2>${title}</h2>${NcButton('tertiary', '', 'close-modal', 'mdiClose', 'Cerrar')}</div><div class="dialog-text">${text}</div><div class="dialog-foot">${foot}</div></div></div>`;
+  if (kind === 'stop') return small('¿Terminar la reunión?', `<p style="margin:0">Se detiene la grabación a las ${addMin(ACTAS[S.live.id].start, Math.round(S.live.sec / 60))} y la IA empieza a escribir el acta en ${esc(ACTAS[S.live.id].dest)}.</p><p class="muted small" style="margin:0">Si solo es un receso, usa «Pausar».</p>`,
+    NcButton('tertiary', 'Seguir grabando', 'close-modal') + NcButton('error', 'Terminar reunión', 'stop', 'mdiStop'));
+  if (kind === 'final') return small('¿Finalizar el acta?', `<p style="margin:0">Se borran la grabación y la transcripción de esta reunión. El acta queda en ${esc(ACTAS[id].dest)} y se puede seguir corrigiendo en Euro-Office.</p><p class="small" style="margin:0"><strong>No se puede deshacer.</strong> Después ya no podrás escuchar partes ni rehacer el acta.</p>`,
+    NcButton('tertiary', 'Cancelar', 'close-modal') + NcButton('primary', 'Finalizar y borrar la grabación', 'final:' + id, 'mdiCheckCircleOutline'));
+  if (kind === 'redo') { const a = ACTAS[id]; const nf = (a.file || '').replace('.odt', ' (2).odt');
+    return small('¿Rehacer el acta?', `<p style="margin:0">La IA escribe el acta otra vez desde la transcripción, en un archivo nuevo:</p><div class="path">${ic('mdiFileDocument')}<span>${esc(a.dest)}/<strong>${esc(nf)}</strong></span></div><p class="muted small" style="margin:0">El archivo actual y sus correcciones no se tocan.</p>`,
+      NcButton('tertiary', 'Cancelar', 'close-modal') + NcButton('primary', 'Rehacer acta', 'redo:' + id, 'mdiRefresh')); }
+  if (kind === 'admdel') { const c = cutRows().find((x) => x.key === id); if (!c) return '';
+    return small('¿Borrar la grabación?', `<p style="margin:0">Se borran para siempre la grabación y lo transcrito de «${esc(c.title)}» (${esc(c.who)}, ${c.len} grabados). No se escribe el acta.</p><p class="small" style="margin:0"><strong>No se puede deshacer.</strong></p>`,
+      NcButton('tertiary', 'Cancelar', 'close-modal') + NcButton('error', 'Borrar grabación', 'adm-del:' + id, 'mdiDeleteOutline')); }
+  if (kind === 'picker') {
+    const at = S.pickerAt; const items = FOLDERS[at] || [];
+    const crumbs = at === 'root' ? '' : `<span class="sep">›</span><span class="crumb">${at}</span>`;
+    return `<div class="modal-mask" data-act="close-modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="Elegir carpeta" data-inside>
+      <div class="dialog-head"><h2>Elegir carpeta</h2>${NcButton('tertiary', '', 'close-modal', 'mdiClose', 'Cerrar')}</div>
+      <div class="dialog-main"><div class="dialog-nav">${navEntry('noop', 'Todos los archivos', 'mdiFolderOutline', true)}${navEntry('noop', 'Recientes', 'mdiHistory', false)}${navEntry('noop', 'Favoritos', 'mdiStarOutline', false)}</div>
+        <div class="dialog-content"><div class="breadcrumbs"><button class="crumb" data-act="picker-at:root" aria-label="Todos los archivos">${ic('mdiFolderAccountOutline', 18)}</button>${crumbs}</div>
+          <input class="input" id="picker-filter" placeholder="Filtrar la lista de carpetas" aria-label="Filtrar">
+          <div class="list" style="margin-top:8px">${items.map((n) => NcListItem({ icon: 'mdiFolder', lead: 'primary', name: n, sub: at === 'root' ? 'Carpeta de equipo' : `Carpeta de equipo · ${at}`, act: FOLDERS[n] ? 'picker-at:' + n : `pick-folder:${at === 'root' ? n : at + '/' + n}`, tail: FOLDERS[n] ? ic('mdiChevronRight') : '' })).join('')}</div>
+          <div class="hint" style="margin-top:8px">Puedes elegir cualquier carpeta en la que puedas escribir. Si no tiene una subcarpeta «Actas», Escriba Virtual la crea al guardar la primera acta.</div></div></div>
+      <div class="dialog-foot">${NcButton('tertiary', 'Cancelar', 'close-modal')}${at !== 'root' ? NcButton('primary', `Elegir ${at}`, 'pick-folder:' + at) : ''}</div></div></div>`;
+  }
+  return '';
+}
+
+function renderBar() {
+  const recOn = recording();
+  const nav = [['home', 'Escriba Virtual'], ['rec', 'Grabación'], ['office', 'Euro-Office'], ['settings', 'Administración']];
+  const cur = S.screen === 'office' ? 'office' : S.screen === 'settings' ? 'settings' : S.view.s === 'rec' ? 'rec' : 'home';
+  const sim = S.screen === 'settings' ? `<span class="hide-sm">Simular</span><span class="pb-seg">${[['ok', 'Normal'], ['low', 'Poco espacio'], ['mem', 'Servidor de 12 GiB']].map(([k, l]) => `<button data-act="disk:${k}" aria-pressed="${k === 'low' ? S.admin.lowDisk : k === 'mem' ? S.admin.mem : !S.admin.lowDisk && !S.admin.mem}">${l}</button>`).join('')}</span>` : S.screen === 'ia' && S.view.s === 'rec' && recOn ? `<span class="hide-sm">Simular</span><span class="pb-seg">${[['normal', 'Normal'], ['behind', 'Texto atrasado'], ['offline', 'Sin conexión'], ['cut', 'Se cerró la pestaña']].map(([k, l]) => `<button data-act="sim:${k}" aria-pressed="${S.live.sim === k}">${l}</button>`).join('')}</span>` : '';
+  return `<button class="pb-toggle" data-act="pb-toggle" aria-expanded="${!!S.pbOpen}">Prototipo ${S.pbOpen ? '▴' : '▾'}</button><span class="pb-rest"><span class="pb-tag">Prototipo · datos de ejemplo</span><span class="hide-sm">Ir a</span>
+    <span class="pb-seg">${nav.map(([k, l]) => `<button data-act="goto:${k}" aria-pressed="${cur === k}" ${k === 'rec' && !recOn ? 'disabled title="No hay una grabación en curso"' : ''}>${l}</button>`).join('')}</span>${sim}</span>`;
+}
+
+function render() {
+  document.getElementById('header').innerHTML = renderHeader();
+  document.getElementById('content').innerHTML = S.screen === 'office' ? screenOffice() : S.screen === 'settings' ? screenSettings() : screenIA();
+  document.getElementById('layer').innerHTML = renderLayer();
+  const bar = document.getElementById('protobar'); bar.innerHTML = renderBar(); bar.classList.toggle('open', !!S.pbOpen);
+}
+
+let toastTimer;
+function toast(msg, action = '') {
+  document.querySelectorAll('.toast').forEach((x) => x.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span>${msg}</span>${action}`; document.body.appendChild(t);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 4800);
+}
+
+/* ---------- live simulation ---------- */
+setInterval(() => { /* clock */
+  if (!recording() || S.live.paused) return;
+  S.live.sec += 1;
+  ['rec-timer', 'home-rec-timer', 'hdr-rec-timer'].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = hms(S.live.sec); });
+}, 1000);
+setInterval(() => { /* player clock */
+  if (!S.play || !S.play.playing) return;
+  const total = (ACTAS[S.play.id] || {}).durSec || 3600;
+  S.play.t = Math.min(total, S.play.t + 1); if (S.play.t >= total) S.play.playing = false;
+  const el = document.getElementById('play-time'); if (el) el.textContent = `${hms(S.play.t)} / ${hms(total)}`;
+  const bar = document.getElementById('play-bar'); if (bar) bar.style.width = `${(S.play.t / total * 100).toFixed(1)}%`;
+}, 1000);
+setInterval(() => { /* a new piece of text after each pause */
+  if (!recording() || S.live.paused) return;
+  const L = S.live; const lines = LINES[ACTAS[L.id].kind === 'ct' ? 'ct' : 'sol'];
+  if (L.sim === 'offline') { L.queued += 1; }
+  else if (L.sim === 'behind') { if (L.next < lines.length) L.backlog = Math.min(L.backlog + 1, 4); }
+  else {
+    const n = Math.max(1, L.queued + L.backlog);
+    for (let k = 0; k < n && L.next < lines.length; k++) { L.pieces.forEach((p) => { p.fresh = false; }); L.pieces.push({ t: hms(Math.max(0, L.sec - 6 * (n - k))), txt: lines[L.next], fresh: true }); L.next += 1; }
+    L.queued = 0; L.backlog = 0;
+  }
+  const list = document.getElementById('live-list'); if (list) list.innerHTML = liveList();
+  const note = document.getElementById('live-note'); if (note) note.outerHTML = liveNote();
+  const st = document.getElementById('rec-status'); if (st) st.innerHTML = recStatus();
+}, 5200);
+
+/* ---------- behaviour ---------- */
+function startRecording() {
+  const f = S.form; S.newSeq += 1;
+  const id = 'n' + S.newSeq; const kind = /consejo/i.test(f.title) ? 'ct' : 'sol';
+  const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+  ACTAS[id] = { title: f.title.trim(), kind, status: 'rec', dateLong: 'Jueves 26 de noviembre de 2026', when: 'Hoy', start: '12:40', lugar: f.lugar, preside: f.preside, dest: f.dest,
+    asis: lines(f.asis), exc: lines(f.exc), tabla: lines(f.tabla) };
+  ORDER.unshift(id);
+  if (S.live && ACTAS[S.live.id] && ACTAS[S.live.id].status === 'int') ACTAS[S.live.id].saved = S.live;
+  S.live = { id, sec: 0, paused: false, sim: 'normal', next: 0, backlog: 0, queued: 0, pieces: [] };
+  S.form = null; S.view = { s: 'rec' };
+  toast('Grabando. La fecha y la hora de inicio quedaron en el acta.');
+}
+function stopRecording() {
+  const L = S.live; const a = ACTAS[L.id]; const id = L.id;
+  a.end = addMin(a.start, Math.max(1, Math.round(L.sec / 60)));
+  a.dur = `${Math.floor(L.sec / 3600) ? Math.floor(L.sec / 3600) + ' h ' : ''}${Math.round(L.sec / 60) % 60} min`;
+  a.status = 'stt'; a.eta = 'Transcribiendo las últimas partes'; a.file = `Acta ${a.title} 2026-11-26.odt`; a.hours = 24; a.deleteOn = `mañana a las ${addMin(a.end, 16)}`;
+  a.durSec = L.sec; a.pieces = L.pieces.map((p) => ({ t: p.t, txt: p.txt }));
+  S.modal = null; S.proc = { id, step: 2 }; S.view = { s: 'proc', id };
+  const step = (n, status, eta) => { if (S.proc && S.proc.id === id) S.proc.step = n; a.status = status; a.eta = eta; if (S.screen === 'ia' && ['proc', 'home'].includes(S.view.s)) render(); };
+  setTimeout(() => step(3, 'draft', 'Lista en unos 15 minutos'), 3200);
+  setTimeout(() => {
+    step(4, 'ready', '');
+    S.notes.unshift({ icon: 'mdiFileDocumentEditOutline', title: `El acta está lista: ${a.title}`, body: `Guardada en ${a.dest} como «${a.file}». Revísala y corrígela en Euro-Office.`, time: 'ahora', act: 'side:' + id, btn: 'Ver acta' }); S.unread = true; render();
+    toast(`El acta de «${a.title}» está lista en ${a.dest}.`, NcButton('secondary small', 'Abrir', 'office:' + id));
+  }, 7600);
+}
+function applyPrev(id) {
+  const f = S.form; f.prev = id; f.picks = {};
+  if (!id) return;
+  const p = ACTAS[id];
+  f.title = p.title; f.lugar = p.lugar || ''; f.preside = p.preside || ''; f.asis = (p.asis || []).join('\n'); f.exc = '';
+  if (S.dests.some((d) => d.path === p.dest)) f.dest = p.dest;
+  f.tabla = '';
+}
+function togglePick(key) {
+  const f = S.form; const p = ACTAS[f.prev]; const b = BODY[p.kind === 'ct' ? 'ct' : p.kind];
+  const line = key[0] === 'p' ? `Pendiente: ${b.pendientes[+key.slice(1)]}` : `Seguimiento del acuerdo ${+key.slice(1) + 1}: ${b.acuerdos[+key.slice(1)][0]}`;
+  const lines = f.tabla.split('\n').filter((x) => x.trim());
+  f.picks[key] = !f.picks[key];
+  f.tabla = (f.picks[key] ? lines.concat(line) : lines.filter((x) => x !== line)).join('\n');
+}
+function go(arg) {
+  S.pop = null; S.navOpen = false; S.modal = null;
+  if (arg === 'office') { S.screen = 'office'; return; }
+  if (arg === 'settings') { S.screen = 'settings'; return; }
+  S.screen = 'ia';
+  if (arg === 'rec') { S.view = { s: recording() ? 'rec' : 'home' }; S.side = null; }
+  else if (arg === 'home') { S.view = { s: 'home' }; }
+}
+
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (el && el.classList.contains('modal-mask') && ev.target.closest('[data-inside]')) return;
+  if (!el) { if (S.pop && !ev.target.closest('[data-keep]')) { S.pop = null; render(); } return; }
+  if (el.disabled) return;
+  const [act, ...rest] = el.dataset.act.split(':'); const arg = rest.join(':');
+  if (act !== 'pop') S.pop = null;
+  switch (act) {
+    case 'noop': return;
+    case 'view': S.screen = 'ia'; S.view = { s: arg }; S.side = null; S.navOpen = false; if (arg === 'new' && !S.form) S.form = blankForm(); break;
+    case 'goto': go(arg); break;
+    case 'pop': S.pop = S.pop === arg ? null : arg; if (arg === 'notif') S.unread = false; break;
+    case 'side': S.screen = 'ia'; S.view = { s: 'home' }; S.side = arg; S.tab = 'acta'; break;
+    case 'proc': S.view = { s: 'proc', id: arg }; S.side = null; break;
+    case 'tab': S.tab = arg; break;
+    case 'close-side': S.side = null; S.play = null; break;
+    case 'office': S.officeId = arg; S.screen = 'office'; S.modal = null; break;
+    case 'office-back': S.screen = 'ia'; break;
+    case 'consent': S.form.consent = !S.form.consent; break;
+    case 'pick': togglePick(arg); break;
+    case 'start': if (S.form && S.form.consent && S.form.title.trim() && !recording()) startRecording(); break;
+    case 'pause': S.live.paused = true; break;
+    case 'resume': S.live.paused = false; toast('Grabación reanudada.'); break;
+    case 'ask-stop': S.modal = 'stop'; break;
+    case 'continue': case 'ask-stop-int': {
+      const a = ACTAS[arg]; if (recording()) { toast('Termina primero la grabación en curso: este equipo graba una reunión a la vez.'); return; }
+      if (S.live.id !== arg && a.saved) { S.live = a.saved; delete a.saved; }
+      if (act === 'ask-stop-int') { S.modal = 'stop'; break; }
+      a.status = 'rec'; S.live.paused = false; S.live.sim = 'normal'; S.live.pieces.forEach((x) => { x.fresh = false; });
+      S.live.pieces.push({ t: hms(S.live.sec), txt: 'Grabación retomada en la misma reunión.', fresh: true, mark: true });
+      S.form = null; S.view = { s: 'rec' }; S.side = null; toast('Grabación retomada. Sigue en la misma reunión y la misma acta.'); break; }
+    case 'stop': stopRecording(); break;
+    case 'sim': if (arg === 'cut') { const a = ACTAS[S.live.id]; a.status = 'int'; a.cut = addMin(a.start, Math.round(S.live.sec / 60)); S.live.sim = 'normal'; S.view = { s: 'home' };
+        a.ends = 'el jueves 3 de diciembre'; S.notes.unshift({ icon: 'mdiMicrophoneOutline', title: `${a.title} quedó interrumpida a las ${a.cut}: continúala o termínala`, body: `Se terminará sola ${a.ends} si nadie la continúa. (Este aviso llega a la mañana siguiente.)`, time: 'mañana, 08:00', act: 'goto:home', btn: 'Ver' }); S.unread = true;
+        toast('Simulación: se cerró la pestaña. La reunión quedó «Interrumpida»; lo que alcanzó a enviarse está guardado.'); break; }
+      S.live.sim = arg; if (arg === 'normal') toast('Conexión y servidor al día: el texto se pone al día.'); break;
+    case 'ask-final': S.modal = 'final:' + arg; break;
+    case 'final': { const a = ACTAS[arg]; a.status = 'done'; a.finalized = 'hoy'; S.modal = null; S.tab = 'acta'; S.play = null; toast('Acta finalizada. Se borraron la grabación y la transcripción.'); break; }
+    case 'ask-redo': S.modal = 'redo:' + arg; break;
+    case 'redo': S.modal = null; toast('Rehaciendo el acta en un archivo nuevo. Te avisaremos cuando esté lista.'); break;
+    case 'play': { const [id, i] = arg.split(':'); S.play = { id, i: +i, t: secOf(piecesOf(ACTAS[id])[+i].t), playing: true }; break; }
+    case 'play-main': if (S.play && S.play.id === arg) S.play.playing = true; else S.play = { id: arg, i: -1, t: 0, playing: true }; break;
+    case 'pause-play': if (S.play) S.play.playing = false; break;
+    case 'def': S.dests.forEach((d, i) => { d.def = i === +arg; }); toast('Destino predeterminado cambiado.'); break;
+    case 'rm': { const d = S.dests[+arg]; if (S.dests.length === 1) { toast('Necesitas al menos un destino.'); return; } const wasDef = d.def; S.dests.splice(+arg, 1); if (wasDef) S.dests[0].def = true; toast(`Quitado: ${d.path}. Sus actas siguen en la carpeta.`); break; }
+    case 'open-picker': S.modal = 'picker'; S.pickerAt = 'root'; break;
+    case 'picker-at': S.pickerAt = arg; break;
+    case 'pick-folder': { const path = arg + '/Actas'; S.modal = null; if (!S.dests.some((d) => d.path === path)) S.dests.push({ path, who: arg.startsWith('Dirección') ? 'Dirección y jefaturas' : 'Todo el personal', fresh: true }); toast(`Destino agregado: ${path}.`); break; }
+    case 'close-modal': S.modal = null; break;
+    case 'toggle-nav': if (window.matchMedia('(max-width: 800px)').matches) S.navOpen = !S.navOpen; else S.navCollapsed = !S.navCollapsed; break;
+    case 'disk': S.admin.lowDisk = arg === 'low'; S.admin.mem = arg === 'mem'; break;
+    case 'adm-toggle': S.admin.enabled = !S.admin.enabled; toast(S.admin.enabled ? 'Escriba Virtual activada.' : 'Escriba Virtual desactivada.'); break;
+    case 'adm-who': S.admin.who = arg; toast('Guardado.'); break;
+    case 'adm-rmg': S.admin.groups.splice(+arg, 1); toast('Guardado.'); break;
+    case 'adm-retry': { const f = S.admin.fails.find((x) => x.id === arg); if (!f) return; f.retry = true;
+      setTimeout(() => { S.admin.fails = S.admin.fails.filter((x) => x !== f); if (S.screen === 'settings') render(); toast('Acta redactada y guardada en su destino. Se avisó a quien grababa.'); }, 3000); break; }
+    case 'adm-end': { const c = cutRows().find((x) => x.key === arg); if (!c) return;
+      if (arg.startsWith('acta:')) { const id = arg.slice(5); const a = ACTAS[id]; if (S.live.id !== id && a.saved) { S.live = a.saved; delete a.saved; }
+        a.end = a.cut; a.status = 'draft'; a.eta = 'Lo pidió un administrador'; a.file = `Acta ${a.title} 2026-11-26.odt`; a.hours = 24; a.deleteOn = `mañana a las ${addMin(a.cut, 16)}`; a.durSec = S.live.sec; a.pieces = S.live.pieces.map((x) => ({ t: x.t, txt: x.txt })); }
+      else { S.admin.cuts = S.admin.cuts.filter((x) => x.key !== arg); S.admin.drafting += 1; }
+      toast(`Se escribe el acta de «${c.title}» con lo grabado. Se guarda en su destino y se avisa a ${c.who}.`); break; }
+    case 'adm-askdel': S.modal = 'admdel:' + arg; break;
+    case 'adm-del': { const c = cutRows().find((x) => x.key === arg); S.modal = null; if (!c) break;
+      if (arg.startsWith('acta:')) { const id = arg.slice(5); delete ACTAS[id]; const i = ORDER.indexOf(id); if (i >= 0) ORDER.splice(i, 1); }
+      else S.admin.cuts = S.admin.cuts.filter((x) => x.key !== arg);
+      toast(`Grabación de «${c.title}» borrada.`); break; }
+    case 'pb-toggle': S.pbOpen = !S.pbOpen; break;
+    case 'toast': toast(arg); return;
+    default: return;
+  }
+  render();
+});
+document.addEventListener('input', (ev) => {
+  const k = ev.target.dataset && ev.target.dataset.bind; if (!k || !S.form) return;
+  S.form[k] = ev.target.value;
+  if (k === 'title') { const btn = document.querySelector('[data-act="start"]'); const ok = S.form.consent && S.form.title.trim() && !recording(); if (btn) btn.disabled = !ok; }
+});
+document.addEventListener('change', (ev) => {
+  if (ev.target.dataset && ev.target.dataset.adm === 'addg' && ev.target.value) { S.admin.groups.push(ev.target.value); render(); toast('Guardado.'); return; }
+  const k = ev.target.dataset && ev.target.dataset.bind; if (!k || !S.form) return;
+  if (k === 'prev') { applyPrev(ev.target.value); render(); return; }
+  S.form[k] = ev.target.value; if (k === 'dest') render();
+});
+document.addEventListener('keydown', (ev) => {
+  const a = document.activeElement;
+  if (ev.key === 'Escape') { S.side = null; S.modal = null; S.pop = null; render(); return; }
+  if ((ev.key === 'Enter' || ev.key === ' ') && a && a.matches('[role=button][data-act]')) { ev.preventDefault(); a.click(); }
+});
+
+render();
+</script>
