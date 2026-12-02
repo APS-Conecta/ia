@@ -151,6 +151,8 @@ final class MeetingPiecesTest extends SeamTestCase {
 		// The worker hands the answer to «IA» right after it marks the task successful.
 		sleep(5);
 		self::assertSame('transcribing', self::meeting(self::$secretary, $meeting)['pieces'][0]['state'], 'the answer was taken with the folder in the way');
+		self::tick();
+		self::assertSame('transcribing', self::meeting(self::$secretary, $meeting)['pieces'][0]['state'], 'a tick that could not take the answer changed the Piece');
 		rmdir($inTheWay);
 		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
 
