@@ -119,8 +119,15 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame([], self::tasks());
 	}
 
-	public function testAnUploadWhoseTaskCannotBeScheduledLeavesNoPieceAndTheSameSequenceIsTakenAgain(): void {
+	public function testAnUploadWhoseAudioCannotBeStoredOrTaskScheduledLeavesNoPieceAndTheSameSequenceIsTakenAgain(): void {
 		$meeting = self::startMeeting();
+		self::occ('user:setting', self::ACCOUNT, 'files', 'quota', '1 B');
+		try {
+			self::assertSame(500, self::put(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+		} finally {
+			self::occ('user:setting', self::ACCOUNT, 'files', 'quota', 'none');
+		}
+		self::assertSame([], self::meeting(self::$secretary, $meeting)['pieces']);
 		self::speechTasks(false);
 		try {
 			self::assertSame(500, self::put(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
