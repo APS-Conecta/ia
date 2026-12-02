@@ -31,6 +31,8 @@ use OCP\IUser;
 class Actions {
 	/** Instructions longer than this would crowd the document out of the Model's context. */
 	public const MAX_INSTRUCTIONS = 1000;
+	/** Why a folder was refused: it is none the person can open. */
+	public const NO_FOLDER = 'Elige una carpeta que puedas abrir.';
 	private const NOT_THEIRS = 'Solo los miembros del grupo editor de una acción automática pueden verla o cambiarla.';
 
 	/** @var list<Action>|null this request's actions, read once: a folder copy fires an event per file */
@@ -162,7 +164,7 @@ class Actions {
 		$id = $input['folder'] ?? null;
 		$folder = (is_string($id) || is_int($id)) && ctype_digit((string)$id) ? $this->access->chosen($userId, (int)$id, 'folder') : null;
 		if ($folder === null) {
-			throw new Refused('Elige una carpeta que puedas abrir.');
+			throw new Refused(self::NO_FOLDER);
 		}
 		foreach ($this->actions->all() as $other) {
 			if ($other->getFolder() === (int)$id && $other->getId() !== $action->getId()) {

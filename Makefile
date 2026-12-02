@@ -1,11 +1,11 @@
 # Local dev and test for «IA»: Estadística's harness, cloned (README, «Desarrollo»).
 #
 #   `make test`       the static gates in a bare PHP container, no Nextcloud.
-#   `make instance-*` a throwaway Nextcloud 34 + PostgreSQL 18 + Ollama (compose.dev.yaml), on DEV_PORT
-#                     (8093 by default).
+#   `make instance-*` a throwaway Nextcloud 34 + PostgreSQL 18 + Ollama + the Speech model
+#                     (compose.dev.yaml), on DEV_PORT (8093 by default).
 #   `make test-seam`  the one seam (gestion-aio#162): «IA»'s OCS API and occ against that
-#                     instance, with the real Model behind TaskProcessing and the standard
-#                     connector, as on the suite.
+#                     instance, with the real Model and the real Speech model behind
+#                     TaskProcessing and the standard connector, as on the suite.
 
 IMG := ia-test
 DOCKER := docker run --rm -v "$(CURDIR)":/app -w /app $(IMG)
@@ -25,15 +25,18 @@ MODEL_DIGEST := sha256:b37049369adfe3d2b653af0ab301a062ca5cbe96ace6aa0d3f2559ee9
 CONNECTOR := integration_openai
 # What «IA local» imports for the connector on the suite (gestion-aio's local_ai.py and #167). The
 # Model thinks by default, which spends max_tokens before it answers: reasoning_effort none stops it.
+# The speech address sends audio to the Speech model (compose.dev.yaml), whose one model takes any
+# model name, while text stays on Ollama (spec ia#53).
 SETTINGS := {"apps": {"$(CONNECTOR)": {"url": "http://ollama:11434/v1", "default_completion_model_id": "$(MODEL)", \
 	"chat_endpoint_enabled": "1", "request_timeout": "900", "max_tokens": "1000", \
-	"llm_extra_params": "{\"reasoning_effort\": \"none\"}"}}}
+	"llm_extra_params": "{\"reasoning_effort\": \"none\"}", \
+	"stt_url": "http://speech:8000/v1", "default_stt_model_id": "parakeet"}}}
 # AIO's TaskProcessing worker: one process, restarted when its lifetime ends. AIO's lasts 300 s;
 # this one 30 s, as it reads config.php once per run and a seam test moves the server's timezone
 # (SeamTestCase::timezone).
 WORKER := while :; do php occ background-job:worker -t 30 'OC\TaskProcessing\SynchronousBackgroundJob'; done
 
-.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check test-seam openapi model-digest clean
+.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check test-seam openapi model-digest clean
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -94,11 +97,15 @@ instance-clean:
 model-check:
 	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/model-check.php $(MODEL) $(MODEL_DIGEST)
 
+# The Speech model answers one core:audio2text task through TaskProcessing, in Spanish.
+speech-check:
+	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/speech-check.php custom_apps/ia/tests/seam/fixtures/pregunta-chilena.wav
+
 # The seam suite, then the groups that need the instance changed between two phases: Ollama
 # stopped mid-task and started again, Nextcloud restarted mid-Run, and the Model down.
 PHPUNIT := $(COMPOSE) exec --user www-data -w /var/www/html/custom_apps/ia nextcloud \
 	php vendor/bin/phpunit --configuration phpunit.seam.xml --testdox
-test-seam: model-check
+test-seam: model-check speech-check
 	$(PHPUNIT) --exclude-group ollama-stop-a,ollama-stop-b,restart-a,restart-b,model-down
 	$(PHPUNIT) --group ollama-stop-a
 	$(COMPOSE) stop ollama

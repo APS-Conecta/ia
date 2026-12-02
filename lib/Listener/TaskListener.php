@@ -8,6 +8,7 @@ namespace OCA\Ia\Listener;
 
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Db\RunMapper;
+use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Model\ModelGateway;
 use OCA\Ia\Run\Kinds;
 use OCP\EventDispatcher\Event;
@@ -18,10 +19,11 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * Where TaskProcessing hands back «IA»'s tasks, success or failure: each to the Run its custom
- * id names, and a task no Run claims is deleted. A failure reaches the person in Spanish; its own
- * error stays in Nextcloud's log. Nothing here fails the worker, and nothing it logs carries a
- * document's text or the Model's answer: only the Run's id and the error's message.
+ * Where TaskProcessing hands back «IA»'s tasks, success or failure: each to the Run or the Piece
+ * its custom id names, and a task no Run claims is deleted. A failure reaches the person in
+ * Spanish; its own error stays in Nextcloud's log. Nothing here fails the worker, and nothing it
+ * logs carries a document's text, a Piece's audio or text, or the Model's answer: only the task's
+ * custom id and the error's class.
  *
  * @template-implements IEventListener<Event>
  */
@@ -30,6 +32,7 @@ class TaskListener implements IEventListener {
 		private RunMapper $runs,
 		private Kinds $kinds,
 		private ModelGateway $model,
+		private Meetings $meetings,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -45,14 +48,19 @@ class TaskListener implements IEventListener {
 			return;
 		}
 		try {
-			$run = $this->runs->byId((int)$task->getCustomId());
+			$customId = (string)$task->getCustomId();
+			if (str_starts_with($customId, ModelGateway::PIECE)) {
+				$this->meetings->take((int)substr($customId, strlen(ModelGateway::PIECE)), $task, $event instanceof TaskFailedEvent);
+				return;
+			}
+			$run = $this->runs->byId((int)$customId);
 			if ($run === null) {
 				$this->model->forget($task);
 			} else {
 				$this->kinds->of($run)->finish($run, $task, $event instanceof TaskFailedEvent ? 'El modelo no respondió.' : null);
 			}
 		} catch (Throwable $e) {
-			$this->logger->error('Taking the result of the Run {run} failed: {error}', ['run' => $task->getCustomId(), 'error' => $e::class]);
+			$this->logger->error('Taking the result of the task {task} failed: {error}', ['task' => $task->getCustomId(), 'error' => $e::class]);
 		}
 	}
 }

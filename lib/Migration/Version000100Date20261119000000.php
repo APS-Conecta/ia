@@ -14,8 +14,8 @@ use OCP\Migration\SimpleMigrationStep;
 
 /**
  * The Runs, the Reviews' reports, the Automatic actions, the Bulletins, their Editions and the
- * Readings (gestion-aio#162, Schema). Later tickets add the other
- * tables and the columns their work needs.
+ * Readings (gestion-aio#162, Schema), and «Escriba Virtual»'s Meetings and Pieces (spec ia#53,
+ * Schema). Later tickets add the other tables and the columns their work needs.
  */
 class Version000100Date20261119000000 extends SimpleMigrationStep {
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
@@ -115,6 +115,33 @@ class Version000100Date20261119000000 extends SimpleMigrationStep {
 			$editions->addColumn('published_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$editions->setPrimaryKey(['id']);
 			$editions->addUniqueIndex(['bulletin_id', 'date'], 'ia_editions_date');
+		}
+
+		// A Meeting's and a Piece's audio and text are files in the Recordings account's home, never
+		// columns here (ADR 0005).
+		if (!$schema->hasTable('ia_meetings')) {
+			$meetings = $schema->createTable('ia_meetings');
+			$meetings->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$meetings->addColumn('secretary', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$meetings->addColumn('title', Types::STRING, ['notnull' => true, 'length' => 200]);
+			$meetings->addColumn('folder', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$meetings->addColumn('state', Types::STRING, ['notnull' => true, 'length' => 16]);
+			$meetings->addColumn('started_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$meetings->setPrimaryKey(['id']);
+			$meetings->addIndex(['secretary'], 'ia_meetings_secretary');
+		}
+
+		if (!$schema->hasTable('ia_pieces')) {
+			$pieces = $schema->createTable('ia_pieces');
+			$pieces->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$pieces->addColumn('meeting_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$pieces->addColumn('sequence', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$pieces->addColumn('offset_ms', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$pieces->addColumn('duration_ms', Types::INTEGER, ['notnull' => true, 'unsigned' => true]);
+			$pieces->addColumn('state', Types::STRING, ['notnull' => true, 'length' => 16]);
+			$pieces->addColumn('task_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$pieces->setPrimaryKey(['id']);
+			$pieces->addUniqueIndex(['meeting_id', 'sequence'], 'ia_pieces_sequence');
 		}
 
 		return $schema;

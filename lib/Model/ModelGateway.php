@@ -7,17 +7,21 @@ declare(strict_types=1);
 namespace OCA\Ia\Model;
 
 use OCA\Ia\AppInfo\Application;
+use OCA\Ia\Escriba\Recordings;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\TaskProcessing\Exception\NotFoundException;
 use OCP\TaskProcessing\IManager;
 use OCP\TaskProcessing\Task;
+use OCP\TaskProcessing\TaskTypes\AudioToText;
 use OCP\TaskProcessing\TaskTypes\TextToText;
 
 /**
  * The only caller of TaskProcessing (gestion-aio#162, ModelGateway; gestion-aio ADR 0003). Every
- * call is a scheduled `core:text2text` task with no user and the Run's id as its custom id, as
- * Estadística's nota asks; its result comes back to TaskListener. Never `runTask` here: a web
- * request must not wait on the Model.
+ * call is a scheduled task whose result comes back to TaskListener: a `core:text2text` task for the
+ * Model, with no user and the Run's id as its custom id, as Estadística's nota asks; or a
+ * `core:audio2text` task for the Speech model, which carries the Recordings account, as only the
+ * task's own user may read its audio (ADR 0005), and names its Piece in its custom id. Never
+ * `runTask` here: a web request must not wait on either model.
  */
 class ModelGateway {
 	/** The Model's context, as the suite's Ollama serves it (OLLAMA_CONTEXT_LENGTH). */
@@ -32,6 +36,10 @@ class ModelGateway {
 	public const CLOSE = 'Al terminar, escribe una última línea con la palabra ' . self::END . '.';
 	/** The custom id of Health's probe, which no Run waits for. */
 	public const PROBE = 'health';
+	/** What starts the custom id of a Piece's task, before the Piece's id. */
+	public const PIECE = 'piece:';
+	/** The language every Piece is in: the connector has no admin-wide one (spec ia#53). */
+	private const LANGUAGE = 'es';
 	/** Seconds a task may run: the connector's request timeout, as the suite sets it (gestion-aio#167), plus 5 minutes. */
 	public const STUCK = 900 + 5 * 60;
 
@@ -75,6 +83,16 @@ class ModelGateway {
 		return (int)$task->getId();
 	}
 
+	/**
+	 * Asks the Speech model for the text of the Piece $pieceId, whose audio is the file $fileId in
+	 * the Recordings account's home; answers the task's id.
+	 */
+	public function transcribe(int $pieceId, int $fileId): int {
+		$task = new Task(AudioToText::ID, ['input' => $fileId, 'language' => self::LANGUAGE], Application::APP_ID, Recordings::ACCOUNT, self::PIECE . $pieceId);
+		$this->taskProcessing->scheduleTask($task);
+		return (int)$task->getId();
+	}
+
 	/** Asks the Model Health's probe, a one-word answer; answers the task's id. */
 	public function probe(): int {
 		$task = new Task(TextToText::ID, ['input' => 'Responde solo con la palabra OK.'], Application::APP_ID, null, self::PROBE);
@@ -88,7 +106,7 @@ class ModelGateway {
 	 * @param list<int> $awaited the tasks something still waits for (Runs::awaited)
 	 */
 	public function sweep(int $endedBefore, array $awaited): void {
-		// '' is no user filter; «IA»'s own tasks have no user.
+		// '' is no user filter: a Run's task has no user, a Piece's carries the Recordings account.
 		foreach ($this->taskProcessing->getTasks('', null, Application::APP_ID, null, null, null, $endedBefore) as $task) {
 			if (!in_array($task->getId(), $awaited, true)) {
 				$this->forget($task);

@@ -13,6 +13,7 @@ use OCA\Ia\Bulletin\Bulletins;
 use OCA\Ia\Bulletin\Editions;
 use OCA\Ia\Bulletin\ParaTi;
 use OCA\Ia\Document\Documents;
+use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Flow\FlowRules;
 use OCA\Ia\Forbidden;
 use OCA\Ia\Refused;
@@ -59,6 +60,8 @@ use OCP\IUserSession;
  * @psalm-import-type IaReview from ResponseDefinitions
  * @psalm-import-type IaReviewItem from ResponseDefinitions
  * @psalm-import-type IaEstado from ResponseDefinitions
+ * @psalm-import-type IaEscribaMeeting from ResponseDefinitions
+ * @psalm-import-type IaPiece from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
 class ApiController extends OCSController {
@@ -68,6 +71,8 @@ class ApiController extends OCSController {
 	private const REVIEW_LIMIT = 30;
 	/** Settings saved: a ceiling against a runaway client. */
 	private const WRITE_LIMIT = 30;
+	/** Pieces uploaded: one every 10 to 30 s while recording, those kept offline all at once after. */
+	private const PIECE_LIMIT = 120;
 	/** Groups the admin page's picker offers per search. */
 	private const GROUPS_SHOWN = 20;
 	private const PERIOD = 60;
@@ -77,6 +82,7 @@ class ApiController extends OCSController {
 	private const NO_EDITION = 'No encontramos esa edición, o ya no puedes leerla.';
 	private const NO_DOCUMENT = 'No encontramos ese documento entre los que vigilan tus grupos editores, o ya no puedes abrirlo.';
 	private const NO_RUN = 'No encontramos ese trabajo.';
+	private const NO_MEETING = 'No encontramos esa reunión.';
 
 	public function __construct(
 		IRequest $request,
@@ -92,6 +98,7 @@ class ApiController extends OCSController {
 		private Estado $estado,
 		private FlowRules $flowRules,
 		private Documents $documents,
+		private Meetings $meetings,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -658,6 +665,73 @@ class ApiController extends OCSController {
 			return new DataResponse(['message' => 'Solo los editores eligen lectores.'], Http::STATUS_FORBIDDEN);
 		}
 		return new DataResponse(['groups' => $this->found($search)]);
+	}
+
+	/**
+	 * Start recording a Meeting, as its Secretario de actas
+	 *
+	 * @param string $title The Meeting's title, up to 200 characters
+	 * @param int $folder The file id of the folder its Acta goes to: one the caller can open
+	 * @param bool $consent Whether the caller told the people present that the Meeting is recorded: it must be true
+	 * @return DataResponse<Http::STATUS_CREATED, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 201: The Meeting, recording
+	 * 422: No consent, no title or one over 200 characters, or a folder the caller can't open or in the «Recursos Humanos» folder
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings')]
+	public function startMeeting(string $title, int $folder, bool $consent): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse([
+			'meeting' => $this->meetings->start($this->user(), $title, $folder, $consent),
+		], Http::STATUS_CREATED), self::NO_MEETING);
+	}
+
+	/**
+	 * One of the caller's Meetings, with the Pieces after a sequence number and the text of each one transcribed
+	 *
+	 * @param int $id The Meeting's id
+	 * @param int $since The sequence number of the last Piece the caller has; -1 for all of them
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting
+	 * 404: No such Meeting of the caller's
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings/{id}')]
+	public function meeting(int $id, int $since = -1): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->one($this->user(), $id, $since)]), self::NO_MEETING);
+	}
+
+	/**
+	 * Upload a Piece of one of the caller's Meetings: its WAV audio is the request's body
+	 *
+	 * The Speech model transcribes it; the Meeting shows its text once it is ready. Uploading the
+	 * same sequence number again answers the Piece already there, unchanged.
+	 *
+	 * @param int $id The Meeting's id
+	 * @param int $sequence The Piece's sequence number, from 0
+	 * @param int $offset Where the Piece starts in recording time, in milliseconds
+	 * @param int $duration How long the Piece lasts, in milliseconds: more than 0 and up to 30 000
+	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{piece: IaPiece}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 201: The Piece, being transcribed
+	 * 200: The Piece already uploaded with this sequence number
+	 * 404: No such Meeting of the caller's
+	 * 422: A number out of bounds, or a body that is no WAV or is over 2 MiB
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::PIECE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/meetings/{id}/pieces/{sequence}')]
+	public function uploadPiece(int $id, int $sequence, int $offset, int $duration): DataResponse {
+		return $this->refusable(function () use ($id, $sequence, $offset, $duration): DataResponse {
+			// A body that is neither a form nor JSON comes as a stream, one byte past the limit at most.
+			$body = $this->request->put;
+			$audio = is_resource($body) ? (string)stream_get_contents($body, Meetings::MAX_BYTES + 1) : '';
+			['created' => $created, 'piece' => $piece] = $this->meetings->upload($this->user(), $id, $sequence, $offset, $duration, $audio);
+			return new DataResponse(['piece' => $piece], $created ? Http::STATUS_CREATED : Http::STATUS_OK);
+		}, self::NO_MEETING);
 	}
 
 	/** @return list<IaGroup> up to GROUPS_SHOWN groups whose name or id holds $search */
