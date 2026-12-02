@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// «Escriba Virtual» in the browser (APS-Conecta/ia#56), with a tone as the microphone, its pauses
+// timed against where the page cuts Pieces: on a pause from 10 s, at 30 s without one.
+
+const { login } = require('./instance')
+const { LOOK, end, expect, microphone, silence, start, test, tone, transcript, uploads } = require('./escriba')
+
+// About 84 s: the test says where each cut falls.
+test.use(microphone('tone', [tone(11), silence(1), tone(8.5), silence(2), tone(29.5), silence(1), tone(27.9), silence(3)]))
+
+test('Pieces are cut on a pause from 10 s and at 30 s, and the page says when the text runs behind', async ({ page, who }) => {
+	const sent = uploads(page)
+	await login(page, who, '#escriba')
+	await start(page, 'Tono')
+	const behind = page.getByText('El texto va atrasado')
+
+	await test.step('one Piece waiting is «procesando…»; two are the text running behind', async () => {
+		await page.route(LOOK, (route) => route.fulfill({ status: 500 }))
+		await expect.poll(() => sent.length, { timeout: 40_000 }).toBe(1)
+		await expect(transcript(page).getByText('procesando…')).toBeVisible()
+		await expect(behind).toBeHidden()
+		await expect.poll(() => sent.length, { timeout: 40_000 }).toBe(2)
+		await expect(behind).toBeVisible()
+		await expect(page.getByText('el texto va 2 partes atrás', { exact: false })).toBeVisible()
+	})
+
+	await test.step('a Piece the Speech model could not read says so, and the text catches up', async () => {
+		await page.unroute(LOOK)
+		await page.route(LOOK, async (route) => {
+			const response = await route.fetch()
+			const json = await response.json()
+			for (const piece of json.ocs.data.meeting.pieces.filter((one) => one.sequence === 0)) {
+				Object.assign(piece, { state: 'failed', text: null })
+			}
+			await route.fulfill({ response, json })
+		})
+		await expect(transcript(page).getByRole('listitem').first()).toContainText('No se pudo transcribir esta parte.')
+		await expect(behind).toBeHidden({ timeout: 180_000 })
+	})
+
+	await expect.poll(() => sent.length, { timeout: 90_000 }).toBe(4)
+	await end(page)
+	await page.waitForURL(/#escriba$/)
+
+	// The tone ends at 11 s: the pause that follows cuts the Piece 0 at about 11.5 s. The Piece 1
+	// meets a pause at 9.5 s, which cuts nothing under 10 s, and is cut at 10 s, the pause still
+	// on. The Piece 2 hears no pause and is cut at 30 s. The Piece 3 meets a pause at about 29.9 s,
+	// which cuts it before 30 s.
+	const durations = sent.map((piece) => piece.duration)
+	expect(durations[0]).toBeGreaterThanOrEqual(10_000)
+	expect(durations[1]).toBe(10_000)
+	expect(durations[2]).toBe(30_000)
+	expect(durations[3]).toBeGreaterThanOrEqual(29_800)
+	expect(durations[3]).toBeLessThan(30_000)
+})

@@ -23,8 +23,6 @@ final class MeetingPiecesTest extends SeamTestCase {
 	/** The longest Piece, in milliseconds, and the largest body, in bytes, an upload takes. */
 	private const MAX_DURATION = 30_000;
 	private const MAX_BYTES = 2 * 1024 * 1024;
-	/** Seconds TaskProcessing caches the task types it can take (Manager::getAvailableTaskTypes, 60), and a margin. */
-	private const TASK_TYPES_CACHED = 65;
 
 	private static string $secretary;
 	private static int $folder;
@@ -55,6 +53,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame('Consejo técnico', $meeting['title']);
 		self::assertSame(self::$folder, $meeting['folder']);
 		self::assertSame('recording', $meeting['state']);
+		self::assertNull($meeting['endedAt']);
 		self::assertSame([], $meeting['pieces']);
 	}
 
@@ -172,6 +171,43 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame([], self::tasks());
 	}
 
+	public function testMyMeetingsAreListedNewestFirstWithTheirStatesAndToNoOneElse(): void {
+		$secretary = self::person();
+		$folder = self::folder($secretary, 'Actas');
+		$first = self::start($secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
+		$second = self::start($secretary, ['title' => 'Consejo técnico', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
+		self::assertSame(200, self::end($secretary, $first)['status']);
+
+		$listed = self::ocs($secretary, 'GET', self::API . '/meetings');
+		self::assertSame(200, $listed['status'], json_encode($listed['data']));
+		self::assertSame(
+			[[$second, 'Consejo técnico', 'recording'], [$first, 'Reunión de sector', 'transcribing']],
+			array_map(static fn (array $meeting): array => [$meeting['id'], $meeting['title'], $meeting['state']], $listed['data']['meetings']),
+		);
+		self::assertArrayNotHasKey('pieces', $listed['data']['meetings'][0]);
+		self::assertSame([], self::ocs(self::person(), 'GET', self::API . '/meetings')['data']['meetings']);
+	}
+
+	public function testEndingStopsTheRecordingOnceAndOnlyForItsSecretario(): void {
+		$meeting = self::startMeeting();
+		self::assertSame(404, self::end(self::person(), $meeting)['status']);
+		self::assertSame(404, self::end(self::$secretary, $meeting + 1000)['status']);
+		self::assertSame('recording', self::meeting(self::$secretary, $meeting)['state'], 'another person ended the Meeting');
+
+		$before = time();
+		$ended = self::end(self::$secretary, $meeting);
+		self::assertSame(200, $ended['status'], json_encode($ended['data']));
+		self::assertSame('transcribing', $ended['data']['meeting']['state']);
+		self::assertGreaterThanOrEqual($before, $ended['data']['meeting']['endedAt']);
+		self::assertLessThanOrEqual(time(), $ended['data']['meeting']['endedAt']);
+		self::assertSame($ended['data']['meeting'], self::meeting(self::$secretary, $meeting));
+
+		$again = self::end(self::$secretary, $meeting);
+		self::assertSame(422, $again['status']);
+		self::assertNotSame('', trim($again['data']['message']));
+		self::assertSame($ended['data']['meeting']['endedAt'], self::meeting(self::$secretary, $meeting)['endedAt'], 'a second end moved the end time');
+	}
+
 	public function testAnyoneButItsSecretarioGetsNotFound(): void {
 		$other = self::person();
 		self::assertSame(404, self::ocs($other, 'GET', self::API . '/meetings/' . self::$meeting)['status']);
@@ -236,6 +272,11 @@ final class MeetingPiecesTest extends SeamTestCase {
 		return self::ocs($person, 'POST', self::API . '/meetings', $body);
 	}
 
+	/** @return array{status: int, data: mixed} $person's answer to ending the Meeting $meeting */
+	private static function end(string $person, int $meeting): array {
+		return self::ocs($person, 'POST', self::API . "/meetings/$meeting/end");
+	}
+
 	/** A fresh Meeting of the Secretario's, and its id. */
 	private static function startMeeting(): int {
 		$answer = self::start(self::$secretary, ['title' => 'Reunión de sector', 'folder' => self::$folder, 'consent' => true]);
@@ -275,12 +316,6 @@ final class MeetingPiecesTest extends SeamTestCase {
 			sleep(2);
 		} while (time() < $until);
 		self::fail("the Piece $sequence of the Meeting $meeting was still being transcribed after " . self::WAIT . ' s');
-	}
-
-	/** Turns the Speech model's task type on or off through occ, and waits out TaskProcessing's cache of the task types it can take. */
-	private static function speechTasks(bool $enabled): void {
-		self::occ('taskprocessing:task-type:set-enabled', 'core:audio2text', $enabled ? '1' : '0');
-		sleep(self::TASK_TYPES_CACHED);
 	}
 
 	/** A WAV of $bytes of silence (48 kHz, 16-bit, mono). */

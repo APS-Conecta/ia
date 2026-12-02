@@ -24,6 +24,8 @@ abstract class SeamTestCase extends TestCase {
 	private const HANDOVER = '/tmp/ia-seam-handover.json';
 	/** Seconds a run of the instance's TaskProcessing worker lasts (Makefile WORKER). */
 	private const WORKER_RUN = 30;
+	/** Seconds TaskProcessing caches the task types it can take (Manager::getAvailableTaskTypes, 60), and a margin. */
+	private const TASK_TYPES_CACHED = 65;
 	/** What runs an occ command with its clock moved on (Makefile, instance-up). */
 	private const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1';
 
@@ -285,6 +287,12 @@ abstract class SeamTestCase extends TestCase {
 	/** @return list<array<string, mixed>> */
 	private static function appTasks(): array {
 		return json_decode(self::occ('taskprocessing:task:list', '--appId=ia', '--output=json'), true);
+	}
+
+	/** Turns the Speech model's task type on or off through occ, and waits out TaskProcessing's cache of the task types it can take. */
+	protected static function speechTasks(bool $enabled): void {
+		self::occ('taskprocessing:task-type:set-enabled', 'core:audio2text', $enabled ? '1' : '0');
+		sleep(self::TASK_TYPES_CACHED);
 	}
 
 	/** @return list<array<string, mixed>> the person's «IA» notifications whose subject starts with $subject */
