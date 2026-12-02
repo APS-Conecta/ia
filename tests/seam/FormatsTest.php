@@ -62,18 +62,20 @@ final class FormatsTest extends SeamTestCase {
 		self::assertSame([], self::tasks());
 	}
 
-	/** @return iterable<string, array{0: string}> twelve short pages, by each format's own count */
+	/** @return iterable<string, array{0: string, 1: string}> twelve short pages, by each format's own count, and a DOCX's page header counted */
 	public static function twelvePages(): iterable {
-		yield 'PDF' => ['protocolo-12-paginas.pdf'];
-		yield 'DOCX' => ['protocolo-12-paginas.docx'];
-		yield 'ODT' => ['protocolo-12-paginas.odt'];
+		yield 'PDF' => ['protocolo-12-paginas.pdf', self::fixture('protocolo-12-paginas.pdf')];
+		yield 'DOCX' => ['protocolo-12-paginas.docx', self::fixture('protocolo-12-paginas.docx')];
+		yield 'ODT' => ['protocolo-12-paginas.odt', self::fixture('protocolo-12-paginas.odt')];
+		// A one-line body under a page header of twelve pages' characters, 3000 a page (APS-Conecta/ia#71).
+		yield 'DOCX page header' => ['encabezado-largo.docx', self::docx(str_repeat('a', 12 * 3000), 'Protocolo de prueba.')];
 	}
 
 	#[DataProvider('twelvePages')]
-	public function testAFileOverTenPagesWaitsForOffHoursAndFailsPlainlyIfItBreaksMeanwhile(string $name): void {
+	public function testAFileOverTenPagesWaitsForOffHoursAndFailsPlainlyIfItBreaksMeanwhile(string $name, string $content): void {
 		self::offHoursLater();
 		$owner = self::person();
-		$created = self::ocs($owner, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload($owner, $name, self::fixture($name))]);
+		$created = self::ocs($owner, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload($owner, $name, $content)]);
 		self::assertSame(201, $created['status'], json_encode($created['data']));
 		self::assertSame('offHours', $created['data']['start'], 'twelve short pages are still twelve pages');
 

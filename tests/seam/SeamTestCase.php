@@ -197,6 +197,30 @@ abstract class SeamTestCase extends TestCase {
 		return $created['data']['bulletin']['id'];
 	}
 
+	/** A DOCX whose page header is $header and whose body is $body's lines. */
+	protected static function docx(string $header, string $body): string {
+		$w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+		$paragraphs = static fn (string $text): string => implode('', array_map(static fn (string $line): string => '<w:p><w:r><w:t>' . htmlspecialchars($line, ENT_XML1) . '</w:t></w:r></w:p>', explode("\n", $text)));
+		$path = tempnam(sys_get_temp_dir(), 'docx');
+		$zip = new \ZipArchive();
+		$zip->open($path, \ZipArchive::OVERWRITE);
+		$zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+			. '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+			. '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+			. '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>');
+		$zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+			. '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+		$zip->addFromString('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+			. '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>');
+		$zip->addFromString('word/header1.xml', "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:hdr $w>" . $paragraphs($header) . '</w:hdr>');
+		$zip->addFromString('word/document.xml', "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:document $w><w:body>" . $paragraphs($body)
+			. '<w:sectPr><w:headerReference w:type="default" r:id="rId1"/></w:sectPr></w:body></w:document>');
+		$zip->close();
+		$content = (string)file_get_contents($path);
+		unlink($path);
+		return $content;
+	}
+
 	/** «12 de diciembre de 2026», as a document writes a date in Spanish. */
 	protected static function spanishDate(\DateTimeImmutable $date): string {
 		$months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];

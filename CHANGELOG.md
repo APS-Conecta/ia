@@ -98,3 +98,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   anything in it, whoever can open it, a share included: choosing it or what it holds as a Bulletin's Source, an
   Automatic action's folder or a document to review is refused with the reason, and a folder above it never brings
   its documents into an Edition, a Reading, an automatic Review or «Documentos».
+
+### Fixed
+
+- A Reading of a DOCX reads its page headers, each different one once, before the body (#71): a protocol that states
+  its expiry date only in its page header gets that date.
+- A Reading names a document's Cargos by the establishment's list, for whom its scope («Alcance») says it applies to
+  (#71): the list sits apart from the `CARGOS:` answer line, so the Model does not copy it whole, and a scope written
+  in plural common nouns maps to the list's names.
