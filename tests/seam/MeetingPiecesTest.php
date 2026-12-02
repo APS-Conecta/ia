@@ -23,6 +23,8 @@ final class MeetingPiecesTest extends SeamTestCase {
 	/** The longest Piece, in milliseconds, and the largest body, in bytes, an upload takes. */
 	private const MAX_DURATION = 30_000;
 	private const MAX_BYTES = 2 * 1024 * 1024;
+	/** Seconds TaskProcessing caches the task types it can take (Manager::getAvailableTaskTypes, 60), and a margin. */
+	private const TASK_TYPES_CACHED = 65;
 
 	private static string $secretary;
 	private static int $folder;
@@ -114,6 +116,49 @@ final class MeetingPiecesTest extends SeamTestCase {
 		$piece = self::transcribed($meeting, 0);
 		self::assertSame('failed', $piece['state']);
 		self::assertNull($piece['text']);
+		self::assertSame([], self::tasks());
+	}
+
+	public function testAnUploadWhoseTaskCannotBeScheduledLeavesNoPieceAndTheSameSequenceIsTakenAgain(): void {
+		$meeting = self::startMeeting();
+		self::speechTasks(false);
+		try {
+			self::assertSame(500, self::put(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+		} finally {
+			self::speechTasks(true);
+		}
+		self::assertSame([], self::meeting(self::$secretary, $meeting)['pieces']);
+		self::assertFileDoesNotExist(self::recordings() . "/$meeting/0.wav");
+		self::assertSame(201, self::put(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+		$piece = self::transcribed($meeting, 0);
+		self::assertSame('done', $piece['state']);
+		self::assertNotSame('', trim((string)$piece['text']), 'spoken Spanish came back without text');
+	}
+
+	public function testAnAnswerThePieceCouldNotTakeIsTakenAtTheNextTick(): void {
+		$meeting = self::startMeeting();
+		// A folder where the Piece's text goes, made on disk as an operator could: storing the text fails.
+		$inTheWay = self::recordings() . "/$meeting/0.txt";
+		mkdir($inTheWay, 0770, true);
+		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+		self::assertSame(201, self::put(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+		$pieceTasks = static fn (): array => array_column(array_filter(self::tasks(), static fn (array $task): bool => str_starts_with((string)$task['customId'], 'piece:')), 'status');
+		$until = time() + self::WAIT;
+		while ($pieceTasks() !== ['STATUS_SUCCESSFUL'] && time() < $until) {
+			sleep(2);
+		}
+		self::assertSame(['STATUS_SUCCESSFUL'], $pieceTasks(), 'the Speech model did not answer');
+		// The worker hands the answer to «IA» right after it marks the task successful.
+		sleep(5);
+		self::assertSame('transcribing', self::meeting(self::$secretary, $meeting)['pieces'][0]['state'], 'the answer was taken with the folder in the way');
+		rmdir($inTheWay);
+		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+
+		self::tick();
+		$piece = self::meeting(self::$secretary, $meeting)['pieces'][0];
+		self::assertSame('done', $piece['state']);
+		self::assertNotSame('', trim((string)$piece['text']), 'spoken Spanish came back without text');
+		self::assertSame($piece['text'], file_get_contents(self::recordings() . "/$meeting/0.txt"));
 		self::assertSame([], self::tasks());
 	}
 
@@ -220,6 +265,12 @@ final class MeetingPiecesTest extends SeamTestCase {
 			sleep(2);
 		} while (time() < $until);
 		self::fail("the Piece $sequence of the Meeting $meeting was still being transcribed after " . self::WAIT . ' s');
+	}
+
+	/** Turns the Speech model's task type on or off through occ, and waits out TaskProcessing's cache of the task types it can take. */
+	private static function speechTasks(bool $enabled): void {
+		self::occ('taskprocessing:task-type:set-enabled', 'core:audio2text', $enabled ? '1' : '0');
+		sleep(self::TASK_TYPES_CACHED);
 	}
 
 	/** A WAV of $bytes of silence (48 kHz, 16-bit, mono). */
