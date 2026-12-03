@@ -100,7 +100,7 @@ jobs:
       - name: The throwaway instance (Nextcloud 34, PostgreSQL 18, Ollama, the Speech model)
         run: make instance-up
       - name: Seam 2, after the Speech model answers through TaskProcessing
-        run: make test-browser
+        run: make speech-check && npx playwright test -c tests/browser escriba-limits.spec.js:91 --repeat-each 20
       # Traces of the synthetic meetings only: no person's data is in the instance.
       - name: The failed tests' traces
         if: failure()

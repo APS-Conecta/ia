@@ -357,3 +357,48 @@ for (const [api, offer] of Object.entries(LOCKS)) {
 		await page.waitForURL(/#escriba$/)
 	})
 }
+
+// TEMPORARY matrix probe (ia#61 flake hunt), dropped before the PR is ready.
+test.beforeEach(async ({ page }) => {
+	page.on('console', (message) => message.text().startsWith('PROBE') && console.log(message.text()))
+	await page.addInitScript(() => {
+		const t0 = performance.now()
+		const log = (...parts) => console.log('PROBE', ((performance.now() - t0) / 1000).toFixed(3), ...parts)
+		let track = null
+		let sinceResume = null
+		const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+		navigator.mediaDevices.getUserMedia = async (constraints) => {
+			const stream = await ask(constraints)
+			track = stream.getAudioTracks()[0]
+			return stream
+		}
+		for (const name of ['resume', 'suspend']) {
+			const original = AudioContext.prototype[name]
+			AudioContext.prototype[name] = async function() {
+				const context = this
+				log(name, 'called; state', context.state)
+				await original.call(context)
+				log(name, 'settled; state', context.state, 'track', track?.readyState, 'muted', track?.muted)
+				if (name === 'resume') {
+					sinceResume = performance.now()
+					const before = context.currentTime
+					for (const wait of [1000, 4000]) {
+						setTimeout(() => log(`${wait} ms after resume; state`, context.state, 'currentTime advanced', (context.currentTime - before).toFixed(2), 'first batch', sinceResume === null ? 'arrived' : 'NONE'), wait)
+					}
+				}
+			}
+		}
+		const Node = window.AudioWorkletNode
+		window.AudioWorkletNode = class extends Node {
+			constructor(...args) {
+				super(...args)
+				this.port.addEventListener('message', ({ data }) => {
+					if (sinceResume !== null) {
+						log('first batch after resume in', (performance.now() - sinceResume).toFixed(0), 'ms, samples', data.length)
+						sinceResume = null
+					}
+				})
+			}
+		}
+	})
+})
