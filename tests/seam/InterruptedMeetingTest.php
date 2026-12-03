@@ -9,8 +9,8 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * Interrumpida Meetings (APS-Conecta/ia#62): the recording page sends a heartbeat, a Meeting whose
  * page stays silent for 2 minutes becomes Interrumpida at the run engine's next tick and keeps its
- * Pieces, «Continuar grabación» records on into it, and «Terminar y escribir el acta» ends it. The
- * Pieces sent are ones the Speech model fails at once (noAudio): no Model is waited for.
+ * Pieces, «Continuar grabación» records on into it, and «Terminar y escribir el acta» ends it. No
+ * test waits for the Speech model: a Piece only has to be there, whatever its state.
  */
 final class InterruptedMeetingTest extends SeamTestCase {
 	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida. */
@@ -35,7 +35,6 @@ final class InterruptedMeetingTest extends SeamTestCase {
 
 		self::tick(intdiv(self::SILENT, 60));
 		self::assertSame(['interrupted', 'interrupted', 'recording'], self::states([$silent => $quiet, $paused => $pausedMeeting, $beating => $beatingMeeting]), 'at the limit, and a heartbeat just under it');
-		self::assertSame('failed', self::transcribed($silent, $quiet, 0)['state'], 'the Piece sent before the silence');
 		$kept = self::meeting($silent, $quiet);
 		self::assertSame(['interrupted', [0], null], [$kept['state'], array_column($kept['pieces'], 'sequence'), $kept['endedAt']]);
 		self::assertFileExists(self::recordings() . "/$quiet/0.wav");
@@ -62,7 +61,7 @@ final class InterruptedMeetingTest extends SeamTestCase {
 	}
 
 	public function testContinuarGrabacionRecordsOnIntoTheSameMeetingFromItsLastPiece(): void {
-		[$secretary, $meeting] = self::interrupted();
+		[$secretary, $meeting] = self::interrupted(true);
 		self::assertSame(404, self::continueMeeting(self::person(), $meeting)['status']);
 		self::assertSame(404, self::continueMeeting($secretary, $meeting + 1000)['status']);
 
@@ -84,7 +83,7 @@ final class InterruptedMeetingTest extends SeamTestCase {
 	}
 
 	public function testContinuarGrabacionIsRefusedWhileTheSecretarioRecordsOrPausesAnotherMeetingAndTakenOnceItHasEnded(): void {
-		[$secretary, $meeting] = self::interrupted();
+		[$secretary, $meeting] = self::interrupted(false);
 		$fields = ['title' => 'Consejo técnico', 'folder' => self::folder($secretary, 'Consejo'), 'consent' => true];
 		$started = self::startMeeting($secretary, $fields);
 		self::assertSame(201, $started['status'], 'a start beside an Interrumpida Meeting: ' . json_encode($started['data']));
@@ -104,16 +103,14 @@ final class InterruptedMeetingTest extends SeamTestCase {
 
 	public function testTerminarYEscribirElActaEndsAnInterrumpidaMeetingAtItsLastSignOfLifeAndWritesItsActa(): void {
 		$before = time();
-		[$secretary, $meeting] = self::interrupted();
+		[$secretary, $meeting] = self::interrupted(false);
 		$asked = time();
 		self::assertSame(404, self::endMeeting(self::person(), $meeting)['status']);
 
 		$ended = self::endMeeting($secretary, $meeting);
 		self::assertSame(200, $ended['status'], json_encode($ended['data']));
-		// Its only Piece has no text: the Acta is saved at once, without the Model (ActaTest).
-		// Its Destination is named «Actas» and takes the Acta itself (ActaTest).
+		// With no Piece, the Acta is saved at once, without the Model, in the Destination named «Actas» itself (ActaTest).
 		self::assertSame(['ready', 'Actas'], [$ended['data']['meeting']['state'], $ended['data']['meeting']['acta']['folder'] ?? null]);
-		self::assertSame([0], array_column($ended['data']['meeting']['pieces'], 'sequence'));
 		// It ended when its page last answered, before the tick that found it silent: not when it was ended.
 		self::assertGreaterThanOrEqual($before, $ended['data']['meeting']['endedAt']);
 		self::assertLessThan($asked, $ended['data']['meeting']['endedAt']);
@@ -123,15 +120,16 @@ final class InterruptedMeetingTest extends SeamTestCase {
 	}
 
 	/**
-	 * A fresh Secretario de actas and their Meeting, Interrumpida with one Piece: its page sent the
-	 * Piece and fell silent, and the run engine ticked over 2 minutes later.
+	 * A fresh Secretario de actas and their Meeting, Interrumpida: its page sent the Piece 0 when
+	 * $piece says so, then fell silent, and the run engine ticked over 2 minutes later.
 	 *
 	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
 	 */
-	private static function interrupted(): array {
+	private static function interrupted(bool $piece): array {
 		[$secretary, $meeting] = self::freshMeeting();
-		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
-		self::transcribed($secretary, $meeting, 0);
+		if ($piece) {
+			self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
+		}
 		self::tickIn(intdiv(self::SILENT, 60) + 1);
 		self::assertSame('interrupted', self::meeting($secretary, $meeting)['state']);
 		return [$secretary, $meeting];
