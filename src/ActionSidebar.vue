@@ -47,7 +47,7 @@
 </template>
 
 <script>
-import { getFilePickerBuilder, showError, showSuccess } from '@nextcloud/dialogs'
+import { showError, showSuccess } from '@nextcloud/dialogs'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
@@ -56,6 +56,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import { ocsDelete, ocsGet, ocsPost, ocsPut, refusal } from './api.js'
 import { mdiFolderOutline } from './icons.js'
+import { pickFolder } from './page.js'
 
 /** An Automatic action's single form, for its Editors: name, folder and optional instructions. */
 export default {
@@ -95,22 +96,7 @@ export default {
 	},
 	methods: {
 		async pickFolder() {
-			const picker = getFilePickerBuilder('Elegir la carpeta')
-				.allowDirectories(true)
-				.setMimeTypeFilter(['httpd/unix-directory'])
-				.addButton({
-					label: 'Elegir',
-					variant: 'primary',
-					callback: ([node]) => {
-						this.draft.folder = { id: String(node.fileid), name: node.basename }
-					},
-				})
-				.build()
-			try {
-				await picker.pick()
-			} catch {
-				// Closed without a choice.
-			}
+			this.draft.folder = await pickFolder('Elegir la carpeta') ?? this.draft.folder
 		},
 		async save() {
 			if (!this.draft.folder) {

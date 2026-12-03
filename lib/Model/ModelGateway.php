@@ -119,6 +119,11 @@ class ModelGateway {
 		return array_key_exists(TextToText::ID, $this->taskProcessing->getAvailableTaskTypes());
 	}
 
+	/** Whether a provider takes `core:audio2text`, the Speech model's tasks. */
+	public function speechAvailable(): bool {
+		return array_key_exists(AudioToText::ID, $this->taskProcessing->getAvailableTaskTypes());
+	}
+
 	/** Deletes a task once its result is stored, or once it no longer matters. */
 	public function forget(Task $task): void {
 		$this->taskProcessing->deleteTask($task);

@@ -25,7 +25,7 @@
 				:name="bulletin.name"
 				:href="`#boletines/${bulletin.id}`"
 				:details="bulletin.role === 'editor' ? 'Lo editas' : 'Lo lees'"
-				@click="open($event, bulletin.id)">
+				@click="openHere($event, `#boletines/${bulletin.id}`)">
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiNewspaperVariantOutline" />
 				</template>
@@ -40,6 +40,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import { mdiNewspaperVariantOutline, mdiPlus } from './icons.js'
+import { openHere } from './page.js'
 
 /** «Boletines»: the Bulletins the person edits or reads, and «Nuevo boletín» for Editors. */
 export default {
@@ -50,16 +51,6 @@ export default {
 		editor: { type: Boolean, required: true },
 	},
 	emits: ['create'],
-	setup: () => ({ mdiNewspaperVariantOutline, mdiPlus }),
-	methods: {
-		/** NcListItem opens a link in a new tab: a plain click opens the Bulletin here instead. */
-		open(event, id) {
-			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-				return
-			}
-			event.preventDefault()
-			window.location.hash = `#boletines/${id}`
-		},
-	},
+	setup: () => ({ mdiNewspaperVariantOutline, mdiPlus, openHere }),
 }
 </script>

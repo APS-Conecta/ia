@@ -11,14 +11,18 @@ with the suite's local Model. The spec is APS-Conecta/gestion-aio#162; its ticke
   operation id) or API field once it ships.
 - **One path to the Model:** «IA» reaches it only through TaskProcessing and the standard connector, never by calling
   the model server (gestion-aio ADR 0003). Never `runTask` inside a web request.
-- **Tests at the one seam** (gestion-aio#162, Testing Decisions): `tests/seam/` reaches the app only through its OCS
-  API and occ, against the throwaway instance with the real Model. Assert only what doesn't depend on the
-  Model's wording. `tests/unit/` holds the static gates, nothing else, and `tests/tools/` tests the scripts in
-  `tools/` through their command line. A PR names the seam its test lives at; a test at any other seam is a review
-  finding.
+- **Tests at two seams** (gestion-aio#162 and spec ia#53, Testing Decisions). Seam 1, `tests/seam/`, reaches the app
+  only through its OCS API and occ, against the throwaway instance with the real Model and Speech model. Seam 2,
+  `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
+  meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it
+  sends; a server answer or browser API it needs outside the instance's control is stubbed in the test
+  (`page.route`, `page.evaluate`). Neither asserts the Model's or the Speech model's wording beyond «not empty».
+  CI runs all of both on every PR (`ci.yml`'s `seam` and `browser` jobs). `tests/unit/` holds the static gates,
+  nothing else, and `tests/tools/` tests the scripts in `tools/` through their command line. A PR names the seam
+  its test lives at; a test at any other seam is a review finding.
 - **Gate before opening a PR**, what `ci.yml` and `release.yml` run: `npm ci`; `npm run lint-js`; `make bundles`;
-  `make test`; `make deps && make instance-up && make test-seam`; `make openapi` with no drift in `openapi.json`;
-  then `make instance-clean`. A step you could not run is named in the PR, never reported as passed.
+  `make test`; `make deps && make instance-up && make test-seam`; `make test-browser`; `make openapi` with no drift in
+  `openapi.json`; then `make instance-clean`. A step you could not run is named in the PR, never reported as passed.
 - **`src/` changed → `npm run build`**: `js/` is build output, ignored. Never commit `js/`, `*.js.map` or
   `node_modules/`.
 - **Never edit by hand** `package-lock.json`, `composer.lock`, the dependency lists in `package.json` and

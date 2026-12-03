@@ -27,6 +27,7 @@ use Throwable;
  * it does not exist.
  *
  * @psalm-import-type IaEscribaMeeting from ResponseDefinitions
+ * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
  * @psalm-import-type IaPiece from ResponseDefinitions
  */
 class Meetings {
@@ -43,6 +44,20 @@ class Meetings {
 		private Access $access,
 		private ITimeFactory $time,
 	) {
+	}
+
+	/** Whether «Escriba Virtual» shows: a provider takes the Speech model's `core:audio2text` tasks. */
+	public function offered(): bool {
+		return $this->model->speechAvailable();
+	}
+
+	/**
+	 * $userId's Meetings, newest first.
+	 *
+	 * @return list<IaEscribaMeetingItem>
+	 */
+	public function mine(string $userId): array {
+		return array_map($this->item(...), $this->meetings->bySecretary($userId));
 	}
 
 	/**
@@ -77,6 +92,24 @@ class Meetings {
 	 */
 	public function one(string $userId, int $id, int $since): array {
 		return $this->view($this->meetings->ofSecretary($userId, $id), $since);
+	}
+
+	/**
+	 * Ends $userId's Meeting $id: it stops recording, and its Pieces are transcribed.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it is no longer recording
+	 */
+	public function end(string $userId, int $id): array {
+		$meeting = $this->meetings->ofSecretary($userId, $id);
+		if ($meeting->getState() !== Meeting::RECORDING) {
+			throw new Refused('Esta reunión ya terminó.');
+		}
+		$meeting->setState(Meeting::TRANSCRIBING);
+		$meeting->setEndedAt($this->time->getTime());
+		$this->meetings->update($meeting);
+		return $this->view($meeting, -1);
 	}
 
 	/**
@@ -168,13 +201,20 @@ class Meetings {
 
 	/** @return IaEscribaMeeting */
 	private function view(Meeting $meeting, int $since): array {
+		return $this->item($meeting) + [
+			'pieces' => array_map($this->pieceView(...), $this->pieces->after($meeting->getId(), $since)),
+		];
+	}
+
+	/** @return IaEscribaMeetingItem */
+	private function item(Meeting $meeting): array {
 		return [
 			'id' => $meeting->getId(),
 			'title' => $meeting->getTitle(),
 			'folder' => $meeting->getFolder(),
 			'state' => $meeting->getState(),
 			'startedAt' => $meeting->getStartedAt(),
-			'pieces' => array_map($this->pieceView(...), $this->pieces->after($meeting->getId(), $since)),
+			'endedAt' => $meeting->getEndedAt(),
 		];
 	}
 

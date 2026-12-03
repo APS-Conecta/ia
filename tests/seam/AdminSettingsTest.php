@@ -67,6 +67,18 @@ final class AdminSettingsTest extends SeamTestCase {
 		self::assertSame([$other], array_column(self::ocs($editor, 'GET', '/apps/ia/api/v1/me')['data']['editorGroups'], 'id'));
 	}
 
+	public function testEscribaVirtualShowsOnlyWhileAProviderTakesTheSpeechModelsTasks(): void {
+		$staff = self::person();
+		self::assertTrue(self::ocs($staff, 'GET', '/apps/ia/api/v1/me')['data']['escriba']);
+		self::speechTasks(false);
+		try {
+			self::assertFalse(self::ocs($staff, 'GET', '/apps/ia/api/v1/me')['data']['escriba']);
+		} finally {
+			self::speechTasks(true);
+		}
+		self::assertTrue(self::ocs($staff, 'GET', '/apps/ia/api/v1/me')['data']['escriba']);
+	}
+
 	public function testAnUnknownGroupOrAMalformedHourIsRefused(): void {
 		$admin = self::admin();
 		foreach ([

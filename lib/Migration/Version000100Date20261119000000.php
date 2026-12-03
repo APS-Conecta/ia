@@ -127,6 +127,7 @@ class Version000100Date20261119000000 extends SimpleMigrationStep {
 			$meetings->addColumn('folder', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
 			$meetings->addColumn('state', Types::STRING, ['notnull' => true, 'length' => 16]);
 			$meetings->addColumn('started_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$meetings->addColumn('ended_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$meetings->setPrimaryKey(['id']);
 			$meetings->addIndex(['secretary'], 'ia_meetings_secretary');
 		}

@@ -5,3 +5,4 @@
 /.phpunit.cache/
 /tools/composer.phar
 /tools/openapi/
+/tests/browser/test-results/

@@ -1,0 +1,35 @@
+import { getFilePickerBuilder } from '@nextcloud/dialogs'
+
+/**
+ * NcListItem opens a link in a new tab: a plain click opens $hash here instead, while a click with
+ * a modifier key keeps the browser's own behaviour.
+ */
+export function openHere(event, hash) {
+	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+		return
+	}
+	event.preventDefault()
+	window.location.hash = hash
+}
+
+/** The folder the person picks in Nextcloud's folder picker titled $title, as { id, name }, or null when they close it. */
+export async function pickFolder(title) {
+	let picked = null
+	const picker = getFilePickerBuilder(title)
+		.allowDirectories(true)
+		.setMimeTypeFilter(['httpd/unix-directory'])
+		.addButton({
+			label: 'Elegir',
+			variant: 'primary',
+			callback: ([node]) => {
+				picked = { id: String(node.fileid), name: node.basename }
+			},
+		})
+		.build()
+	try {
+		await picker.pick()
+	} catch {
+		// Closed without a choice.
+	}
+	return picked
+}

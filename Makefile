@@ -3,9 +3,11 @@
 #   `make test`       the static gates in a bare PHP container, no Nextcloud.
 #   `make instance-*` a throwaway Nextcloud 34 + PostgreSQL 18 + Ollama + the Speech model
 #                     (compose.dev.yaml), on DEV_PORT (8093 by default).
-#   `make test-seam`  the one seam (gestion-aio#162): «IA»'s OCS API and occ against that
+#   `make test-seam`  seam 1 (gestion-aio#162): «IA»'s OCS API and occ against that
 #                     instance, with the real Model and the real Speech model behind
 #                     TaskProcessing and the standard connector, as on the suite.
+#   `make test-browser` seam 2 (spec ia#53): headless Chromium against that instance, a
+#                     synthetic meeting WAV as the microphone (tests/browser).
 
 IMG := ia-test
 DOCKER := docker run --rm -v "$(CURDIR)":/app -w /app $(IMG)
@@ -36,7 +38,7 @@ SETTINGS := {"apps": {"$(CONNECTOR)": {"url": "http://ollama:11434/v1", "default
 # (SeamTestCase::timezone).
 WORKER := while :; do php occ background-job:worker -t 30 'OC\TaskProcessing\SynchronousBackgroundJob'; done
 
-.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check test-seam openapi model-digest clean
+.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check test-seam test-browser openapi model-digest clean
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -49,8 +51,10 @@ test: build-test-image
 	$(DOCKER) sh -c "composer install --no-interaction --no-progress -q && vendor/bin/phpunit --configuration phpunit.xml --testdox"
 
 # js/ is built, not committed: the release builds it before packing. This asserts the bundle
-# and its licence file exist, the failure pack-app itself cannot see.
-BUNDLES := main.js main.js.LICENSE.txt admin.js admin.js.LICENSE.txt files.js files.js.LICENSE.txt flow.js flow.js.LICENSE.txt
+# and its licence file exist, the failure pack-app itself cannot see. The capture worklet bundles
+# no library, so it has no licence file.
+BUNDLES := main.js main.js.LICENSE.txt admin.js admin.js.LICENSE.txt files.js files.js.LICENSE.txt flow.js flow.js.LICENSE.txt \
+	escriba-worklet.js
 
 bundles:
 	npm run build
@@ -118,6 +122,11 @@ test-seam: model-check speech-check
 	$(PHPUNIT) --group restart-b
 	$(COMPOSE) stop ollama
 	$(PHPUNIT) --group model-down; status=$$?; $(COMPOSE) up -d --wait ollama; exit $$status
+
+# Seam 2, after the Speech model answers: Playwright's Chromium (npx playwright install chromium)
+# records through its fake microphone on the instance's page.
+test-browser: speech-check
+	npx playwright test -c tests/browser
 
 # Regenerate openapi.json from ApiController's attributes and docblocks.
 openapi:

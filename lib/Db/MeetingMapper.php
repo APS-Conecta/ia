@@ -28,4 +28,18 @@ class MeetingMapper extends QBMapper {
 			->andWhere($query->expr()->eq('secretary', $query->createNamedParameter($secretary)));
 		return $this->findEntity($query);
 	}
+
+	/**
+	 * The Meetings of the Secretario de actas $secretary, newest first.
+	 *
+	 * @return list<Meeting>
+	 */
+	public function bySecretary(string $secretary): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select('*')->from($this->getTableName())
+			->where($query->expr()->eq('secretary', $query->createNamedParameter($secretary)))
+			->orderBy('started_at', 'DESC')
+			->addOrderBy('id', 'DESC');
+		return $this->findEntities($query);
+	}
 }

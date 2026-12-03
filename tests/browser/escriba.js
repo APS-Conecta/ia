@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// What «Escriba Virtual»'s browser tests share: a Secretario de actas with a fresh Destination,
+// synthetic meeting WAVs for Chromium's fake microphone, and the steps a person takes on the page.
+// Chromium takes its microphone at launch, so each meeting WAV has its own spec file.
+
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { expect, test: base } = require('@playwright/test')
+const { folder, person, remove } = require('./instance')
+
+/** The rate of the WAVs the fake microphone plays: the spoken fixture's. */
+const RATE = 48_000
+/** Where a Secretario's Actas go, made fresh in each account. */
+const DESTINATION = 'Actas del equipo'
+/** A look at the Meeting's Pieces (EscribaMeeting's poll). */
+const LOOK = /\/api\/v1\/meetings\/\d+\?since=/
+/** A Piece's upload, with its sequence number. */
+const PIECE = /\/api\/v1\/meetings\/\d+\/pieces\/(\d+)\?/
+/** The end of a Meeting. */
+const END = /\/api\/v1\/meetings\/\d+\/end$/
+
+/** Each test's Secretario de actas: a fresh account with the folder DESTINATION, removed afterwards. */
+const test = base.extend({
+	who: async ({}, use) => {
+		const who = person()
+		await folder(who, DESTINATION)
+		await use(who)
+		remove(who.uid)
+	},
+})
+
+/** The 16-bit samples of $wav's data chunk. */
+function samples(wav) {
+	for (let at = 12; at < wav.length;) {
+		const size = wav.readUInt32LE(at + 4)
+		if (wav.toString('latin1', at, at + 4) === 'data') {
+			return new Int16Array(wav.buffer.slice(wav.byteOffset + at + 8, wav.byteOffset + at + 8 + size))
+		}
+		at += 8 + size + (size % 2)
+	}
+	throw new Error('the WAV has no data chunk')
+}
+
+/** Seam 1's fixture: one Chilean Spanish question, 7.08 s, 48 kHz mono 16-bit. */
+const SPOKEN = samples(fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures', 'pregunta-chilena.wav')))
+const silence = (seconds) => new Int16Array(Math.round(seconds * RATE))
+/** A 440 Hz tone of $seconds whose loudness (root mean square, as the page measures it) is $loudness. */
+const tone = (seconds, loudness = 0.2) => Int16Array.from({ length: Math.round(seconds * RATE) }, (_, i) => Math.round(loudness * Math.SQRT2 * 0x7fff * Math.sin(2 * Math.PI * 440 * i / RATE)))
+
+/**
+ * Writes $parts one after another as a 48 kHz mono 16-bit WAV named $name, and answers Chromium's
+ * launch options with it as the microphone, played once, and no prompt to allow it.
+ */
+function microphone(name, parts) {
+	const length = parts.reduce((sum, part) => sum + part.length, 0)
+	const wav = Buffer.alloc(44 + length * 2)
+	wav.write('RIFF', 0, 'latin1')
+	wav.writeUInt32LE(36 + length * 2, 4)
+	wav.write('WAVEfmt ', 8, 'latin1')
+	wav.writeUInt32LE(16, 16)
+	wav.writeUInt16LE(1, 20)
+	wav.writeUInt16LE(1, 22)
+	wav.writeUInt32LE(RATE, 24)
+	wav.writeUInt32LE(RATE * 2, 28)
+	wav.writeUInt16LE(2, 32)
+	wav.writeUInt16LE(16, 34)
+	wav.write('data', 36, 'latin1')
+	wav.writeUInt32LE(length * 2, 40)
+	let at = 44
+	for (const part of parts) {
+		for (const sample of part) {
+			at = wav.writeInt16LE(sample, at)
+		}
+	}
+	const file = path.join(os.tmpdir(), `ia-escriba-${name}.wav`)
+	fs.writeFileSync(file, wav)
+	return {
+		launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}%noloop`] },
+	}
+}
+
+/** A refusal as «IA»'s OCS API answers one. */
+const refused = (message) => ({ ocs: { meta: { status: 'failure', statuscode: 422, message: '' }, data: { message } } })
+
+/** The Piece uploads the page sends, in the order their answers come, with each answer's status. */
+function uploads(page) {
+	const sent = []
+	page.on('response', (response) => {
+		const piece = PIECE.exec(response.url())
+		if (piece !== null && response.request().method() === 'PUT') {
+			const query = new URL(response.url()).searchParams
+			sent.push({ sequence: Number(piece[1]), offset: Number(query.get('offset')), duration: Number(query.get('duration')), status: response.status() })
+		}
+	})
+	return sent
+}
+
+/** Picks the folder $name in Nextcloud's folder picker opened from «Nueva acta». */
+async function pick(page, name) {
+	await page.getByRole('button', { name: /^(Elegir|Cambiar) destino$/ }).click()
+	const picker = page.getByRole('dialog', { name: 'Elegir el destino' })
+	await picker.getByText(name, { exact: true }).first().click()
+	await picker.getByRole('button', { name: 'Elegir', exact: true }).click()
+	await expect(picker).toBeHidden()
+	await expect(page.getByText(name, { exact: true })).toBeVisible()
+}
+
+/** From «Escriba Virtual»'s home, fills «Nueva acta» titled $title and starts recording. */
+async function start(page, title) {
+	await page.getByRole('link', { name: 'Nueva acta' }).or(page.getByRole('button', { name: 'Nueva acta' })).click()
+	await page.getByLabel('Título o tipo de reunión').fill(title)
+	await pick(page, DESTINATION)
+	await page.getByText('Informé a los asistentes que la reunión será grabada.').click()
+	await page.getByRole('button', { name: 'Comenzar grabación' }).click()
+	await page.waitForURL(/#escriba\/\d+$/)
+	await expect(page.getByRole('timer', { name: 'Tiempo grabado' })).toBeVisible()
+}
+
+/** Asks «Terminar reunión» and confirms it. */
+async function end(page) {
+	await page.getByRole('button', { name: 'Terminar reunión' }).click()
+	await page.getByRole('dialog', { name: '¿Terminar la reunión?' }).getByRole('button', { name: 'Terminar reunión' }).click()
+}
+
+/** Moves the page to $hash as a link does, without reloading it: a reload ends the recording. */
+const go = (page, hash) => page.evaluate((to) => {
+	window.location.hash = to
+}, hash)
+
+/** The Meeting's live Transcript. */
+const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
+
+module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, tone, transcript, uploads }

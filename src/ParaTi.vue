@@ -50,7 +50,7 @@
 					:key="edition.id"
 					:name="edition.bulletin.name"
 					:href="`#boletines/${edition.bulletin.id}/${edition.id}`"
-					@click="follow($event, edition)">
+					@click="openHere($event, `#boletines/${edition.bulletin.id}/${edition.id}`)">
 					<template #icon>
 						<NcIconSvgWrapper :path="mdiNewspaperVariantOutline" />
 					</template>
@@ -75,6 +75,7 @@ import ReadingDialog from './ReadingDialog.vue'
 import { ocsGet } from './api.js'
 import { longDate } from './bulletins.js'
 import { mdiCalendarOutline, mdiNewspaperVariantOutline } from './icons.js'
+import { openHere } from './page.js'
 
 /**
  * «Para ti», everyone's start page: the Personal lists of the latest Edition of each Bulletin the
@@ -83,7 +84,7 @@ import { mdiCalendarOutline, mdiNewspaperVariantOutline } from './icons.js'
 export default {
 	name: 'ParaTi',
 	components: { NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, PersonalList, ReadingDialog },
-	setup: () => ({ longDate, mdiCalendarOutline, mdiNewspaperVariantOutline }),
+	setup: () => ({ longDate, mdiCalendarOutline, mdiNewspaperVariantOutline, openHere }),
 	data: () => ({ state: 'loading', paraTi: null, reading: null }),
 	async mounted() {
 		try {
@@ -98,14 +99,6 @@ export default {
 		open(event, document) {
 			event.preventDefault()
 			this.reading = document
-		},
-		/** NcListItem opens a link in a new tab: a plain click opens the Edition here instead. */
-		follow(event, edition) {
-			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-				return
-			}
-			event.preventDefault()
-			window.location.hash = `#boletines/${edition.bulletin.id}/${edition.id}`
 		},
 	},
 }
