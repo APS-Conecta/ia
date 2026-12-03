@@ -147,7 +147,7 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 		await expect(shown(page, 'Modelo de voz')).toContainText(/Responde|No responde|Sin comprobar todavía/)
 		await expect(shown(page, 'Piezas de grabación por transcribir')).toHaveText(String(estado.waiting.pieces))
 		await expect(page.getByRole('heading', { name: 'Grabaciones', exact: true })).toBeVisible()
-		await expect(page.getByText('Las grabaciones no entran en las copias de seguridad.')).toBeVisible()
+		await expect(page.getByRole('note').filter({ hasText: 'Las grabaciones no entran en las copias de seguridad.' })).toBeVisible()
 		await expect(shown(page, 'Usado por las grabaciones')).toHaveText(/\d B|KB|MB|GB/)
 		await expect(page.locator('body')).not.toContainText(/parakeet|sherpa|nvidia/i)
 	})
@@ -160,7 +160,7 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 			disk: { used: 3 * GIB, free: 4 * GIB },
 		}))
 		await expect(shown(page, 'Modelo de voz')).toContainText('No responde')
-		await expect(page.getByText(/^El modelo de voz no responde desde /)).toBeVisible()
+		await expect(page.getByRole('note').filter({ hasText: 'El modelo de voz no responde desde' })).toBeVisible()
 		await expect(shown(page, 'Piezas de grabación por transcribir')).toHaveText('7')
 		await expect(shown(page, 'Usado por las grabaciones')).toHaveText('3 GB')
 		await expect(shown(page, 'Libre')).toHaveText('4 GB')
@@ -168,7 +168,7 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 
 	await test.step('no provider for the Speech model, and a disk whose free space is not known', async () => {
 		await estadoAs(page, (data) => ({ ...data, speech: { ...data.speech, provider: false }, disk: { used: 0, free: null } }))
-		await expect(page.getByText(/^Ningún proveedor responde core:audio2text/)).toBeVisible()
+		await expect(page.getByRole('note').filter({ hasText: 'Ningún proveedor responde core:audio2text' })).toBeVisible()
 		await expect(shown(page, 'Libre')).toHaveText('No se sabe')
 	})
 

@@ -14,7 +14,7 @@
 					Ningún proveedor responde core:audio2text, así que «Escriba Virtual» no puede transcribir reuniones. Revisa la dirección de voz del conector.
 				</NcNoteCard>
 				<NcNoteCard v-else-if="estado.speech.alerted" type="warning">
-					El modelo de voz no responde desde {{ when(estado.speech.since) }}. Las piezas de grabación que lleguen mientras tanto fallan.
+					El modelo de voz no responde desde {{ when(estado.speech.since) }}; las piezas de grabación que lleguen mientras tanto fallan.
 				</NcNoteCard>
 				<dl class="work">
 					<dt>Modelo</dt>

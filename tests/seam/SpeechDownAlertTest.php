@@ -40,7 +40,7 @@ final class SpeechDownAlertTest extends SeamTestCase {
 	}
 
 	public function testTheFirstFailedCheckMarksTheSpeechModelDownAndTellsNobody(): void {
-		// Over half an hour after its last answer: a probe goes out, and fails.
+		// Over half an hour after its last answer: a probe goes out, and fails; the next tick takes that failed check.
 		self::later(31);
 		self::later(35);
 		$speech = self::health(self::$admin, 'speech');
@@ -53,12 +53,15 @@ final class SpeechDownAlertTest extends SeamTestCase {
 
 	#[Depends('testTheFirstFailedCheckMarksTheSpeechModelDownAndTellsNobody')]
 	public function testDownHalfAnHourTheAdminsAreToldOnce(): void {
-		self::later(60);
-		self::assertFalse(self::health(self::$admin, 'speech')['alerted'], '29 minutes since the first failed check');
+		// Ticks less than Health::GAP (15 minutes) apart, so that none reads as a stopped server.
+		self::later(48);
 		self::later(62);
+		self::later(64);
+		self::assertFalse(self::health(self::$admin, 'speech')['alerted'], '29 minutes since the first failed check');
+		self::later(66);
 		self::assertTrue(self::health(self::$admin, 'speech')['alerted'], '31 minutes since the first failed check');
 		self::assertCount(1, self::notified(self::$admin, self::ALERT));
-		self::later(66);
+		self::later(70);
 		self::assertCount(1, self::notified(self::$admin, self::ALERT), 'told once, however many ticks');
 		self::assertSame([], self::notified(self::$admin, self::MODEL_ALERT), 'the Model\'s alert is its own');
 	}
