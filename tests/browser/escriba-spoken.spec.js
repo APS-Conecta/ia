@@ -7,18 +7,11 @@
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const { login } = require('./instance')
-const { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, transcript, uploads } = require('./escriba')
+const { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, shows, silence, start, test, transcript, uploads } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
 const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
-
-/** Sees the toast that says $text, and waits until it goes. */
-async function shows(page, text) {
-	const toast = page.getByText(text, { exact: true })
-	await expect(toast).toBeVisible()
-	await expect(toast).toBeHidden({ timeout: 15_000 })
-}
 
 // Four spoken sentences with a pause after each: about 37 s.
 test.use(microphone('spoken', [silence(1), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(3)]))

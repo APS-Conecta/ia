@@ -117,7 +117,8 @@ async function fill(page, title, microphone = null) {
 	await pick(page, DESTINATION)
 	if (microphone !== null) {
 		await page.getByRole('combobox', { name: 'Micrófono' }).click()
-		await page.getByRole('option', { name: microphone, exact: true }).click()
+		// NcSelect cuts a long name in two, so the option's name is not the microphone's: its title is.
+		await page.getByRole('option').getByTitle(microphone, { exact: true }).click()
 	}
 	await page.getByText('Informé a los asistentes que la reunión será grabada.').click()
 }
@@ -128,6 +129,13 @@ async function start(page, title, microphone = null) {
 	await page.getByRole('button', { name: 'Comenzar grabación' }).click()
 	await page.waitForURL(/#escriba\/\d+$/)
 	await expect(page.getByRole('timer', { name: 'Tiempo grabado' })).toBeVisible()
+}
+
+/** Sees the toast that says $text, within $timeout milliseconds, and waits until it goes. */
+async function shows(page, text, timeout = 5_000) {
+	const toast = page.getByText(text, { exact: true })
+	await expect(toast).toBeVisible({ timeout })
+	await expect(toast).toBeHidden({ timeout: 15_000 })
 }
 
 /** Asks «Terminar reunión» and confirms it. */
@@ -144,4 +152,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, fill, go, microphone, pick, refused, silence, start, test, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, fill, go, microphone, pick, refused, shows, silence, start, test, tone, transcript, uploads }

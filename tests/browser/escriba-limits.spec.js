@@ -5,7 +5,7 @@
 // at 3 hours of recording, the microphone picked in «Nueva acta», and a phone's awake screen.
 
 const { IA, login } = require('./instance')
-const { END, PIECE, end, expect, fill, go, microphone, silence, start, test, tone, uploads } = require('./escriba')
+const { END, PIECE, end, expect, fill, go, microphone, shows, silence, start, test, tone, uploads } = require('./escriba')
 
 /** The longest Recording, in milliseconds: 3 hours (Meetings::MAX_RECORDING). */
 const LONGEST_MEETING = 3 * 3600 * 1000
@@ -18,6 +18,8 @@ const DESKTOP = { width: 1280, height: 800 }
 /** The way back to the recording, above every view while the page records. */
 const back = (page) => page.getByRole('link', { name: /^(Grabando|En pausa) · \d/ })
 const timer = (page) => page.getByRole('timer', { name: 'Tiempo grabado' })
+/** The microphones «Nueva acta»'s open select offers, by their titles: NcSelect cuts a long name in two. */
+const offered = (page) => page.getByRole('option').evaluateAll((options) => options.map((option) => option.querySelector('[title]')?.title))
 /** The id of the Meeting the page shows. */
 const shown = (page) => Number(/#escriba\/(\d+)$/.exec(page.url())[1])
 
@@ -88,7 +90,7 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 test('a pause or a resume the server or the browser refuses leaves the recording as it was', async ({ page, who }) => {
 	await login(page, who, '#escriba')
 	await start(page, 'Pausa rechazada')
-	const failed = page.getByText('No se pudo cambiar la grabación. Vuelve a intentarlo en un momento.')
+	const failed = 'No se pudo cambiar la grabación. Vuelve a intentarlo en un momento.'
 
 	/** Refuses the next pause or resume: the server's (500) or the browser's (the audio context's $method rejects). */
 	const refuseNext = (by, method) => (by === 'server'
@@ -105,28 +107,25 @@ test('a pause or a resume the server or the browser refuses leaves the recording
 		await test.step(`a pause the ${by} refuses keeps recording`, async () => {
 			await refuseNext(by, 'suspend')
 			await page.getByRole('button', { name: 'Pausar' }).click()
-			await expect(failed).toBeVisible()
+			await shows(page, failed)
 			await expect(page.getByRole('button', { name: 'Pausar' })).toBeEnabled()
 			await expect(back(page)).toContainText('Grabando')
 			const held = await timer(page).textContent()
 			await expect(timer(page)).not.toHaveText(held)
-			await expect(failed).toBeHidden({ timeout: 15_000 })
 		})
 
 		await test.step(`a resume the ${by} refuses stays paused, and asked again it resumes`, async () => {
 			await page.getByRole('button', { name: 'Pausar' }).click()
 			await expect(back(page)).toContainText('En pausa')
 			await refuseNext(by, 'resume')
-			await page.getByRole('button', { name: 'Reanudar' }).click()
-			await expect(failed).toBeVisible()
-			await expect(back(page)).toContainText('En pausa')
 			const held = await timer(page).textContent()
-			await page.waitForTimeout(2000)
+			await page.getByRole('button', { name: 'Reanudar' }).click()
+			await shows(page, failed)
+			await expect(back(page)).toContainText('En pausa')
 			await expect(timer(page)).toHaveText(held)
 			await page.getByRole('button', { name: 'Reanudar' }).click()
 			await expect(back(page)).toContainText('Grabando')
 			await expect(timer(page)).not.toHaveText(held)
-			await expect(failed).toBeHidden({ timeout: 15_000 })
 		})
 	}
 	await end(page)
@@ -203,9 +202,9 @@ for (const answer of ['answered', 'refused']) {
 			await expect.poll(() => sent.length, { timeout: 120_000 }).toBeGreaterThanOrEqual(minutes * 2)
 		}
 
-		await expect(page.getByText(answer === 'answered'
+		await shows(page, answer === 'answered'
 			? 'La reunión llegó a 3 horas de grabación y terminó sola.'
-			: 'La reunión llegó a 3 horas de grabación y no se pudo terminar. Termínala tú.')).toBeVisible({ timeout: 60_000 })
+			: 'La reunión llegó a 3 horas de grabación y no se pudo terminar. Termínala tú.', 60_000)
 		await expect.poll(() => asked.at(-1)).toBe('end')
 		expect(asked.filter((one) => one === 'end')).toHaveLength(1)
 		expect(sent).toHaveLength(asked.length - 1)
@@ -267,7 +266,7 @@ test('the microphone picked in «Nueva acta» is the one recorded, and a list th
 		})
 		await go(page, '#escriba/nueva')
 		await page.getByRole('combobox', { name: 'Micrófono' }).click()
-		await expect(page.getByRole('option')).toHaveText(['Micrófono del equipo (predeterminado)', 'Micrófono 1', 'Micrófono 2'])
+		await expect.poll(() => offered(page)).toEqual(['Micrófono del equipo (predeterminado)', 'Micrófono 1', 'Micrófono 2'])
 		await page.keyboard.press('Escape')
 		await go(page, '#escriba')
 	})
@@ -278,7 +277,7 @@ test('the microphone picked in «Nueva acta» is the one recorded, and a list th
 		})
 		await go(page, '#escriba/nueva')
 		await page.getByRole('combobox', { name: 'Micrófono' }).click()
-		await expect(page.getByRole('option')).toHaveText(['Micrófono del equipo (predeterminado)'])
+		await expect.poll(() => offered(page)).toEqual(['Micrófono del equipo (predeterminado)'])
 	})
 })
 

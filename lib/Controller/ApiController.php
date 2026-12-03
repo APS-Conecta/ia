@@ -701,13 +701,13 @@ class ApiController extends OCSController {
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings')]
 	public function startMeeting(string $title, int $folder, bool $consent): DataResponse {
-		try {
-			return $this->refusable(fn (): DataResponse => new DataResponse([
-				'meeting' => $this->meetings->start($this->user(), $title, $folder, $consent),
-			], Http::STATUS_CREATED), self::NO_MEETING);
-		} catch (StillRecording $e) {
-			return new DataResponse(['message' => $e->getMessage(), 'meeting' => $e->meeting->getId()], Http::STATUS_CONFLICT);
-		}
+		return $this->refusable(function () use ($title, $folder, $consent): DataResponse {
+			try {
+				return new DataResponse(['meeting' => $this->meetings->start($this->user(), $title, $folder, $consent)], Http::STATUS_CREATED);
+			} catch (StillRecording $e) {
+				return new DataResponse(['message' => $e->getMessage(), 'meeting' => $e->meeting->getId()], Http::STATUS_CONFLICT);
+			}
+		}, self::NO_MEETING);
 	}
 
 	/**

@@ -273,10 +273,11 @@ async function finish() {
 	capture.node.port.onmessage = null
 	release()
 	cutter.finish()
-	awake?.release().catch(() => {})
-	awake = null
 	await pumping
 	Object.assign(recording, { meeting: null, title: '', paused: false, seconds: 0, level: 0 })
+	// Once the recording is over: a page that shows again asks for no other lock.
+	awake?.release().catch(() => {})
+	awake = null
 }
 
 /**
