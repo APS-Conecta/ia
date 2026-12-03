@@ -167,7 +167,7 @@ export default {
 					place: carryOver.place,
 					presides: carryOver.presides,
 					attendees: carryOver.attendees,
-					folder: carryOver.folder,
+					folder: carryOver.folder ?? this.folder,
 					offered: carryOver.items,
 					notices: carryOver.notices,
 					refused: null,
