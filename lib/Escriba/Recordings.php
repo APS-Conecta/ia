@@ -14,8 +14,9 @@ use OCP\Files\IRootFolder;
 /**
  * Where «Escriba Virtual» keeps Recordings and Transcripts (ADR 0005): files in the home of the
  * Recordings account, one folder per Meeting named by its id, each Piece's audio and text named by
- * its sequence number. The database holds neither, and the suite's backup skips that home. Beside
- * those folders lies the audio of Health's probe of the Speech model.
+ * its sequence number. The database holds neither, and the suite's backup skips that home. What
+ * is deleted there skips the trash bin too (RecordingsTrashListener). Beside those folders lies the
+ * audio of Health's probe of the Speech model.
  *
  * @psalm-import-type IaRecordingsDisk from ResponseDefinitions
  */
@@ -42,6 +43,21 @@ class Recordings {
 		$folder = $this->folder($meetingId);
 		if ($folder->nodeExists("$sequence.wav")) {
 			$folder->get("$sequence.wav")->delete();
+		}
+	}
+
+	/** The audio of the Meeting $meetingId's Piece $sequence, which putAudio stored. */
+	public function audio(int $meetingId, int $sequence): string {
+		/** @var File $file */
+		$file = $this->folder($meetingId)->get("$sequence.wav");
+		return $file->getContent();
+	}
+
+	/** Deletes the Meeting $meetingId's folder, its Recording and Transcript, if it has one. */
+	public function remove(int $meetingId): void {
+		$home = $this->root->getUserFolder(self::ACCOUNT);
+		if ($home->nodeExists((string)$meetingId)) {
+			$home->get((string)$meetingId)->delete();
 		}
 	}
 

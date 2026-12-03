@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Seam 2's plumbing: the throwaway instance (`make instance-up`) as an operator and a person reach
-// it. Accounts are made through occ, a person's folder through WebDAV and their Destination through
+// it. Accounts are made through occ, a person's folder through WebDAV and their Destination and Meetings through
 // «IA»'s OCS API as their own client would, and the person logs in through the login form. Every account is fresh and removed afterwards.
 
 const { execFileSync } = require('node:child_process')
@@ -55,14 +55,23 @@ async function folder(who, name) {
 	return Number(/<oc:fileid>(\d+)<\/oc:fileid>/.exec(await found.text())[1])
 }
 
+/**
+ * Calls «IA»'s OCS API at $path as $who's client does, with $body as JSON, or as it is when it is a
+ * Buffer (a Piece's WAV); answers { status, data }, data out of the OCS envelope.
+ */
+async function ocs(who, method, path, body = undefined) {
+	const raw = Buffer.isBuffer(body)
+	const response = await fetch(`${BASE}/ocs/v2.php/apps/ia/api/v1/${path}`, {
+		method,
+		headers: { ...credentials(who), 'OCS-APIRequest': 'true', Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': raw ? 'audio/wav' : 'application/json' }) },
+		body: body === undefined || raw ? body : JSON.stringify(body),
+	})
+	return { status: response.status, data: (await response.json()).ocs.data }
+}
+
 /** Adds the folder $id to $who's Destinations, through «IA»'s OCS API as the «Destinos» page does. */
 async function destination(who, id) {
-	const response = await fetch(`${BASE}/ocs/v2.php/apps/ia/api/v1/destinations`, {
-		method: 'POST',
-		headers: { ...credentials(who), 'OCS-APIRequest': 'true', Accept: 'application/json', 'Content-Type': 'application/json' },
-		body: JSON.stringify({ folder: id }),
-	})
-	expect(response.status, 'adding a Destination').toBe(201)
+	expect((await ocs(who, 'POST', 'destinations', { folder: id })).status, 'adding a Destination').toBe(201)
 }
 
 /** Logs $who in through the login form and opens «IA» at $hash. */
@@ -75,4 +84,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, IA, destination, folder, login, occ, person, remove }
+module.exports = { BASE, IA, destination, folder, login, occ, ocs, person, remove }

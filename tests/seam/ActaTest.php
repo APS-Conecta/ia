@@ -93,8 +93,7 @@ final class ActaTest extends SeamTestCase {
 		self::transcribed(self::$secretary, self::$meeting, 0);
 		// The Piece 0 says a whole Consejo técnico, longer than a chunk, so the Model takes it in parts.
 		self::$transcript = str_repeat((string)file_get_contents(__DIR__ . '/fixtures/consejo-tecnico.txt'), 18);
-		file_put_contents(self::recordings() . '/' . self::$meeting . '/0.txt', self::$transcript);
-		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+		self::transcriptOnDisk(self::$meeting, self::$transcript);
 		// The Pieces 1 and 2 are answered, and their texts can't be stored until the folders in the way go.
 		self::textInTheWay(self::$meeting, 1, true);
 		self::textInTheWay(self::$meeting, 2, true);
@@ -112,7 +111,7 @@ final class ActaTest extends SeamTestCase {
 		self::$states['every Piece settled'] = self::meeting(self::$secretary, self::$meeting)['state'];
 		self::$states['Estado'] = (string)(self::estado(self::$admin)['waiting']['acta'] ?? '');
 
-		[self::$ready, self::$modelTasks] = self::written(self::$meeting);
+		[self::$ready, self::$modelTasks] = self::written(self::$secretary, self::$meeting, self::WAIT);
 
 		self::assertSame(['ended' => 'transcribing', 'one Piece left' => 'transcribing', 'every Piece settled' => 'writing', 'Estado' => '1'], self::$states);
 		self::assertSame('ready', self::$ready['state'], 'the Acta was not saved after ' . self::WAIT . ' s');
@@ -223,10 +222,9 @@ final class ActaTest extends SeamTestCase {
 		self::putPiece(self::$secretary, $id, 0, 0, 7_080, (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav'));
 		self::transcribed(self::$secretary, $id, 0);
 		// The Piece 0 says a whole Consejo técnico, in one chunk.
-		file_put_contents(self::recordings() . "/$id/0.txt", (string)file_get_contents(__DIR__ . '/fixtures/consejo-tecnico.txt'));
-		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+		self::transcriptOnDisk($id, (string)file_get_contents(__DIR__ . '/fixtures/consejo-tecnico.txt'));
 		self::endMeeting(self::$secretary, $id);
-		[$ready, $asked] = self::written($id);
+		[$ready, $asked] = self::written(self::$secretary, $id, self::WAIT);
 		self::assertSame('ready', $ready['state'], 'the Acta was not saved after ' . self::WAIT . ' s');
 		self::assertCount(1, $asked, 'one chunk, one ask');
 
@@ -329,19 +327,19 @@ final class ActaTest extends SeamTestCase {
 		$folder = self::folder(self::$secretary, 'Se borra');
 		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 		self::remove(self::$secretary, 'Se borra');
-		$before = self::failedActas();
+		$before = self::failedActas(self::$admin);
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 		self::assertSame(['writing', null, null], [$ended['state'], $ended['acta'], $ended['readyAt']]);
-		$failed = array_values(array_diff_key(self::failedActas(), $before));
+		$failed = array_values(array_diff_key(self::failedActas(self::$admin), $before));
 		self::assertCount(1, $failed);
 		self::assertSame([null, null, 'No se pudo guardar el acta en su carpeta.'], [$failed[0]['name'], $failed[0]['date'], $failed[0]['error']]);
 		self::assertSame([], self::notifiedOf(self::$secretary, 'El acta está lista', $id), 'the Secretario was told of an Acta not saved');
 		self::assertToldItFailed($id, 'Reunión de sector');
 
 		self::assertSame(200, self::ocs(self::$admin, 'POST', '/apps/ia/api/v1/admin/runs/' . $failed[0]['id'] . '/retry')['status']);
-		self::assertArrayNotHasKey($failed[0]['id'], self::failedActas(), 'back in line');
+		self::assertArrayNotHasKey($failed[0]['id'], self::failedActas(self::$admin), 'back in line');
 		self::tick();
-		self::assertArrayHasKey($failed[0]['id'], self::failedActas());
+		self::assertArrayHasKey($failed[0]['id'], self::failedActas(self::$admin));
 		self::assertSame('writing', self::meeting(self::$secretary, $id)['state']);
 	}
 
@@ -353,12 +351,12 @@ final class ActaTest extends SeamTestCase {
 		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read', 'write', 'delete');
 		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => self::file(self::$secretary, $name)['fileId'], 'consent' => true])['data']['meeting']['id'];
 		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read');
-		$before = self::failedActas();
+		$before = self::failedActas(self::$admin);
 
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 
 		self::assertSame(['writing', null, null], [$ended['state'], $ended['acta'], $ended['readyAt']]);
-		$failed = array_values(array_diff_key(self::failedActas(), $before));
+		$failed = array_values(array_diff_key(self::failedActas(self::$admin), $before));
 		self::assertSame(['Ya no puedes crear archivos en la carpeta del acta.'], array_column($failed, 'error'));
 		self::assertSame([], self::notifiedOf(self::$secretary, 'El acta está lista', $id), 'the Secretario was told of an Acta not saved');
 		self::assertToldItFailed($id, 'Reunión de sector');
@@ -385,11 +383,11 @@ final class ActaTest extends SeamTestCase {
 		$folder = self::folder(self::$secretary, 'Con archivo');
 		self::upload(self::$secretary, 'Con archivo/Actas', "No es una carpeta\n");
 		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
-		$before = self::failedActas();
+		$before = self::failedActas(self::$admin);
 
 		self::assertSame('writing', self::endMeeting(self::$secretary, $id)['data']['meeting']['state']);
 
-		self::assertSame(['No se pudo guardar el acta en su carpeta.'], array_column(array_values(array_diff_key(self::failedActas(), $before)), 'error'));
+		self::assertSame(['No se pudo guardar el acta en su carpeta.'], array_column(array_values(array_diff_key(self::failedActas(self::$admin), $before)), 'error'));
 		self::assertToldItFailed($id, 'Reunión de sector');
 	}
 
@@ -401,40 +399,12 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame(['ready', null], [self::meeting(self::$secretary, $id)['state'], self::meeting(self::$secretary, $id)['acta']]);
 	}
 
-	/** @return array<int, array<string, mixed>> the failed Actas' Runs «Estado» lists, by id */
-	private static function failedActas(): array {
-		$failed = array_filter(self::estado(self::$admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta');
-		return array_combine(array_column($failed, 'id'), $failed);
-	}
-
 	/** The Secretario was told once that the Acta of the Meeting $id, titled $title, could not be saved, with a link to the Meeting. */
 	private static function assertToldItFailed(int $id, string $title): void {
 		$told = self::notifiedOf(self::$secretary, 'No se pudo guardar el acta', $id);
 		self::assertCount(1, $told);
 		self::assertSame("No se pudo guardar el acta: $title", $told[0]['subject']);
 		self::assertStringEndsWith("#escriba/$id", $told[0]['link']);
-	}
-
-	/**
-	 * Waits until the Meeting $id is no longer being written, or WAIT has passed, gathering the
-	 * input of each «IA» Model task it sees meanwhile.
-	 *
-	 * @return array{0: array<string, mixed>, 1: array<int, string>} the Meeting, and the inputs by task id
-	 */
-	private static function written(int $id): array {
-		$inputs = [];
-		$until = time() + self::WAIT;
-		$meeting = self::meeting(self::$secretary, $id);
-		while ($meeting['state'] === 'writing' && time() < $until) {
-			foreach (self::tasks() as $task) {
-				if (!str_starts_with((string)$task['customId'], 'piece:')) {
-					$inputs[$task['id']] = json_encode($task['input'], JSON_UNESCAPED_UNICODE);
-				}
-			}
-			sleep(2);
-			$meeting = self::meeting(self::$secretary, $id);
-		}
-		return [$meeting, $inputs];
 	}
 
 	/** $time in the zone this class set for the server. */
@@ -450,7 +420,7 @@ final class ActaTest extends SeamTestCase {
 	 */
 	private static function odt(string $person, string $folder, string $name): array {
 		$zip = new ZipArchive();
-		self::assertTrue($zip->open(trim(self::occ('config:system:get', 'datadirectory')) . "/$person/files/$folder/$name", ZipArchive::RDONLY), "$name is no ODT");
+		self::assertTrue($zip->open(self::home($person) . "/$folder/$name", ZipArchive::RDONLY), "$name is no ODT");
 		self::assertSame('application/vnd.oasis.opendocument.text', $zip->getFromIndex(0), 'an ODT starts with its mimetype');
 		$content = new DOMDocument();
 		$content->loadXML((string)$zip->getFromName('content.xml'));

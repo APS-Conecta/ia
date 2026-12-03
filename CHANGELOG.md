@@ -168,6 +168,14 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   A model whose last answer is later than now, as after a clock gone back, is probed at once.
   While no provider takes `core:audio2text` or «Escriba Virtual» is off, Health neither probes the Speech model nor
   marks it down.
+- Listen, «Rehacer acta» and «Finalizar» (#63): a ready or Finalizada Acta opens in a sidebar from «Escriba Virtual»'s
+  home, with «Abrir en Euro-Office», its file's folder and name, and the Meeting's date and times. While it is ready,
+  the sidebar says how many hours are left before its Recording and Transcript go, its Transcript tab plays each
+  Piece's audio from the Recordings account's home (API v1 `GET meetings/{id}/pieces/{sequence}`, the Secretario's
+  alone; «IA»'s page allows `blob:` media for it), «Rehacer acta» has the Model write the Acta again from the kept Transcript into a new file beside the old
+  one, which stays as it is (one that fails leaves the Meeting ready with its last Acta), and «Finalizar», confirmed, deletes the Meeting's folder of audio and text, skipping the
+  trash bin, and its Pieces: the Meeting is Finalizada. The daily retention job finalizes every Meeting whose Acta has
+  been ready for a day; the home's «Finalizadas» say when, and whether by «Finalizar» or by themselves.
 
 ### Fixed
 

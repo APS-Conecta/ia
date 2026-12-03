@@ -34,7 +34,9 @@ use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
+use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\OCSController;
 use OCP\Files\NotFoundException;
 use OCP\IGroupManager;
@@ -818,6 +820,60 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * «Rehacer acta»: the Model writes the Acta of one of the caller's Meetings again from its kept Transcript, into a new file beside the last one, which stays as it is
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, its Acta being written again
+	 * 403: «Escriba Virtual» is off for the caller
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting's Acta is not ready, or is Finalizada
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/redo')]
+	public function redoActa(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->redo($this->user(), $id)]), self::NO_MEETING);
+	}
+
+	/**
+	 * «Finalizar»: the Recording and Transcript of one of the caller's Meetings are deleted, and its Acta is Finalizada; its Acta files stay
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, Finalizada
+	 * 403: «Escriba Virtual» is off for the caller
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting's Acta is not ready, or is Finalizada already
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/finalize')]
+	public function finalizeMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->finalize($this->user(), $id)]), self::NO_MEETING);
+	}
+
+	/**
+	 * The WAV audio of a Piece of one of the caller's Meetings, as it was uploaded, to listen to
+	 *
+	 * @param int $id The Meeting's id
+	 * @param int $sequence The Piece's sequence number
+	 * @return DataDownloadResponse<Http::STATUS_OK, 'audio/wav', array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The Piece's audio
+	 * 403: «Escriba Virtual» is off for the caller
+	 * 404: No such Meeting of the caller's, or no such Piece of it: one of a Finalizada Meeting is gone
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings/{id}/pieces/{sequence}')]
+	public function pieceAudio(int $id, int $sequence): DataDownloadResponse|DataResponse {
+		return $this->refusable(fn (): DataDownloadResponse => new DataDownloadResponse($this->meetings->audio($this->user(), $id, $sequence), "$sequence.wav", 'audio/wav'), self::NO_MEETING);
+	}
+
+	/**
 	 * Upload a Piece of one of the caller's Meetings: its WAV audio is the request's body
 	 *
 	 * The Speech model transcribes it; the Meeting shows its text once it is ready. Uploading the
@@ -923,9 +979,11 @@ class ApiController extends OCSController {
 	/**
 	 * $answer's response, or the Spanish reason it was refused: 403, 404 ($notFound), 422 or 503.
 	 *
-	 * @param callable(): DataResponse $answer
+	 * @template T of Response
+	 * @param callable(): T $answer
+	 * @return T|DataResponse
 	 */
-	private function refusable(callable $answer, string $notFound = self::NO_BULLETIN): DataResponse {
+	private function refusable(callable $answer, string $notFound = self::NO_BULLETIN): Response {
 		try {
 			return $answer();
 		} catch (Forbidden $e) {

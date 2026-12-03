@@ -11,6 +11,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\FeaturePolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IRequest;
@@ -33,6 +34,11 @@ class PageController extends Controller {
 		$policy = new FeaturePolicy();
 		$policy->addAllowedMicrophoneDomain('\'self\'');
 		$response->setFeaturePolicy($policy);
+		// A ready Acta's Transcript plays each Piece from the audio this page fetched, held as a blob:
+		// Nextcloud's own policy lets media come from the server's address alone.
+		$content = new ContentSecurityPolicy();
+		$content->addAllowedMediaDomain('blob:');
+		$response->setContentSecurityPolicy($content);
 		return $response;
 	}
 }
