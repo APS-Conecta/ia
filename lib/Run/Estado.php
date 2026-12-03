@@ -6,17 +6,21 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Run;
 
+use OCA\Ia\Db\PieceMapper;
 use OCA\Ia\Db\Run;
 use OCA\Ia\Db\RunMapper;
+use OCA\Ia\Escriba\Recordings;
 use OCA\Ia\Model\Health;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 
 /**
- * «Estado» (APS-Conecta/ia#8): the health of «IA» on its admin page. It shows whether the Model
- * answers, the work in line by kind, the last Run that ended well and the failed ones with their
- * last error. «Reintentar» puts a failed one back in line.
+ * «Estado» (APS-Conecta/ia#8, #65): the health of «IA» on its admin page. It shows whether the Model
+ * and the Speech model answer, the work in line by kind with the Pieces being transcribed, the last
+ * Run that ended well, the failed ones with their last error, and the space the Recordings take and
+ * that is free on their disk. «Reintentar» puts a failed one back in line. Nothing of a Meeting's
+ * content shows: an «acta» Run has no name, and Pieces are only counted.
  *
  * @psalm-import-type IaEstado from ResponseDefinitions
  * @psalm-import-type IaRunItem from ResponseDefinitions
@@ -26,6 +30,8 @@ class Estado {
 		private RunMapper $runs,
 		private Kinds $kinds,
 		private Health $health,
+		private PieceMapper $pieces,
+		private Recordings $recordings,
 	) {
 	}
 
@@ -39,8 +45,10 @@ class Estado {
 		$failed = $this->runs->inState(Run::FAILED);
 		usort($failed, static fn (Run $a, Run $b): int => [$b->getUpdatedAt(), $b->getId()] <=> [$a->getUpdatedAt(), $a->getId()]);
 		return [
-			'model' => $this->health->status(),
-			'waiting' => $waiting,
+			'model' => $this->health->status('model'),
+			'speech' => $this->health->status('speech'),
+			'waiting' => $waiting + ['pieces' => count($this->pieces->transcribing())],
+			'disk' => $this->recordings->space(),
 			'lastDone' => $last === null ? null : $this->item($last),
 			'failed' => array_map($this->item(...), $failed),
 		];

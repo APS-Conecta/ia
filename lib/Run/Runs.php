@@ -21,7 +21,8 @@ use Throwable;
 
 /**
  * The run engine (gestion-aio#162, Runs): one tick per scheduler interval, all its state in the
- * database, so a restarted server goes on where it stopped. Each tick starts with Health's check.
+ * database, so a restarted server goes on where it stopped. Each tick starts with Health's check
+ * of the Model, the Speech model and the Recordings' disk.
  *
  * 1. **Recover.** A working Run whose task is missing, failed or cancelled is put back in line, an
  *    attempt spent. A task running longer than ModelGateway::STUCK is cancelled and its Run put
@@ -59,7 +60,7 @@ class Runs {
 		try {
 			$this->health->check();
 		} catch (Throwable $e) {
-			$this->logger->error('The run engine could not check the Model: {error}', ['error' => $e::class]);
+			$this->logger->error('The run engine could not check the models or the disk: {error}', ['error' => $e::class]);
 		}
 		foreach ($this->runs->inState(Run::WORKING) as $run) {
 			$this->move($run, $this->recover(...));
@@ -104,14 +105,13 @@ class Runs {
 		}
 	}
 
-	/** @return list<int> the tasks something still waits for: the working Runs', the Pieces being transcribed, and Health's probe */
+	/** @return list<int> the tasks something still waits for: the working Runs', the Pieces being transcribed, and Health's probes */
 	public function awaited(): array {
-		$tasks = array_values(array_filter([
+		return array_values(array_filter([
 			...array_map(static fn (Run $run): ?int => $run->getTaskId(), $this->runs->inState(Run::WORKING)),
 			...array_map(static fn (Piece $piece): ?int => $piece->getTaskId(), $this->pieces->transcribing()),
+			...$this->health->awaited(),
 		]));
-		$probe = $this->health->awaited();
-		return $probe === null ? $tasks : [...$tasks, $probe];
 	}
 
 	private function resume(Run $run): void {
