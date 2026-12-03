@@ -142,19 +142,6 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 	expect((await ocs(who, 'POST', `meetings/${finalId}/finalize`)).status).toBe(200)
 	await login(page, who, '#escriba')
 
-	await test.step('the hours left before the Recording goes, at 5 h, 1 h and past the day', async () => {
-		for (const [left, text] of [[5 * 3600 - 1, 'en 5 horas'], [30 * 60, 'en 1 hora'], [-3600, 'en las próximas horas']]) {
-			await page.clock.setFixedTime((meeting.keptUntil - left) * 1000)
-			await go(page, '#escriba/destinos')
-			await go(page, '#escriba')
-			await expect(item(page, 'Listas para revisar', 'Reunión de sector')).toContainText(`La grabación se borra ${text} o al finalizar.`)
-			const side = await open(page, 'Listas para revisar', 'Reunión de sector')
-			await expect(side.getByText(`Se borran ${text}, o antes, cuando finalices el acta.`, { exact: false })).toBeVisible()
-			await go(page, '#escriba/destinos')
-			await expect(side).toBeHidden()
-		}
-	})
-
 	await test.step('a Finalizada Acta says when and how, and has no Transcript, «Rehacer acta» or «Finalizar»; its close button closes it', async () => {
 		await go(page, '#escriba')
 		await expect(item(page, 'Finalizadas', 'Comité de calidad')).toContainText(/Finalizada el .+: la grabación y la transcripción se borraron\./)
@@ -307,5 +294,19 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 		await expect(side.getByText('El archivo del acta ya no está en su carpeta.')).toBeVisible()
 		await expect(side.getByRole('link', { name: 'Abrir en Euro-Office' })).toHaveCount(0)
 		await page.unroute(MEETING)
+	})
+
+	// Last: a fixed clock stays fixed for the rest of the test.
+	await test.step('the hours left before the Recording goes, at 5 h, 1 h and past the day', async () => {
+		for (const [left, text] of [[5 * 3600 - 1, 'en 5 horas'], [30 * 60, 'en 1 hora'], [-3600, 'en las próximas horas']]) {
+			await page.clock.setFixedTime((meeting.keptUntil - left) * 1000)
+			await go(page, '#escriba/destinos')
+			await go(page, '#escriba')
+			await expect(item(page, 'Listas para revisar', 'Reunión de sector')).toContainText(`La grabación se borra ${text} o al finalizar.`)
+			const side = await open(page, 'Listas para revisar', 'Reunión de sector')
+			await expect(side.getByText(`Se borran ${text}, o antes, cuando finalices el acta.`, { exact: false })).toBeVisible()
+			await go(page, '#escriba/destinos')
+			await expect(side).toBeHidden()
+		}
 	})
 })
