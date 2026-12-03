@@ -140,6 +140,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   staff), saved through API v1; a read-only preview of the Letterhead from theming with «Cambiar en Diseño», and the
   fixed keep time and language. While it is off for a person, «IA»'s navigation leaves it out and its Meeting routes
   answer 403. A setup check warns while it is on and no provider takes the Speech model's `core:audio2text` tasks.
+- Destinations (#59): «Destinos» lists a person's Destinations; they add a folder they can create files in with
+  Nextcloud's folder picker (the first one is the default), make another the default and remove one, whose Actas
+  stay. API v1 lists, adds, makes default and removes them; anyone else's is 404, and a folder in the «Recursos
+  Humanos» folder is refused. «Nueva acta» offers the person's Destinations with the default chosen and links
+  «Administrar destinos». An Acta is saved in the Destination itself when it is named «Actas», otherwise in its
+  «Actas» folder, made when missing; a Destination that is gone, or that its Secretario can no longer create files
+  in, fails the Run with the reason in «Estado», and the Secretario is told «No se pudo guardar el acta».
 - «Estado» for «Escriba Virtual» (#65): Health probes the Speech model with a second of silence through TaskProcessing
   (every 30 minutes while it answers, every tick while it is down), and the admins are notified once after 30 minutes
   down; «Estado» shows it as «Modelo de voz», never naming the engine. «Trabajo pendiente» counts the Pieces being

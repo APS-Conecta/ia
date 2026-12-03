@@ -97,7 +97,8 @@ _Avoid_: minuta, minutes, resumen de reunión
 The Acta of the same meeting's previous session, whose Pendientes and Acuerdos the new Tabla takes up.
 
 **Destination** (destino):
-A folder where a person's Actas are saved; each person keeps a list of them, one the default.
+A folder where a person's Actas are saved, in its «Actas» folder (or in itself when it is named «Actas»); each person
+keeps a list of them, one the default.
 _Avoid_: carpeta de actas, ubicación
 
 **Secretario/a de actas** (Secretary):

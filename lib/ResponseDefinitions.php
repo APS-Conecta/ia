@@ -252,6 +252,13 @@ namespace OCA\Ia;
  *     pieces: list<IaPiece>,
  * }
  *
+ * @psalm-type IaDestination = array{
+ *     id: int,
+ *     folder: int,
+ *     path: ?string,
+ *     default: bool,
+ * }
+ *
  * @psalm-type IaRecordingsDisk = array{
  *     used: int,
  *     free: ?int,
