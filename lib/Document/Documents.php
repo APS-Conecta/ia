@@ -10,7 +10,6 @@ use DateTimeImmutable;
 use OCA\Ia\Access\Access;
 use OCA\Ia\Bulletin\Bulletins;
 use OCA\Ia\Bulletin\Editions;
-use OCA\Ia\Bulletin\PersonalList;
 use OCA\Ia\Db\ActionMapper;
 use OCA\Ia\Db\BulletinMapper;
 use OCA\Ia\Db\Reading;
@@ -19,7 +18,6 @@ use OCA\Ia\Reading\Readings;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Review\Reviews;
-use OCA\Ia\Settings\Settings;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
@@ -36,8 +34,8 @@ use OCP\Files\IRootFolder;
  * night's sweep the Automatic actions' folders (ReadingRun).
  *
  * Filters: «Nuevos y cambiados» (changed in the last week), «Por vencer» (a Reading that expires
- * within 30 days, or found no date), «Con hallazgos» (the latest Review found something) and
- * «Para mi cargo» (the Reading names one of the Editor's Cargo groups).
+ * within 30 days, or found no date) and «Con hallazgos» (the latest Review found something). A
+ * Reading's Cargos are not shown, nor filtered on (APS-Conecta/ia#51).
  *
  * @psalm-import-type IaDocumentItem from ResponseDefinitions
  * @psalm-import-type IaDocument from ResponseDefinitions
@@ -45,7 +43,7 @@ use OCP\Files\IRootFolder;
  * @psalm-import-type IaReview from ResponseDefinitions
  */
 class Documents {
-	public const FILTERS = ['all', 'changed', 'expiring', 'findings', 'cargo'];
+	public const FILTERS = ['all', 'changed', 'expiring', 'findings'];
 	private const CHANGED_DAYS = 7;
 
 	public function __construct(
@@ -56,8 +54,6 @@ class Documents {
 		private ActionMapper $actions,
 		private Readings $readings,
 		private Reviews $reviews,
-		private Settings $settings,
-		private PersonalList $personal,
 		private IRootFolder $root,
 		private ITimeFactory $time,
 	) {
@@ -72,23 +68,18 @@ class Documents {
 		if (!in_array($filter, self::FILTERS, true)) {
 			throw new Refused('Ese filtro no existe.');
 		}
-		$cargos = $this->settings->cargos();
-		$mine = array_flip($this->personal->cargosOf($userId, $cargos));
-		// Each row, and whether its Reading names one of the Editor's Cargos.
 		$rows = [];
 		foreach ($this->watched($userId) as $file) {
-			$reading = $this->readings->of($file->getId(), $file->getEtag());
-			$named = self::named($reading, $cargos);
-			$rows[] = [$this->item($userId, $file, $reading, $named, $this->reviews->latest($userId, $file)), array_intersect_key($named, $mine) !== []];
+			$rows[] = $this->item($userId, $file, $this->readings->of($file->getId(), $file->getEtag()), $this->reviews->latest($userId, $file));
 		}
-		usort($rows, static fn (array $a, array $b): int => [mb_strtolower($a[0]['name']), $a[0]['fileId']] <=> [mb_strtolower($b[0]['name']), $b[0]['fileId']]);
+		usort($rows, static fn (array $a, array $b): int => [mb_strtolower($a['name']), $a['fileId']] <=> [mb_strtolower($b['name']), $b['fileId']]);
 		$counts = [];
 		foreach (self::FILTERS as $name) {
-			$counts[$name] = count(array_filter($rows, fn (array $row): bool => $this->keeps($name, ...$row)));
+			$counts[$name] = count(array_filter($rows, fn (array $row): bool => $this->keeps($name, $row)));
 		}
-		/** @var array{all: int, changed: int, expiring: int, findings: int, cargo: int} $counts */
+		/** @var array{all: int, changed: int, expiring: int, findings: int} $counts */
 		return [
-			'documents' => array_values(array_column(array_filter($rows, fn (array $row): bool => $this->keeps($filter, ...$row)), 0)),
+			'documents' => array_values(array_filter($rows, fn (array $row): bool => $this->keeps($filter, $row))),
 			'counts' => $counts,
 		];
 	}
@@ -104,7 +95,7 @@ class Documents {
 		$reading = $this->readings->of($file->getId(), $file->getEtag());
 		$review = $this->reviews->latest($userId, $file);
 		$read = $reading?->getStatus() === Reading::READ;
-		return $this->item($userId, $file, $reading, self::named($reading, $this->settings->cargos()), $review) + [
+		return $this->item($userId, $file, $reading, $review) + [
 			'summary' => $read ? $reading->getSummary() : null,
 			'readAt' => $reading?->getReadAt(),
 			'latestReview' => $review,
@@ -149,11 +140,10 @@ class Documents {
 	}
 
 	/**
-	 * @param array<string, string> $named the Cargos its Reading names that are still on the list
 	 * @param ?IaReview $review its latest Review that $userId sees
 	 * @return IaDocumentItem
 	 */
-	private function item(string $userId, File $file, ?Reading $reading, array $named, ?array $review): array {
+	private function item(string $userId, File $file, ?Reading $reading, ?array $review): array {
 		$read = $reading?->getStatus() === Reading::READ;
 		return [
 			'fileId' => $file->getId(),
@@ -161,32 +151,19 @@ class Documents {
 			'folder' => (string)$this->root->getUserFolder($userId)->getRelativePath($file->getParent()->getPath()),
 			'status' => $reading === null ? 'unread' : $reading->getStatus(),
 			'expires' => $read ? $reading->getExpires() : null,
-			'cargos' => array_values($named),
 			'review' => $review === null ? null : ['id' => $review['id'], 'findings' => count($review['findings'] ?? [])],
 			'modifiedAt' => $file->getMTime(),
 		];
 	}
 
-	/**
-	 * @param array<string, string> $cargos the Cargo list (Settings::cargos)
-	 * @return array<string, string> the Cargos a read Reading names that are still on the list, as an Edition shows them
-	 */
-	private static function named(?Reading $reading, array $cargos): array {
-		return $reading?->getStatus() === Reading::READ ? Settings::listedCargos($cargos, $reading->cargoList()) : [];
-	}
-
-	/**
-	 * @param IaDocumentItem $item
-	 * @param bool $mine whether its Reading names one of the Editor's Cargos
-	 */
-	private function keeps(string $filter, array $item, bool $mine): bool {
+	/** @param IaDocumentItem $item */
+	private function keeps(string $filter, array $item): bool {
 		$today = new DateTimeImmutable('@' . $this->time->getTime());
 		return match ($filter) {
 			'changed' => $item['modifiedAt'] >= $today->modify('-' . self::CHANGED_DAYS . ' days')->getTimestamp(),
 			'expiring' => $item['status'] === Reading::READ
 				&& ($item['expires'] === null || $item['expires'] <= $today->modify('+' . Editions::EXPIRING_DAYS . ' days')->format('Y-m-d')),
 			'findings' => ($item['review']['findings'] ?? 0) > 0,
-			'cargo' => $mine,
 			default => true,
 		};
 	}
