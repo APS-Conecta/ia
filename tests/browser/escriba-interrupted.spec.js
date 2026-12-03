@@ -177,13 +177,16 @@ test('«Continuar grabación» waits while this page records another Meeting and
 	})
 })
 
-for (const answer of ['taken', 'refused']) {
-	test(`a page whose Meeting turned Interrumpida while it still recorded continues it, and stops when «Continuar grabación» is ${answer}`, async ({ page, who }) => {
+for (const answer of ['taken', 'refused', 'lost']) {
+	test(`a page whose Meeting turned Interrumpida while it still recorded continues it, when «Continuar grabación» is ${answer}`, async ({ page, who }) => {
 		const sent = uploads(page)
 		const continues = []
 		page.on('response', (response) => CONTINUE.test(response.url()) && continues.push(response.status()))
+		page.on('requestfailed', (request) => CONTINUE.test(request.url()) && continues.push('lost'))
 		if (answer === 'refused') {
 			await page.route(CONTINUE, (route) => route.fulfill({ status: 422, json: refused('Esta reunión ya terminó.') }))
+		} else if (answer === 'lost') {
+			await page.route(CONTINUE, (route) => route.abort('internetdisconnected'))
 		}
 		await login(page, who, '#escriba')
 		await start(page, 'Señal intermitente')
@@ -191,21 +194,56 @@ for (const answer of ['taken', 'refused']) {
 		// Its heartbeats missed the tick, as when the connection drops for over 2 minutes.
 		tick(SILENT)
 
-		if (answer === 'taken') {
-			await expect.poll(() => continues, { timeout: BEAT }).toEqual([200])
-			await expect(lead(page, 'Grabando')).toBeVisible()
-			await expect(timer(page)).toBeVisible()
-			await expect.poll(() => sent.length, { timeout: 40_000 }).toBe(2)
-			expect([sent[1].sequence, sent[1].offset, sent[1].status]).toEqual([1, sent[0].offset + sent[0].duration, 201])
-			await end(page)
-			await page.waitForURL(/#escriba$/)
-		} else {
+		if (answer === 'refused') {
 			await expect.poll(() => continues, { timeout: BEAT }).toEqual([422])
 			await shows(page, 'Esta reunión ya terminó.')
 			await expect(timer(page)).toHaveCount(0)
 			await expect(back(page)).toHaveCount(0)
 			await expect(lead(page, 'Interrumpida')).toBeVisible()
 			await expect(page.getByRole('button', { name: 'Continuar grabación' })).toBeEnabled()
+			return
 		}
+		if (answer === 'lost') {
+			// A «Continuar grabación» that does not reach the server stops nothing: the next heartbeat tries again.
+			await expect.poll(() => continues, { timeout: BEAT }).toEqual(['lost'])
+			await page.unroute(CONTINUE)
+		}
+		await expect.poll(() => continues.filter((status) => status !== 'lost'), { timeout: BEAT }).toEqual([200])
+		await expect(lead(page, 'Grabando')).toBeVisible()
+		await expect(timer(page)).toBeVisible()
+		await expect(back(page)).toContainText('Grabando')
+		await expect.poll(() => sent.length, { timeout: 40_000 }).toBeGreaterThanOrEqual(2)
+		expect(answered(sent)).toEqual(sent.map((piece, i) => `${i}:201`))
+		expect(sent[1].offset).toBe(sent[0].offset + sent[0].duration)
+		await end(page)
+		await page.waitForURL(/#escriba$/)
 	})
 }
+
+test('a heartbeat refused after the Meeting ended in this page stops nothing more', async ({ page, who }) => {
+	let answer = null
+	await page.route(HEARTBEAT, async (route) => {
+		await new Promise((resolve) => {
+			answer = resolve
+		})
+		await route.fulfill({ status: 422, json: refused('Esta reunión no se está grabando.') })
+	})
+	const continues = []
+	await page.route(CONTINUE, (route) => {
+		continues.push(route.request().url())
+		return route.fulfill({ status: 422, json: refused('Esta reunión ya terminó.') })
+	})
+	const errors = []
+	page.on('pageerror', (error) => errors.push(error.message))
+	await login(page, who, '#escriba')
+	await start(page, 'Terminada a tiempo')
+	await expect.poll(() => answer, { timeout: BEAT }).not.toBeNull()
+	await end(page)
+	await page.waitForURL(/#escriba$/)
+	answer()
+	await expect.poll(() => continues).toHaveLength(1)
+	await page.waitForTimeout(2000)
+	await expect(page.getByText('Esta reunión ya terminó.')).toHaveCount(0)
+	expect(errors).toEqual([])
+	await expect(page.getByText('Graba una reunión en la sala y recibe su acta en tu carpeta de actas.')).toBeVisible()
+})
