@@ -147,6 +147,12 @@ const shown = (page) => Number(/#escriba\/(\d+)$/.exec(page.url())[1])
 /** The seconds in a time as clock() shows it: mm:ss, or h:mm:ss past an hour. */
 const seconds = (text) => text.split(':').reduce((total, part) => total * 60 + Number(part), 0)
 
+/** The Pieces' sequence numbers and statuses, as uploads() saw them, each as `sequence:status`. */
+const answered = (sent) => sent.map((piece) => `${piece.sequence}:${piece.status}`)
+
+/** The way back to the recording, above every view while the page records. */
+const back = (page) => page.getByRole('link', { name: /^(Grabando|En pausa) · \d/ })
+
 /** The time the page has recorded, shown while it records. */
 const timer = (page) => page.getByRole('timer', { name: 'Tiempo grabado' })
 
@@ -164,4 +170,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, end, expect, fill, go, microphone, pick, refused, seconds, shown, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, end, expect, fill, go, microphone, pick, refused, seconds, shown, shows, silence, start, test, timer, tone, transcript, uploads }

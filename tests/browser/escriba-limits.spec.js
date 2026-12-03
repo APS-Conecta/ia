@@ -5,7 +5,7 @@
 // at 3 hours of recording, the microphone picked in «Nueva acta», and a phone's awake screen.
 
 const { IA, login } = require('./instance')
-const { END, PIECE, end, expect, fill, go, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, PIECE, back, end, expect, fill, go, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
 
 /** The longest Recording, in milliseconds: 3 hours (Meetings::MAX_RECORDING). */
 const LONGEST_MEETING = 3 * 3600 * 1000
@@ -15,8 +15,6 @@ const LOCK_WARNING = 'En un teléfono, deja la pantalla encendida: si se bloquea
 const PHONE = { width: 390, height: 844 }
 const DESKTOP = { width: 1280, height: 800 }
 
-/** The way back to the recording, above every view while the page records. */
-const back = (page) => page.getByRole('link', { name: /^(Grabando|En pausa) · \d/ })
 /** The microphones «Nueva acta»'s open select offers, by their titles: NcSelect cuts a long name in two. */
 const offered = (page) => page.getByRole('option').evaluateAll((options) => options.map((option) => option.querySelector('[title]')?.title))
 

@@ -6,7 +6,7 @@
 // el acta» ends it; and a page whose Meeting turned Interrumpida while it still recorded goes on.
 
 const { IA, login, tick } = require('./instance')
-const { END, MICROPHONE_REFUSED, end, expect, go, microphone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, MICROPHONE_REFUSED, answered, back, end, expect, go, microphone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
 
 /** The page's heartbeat, and «Continuar grabación». */
 const HEARTBEAT = /\/api\/v1\/meetings\/\d+\/heartbeat$/
@@ -17,10 +17,6 @@ const BEAT = 45_000
 const SILENT = 3
 const OFFLINE = 'Sin conexión: guardando en este equipo'
 
-/** The Pieces' sequence numbers and statuses, as `sequence:status`. */
-const answered = (sent) => sent.map((piece) => `${piece.sequence}:${piece.status}`)
-/** The way back to the recording, above every view while the page records. */
-const back = (page) => page.getByRole('link', { name: /^(Grabando|En pausa) · \d/ })
 /** The line under the Meeting's title, which says its state. */
 const lead = (page, state) => page.getByText(new RegExp(`^\\s*Comenzó el .* · ${state}\\s*$`))
 
