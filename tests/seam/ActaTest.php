@@ -16,8 +16,9 @@ use ZipArchive;
  * The Acta lands in the folder (APS-Conecta/ia#57): once a Meeting has ended and every Piece is
  * settled, the real Model writes its Acta from the Transcript, a pass per chunk and a merge, and
  * the Acta is saved as an ODT in the Meeting's folder, as its Secretario de actas, who is told.
- * Only what doesn't depend on the Model's wording is asserted: states, order, headings, typed
- * fields, files and times.
+ * The header the Secretario typed on «Nueva acta» is copied word for word, never through the
+ * Model (APS-Conecta/ia#58). Only what doesn't depend on the Model's wording is asserted: states,
+ * order, headings, typed fields, files and times.
  */
 final class ActaTest extends SeamTestCase {
 	/** Seconds the Acta of a Transcript of two chunks may take: three asks on a CPU runner. */
@@ -38,10 +39,12 @@ final class ActaTest extends SeamTestCase {
 	private static string $admin;
 	private static string $transcript;
 	private static int $meeting;
+	/** A run-unique mark in every typed field of this class's Meeting. */
+	private static string $tag;
 	/** @var array<string, string> the Meeting's state at each step before its Acta, by step */
 	private static array $states = [];
 	private static int $settledAt;
-	/** @var array<int, true> the «IA» Model tasks seen while the Acta was being written, by task id */
+	/** @var array<int, string> the input of each «IA» Model task seen while the Acta was being written, by task id */
 	private static array $modelTasks = [];
 	/** @var array<string, mixed> */
 	private static array $ready;
@@ -77,7 +80,17 @@ final class ActaTest extends SeamTestCase {
 	public function testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled(): void {
 		$folder = self::folder(self::$secretary, 'Consejo técnico');
 
-		$started = self::startMeeting(self::$secretary, ['title' => 'Consejo técnico', 'folder' => $folder, 'consent' => true]);
+		self::$tag = bin2hex(random_bytes(3));
+		$tag = self::$tag;
+		$started = self::startMeeting(self::$secretary, [
+			'title' => 'Consejo técnico', 'folder' => $folder, 'consent' => true,
+			'place' => " Sala de reuniones $tag ",
+			'presides' => "Carolina Fuentes $tag — Directora",
+			// Blank lines and the spaces around a line go; a line without « — » is all name, and a
+			// plain dash is no separator.
+			'attendees' => "  Ana Pérez $tag — Enfermera coordinadora\n\nLuis Soto $tag\r\nMarta Ruiz $tag — Jefa — Sector Sol\nJuan Díaz $tag - TENS  ",
+			'excused' => "Pedro Soto $tag — Kinesiólogo (feriado legal)\n \nValentina Ortiz $tag",
+		]);
 		self::$meeting = $started['data']['meeting']['id'];
 		$audio = (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav');
 		self::putPiece(self::$secretary, self::$meeting, 0, 0, 7_080, $audio);
@@ -103,17 +116,7 @@ final class ActaTest extends SeamTestCase {
 		self::$states['every Piece settled'] = self::meeting(self::$secretary, self::$meeting)['state'];
 		self::$states['Estado'] = (string)(self::estado(self::$admin)['waiting']['acta'] ?? '');
 
-		$until = time() + self::WAIT;
-		self::$ready = self::meeting(self::$secretary, self::$meeting);
-		while (self::$ready['state'] === 'writing' && time() < $until) {
-			foreach (self::tasks() as $task) {
-				if (!str_starts_with((string)$task['customId'], 'piece:')) {
-					self::$modelTasks[$task['id']] = true;
-				}
-			}
-			sleep(2);
-			self::$ready = self::meeting(self::$secretary, self::$meeting);
-		}
+		[self::$ready, self::$modelTasks] = self::written(self::$meeting);
 
 		self::assertSame(['ended' => 'transcribing', 'one Piece left' => 'transcribing', 'every Piece settled' => 'writing', 'Estado' => '1'], self::$states);
 		self::assertSame('ready', self::$ready['state'], 'the Acta was not saved after ' . self::WAIT . ' s');
@@ -147,8 +150,10 @@ final class ActaTest extends SeamTestCase {
 			'ACTA DE REUNIÓN — CONSEJO TÉCNICO',
 			'Fecha: ' . self::spanishDate($start),
 			'Horario: ' . $start->format('H:i') . ' a ' . $end->format('H:i') . ' h.',
+			'Lugar: Sala de reuniones ' . self::$tag,
+			'Preside: Carolina Fuentes ' . self::$tag . ' — Directora',
 			'Secretario/a de actas: ' . self::$name,
-		], array_slice($text, 0, 5));
+		], array_slice($text, 0, 7));
 		self::assertSame(self::HEADINGS, array_values(array_column(array_filter(self::$lines, static fn (array $line): bool => $line[0]), 1)));
 		self::assertSame([
 			'Se levanta la sesión a las ' . $end->format('H:i') . ' h.',
@@ -156,6 +161,27 @@ final class ActaTest extends SeamTestCase {
 		], array_slice($text, -2));
 		foreach ($text as $line) {
 			self::assertDoesNotMatchRegularExpression('/firma|N° de acta|Acta N°/iu', $line, 'an Acta has no signature lines and no number');
+		}
+	}
+
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
+	public function testTheAsistentesAreANombreCargoTableSplitOnTheDashFollowedBySeExcusan(): void {
+		$tag = self::$tag;
+		self::assertSame([
+			'Nombre', 'Cargo',
+			"Ana Pérez $tag", 'Enfermera coordinadora',
+			"Luis Soto $tag", '',
+			"Marta Ruiz $tag", 'Jefa — Sector Sol',
+			"Juan Díaz $tag - TENS", '',
+			"Se excusan: Pedro Soto $tag — Kinesiólogo (feriado legal); Valentina Ortiz $tag",
+		], self::section('ASISTENTES'));
+	}
+
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
+	public function testTheTypedHeaderNeverReachesTheModel(): void {
+		self::assertNotSame([], self::$modelTasks);
+		foreach (self::$modelTasks as $id => $input) {
+			self::assertStringNotContainsString(self::$tag, $input, "the Model task $id was sent a typed field");
 		}
 	}
 
@@ -193,6 +219,32 @@ final class ActaTest extends SeamTestCase {
 		self::assertStringEndsWith('/f/' . self::$ready['acta']['fileId'], $told[0]['link']);
 	}
 
+	public function testATypedTablaIsCopiedNumberedAndTheModelWritesTheDesarrolloOfEachOfItsItems(): void {
+		$tag = bin2hex(random_bytes(3));
+		$tabla = ["Campaña de influenza $tag", "Lista de espera cardiovascular $tag", "Refrigerador de vacunas $tag"];
+		$folder = self::folder(self::$secretary, 'Con tabla');
+		$id = self::startMeeting(self::$secretary, ['title' => 'Consejo técnico', 'folder' => $folder, 'consent' => true, 'tabla' => " \n{$tabla[0]}\n\n  {$tabla[1]}\n{$tabla[2]}\n"])['data']['meeting']['id'];
+		self::putPiece(self::$secretary, $id, 0, 0, 7_080, (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav'));
+		self::transcribed(self::$secretary, $id, 0);
+		// The Piece 0 says a whole Consejo técnico, in one chunk.
+		file_put_contents(self::recordings() . "/$id/0.txt", (string)file_get_contents(__DIR__ . '/fixtures/consejo-tecnico.txt'));
+		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+		self::endMeeting(self::$secretary, $id);
+		[$ready, $asked] = self::written($id);
+		self::assertSame('ready', $ready['state'], 'the Acta was not saved after ' . self::WAIT . ' s');
+		self::assertCount(1, $asked, 'one chunk, one ask');
+
+		[$lines] = self::odt(self::$secretary, 'Con tabla', $ready['acta']['name']);
+		$numbered = ["1. {$tabla[0]}", "2. {$tabla[1]}", "3. {$tabla[2]}"];
+		self::assertSame($numbered, self::sectionOf($lines, 'TABLA'));
+		// Each item heads its Desarrollo, in the Tabla's order, its Desarrollo the line after it.
+		$desarrollo = self::sectionOf($lines, 'DESARROLLO');
+		$shape = json_encode(array_map('mb_strlen', $desarrollo));
+		self::assertCount(6, $desarrollo, "the Desarrollo's lines, by length: $shape");
+		self::assertSame($numbered, [$desarrollo[0], $desarrollo[2], $desarrollo[4]], "the Desarrollo's lines, by length: $shape");
+		self::assertNotSame(['', '', ''], [$desarrollo[1], $desarrollo[3], $desarrollo[5]], 'the Model wrote no Desarrollo');
+	}
+
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheModelsTasksAreGoneAndNeitherALogNorATableHoldsTheActa(): void {
 		self::assertSame([], self::tasks());
@@ -209,9 +261,16 @@ final class ActaTest extends SeamTestCase {
 
 	public function testAMeetingWithNoTextHasItsActaAtOnceWithoutTheModelAndAClashGetsANumber(): void {
 		$folder = self::folder(self::$secretary, 'Sin texto');
+		$fields = ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true];
+		// The first Meeting's optional fields are blank, the second's Tabla is typed, the third sends none.
+		$headers = [
+			['place' => '  ', 'presides' => '', 'attendees' => " \n\n", 'excused' => "\n", 'tabla' => ' '],
+			['tabla' => "Extensión horaria de diciembre\nVarios"],
+			[],
+		];
 		$names = [];
-		foreach ([1, 2, 3] as $_) {
-			$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
+		foreach ($headers as $header) {
+			$id = self::startMeeting(self::$secretary, $fields + $header)['data']['meeting']['id'];
 			$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 			self::assertSame('ready', $ended['state']);
 			self::assertSame('Sin texto', $ended['acta']['folder']);
@@ -221,8 +280,16 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame(["Acta Reunión de sector $date.odt", "Acta Reunión de sector $date (2).odt", "Acta Reunión de sector $date (3).odt"], $names);
 		[$lines] = self::odt(self::$secretary, 'Sin texto', $names[0]);
 		self::assertSame(self::HEADINGS, array_values(array_column(array_filter($lines, static fn (array $line): bool => $line[0]), 1)));
+		// An empty optional field leaves its line out: no Lugar, no Preside, no Asistentes table, no «Se excusan».
+		self::assertSame(['ACTA DE REUNIÓN — REUNIÓN DE SECTOR', 'Secretario/a de actas: ' . self::$name], [$lines[1][1], $lines[4][1]]);
+		self::assertSame([], self::sectionOf($lines, 'ASISTENTES'));
 		self::assertSame([], self::sectionOf($lines, 'TABLA'));
+		self::assertSame([], self::sectionOf($lines, 'DESARROLLO'));
 		self::assertSame(['N°', 'Acuerdo', 'Responsable', 'Plazo'], self::sectionOf($lines, 'ACUERDOS Y COMPROMISOS'));
+		// A typed Tabla needs no Model: its items are the Tabla, each one heading an empty Desarrollo.
+		[$lines] = self::odt(self::$secretary, 'Sin texto', $names[1]);
+		self::assertSame(['1. Extensión horaria de diciembre', '2. Varios'], self::sectionOf($lines, 'TABLA'));
+		self::assertSame(['1. Extensión horaria de diciembre', '', '2. Varios', ''], self::sectionOf($lines, 'DESARROLLO'));
 	}
 
 	public function testAPieceThatFailedLeavesNoTextAndTheActaIsWrittenWithoutIt(): void {
@@ -271,6 +338,28 @@ final class ActaTest extends SeamTestCase {
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 		self::remove(self::$secretary, 'Se borra el acta/' . $ended['acta']['name']);
 		self::assertSame(['ready', null], [self::meeting(self::$secretary, $id)['state'], self::meeting(self::$secretary, $id)['acta']]);
+	}
+
+	/**
+	 * Waits until the Meeting $id is no longer being written, or WAIT has passed, gathering the
+	 * input of each «IA» Model task it sees meanwhile.
+	 *
+	 * @return array{0: array<string, mixed>, 1: array<int, string>} the Meeting, and the inputs by task id
+	 */
+	private static function written(int $id): array {
+		$inputs = [];
+		$until = time() + self::WAIT;
+		$meeting = self::meeting(self::$secretary, $id);
+		while ($meeting['state'] === 'writing' && time() < $until) {
+			foreach (self::tasks() as $task) {
+				if (!str_starts_with((string)$task['customId'], 'piece:')) {
+					$inputs[$task['id']] = json_encode($task['input'], JSON_UNESCAPED_UNICODE);
+				}
+			}
+			sleep(2);
+			$meeting = self::meeting(self::$secretary, $id);
+		}
+		return [$meeting, $inputs];
 	}
 
 	/** $time in the zone this class set for the server. */
