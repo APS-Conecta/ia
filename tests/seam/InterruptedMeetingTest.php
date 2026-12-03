@@ -9,12 +9,15 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * Interrumpida Meetings (APS-Conecta/ia#62): the recording page sends a heartbeat, a Meeting whose
  * page stays silent for 2 minutes becomes Interrumpida at the run engine's next tick and keeps its
- * Pieces, «Continuar grabación» records on into it, and «Terminar y escribir el acta» ends it. No
- * test waits for the Speech model: a Piece only has to be there, whatever its state.
+ * Pieces, «Continuar grabación» records on into it, and «Terminar y escribir el acta» ends it. Only
+ * the Acta written from a Piece waits for the Speech model; elsewhere a Piece only has to be there,
+ * whatever its state.
  */
 final class InterruptedMeetingTest extends SeamTestCase {
 	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida. */
 	private const SILENT = 120;
+	/** Seconds the Acta of an ended Meeting takes to be saved once its last Piece is settled. */
+	private const WRITTEN = 300;
 
 	public function testAMeetingWhosePageIsSilentFor2MinutesIsInterrumpidaAtTheNextTickAndKeepsItsPieces(): void {
 		// This test moves the clock first in its class: tick($minutes) counts from the first tick below.
@@ -117,6 +120,27 @@ final class InterruptedMeetingTest extends SeamTestCase {
 
 		self::assertSame(422, self::endMeeting($secretary, $meeting)['status'], 'a second end');
 		self::assertSame(422, self::continueMeeting($secretary, $meeting)['status'], '«Continuar grabación» once ended');
+
+		$before = time();
+		[$secretary, $meeting] = self::interrupted(true);
+		$asked = time();
+		$ended = self::endMeeting($secretary, $meeting);
+		self::assertSame(200, $ended['status'], json_encode($ended['data']));
+		self::assertSame('transcribing', $ended['data']['meeting']['state'], 'a Meeting whose Piece is being transcribed, its Pieces: ' . json_encode(array_column($ended['data']['meeting']['pieces'] ?? [], 'state')));
+		self::assertGreaterThanOrEqual($before, $ended['data']['meeting']['endedAt']);
+		self::assertLessThan($asked, $ended['data']['meeting']['endedAt']);
+		// Once its Piece is settled, its Acta is written from what was recorded.
+		self::transcribed($secretary, $meeting, 0);
+		$until = time() + self::WRITTEN;
+		do {
+			self::tick();
+			$written = self::meeting($secretary, $meeting);
+			if ($written['state'] === 'ready') {
+				break;
+			}
+			sleep(5);
+		} while (time() < $until);
+		self::assertSame(['ready', 'Actas', [0]], [$written['state'], $written['acta']['folder'] ?? null, array_column($written['pieces'], 'sequence')]);
 	}
 
 	/**
