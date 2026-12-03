@@ -150,8 +150,9 @@ const STEPS = ['transcribing', 'writing', 'ready']
  * «Reanudar», on a phone's width the warning that a locked screen stops recording, and while
  * Pieces wait in this browser for the connection, that they do; while it records or is paused,
  * «Terminar reunión»; while it is Interrumpida and this page does not record it, «Continuar
- * grabación» (unless this page records another) and «Terminar y escribir el acta»; once it has ended, the steps to its Acta, the one it
- * is at marked; and its Pieces' texts as they arrive, the Pieces still waiting shown as «procesando…».
+ * grabación» (unless this page records another) and «Terminar y escribir el acta»; once it has
+ * ended, the steps to its Acta, the one it is at marked; and its Pieces' texts as they arrive, the
+ * Pieces still waiting shown as «procesando…».
  */
 export default {
 	name: 'EscribaMeeting',

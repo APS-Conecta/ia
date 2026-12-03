@@ -20,7 +20,8 @@ text are `<Meeting id>/<sequence number>.wav` and `.txt` in its Files (`Recordin
 `core:audio2text` task carries the account as its user (`ModelGateway::transcribe`). Nextcloud 34's TaskProcessing
 hands a task a file only when the task's user mounts it, and refuses any file on a task with no user
 (`Manager::validateUserAccessToFile`). The Secretario's own files and quota stay untouched, and the Recordings show in
-nobody's Files.
+nobody's Files. «Finalizar» and the retention job delete a Meeting's folder there (`Meetings::finalize`,
+`Meetings::finalizeKept`), and what is deleted in that home skips its trash bin (`RecordingsTrashListener::handle`).
 
 ## Considered Options
 

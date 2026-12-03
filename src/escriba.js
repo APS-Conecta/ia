@@ -3,6 +3,7 @@ import { showError, showInfo } from '@nextcloud/dialogs'
 import { generateFilePath, generateOcsUrl } from '@nextcloud/router'
 import { reactive } from 'vue'
 import { ocsPost, refusal } from './api.js'
+import { when } from './reviews.js'
 
 // «Escriba Virtual»'s recording, in the browser (spec ia#53, Browser capture): the microphone
 // through an AudioWorklet (escriba-worklet.js) at 16 kHz mono, cut into Pieces on pauses, each
@@ -36,7 +37,26 @@ const HEARTBEAT = 30
 export const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
 
 /** A Meeting's state, as the page says it. */
-export const STATES = { recording: 'Grabando', paused: 'En pausa', interrupted: 'Interrumpida', transcribing: 'Transcribiendo', writing: 'Redactando el acta', ready: 'Acta lista' }
+export const STATES = { recording: 'Grabando', paused: 'En pausa', interrupted: 'Interrumpida', transcribing: 'Transcribiendo', writing: 'Redactando el acta', ready: 'Acta lista', finalizada: 'Finalizada' }
+
+/**
+ * When a ready Acta's Recording and Transcript go, from now: «en 5 horas», «en 1 hora», or, once
+ * its day is up, «en las próximas horas», when the daily retention job runs.
+ */
+export function keptFor(meeting) {
+	const hours = Math.ceil((meeting.keptUntil * 1000 - Date.now()) / 3_600_000)
+	if (hours > 1) {
+		return `en ${hours} horas`
+	}
+	return hours === 1 ? 'en 1 hora' : 'en las próximas horas'
+}
+
+/** When and how a Finalizada Acta's Recording and Transcript went: by «Finalizar», or a day after by themselves. */
+export function finalizedText(meeting) {
+	return meeting.finalizedBy === 'retention'
+		? `La grabación y la transcripción se borraron solas el ${when(meeting.finalizedAt)}, un día después de escribirse el acta.`
+		: `Finalizada el ${when(meeting.finalizedAt)}: la grabación y la transcripción se borraron.`
+}
 
 /** $seconds as the page shows a time in a recording: 04:05, or 1:02:03 past an hour. */
 export function clock(seconds) {

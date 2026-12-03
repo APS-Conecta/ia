@@ -49,6 +49,14 @@ class PieceMapper extends QBMapper {
 		return $this->findEntities($query);
 	}
 
+	/** Deletes the Meeting's Pieces. */
+	public function forgetMeeting(int $meetingId): void {
+		$query = $this->db->getQueryBuilder();
+		$query->delete($this->getTableName())
+			->where($query->expr()->eq('meeting_id', $query->createNamedParameter($meetingId, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
 	/** @return list<Piece> the Meeting's Pieces after the sequence number $since, in order */
 	public function after(int $meetingId, int $since): array {
 		$query = $this->db->getQueryBuilder();

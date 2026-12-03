@@ -69,6 +69,19 @@ class MeetingMapper extends QBMapper {
 	}
 
 	/**
+	 * The Meetings whose Acta was saved at $time or before and that are not Finalizada yet.
+	 *
+	 * @return list<Meeting>
+	 */
+	public function readySince(int $time): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select('*')->from($this->getTableName())
+			->where($query->expr()->eq('state', $query->createNamedParameter(Meeting::READY)))
+			->andWhere($query->expr()->lte('ready_at', $query->createNamedParameter($time, IQueryBuilder::PARAM_INT)));
+		return $this->findEntities($query);
+	}
+
+	/**
 	 * The Meetings of the Secretario de actas $secretary, newest first.
 	 *
 	 * @return list<Meeting>

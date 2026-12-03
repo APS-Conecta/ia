@@ -99,7 +99,7 @@
 				:selected="sidebar?.kind === 'document' ? sidebar.id : null"
 				@open="sidebar = { kind: 'document', id: $event }" />
 			<ReviewList v-else-if="view.name === 'revisiones'" />
-			<EscribaHome v-else-if="view.name === 'escriba'" />
+			<EscribaHome v-else-if="view.name === 'escriba'" :version="version" @open="sidebar = { kind: 'meeting', id: $event }" />
 			<EscribaNew v-else-if="view.name === 'escriba-nueva'" />
 			<EscribaDestinations v-else-if="view.name === 'escriba-destinos'" />
 			<EscribaMeeting v-else-if="view.name === 'escriba-reunion'" :id="view.id" :key="view.id" />
@@ -124,6 +124,11 @@
 			:key="'document' + sidebar.id"
 			@close="sidebar = null"
 			@review="review" />
+		<EscribaSidebar v-else-if="sidebar?.kind === 'meeting'"
+			:id="sidebar.id"
+			:key="'meeting' + sidebar.id"
+			@close="sidebar = null"
+			@changed="version++" />
 	</NcContent>
 </template>
 
@@ -151,6 +156,7 @@ import EscribaDestinations from './EscribaDestinations.vue'
 import EscribaHome from './EscribaHome.vue'
 import EscribaMeeting from './EscribaMeeting.vue'
 import EscribaNew from './EscribaNew.vue'
+import EscribaSidebar from './EscribaSidebar.vue'
 import ParaTi from './ParaTi.vue'
 import ReviewList from './ReviewList.vue'
 import ReviewReport from './ReviewReport.vue'
@@ -189,7 +195,7 @@ function viewOf(hash) {
 
 export default {
 	name: 'App',
-	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, DocumentList, DocumentSidebar, EscribaDestinations, EscribaHome, EscribaMeeting, EscribaNew, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
+	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, DocumentList, DocumentSidebar, EscribaDestinations, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
 	setup: () => ({ HEADINGS, clock, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiPulse, mdiRecordRec, mdiRobotOutline, mdiStarOutline, recording, estadoUrl: generateUrl('/settings/admin/ia') }),
 	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: false, escriba: false, bulletins: [], sidebar: null, version: 0 }),
 	async mounted() {
@@ -210,8 +216,8 @@ export default {
 	methods: {
 		follow() {
 			this.view = viewOf(window.location.hash)
-			// A document's sidebar belongs to «Documentos»: its links lead elsewhere.
-			if (this.sidebar?.kind === 'document') {
+			// A document's sidebar belongs to «Documentos», and an Acta's to «Escriba Virtual»'s home: their links lead elsewhere.
+			if (this.sidebar?.kind === 'document' || this.sidebar?.kind === 'meeting') {
 				this.sidebar = null
 			}
 		},
