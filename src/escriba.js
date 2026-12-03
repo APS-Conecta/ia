@@ -36,7 +36,7 @@ export function clock(seconds) {
 const ms = (samples) => Math.ceil(samples * 1000 / RATE)
 
 /** $samples as a 16-bit PCM WAV at RATE, mono. */
-export function wav(samples) {
+function wav(samples) {
 	const view = new DataView(new ArrayBuffer(44 + samples.length * 2))
 	const text = (at, value) => [...value].forEach((char, i) => view.setUint8(at + i, char.charCodeAt(0)))
 	text(0, 'RIFF')

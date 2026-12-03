@@ -21,11 +21,15 @@ function occ(args, env = {}) {
 	return execFileSync('docker', [...COMPOSE, 'exec', '-T', ...flags, '--user', 'www-data', 'nextcloud', 'php', 'occ', ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
 }
 
-/** A fresh account, as { uid, password }. */
+/**
+ * A fresh account, as { uid, password }. Nextcloud's welcome wizard covers the page of an account
+ * until it has seen the wizard's version: these accounts have seen them all.
+ */
 function person() {
 	const uid = `escriba-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
 	const password = `Ia-${randomBytes(12).toString('hex')}`
 	occ(['user:add', '--password-from-env', uid], { OC_PASS: password })
+	occ(['user:setting', uid, 'firstrunwizard', 'show', '999.0.0'])
 	return { uid, password }
 }
 
@@ -51,11 +55,6 @@ async function login(page, who, hash = '') {
 	await page.click('button[type=submit]')
 	await page.waitForURL(/\/apps\//)
 	await page.goto(IA + hash)
-	// A first login may show Nextcloud's welcome dialog over the page.
-	const welcome = page.getByRole('dialog').getByRole('button', { name: /^(Cerrar|Close)$/ })
-	if (await welcome.isVisible({ timeout: 1500 }).catch(() => false)) {
-		await welcome.click()
-	}
 }
 
 module.exports = { BASE, folder, login, occ, person, remove }
