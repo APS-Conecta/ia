@@ -112,7 +112,7 @@ final class ActaTest extends SeamTestCase {
 		self::$states['every Piece settled'] = self::meeting(self::$secretary, self::$meeting)['state'];
 		self::$states['Estado'] = (string)(self::estado(self::$admin)['waiting']['acta'] ?? '');
 
-		[self::$ready, self::$modelTasks] = self::written(self::$meeting);
+		[self::$ready, self::$modelTasks] = self::written(self::$secretary, self::$meeting, self::WAIT);
 
 		self::assertSame(['ended' => 'transcribing', 'one Piece left' => 'transcribing', 'every Piece settled' => 'writing', 'Estado' => '1'], self::$states);
 		self::assertSame('ready', self::$ready['state'], 'the Acta was not saved after ' . self::WAIT . ' s');
@@ -226,7 +226,7 @@ final class ActaTest extends SeamTestCase {
 		file_put_contents(self::recordings() . "/$id/0.txt", (string)file_get_contents(__DIR__ . '/fixtures/consejo-tecnico.txt'));
 		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
 		self::endMeeting(self::$secretary, $id);
-		[$ready, $asked] = self::written($id);
+		[$ready, $asked] = self::written(self::$secretary, $id, self::WAIT);
 		self::assertSame('ready', $ready['state'], 'the Acta was not saved after ' . self::WAIT . ' s');
 		self::assertCount(1, $asked, 'one chunk, one ask');
 
@@ -398,28 +398,6 @@ final class ActaTest extends SeamTestCase {
 		self::assertCount(1, $told);
 		self::assertSame("No se pudo guardar el acta: $title", $told[0]['subject']);
 		self::assertStringEndsWith("#escriba/$id", $told[0]['link']);
-	}
-
-	/**
-	 * Waits until the Meeting $id is no longer being written, or WAIT has passed, gathering the
-	 * input of each «IA» Model task it sees meanwhile.
-	 *
-	 * @return array{0: array<string, mixed>, 1: array<int, string>} the Meeting, and the inputs by task id
-	 */
-	private static function written(int $id): array {
-		$inputs = [];
-		$until = time() + self::WAIT;
-		$meeting = self::meeting(self::$secretary, $id);
-		while ($meeting['state'] === 'writing' && time() < $until) {
-			foreach (self::tasks() as $task) {
-				if (!str_starts_with((string)$task['customId'], 'piece:')) {
-					$inputs[$task['id']] = json_encode($task['input'], JSON_UNESCAPED_UNICODE);
-				}
-			}
-			sleep(2);
-			$meeting = self::meeting(self::$secretary, $id);
-		}
-		return [$meeting, $inputs];
 	}
 
 	/** $time in the zone this class set for the server. */
