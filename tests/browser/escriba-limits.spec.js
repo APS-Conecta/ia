@@ -21,6 +21,8 @@ const back = (page) => page.getByRole('link', { name: /^(Grabando|En pausa) · \
 const offered = (page) => page.getByRole('option').evaluateAll((options) => options.map((option) => option.querySelector('[title]')?.title))
 /** The id of the Meeting the page shows. */
 const shown = (page) => Number(/#escriba\/(\d+)$/.exec(page.url())[1])
+/** The seconds in a time as clock() shows it: mm:ss, or h:mm:ss past an hour. */
+const seconds = (text) => text.split(':').reduce((total, part) => total * 60 + Number(part), 0)
 
 // A tone cut by a pause at about 11.5 s, then a minute of tone: about 72 s.
 test.use(microphone('limits', [tone(11), silence(1), tone(60)]))
@@ -45,8 +47,8 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 	})
 
 	await expect.poll(() => sent.length, { timeout: 40_000 }).toBe(1)
-	// The next Piece holds a second of tone when the pause cuts it.
-	await page.waitForTimeout(1000)
+	// The next Piece holds sound when the pause cuts it: an empty Piece is never sent.
+	await expect.poll(async () => seconds(await timer(page).textContent()), { timeout: 15_000 }).toBeGreaterThan((sent[0].offset + sent[0].duration) / 1000)
 	let pausedFor = 0
 	let held = ''
 	await test.step('«Pausar» sends the Piece heard so far, and nothing is captured or counted while paused', async () => {
@@ -142,8 +144,7 @@ test('a second start is refused with a link to the Meeting recording in another 
 	const button = page.getByRole('button', { name: 'Comenzar grabación' })
 	await button.click()
 	await expect(page.getByText('Ya estás grabando «En otra pestaña». Termínala antes de comenzar otra.')).toBeVisible()
-	await expect(page.getByText('Termina la grabación en curso para comenzar otra.')).toBeVisible()
-	await expect(button).toBeDisabled()
+	await expect(button).toBeEnabled()
 	await expect(page).toHaveURL(/#escriba\/nueva$/)
 	await expect(back(page)).toBeHidden()
 
@@ -154,6 +155,14 @@ test('a second start is refused with a link to the Meeting recording in another 
 	await expect(page.getByRole('button', { name: 'Pausar' })).toBeHidden()
 	await end(other)
 	await other.waitForURL(/#escriba$/)
+
+	await test.step('once the other recording ends, «Comenzar grabación» starts the Meeting', async () => {
+		await go(page, '#escriba')
+		await start(page, 'Segunda reunión')
+		await expect(back(page)).toBeVisible()
+		await end(page)
+		await page.waitForURL(/#escriba$/)
+	})
 })
 
 for (const answer of ['answered', 'refused']) {
