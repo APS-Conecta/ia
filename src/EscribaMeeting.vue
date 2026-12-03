@@ -92,7 +92,7 @@ export default {
 		id: { type: Number, required: true },
 	},
 	setup: () => ({ BEHIND, clock, mdiMicrophoneMessage, mdiStop, recording, STATES, when }),
-	data: () => ({ state: 'loading', meeting: null, pieces: [], confirming: false, timer: null }),
+	data: () => ({ state: 'loading', meeting: null, pieces: [], confirming: false, timer: null, stopped: false }),
 	computed: {
 		/** Whether this page records the Meeting. */
 		here() {
@@ -116,6 +116,7 @@ export default {
 		this.load()
 	},
 	unmounted() {
+		this.stopped = true
 		clearTimeout(this.timer)
 	},
 	methods: {
@@ -131,6 +132,10 @@ export default {
 					return
 				}
 				console.error('ia: the Meeting did not load', error)
+			}
+			// A look answered after the view has left starts no other.
+			if (this.stopped) {
+				return
 			}
 			this.timer = setTimeout(this.load, POLL * 1000)
 		},
