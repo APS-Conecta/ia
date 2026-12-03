@@ -12,6 +12,7 @@ use OCA\Ia\Db\Meeting;
 use OCA\Ia\Db\MeetingMapper;
 use OCA\Ia\Db\Piece;
 use OCA\Ia\Db\PieceMapper;
+use OCA\Ia\Forbidden;
 use OCA\Ia\Model\ModelGateway;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
@@ -26,7 +27,8 @@ use Throwable;
  * Meeting and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
  * Piece's text comes back through TaskListener. Once the Meeting has ended and every Piece is
  * settled, its Acta is written (ActaRun). A Meeting is its Secretario's alone: to anyone else it
- * does not exist.
+ * does not exist. Every action of a person is refused while «Escriba Virtual» is off for them
+ * (Access::escriba).
  *
  * @psalm-import-type IaEscribaMeeting from ResponseDefinitions
  * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
@@ -38,6 +40,7 @@ class Meetings {
 	public const MAX_DURATION = 30_000;
 	/** The largest Piece, in bytes: 30 s of 16 kHz mono 16-bit WAV is under 1 MB. */
 	public const MAX_BYTES = 2 * 1024 * 1024;
+	private const OFF = '«Escriba Virtual» no está disponible para ti. Pide a quien administra «IA» que te lo active.';
 
 	public function __construct(
 		private MeetingMapper $meetings,
@@ -51,17 +54,22 @@ class Meetings {
 	) {
 	}
 
-	/** Whether «Escriba Virtual» shows: a provider takes the Speech model's `core:audio2text` tasks. */
-	public function offered(): bool {
-		return $this->model->speechAvailable();
+	/**
+	 * Whether «Escriba Virtual» shows to $userId: it is on for them (Access::escriba) and a provider
+	 * takes the Speech model's `core:audio2text` tasks.
+	 */
+	public function offered(string $userId): bool {
+		return $this->access->escriba($userId) && $this->model->speechAvailable();
 	}
 
 	/**
 	 * $userId's Meetings, newest first.
 	 *
 	 * @return list<IaEscribaMeetingItem>
+	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 */
 	public function mine(string $userId): array {
+		$this->allowed($userId);
 		return array_map($this->item(...), $this->meetings->bySecretary($userId));
 	}
 
@@ -69,9 +77,11 @@ class Meetings {
 	 * Starts recording a Meeting of $userId's, titled $title, whose Acta goes to the folder $folder.
 	 *
 	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws Refused without consent, a title or a folder they can open, or a folder in the «Recursos Humanos» folder
 	 */
 	public function start(string $userId, string $title, int $folder, bool $consent): array {
+		$this->allowed($userId);
 		if (!$consent) {
 			throw new Refused('Confirma que avisaste a los presentes que la reunión se graba.');
 		}
@@ -93,10 +103,11 @@ class Meetings {
 	 * $userId's Meeting $id, with its Pieces after the sequence number $since.
 	 *
 	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when it is not theirs
 	 */
 	public function one(string $userId, int $id, int $since): array {
-		return $this->view($this->meetings->ofSecretary($userId, $id), $since);
+		return $this->view($this->own($userId, $id), $since);
 	}
 
 	/**
@@ -104,11 +115,12 @@ class Meetings {
 	 * written once they all are.
 	 *
 	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when it is not theirs
 	 * @throws Refused when it is no longer recording
 	 */
 	public function end(string $userId, int $id): array {
-		$meeting = $this->meetings->ofSecretary($userId, $id);
+		$meeting = $this->own($userId, $id);
 		if ($meeting->getState() !== Meeting::RECORDING) {
 			throw new Refused('Esta reunión ya terminó.');
 		}
@@ -125,11 +137,12 @@ class Meetings {
 	 * already taken, unchanged.
 	 *
 	 * @return array{piece: IaPiece, created: bool}
+	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when the Meeting is not theirs
 	 * @throws Refused when a number is out of bounds or the audio is no WAV or too large
 	 */
 	public function upload(string $userId, int $id, int $sequence, int $offset, int $duration, string $audio): array {
-		$meeting = $this->meetings->ofSecretary($userId, $id);
+		$meeting = $this->own($userId, $id);
 		if ($sequence < 0 || $offset < 0) {
 			throw new Refused('El número y el inicio de la pieza no pueden ser negativos.');
 		}
@@ -220,6 +233,24 @@ class Meetings {
 		if ($transcribing === []) {
 			$this->actas->open($meeting);
 		}
+	}
+
+	/** @throws Forbidden while «Escriba Virtual» is off for $userId */
+	private function allowed(string $userId): void {
+		if (!$this->access->escriba($userId)) {
+			throw new Forbidden(self::OFF);
+		}
+	}
+
+	/**
+	 * $userId's Meeting $id.
+	 *
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 */
+	private function own(string $userId, int $id): Meeting {
+		$this->allowed($userId);
+		return $this->meetings->ofSecretary($userId, $id);
 	}
 
 	/** @return IaEscribaMeeting */

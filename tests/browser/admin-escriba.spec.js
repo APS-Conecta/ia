@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // «Escriba Virtual»'s section of the «IA» admin page (APS-Conecta/ia#64): an admin turns it off and
-// on and limits it to groups, and «IA»'s navigation follows; the letterhead preview comes from
+// on and limits it to groups, and «IA»'s navigation follows; the Letterhead preview comes from
 // theming, and a refused save says why.
 
 const { randomBytes } = require('node:crypto')
@@ -15,8 +15,6 @@ const SETTINGS = '/index.php/settings/admin/ia'
 const IA = '/index.php/apps/ia/'
 /** The save of «Escriba Virtual»'s section. */
 const ESCRIBA = /\/api\/v1\/admin\/escriba$/
-/** What «IA» asks about the caller on load, the navigation's source. */
-const ME = /\/api\/v1\/me$/
 
 /** Each test's admin: a fresh account in the admin group, removed afterwards with the settings it changed. */
 const test = base.extend({
@@ -31,12 +29,13 @@ const test = base.extend({
 	},
 })
 
-/** Opens «IA» and answers whether its navigation offers «Escriba Virtual», once it knows the caller. */
+/**
+ * Opens «IA» as an admin and answers whether its navigation offers «Escriba Virtual», once it shows
+ * «Estado»: both come from the same answer about the caller.
+ */
 async function offered(page) {
-	const me = page.waitForResponse(ME)
 	await page.goto(IA)
-	await me
-	await expect(page.getByRole('link', { name: 'Para ti' })).toBeVisible()
+	await expect(page.getByRole('link', { name: 'Estado' })).toBeVisible()
 	return page.getByRole('link', { name: 'Escriba Virtual' }).isVisible()
 }
 
@@ -66,7 +65,7 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 		await test.step('the section shows it on for all staff, the letterhead from theming and the fixed facts', async () => {
 			await expect(enabled).toBeChecked()
 			await expect(page.getByRole('heading', { name: 'Escriba Virtual', exact: true })).toBeVisible()
-			await expect(page.getByText('Todo el personal')).toBeVisible()
+			await expect(page.getByText('Lo usa todo el personal.')).toBeVisible()
 			const letterhead = page.getByRole('figure', { name: 'Membrete de las actas' })
 			await expect(letterhead.getByText(establishment, { exact: true })).toBeVisible()
 			await expect(letterhead.getByRole('img', { name: 'Logo del establecimiento' })).toBeVisible()
@@ -101,6 +100,7 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 			await page.getByRole('option', { name: groupName }).click()
 			const response = await saved
 			expect({ body: response.request().postDataJSON(), status: response.status() }).toEqual({ body: { enabled: true, groups: [group] }, status: 200 })
+			await expect(page.getByText('Lo usan solo los miembros de estos grupos.')).toBeVisible()
 			expect(await offered(page)).toBe(false)
 		})
 	} finally {

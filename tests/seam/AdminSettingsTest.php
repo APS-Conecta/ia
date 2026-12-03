@@ -9,7 +9,7 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * The «IA» admin settings (APS-Conecta/ia#3): the Editor groups and Off hours, set by an admin or
  * a group the admin delegates the page to, and the caller's own Editor groups; and «Escriba
- * Virtual»'s section (APS-Conecta/ia#64): on or off, limited to groups, with the letterhead
+ * Virtual»'s section (APS-Conecta/ia#64): on or off, limited to groups, with the Letterhead
  * preview from theming.
  */
 final class AdminSettingsTest extends SeamTestCase {

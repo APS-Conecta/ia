@@ -129,6 +129,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   « (2)», « (3)» on a clash; the Meeting is ready with its ready time, and the notification «El acta está lista»
   links the file. A folder that is gone fails the Run into «Estado», which counts Actas in line. The Meeting's page
   shows Transcribiendo → Redactando el acta → Guardada en <carpeta>, and the home lists ready Actas apart.
+- «Escriba Virtual» in the «IA» admin page (#64): a switch, on by default, and the groups it is limited to (none: all
+  staff), saved through API v1; a read-only preview of the Letterhead from theming with «Cambiar en Diseño», and the
+  fixed keep time and language. While it is off for a person, «IA»'s navigation leaves it out and its Meeting routes
+  answer 403. A setup check warns while it is on and no provider takes the Speech model's `core:audio2text` tasks.
 
 ### Fixed
 
