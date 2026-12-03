@@ -1,4 +1,4 @@
-/* global AudioWorkletProcessor, registerProcessor, sampleRate, currentTime */
+/* global AudioWorkletProcessor, registerProcessor, sampleRate */
 
 // «Escriba Virtual»'s capture, on the audio thread: the microphone's channels mixed to mono and
 // brought down to the Speech model's 16 kHz, each output sample the mean of the input samples it
@@ -22,15 +22,6 @@ class IaCapture extends AudioWorkletProcessor {
 
 	process([channels]) {
 		const length = channels?.[0]?.length ?? 0
-		// TEMPORARY probe (ia#61): calls and empty inputs, posted every 0.5 s of context time.
-		this.probe ??= { calls: 0, empty: 0, channels: -1, at: 0 }
-		this.probe.calls++
-		this.probe.empty += length === 0 ? 1 : 0
-		this.probe.channels = channels?.length ?? -1
-		if (currentTime - this.probe.at >= 0.5) {
-			this.port.postMessage({ probe: this.probe })
-			this.probe = { calls: 0, empty: 0, channels: -1, at: currentTime }
-		}
 		for (let i = 0; i < length; i++) {
 			let mono = 0
 			for (const channel of channels) {
