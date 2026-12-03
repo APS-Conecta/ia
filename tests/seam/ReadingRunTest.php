@@ -15,7 +15,7 @@ namespace OCA\Ia\Tests\Seam;
  */
 final class ReadingRunTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
-	/** Ana's Cargo first, then Cargos as the suite names them (tests/tools/ReadingQualityTest.php). */
+	/** Ana's Cargo and the Cargos of curaciones.docx's «Alcance» first, then its signers' Cargos and the suite's other Cargos (tests/tools/ReadingQualityTest.php). */
 	private const CARGOS = ['Enfermera', 'Médico', 'TENS', 'Abastecimiento y Finanzas', 'Administrativo SOME', 'Cirujano Dentista', 'Director/a de CESFAM',
 		'Educador/a de Párvulos', 'Jefe/a de SOME', 'Kinesiólogo/a', 'Matrona/Matrón', 'Nutricionista', 'Podólogo/a', 'Psicólogo/a',
 		'Químico Farmacéutico (Dir. Técnico Farmacia)', 'Terapeuta Ocupacional', 'Trabajador/a Social'];
