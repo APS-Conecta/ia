@@ -8,7 +8,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { BASE, login } = require('./instance')
+const { BASE, basic, login } = require('./instance')
 const { DESTINATION, expect, refused, test } = require('./escriba')
 
 /** «IA»'s Meetings, as the page lists them for the picker. */
@@ -23,7 +23,7 @@ async function as(who, method, url, body, headers = {}) {
 	const response = await fetch(BASE + url, {
 		method,
 		body,
-		headers: { Authorization: 'Basic ' + Buffer.from(`${who.uid}:${who.password}`).toString('base64'), ...headers },
+		headers: { ...basic(who), ...headers },
 	})
 	expect(response.ok, `${method} ${url} answered ${response.status}`).toBe(true)
 	return response
@@ -37,9 +37,12 @@ async function ocs(who, method, url, body) {
 	return (await response.json()).ocs.data
 }
 
+/** $who's file or folder $name in WebDAV, each part of its path encoded. */
+const dav = (who, name) => `/remote.php/dav/files/${who.uid}/${name.split('/').map(encodeURIComponent).join('/')}`
+
 /** The id of $who's folder $name, as their client reads it. */
 async function folderId(who, name) {
-	const response = await as(who, 'PROPFIND', `/remote.php/dav/files/${who.uid}/${encodeURIComponent(name)}`,
+	const response = await as(who, 'PROPFIND', dav(who, name),
 		'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:fileid/></d:prop></d:propfind>', { Depth: '0' })
 	return Number(/<oc:fileid>(\d+)<\/oc:fileid>/.exec(await response.text())[1])
 }
@@ -53,7 +56,7 @@ async function acta(who, header) {
 }
 
 /** Puts $content at $who's file $name, as their client would. */
-const put = (who, name, content) => as(who, 'PUT', `/remote.php/dav/files/${who.uid}/${name.split('/').map(encodeURIComponent).join('/')}`, content)
+const put = (who, name, content) => as(who, 'PUT', dav(who, name), content)
 
 test('choosing an Acta anterior copies its header and offers its corrected Pendientes and Acuerdos for the Tabla', async ({ page, who }) => {
 	const tag = Date.now().toString(36)
@@ -67,7 +70,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 	await put(who, corrected, CORRECTED)
 	await acta(who, { title: `Reunión de sector ${tag}` })
 	const gone = await acta(who, { title: `Reunión sin acta ${tag}` })
-	await as(who, 'DELETE', `/remote.php/dav/files/${who.uid}/${gone.split('/').map(encodeURIComponent).join('/')}`)
+	await as(who, 'DELETE', dav(who, gone))
 
 	await login(page, who, '#escriba/nueva')
 	const picker = page.getByLabel('Acta anterior', { exact: true })
