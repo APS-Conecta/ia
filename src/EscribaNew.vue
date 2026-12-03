@@ -39,16 +39,18 @@
 			<p class="ia-hint">
 				Si la dejas vacía, la IA arma la Tabla con los temas que se trataron.
 			</p>
-			<div class="ia-chips">
-				<NcIconSvgWrapper :path="mdiFolderOutline" />
-				<span>{{ folder?.name ?? 'Ningún destino elegido' }}</span>
-				<NcButton variant="secondary" @click="pick">
-					{{ folder ? 'Cambiar destino' : 'Elegir destino' }}
-				</NcButton>
-			</div>
+			<NcSelect v-model="destination"
+				input-label="Destino"
+				:options="destinations"
+				:clearable="false"
+				placeholder="Ningún destino elegido" />
 			<p class="ia-hint">
-				La carpeta donde quedará el acta.
+				El acta queda en la carpeta «Actas» del destino, o en el destino si ya se llama así.
+				<a href="#escriba/destinos">Administrar destinos</a>
 			</p>
+			<NcNoteCard v-if="failed" type="error">
+				No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
+			</NcNoteCard>
 			<NcSelect v-model="microphone"
 				input-label="Micrófono"
 				:options="microphoneOptions"
@@ -82,22 +84,22 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { ocsPost, refusal } from './api.js'
+import { ocsGet, ocsPost, refusal } from './api.js'
 import { DEFAULT_MICROPHONE, listen, microphones, record, recording, release } from './escriba.js'
-import { mdiFolderOutline, mdiMicrophone } from './icons.js'
-import { pickFolder } from './page.js'
+import { mdiMicrophone } from './icons.js'
 
 /**
  * «Nueva acta»: the Meeting's header (its title, then Lugar, Preside, Asistentes, «Se excusan» and
- * the Tabla, each optional and copied into the Acta as typed), its Destination, the microphone and
- * the consent, then «Comenzar grabación». A person records one Meeting at a time: while this page
- * records one, or the server refused the start for one recording elsewhere, it links to that one.
+ * the Tabla, each optional and copied into the Acta as typed), one of the person's Destinations
+ * (the default first), the microphone and the consent, then «Comenzar grabación». A person records
+ * one Meeting at a time: while this page records one, or the server refused the start for one
+ * recording elsewhere, it links to that one.
  */
 export default {
 	name: 'EscribaNew',
 	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
-	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording }),
-	data: () => ({ title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', folder: null, microphone: '', microphoneOptions: [DEFAULT_MICROPHONE], consent: false, starting: false, elsewhere: null }),
+	setup: () => ({ mdiMicrophone, recording }),
+	data: () => ({ title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', destinations: [], destination: null, failed: false, microphone: '', microphoneOptions: [DEFAULT_MICROPHONE], consent: false, starting: false, elsewhere: null }),
 	computed: {
 		/** The Meeting the person is recording, as { id, message }, or null. */
 		running() {
@@ -117,7 +119,7 @@ export default {
 			if (this.title.trim() === '') {
 				return 'Falta el título.'
 			}
-			if (this.folder === null) {
+			if (this.destination === null) {
 				return 'Falta elegir el destino.'
 			}
 			if (!this.consent) {
@@ -128,15 +130,21 @@ export default {
 	},
 	async mounted() {
 		try {
+			// A Destination whose folder the person can no longer open is not offered; NcSelect shows each one's label.
+			this.destinations = (await ocsGet('destinations')).destinations.filter((destination) => destination.path !== null)
+				.map((destination) => ({ ...destination, label: destination.path + (destination.default ? ' (predeterminado)' : '') }))
+			this.destination = this.destinations.find((destination) => destination.default) ?? null
+		} catch (error) {
+			console.error('ia: the Destinations did not load', error)
+			this.failed = true
+		}
+		try {
 			this.microphoneOptions = await microphones()
 		} catch (error) {
 			console.error('ia: the microphones could not be listed', error)
 		}
 	},
 	methods: {
-		async pick() {
-			this.folder = await pickFolder('Elegir el destino') ?? this.folder
-		},
 		async start() {
 			this.starting = true
 			try {
@@ -155,7 +163,7 @@ export default {
 					attendees: this.attendees,
 					excused: this.excused,
 					tabla: this.tabla,
-					folder: Number(this.folder.id),
+					folder: this.destination.folder,
 					consent: this.consent,
 				})
 				record(meeting.id, meeting.title)
