@@ -17,7 +17,6 @@
 					input-label="Acta anterior"
 					placeholder="Ninguna"
 					:options="anteriores"
-					:get-option-label="(meeting) => `${meeting.title} (${when(meeting.startedAt)})`"
 					:clearable="false"
 					@update:model-value="carry" />
 				<p class="ia-hint">
@@ -122,7 +121,7 @@ import { when } from './reviews.js'
 export default {
 	name: 'EscribaNew',
 	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
-	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording, when }),
+	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording }),
 	data: () => ({
 		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', folder: null, consent: false, starting: false,
 		// The Meetings that can be the Acta anterior (null when they did not load), the one chosen,
@@ -149,7 +148,9 @@ export default {
 	},
 	async mounted() {
 		try {
+			// NcSelect shows an option's `label`.
 			this.anteriores = (await ocsGet('meetings')).meetings.filter((meeting) => meeting.acta !== null)
+				.map((meeting) => ({ ...meeting, label: `${meeting.title} (${when(meeting.startedAt)})` }))
 		} catch (error) {
 			console.error('ia: the Meetings did not load', error)
 			this.anteriores = null

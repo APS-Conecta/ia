@@ -18,6 +18,9 @@ const CARRY_OVER = /\/api\/v1\/meetings\/\d+\/carry-over$/
 /** The corrected Acta anterior, Seam 1's fixture. */
 const CORRECTED = fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures', 'acta-anterior-corregida.odt'))
 
+/** The option $title of an open NcSelect: it ellipsises a long one's name in the middle, its text holds it whole. */
+const option = (page, title) => page.getByRole('option').filter({ hasText: title })
+
 /** A request of $who's to the instance, as their client would make it. */
 async function as(who, method, url, body, headers = {}) {
 	const response = await fetch(BASE + url, {
@@ -77,12 +80,12 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 
 	await test.step('the picker lists only the Actas that have a file', async () => {
 		await picker.click()
-		await expect(page.getByRole('option', { name: new RegExp(`^Consejo técnico ${tag}`) })).toBeVisible()
-		await expect(page.getByRole('option', { name: new RegExp(`^Reunión sin acta ${tag}`) })).toHaveCount(0)
+		await expect(option(page, `Consejo técnico ${tag}`)).toBeVisible()
+		await expect(option(page, `Reunión sin acta ${tag}`)).toHaveCount(0)
 	})
 
 	await test.step('choosing it copies the header and the Destination, never «Se excusan»', async () => {
-		await page.getByRole('option', { name: new RegExp(`^Consejo técnico ${tag}`) }).click()
+		await option(page, `Consejo técnico ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Consejo técnico ${tag}`)
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue(`Sala de reuniones ${tag}`)
 		await expect(page.getByLabel('Preside', { exact: true })).toHaveValue(`Carolina Fuentes ${tag} — Directora`)
@@ -118,7 +121,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 			await route.fulfill({ response, json })
 		}, { times: 1 })
 		await picker.click()
-		await page.getByRole('option', { name: new RegExp(`^Reunión de sector ${tag}`) }).click()
+		await option(page, `Reunión de sector ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Reunión de sector ${tag}`)
 		await expect(page.getByText(notice)).toBeVisible()
 		await expect(offered).toHaveCount(0)
@@ -129,13 +132,13 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await page.getByLabel('Lugar', { exact: true }).fill('Otra sala')
 		await page.route(CARRY_OVER, (route) => route.fulfill({ status: 422, json: refused(message) }), { times: 1 })
 		await picker.click()
-		await page.getByRole('option', { name: new RegExp(`^Consejo técnico ${tag}`) }).click()
+		await option(page, `Consejo técnico ${tag}`).click()
 		await expect(page.getByText(message)).toBeVisible()
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue('Otra sala')
 
 		await page.route(CARRY_OVER, (route) => route.fulfill({ status: 500 }), { times: 1 })
 		await picker.click()
-		await page.getByRole('option', { name: new RegExp(`^Consejo técnico ${tag}`) }).click()
+		await option(page, `Consejo técnico ${tag}`).click()
 		await expect(page.getByText('No se pudo leer el acta anterior. Vuelve a intentarlo en un momento.')).toBeVisible()
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue('Otra sala')
 	})
