@@ -173,7 +173,7 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame(['N°', 'Acuerdo', 'Responsable', 'Plazo'], array_slice($cells, 0, 4));
 		self::assertSame(0, count($cells) % 4, 'a row has four cells');
 		$numbers = array_column(array_chunk(array_slice($cells, 4), 4), 0);
-		self::assertSame(array_map('strval', range(1, count($numbers))), $numbers);
+		self::assertSame(array_map(static fn (int $i): string => (string)($i + 1), array_keys($numbers)), $numbers);
 	}
 
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
@@ -194,7 +194,8 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame([], self::tasks());
 		$tabla = self::section('TABLA');
 		$desarrollo = array_reduce(self::section('DESARROLLO'), static fn (string $longest, string $line): string => !in_array($line, $tabla, true) && mb_strlen($line) > mb_strlen($longest) ? $line : $longest, '');
-		self::assertNotSame('', $desarrollo, 'the Model wrote no Desarrollo');
+		// The section's shape, never its words, says what the Model gave when it gave no Desarrollo.
+		self::assertNotSame('', $desarrollo, 'the Model wrote no Desarrollo: ' . json_encode(['topics' => count($tabla), 'lines' => array_map('mb_strlen', self::section('DESARROLLO'))]));
 		self::assertSame([], self::logsHolding($desarrollo), 'the Acta reached a log');
 		self::assertSame([], self::tablesHolding($desarrollo), 'the Acta reached the database');
 		$said = strtok(self::$transcript, "\n");

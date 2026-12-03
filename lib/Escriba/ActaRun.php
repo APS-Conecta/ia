@@ -60,7 +60,11 @@ class ActaRun implements Kind {
 	private const WHOLE = 'Lee la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ' . self::FORMAT;
 	private const PART = 'Lee la parte %d de %d de la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ' . self::FORMAT;
 	private const MERGE = 'Estas son las notas de las partes de una reunión de un centro de salud, entre las marcas <<< y >>>. '
-		. 'Únelas: junta en un solo TEMA los temas iguales, y deja cada acuerdo, pendiente y observación una sola vez. ' . self::FORMAT;
+		. 'Únelas: junta en un solo TEMA los temas iguales, con un DESARROLLO que reúna lo que dicen sus notas, y deja cada acuerdo, pendiente y observación una sola vez. ' . self::FORMAT;
+	/** The keys that tell more of an item: a topic's DESARROLLO, an Acuerdo's RESPONSABLE and PLAZO. */
+	private const DETAIL_KEYS = ['DESARROLLO', 'RESPONSABLE', 'PLAZO'];
+	/** Where a detail key starts on an item's line, with the separator before it: it is read from a line of its own. */
+	private const DETAILS = '/\s*[|;,—–-]?\s*(?=\**\s*(?:DESARROLLO|RESPONSABLE|PLAZO)\s*\**\s*:)/u';
 	/** Each line key of the answer protocol, and the section of the Acta its lines go to. */
 	private const SECTIONS = ['TEMA' => 'tabla', 'ACUERDO' => 'acuerdos', 'PENDIENTE' => 'pendientes', 'OBSERVACION' => 'observaciones', 'PROXIMA REUNION' => 'proxima'];
 
@@ -250,24 +254,34 @@ class ActaRun implements Kind {
 	}
 
 	/**
-	 * The Acta's sections in an answer: each line goes to the section of its first key, kept when
-	 * that key has a value; a line with none of those keys (a DESARROLLO, a RESPONSABLE written on
-	 * a line of its own) gives its fields to the item kept above it.
+	 * The Acta's sections in an answer, read leniently: a line goes to the section of its first key
+	 * when that key has a value. A DESARROLLO, RESPONSABLE or PLAZO belongs to the item above it,
+	 * whether on its line (after «|», «;», «,» or a dash) or on a line of its own, and so does text
+	 * with no key under a TEMA, as what was said on it.
 	 *
 	 * @return IaActaContent
 	 */
 	private static function acta(string $answer): array {
 		$acta = array_fill_keys(array_values(self::SECTIONS), []);
 		$last = null;
-		foreach (ModelGateway::lines($answer) as $line) {
+		foreach (explode("\n", (string)preg_replace(self::DETAILS, "\n", ModelGateway::prose($answer))) as $raw) {
+			$line = ModelGateway::lines($raw . "\n" . ModelGateway::END)[0] ?? [];
 			$key = array_key_first(array_intersect_key($line, self::SECTIONS));
-			if ($key === null && $last !== null) {
-				$item = array_key_last($acta[$last]);
-				$acta[$last][$item] = array_merge($acta[$last][$item], array_filter($line, static fn (string $value): bool => trim($value) !== ''));
-			} elseif ($key !== null && trim($line[$key]) !== '') {
+			if ($key !== null && trim($line[$key]) !== '') {
 				$last = self::SECTIONS[$key];
 				$acta[$last][] = $line;
+				continue;
 			}
+			if ($key !== null || $last === null) {
+				continue;
+			}
+			$item = array_key_last($acta[$last]);
+			$named = array_intersect_key($line, array_flip(self::DETAIL_KEYS));
+			$text = trim((string)preg_replace('/^\s*(?:[-*•]|\d+[.)])\s*/u', '', $raw), " \t*");
+			$details = $named === [] && $last === 'tabla' && $text !== ''
+				? ['DESARROLLO' => trim(($acta[$last][$item]['DESARROLLO'] ?? '') . ' ' . $text)]
+				: array_filter($named, static fn (string $value): bool => trim($value) !== '');
+			$acta[$last][$item] = array_merge($acta[$last][$item], $details);
 		}
 		/** @var IaActaContent $acta */
 		return $acta;
