@@ -168,7 +168,7 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 
 	await test.step('no provider for the Speech model, and a disk whose free space is not known', async () => {
 		await estadoAs(page, (data) => ({ ...data, speech: { ...data.speech, provider: false }, disk: { used: 0, free: null } }))
-		await expect(page.getByRole('note').filter({ hasText: 'Ningún proveedor responde core:audio2text' })).toBeVisible()
+		await expect(page.getByRole('alert').filter({ hasText: 'Ningún proveedor responde core:audio2text' })).toBeVisible()
 		await expect(shown(page, 'Libre')).toHaveText('No se sabe')
 	})
 
