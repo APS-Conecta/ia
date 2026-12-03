@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 /**
- * The seam (gestion-aio#162, Testing Decisions): a test sees «IA» as a person or an operator
+ * Seam 1 (gestion-aio#162, Testing Decisions; seam 2 is tests/browser/): a test sees «IA» as a person or an operator
  * does, through its OCS API and occ, inside the throwaway instance's Nextcloud container, and
  * puts a person's files in place through WebDAV as their own client would. Nothing here loads
  * an app class. Every person a test needs is a fresh account, removed when its class ends.
