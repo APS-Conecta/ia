@@ -10,6 +10,13 @@ const { DESTINATION, END, PIECE, SPOKEN, end, expect, go, microphone, pick, refu
 
 const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
 
+/** Sees the toast that says $text, and waits until it goes. */
+async function shows(page, text) {
+	const toast = page.getByText(text, { exact: true })
+	await expect(toast).toBeVisible()
+	await expect(toast).toBeHidden({ timeout: 15_000 })
+}
+
 // Four spoken sentences with a pause after each: about 37 s.
 test.use(microphone('spoken', [silence(1), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(3)]))
 
@@ -40,7 +47,9 @@ test('a Meeting records, its text appears piece by piece, and «Terminar reunió
 		await expect.poll(() => sent.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2)
 	})
 
-	await test.step('«Nueva acta» starts no second recording meanwhile', async () => {
+	await test.step('the home shows the Meeting recording now, and «Nueva acta» starts no second one', async () => {
+		await go(page, '#escriba')
+		await expect(page.getByRole('list', { name: 'Ahora' }).getByRole('listitem').filter({ hasText: 'Consejo técnico' })).toContainText('Grabando')
 		await go(page, '#escriba/nueva')
 		await expect(page.getByText('Ya estás grabando «Consejo técnico»', { exact: false })).toBeVisible()
 		await expect(page.getByText('Termina la grabación en curso para comenzar otra.')).toBeVisible()
@@ -63,6 +72,10 @@ test('a Meeting records, its text appears piece by piece, and «Terminar reunió
 	await page.waitForURL(/#escriba$/)
 	await expect(page.getByRole('list', { name: 'En curso' }).getByRole('listitem').filter({ hasText: 'Consejo técnico' })).toContainText('Transcribiendo')
 	await expect(page.getByRole('list', { name: 'Ahora' })).toHaveCount(0)
+	await page.getByRole('list', { name: 'En curso' }).getByRole('link', { name: /Consejo técnico/ }).click()
+	await expect(page.getByText(/Comenzó el .* · Transcribiendo/)).toBeVisible()
+	await expect(transcript(page).getByRole('listitem').first()).toHaveText(/^\s*00:00\s*\S/)
+	await expect(page.getByRole('button', { name: 'Terminar reunión' })).toHaveCount(0)
 
 	// Every Piece was taken, in order, back to back, each but the last from 10 to 30 s, and all of them before the end.
 	expect(sent.map((piece) => piece.sequence)).toEqual(sent.map((_, i) => i))
@@ -75,7 +88,7 @@ test('a Meeting records, its text appears piece by piece, and «Terminar reunió
 	expect(ends).toEqual([sent.length])
 })
 
-test('a refused Piece is dropped, a failed upload is sent again in order, and a failed end can be asked again', async ({ page, who }) => {
+test('a refused Piece is dropped, a failed or throttled upload is sent again in order, and a failed end can be asked again', async ({ page, who }) => {
 	const sent = uploads(page)
 	const tries = new Map()
 	await page.route(PIECE, async (route) => {
@@ -85,6 +98,8 @@ test('a refused Piece is dropped, a failed upload is sent again in order, and a 
 			await route.fulfill({ status: 422, json: refused('La pieza no sirve.') })
 		} else if (sequence === 1 && tries.get(1) === 1) {
 			await route.fulfill({ status: 503 })
+		} else if (sequence === 1 && tries.get(1) === 2) {
+			await route.fulfill({ status: 429, json: refused('Demasiadas solicitudes.') })
 		} else {
 			await route.continue()
 		}
@@ -98,8 +113,8 @@ test('a refused Piece is dropped, a failed upload is sent again in order, and a 
 		await expect(transcript(page).getByRole('listitem')).toHaveCount(0)
 	})
 
-	await test.step('the next Piece is sent again after a failure, and its text appears', async () => {
-		await expect.poll(() => sent.slice(0, 3).map((piece) => `${piece.sequence}:${piece.status}`), { timeout: 60_000 }).toEqual(['0:422', '1:503', '1:201'])
+	await test.step('the next Piece is sent again after a failure and a throttle, and its text appears', async () => {
+		await expect.poll(() => sent.slice(0, 4).map((piece) => `${piece.sequence}:${piece.status}`), { timeout: 60_000 }).toEqual(['0:422', '1:503', '1:429', '1:201'])
 		await expect(transcript(page).getByRole('listitem').first()).toHaveText(/^\s*00:\d\d\s*\S/, { timeout: 180_000 })
 	})
 
@@ -110,7 +125,7 @@ test('a refused Piece is dropped, a failed upload is sent again in order, and a 
 			await (ends === 1 ? route.fulfill({ status: 500 }) : route.continue())
 		})
 		await end(page)
-		await expect(page.getByText('No se pudo terminar la reunión. Vuelve a intentarlo en un momento.')).toBeVisible()
+		await shows(page, 'No se pudo terminar la reunión. Vuelve a intentarlo en un momento.')
 		await expect(page).toHaveURL(/#escriba\/\d+$/)
 		// The last Piece went before the end was asked, and this page no longer records.
 		expect(sent.at(-1).status).toBe(201)
@@ -123,12 +138,6 @@ test('a refused Piece is dropped, a failed upload is sent again in order, and a 
 })
 
 test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts', async ({ page, who }) => {
-	const shows = async (text) => {
-		const toast = page.getByText(text, { exact: true })
-		await expect(toast).toBeVisible()
-		await expect(toast).toBeHidden({ timeout: 15_000 })
-	}
-
 	await test.step('with no provider for the Speech model, the navigation has no «Escriba Virtual»', async () => {
 		await page.route(/\/api\/v1\/me$/, async (route) => {
 			const response = await route.fetch()
@@ -186,17 +195,25 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 	await test.step('a start the server refuses shows its reason', async () => {
 		await page.route(/\/api\/v1\/meetings$/, (route) => route.fulfill({ status: 422, json: refused('Esta carpeta no sirve de destino.') }))
 		await button.click()
-		await shows('Esta carpeta no sirve de destino.')
+		await shows(page, 'Esta carpeta no sirve de destino.')
 		await expect(page).toHaveURL(/#escriba\/nueva$/)
 		await expect(button).toBeEnabled()
 		await page.unroute(/\/api\/v1\/meetings$/)
 	})
 
+	// A page.route 404 for the worklet's module did not make the capture fail in CI (run 46999883679):
+	// the browser API refuses instead.
 	await test.step('a capture worklet that does not load leaves the microphone unused', async () => {
-		await page.route(/ia-escriba-worklet\.js/, (route) => route.fulfill({ status: 404 }))
+		await page.evaluate(() => {
+			window.addModule = AudioWorklet.prototype.addModule
+			AudioWorklet.prototype.addModule = () => Promise.reject(new DOMException('Not found', 'AbortError'))
+		})
 		await button.click()
-		await shows(MICROPHONE_REFUSED)
-		await page.unroute(/ia-escriba-worklet\.js/)
+		await shows(page, MICROPHONE_REFUSED)
+		await expect(page).toHaveURL(/#escriba\/nueva$/)
+		await page.evaluate(() => {
+			AudioWorklet.prototype.addModule = window.addModule
+		})
 	})
 
 	await test.step('a microphone the browser refuses starts nothing', async () => {
@@ -204,7 +221,7 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 			navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
 		})
 		await button.click()
-		await shows(MICROPHONE_REFUSED)
+		await shows(page, MICROPHONE_REFUSED)
 		await expect(page).toHaveURL(/#escriba\/nueva$/)
 	})
 

@@ -148,9 +148,9 @@ export async function listen() {
 
 /** Lets go of the microphone without recording: the Meeting could not start. */
 export function release() {
-	capture?.node.port.close()
-	capture?.stream.getTracks().forEach((track) => track.stop())
-	capture?.context.close()
+	capture.node.port.close()
+	capture.stream.getTracks().forEach((track) => track.stop())
+	capture.context.close()
 	capture = null
 }
 
