@@ -31,6 +31,7 @@
 			<NcListItem v-for="destination in destinations"
 				:key="destination.id"
 				:name="destination.path ?? 'Una carpeta que ya no puedes abrir'"
+				href="#escriba/destinos"
 				:details="destination.default ? 'Predeterminado' : ''"
 				:actions-aria-label="`Acciones de ${destination.path ?? 'este destino'}`"
 				:active="false"

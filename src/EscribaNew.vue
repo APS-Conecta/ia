@@ -16,7 +16,6 @@
 			<NcSelect v-model="destination"
 				input-label="Destino"
 				:options="destinations"
-				:get-option-label="(option) => option.path + (option.default ? ' (predeterminado)' : '')"
 				:clearable="false"
 				placeholder="Ningún destino elegido" />
 			<p class="ia-hint">
@@ -83,8 +82,9 @@ export default {
 	},
 	async mounted() {
 		try {
-			// A Destination whose folder the person can no longer open is not offered.
+			// A Destination whose folder the person can no longer open is not offered; NcSelect shows each one's label.
 			this.destinations = (await ocsGet('destinations')).destinations.filter((destination) => destination.path !== null)
+				.map((destination) => ({ ...destination, label: destination.path + (destination.default ? ' (predeterminado)' : '') }))
 			this.destination = this.destinations.find((destination) => destination.default) ?? null
 		} catch (error) {
 			console.error('ia: the Destinations did not load', error)

@@ -42,6 +42,8 @@ test('a Secretario de actas keeps their Destinations, one the default, and «Nue
 	await expect(list(page).getByRole('listitem')).toHaveCount(1)
 	await expect(list(page).getByRole('listitem').first()).toContainText(`/${DESTINATION}`)
 	await expect(list(page).getByRole('listitem').first()).toContainText('Predeterminado')
+	await list(page).getByRole('link', { name: `/${DESTINATION}` }).click()
+	await expect(page).toHaveURL(/#escriba\/destinos$/)
 
 	await test.step('a folder picked in the folder picker is added, not the default', async () => {
 		await pick(page, PROGRAMA)
