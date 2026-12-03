@@ -86,6 +86,14 @@ function microphone(name, parts) {
 /** A refusal as «IA»'s OCS API answers one. */
 const refused = (message) => ({ ocs: { meta: { status: 'failure', statuscode: 422, message: '' }, data: { message } } })
 
+/** Routes $pattern to the server, and answers the page with the OCS data the server sent, as $change returns it. */
+const changeAnswer = (page, pattern, change) => page.route(pattern, async (route) => {
+	const response = await route.fetch()
+	const json = await response.json()
+	json.ocs.data = change(json.ocs.data)
+	await route.fulfill({ response, json })
+})
+
 /** The Piece uploads the page sends, in the order their answers come, with each answer's status. */
 function uploads(page) {
 	const sent = []
@@ -156,4 +164,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, SPOKEN_WAV, end, expect, fill, go, microphone, pick, refused, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, SPOKEN_WAV, changeAnswer, end, expect, fill, go, microphone, pick, refused, shows, silence, start, test, timer, tone, transcript, uploads }

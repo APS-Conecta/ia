@@ -20,6 +20,7 @@ use OCA\Ia\Escriba\StillRecording;
 use OCA\Ia\Flow\FlowRules;
 use OCA\Ia\Forbidden;
 use OCA\Ia\Refused;
+use OCA\Ia\Unavailable;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Review\Reviews;
 use OCA\Ia\Run\Estado;
@@ -293,8 +294,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Estado»: whether the Model answers, the work in line by kind, the last Run that ended well and
-	 * the failed Runs, newest first, with their last error
+	 * «Estado»: whether the Model and the Speech model answer, the work in line by kind and the Pieces being transcribed, the last Run that ended well, the failed Runs, newest first, with their last error, and the space the Recordings take and that is free on their disk
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaEstado, array{}>
 	 *
@@ -732,7 +732,7 @@ class ApiController extends OCSController {
 	 * 201: The Meeting, recording
 	 * 403: «Escriba Virtual» is off for the caller
 	 * 409: The caller is recording another Meeting or has it paused: its id, to go back to it
-	 * 422: No consent, no title or one over 200 characters, a folder the caller can't open or in the «Recursos Humanos» folder, or a typed field over its limit
+	 * 422: No consent, no title or one over 200 characters, a folder the caller can't open or in the «Recursos Humanos» folder, a typed field over its limit, or under 1 GiB free on the Recordings' disk
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
@@ -883,13 +883,14 @@ class ApiController extends OCSController {
 	 * @param int $sequence The Piece's sequence number, from 0
 	 * @param int $offset Where the Piece starts in recording time, in milliseconds
 	 * @param int $duration How long the Piece lasts, in milliseconds: more than 0 and up to 30 000
-	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{piece: IaPiece}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{piece: IaPiece}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
 	 * 201: The Piece, being transcribed
 	 * 200: The Piece already uploaded with this sequence number
 	 * 403: «Escriba Virtual» is off for the caller
 	 * 404: No such Meeting of the caller's
 	 * 422: A number out of bounds, a Piece that ends past 3 hours of recording, or a body that is no WAV or is over 2 MiB
+	 * 503: No provider takes the Speech model's tasks now: the same Piece may be uploaded again later
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::PIECE_LIMIT, period: self::PERIOD)]
@@ -976,7 +977,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * $answer's response, or the Spanish reason it was refused: 403, 404 ($notFound) or 422.
+	 * $answer's response, or the Spanish reason it was refused: 403, 404 ($notFound), 422 or 503.
 	 *
 	 * @template T of Response
 	 * @param callable(): T $answer
@@ -991,6 +992,8 @@ class ApiController extends OCSController {
 			return new DataResponse(['message' => $notFound], Http::STATUS_NOT_FOUND);
 		} catch (Refused $e) {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		} catch (Unavailable $e) {
+			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_SERVICE_UNAVAILABLE);
 		}
 	}
 

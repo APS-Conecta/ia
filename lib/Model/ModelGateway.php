@@ -34,8 +34,10 @@ class ModelGateway {
 	public const END = 'FIN';
 	/** How every prompt asks for the END line. */
 	public const CLOSE = 'Al terminar, escribe una última línea con la palabra ' . self::END . '.';
-	/** The custom id of Health's probe, which no Run waits for. */
+	/** The custom id of Health's probe of the Model, which no Run waits for. */
 	public const PROBE = 'health';
+	/** The custom id of Health's probe of the Speech model, which no Piece waits for. */
+	public const SPEECH_PROBE = 'health:speech';
 	/** What starts the custom id of a Piece's task, before the Piece's id. */
 	public const PIECE = 'piece:';
 	/** The language every Piece is in: the connector has no admin-wide one (spec ia#53). */
@@ -88,14 +90,27 @@ class ModelGateway {
 	 * the Recordings account's home; answers the task's id.
 	 */
 	public function transcribe(int $pieceId, int $fileId): int {
-		$task = new Task(AudioToText::ID, ['input' => $fileId, 'language' => self::LANGUAGE], Application::APP_ID, Recordings::ACCOUNT, self::PIECE . $pieceId);
-		$this->taskProcessing->scheduleTask($task);
-		return (int)$task->getId();
+		return $this->listen($fileId, self::PIECE . $pieceId);
 	}
 
 	/** Asks the Model Health's probe, a one-word answer; answers the task's id. */
 	public function probe(): int {
 		$task = new Task(TextToText::ID, ['input' => 'Responde solo con la palabra OK.'], Application::APP_ID, null, self::PROBE);
+		$this->taskProcessing->scheduleTask($task);
+		return (int)$task->getId();
+	}
+
+	/**
+	 * Asks the Speech model Health's probe: the text of the audio file $fileId in the Recordings
+	 * account's home (Recordings::probeAudio); answers the task's id.
+	 */
+	public function probeSpeech(int $fileId): int {
+		return $this->listen($fileId, self::SPEECH_PROBE);
+	}
+
+	/** Asks the Speech model for the text of the audio file $fileId in the Recordings account's home, as $customId; answers the task's id. */
+	private function listen(int $fileId, string $customId): int {
+		$task = new Task(AudioToText::ID, ['input' => $fileId, 'language' => self::LANGUAGE], Application::APP_ID, Recordings::ACCOUNT, $customId);
 		$this->taskProcessing->scheduleTask($task);
 		return (int)$task->getId();
 	}

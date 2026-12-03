@@ -16,6 +16,7 @@ use OCA\Ia\Forbidden;
 use OCA\Ia\Model\ModelGateway;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
+use OCA\Ia\Unavailable;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\TaskProcessing\Task;
@@ -50,6 +51,8 @@ class Meetings {
 	public const MAX_LIST = 4000;
 	/** Seconds a ready Acta's Recording and Transcript are kept, unless its Secretario finalizes it first: a day. */
 	public const KEEP = 24 * 60 * 60;
+	/** Bytes free on the Recordings' disk under which a Meeting can't start. */
+	public const MIN_FREE = 1024 ** 3;
 	private const NOT_READY = 'Esta acta todavía no está lista o ya se finalizó.';
 
 	public function __construct(
@@ -90,7 +93,7 @@ class Meetings {
 	 *
 	 * @return IaEscribaMeeting
 	 * @throws Forbidden while «Escriba Virtual» is off for them
-	 * @throws Refused without consent, a title or a folder they can open, with a folder in the «Recursos Humanos» folder, or with a typed field over its limit
+	 * @throws Refused without consent, a title or a folder they can open, with a folder in the «Recursos Humanos» folder, with a typed field over its limit, or under MIN_FREE free on the Recordings' disk
 	 * @throws StillRecording while they are recording another Meeting or have it paused
 	 */
 	public function start(string $userId, string $title, int $folder, bool $consent, string $place, string $presides, string $attendees, string $excused, string $tabla): array {
@@ -106,6 +109,10 @@ class Meetings {
 		$tabla = self::typed($tabla, self::MAX_LIST, 'Tabla');
 		if ($this->access->chosen($userId, $folder, 'folder') === null) {
 			throw new Refused(Actions::NO_FOLDER);
+		}
+		$free = $this->recordings->space()['free'];
+		if ($free !== null && $free < self::MIN_FREE) {
+			throw new Refused('No hay espacio para grabar: quedan menos de ' . intdiv(self::MIN_FREE, 1024 ** 3) . ' GB libres en el disco de las grabaciones. Pide a quien administra «IA» que libere espacio.');
 		}
 		$running = $this->meetings->running($userId);
 		if ($running !== null) {
@@ -247,6 +254,7 @@ class Meetings {
 	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when the Meeting is not theirs
 	 * @throws Refused when a number is out of bounds, the Piece ends past MAX_RECORDING, or the audio is no WAV or too large
+	 * @throws Unavailable when no provider takes the Speech model's `core:audio2text` tasks
 	 */
 	public function upload(string $userId, int $id, int $sequence, int $offset, int $duration, string $audio): array {
 		$meeting = $this->own($userId, $id);
@@ -268,6 +276,9 @@ class Meetings {
 		$piece = $this->pieces->bySequence($meeting->getId(), $sequence);
 		if ($piece !== null) {
 			return ['piece' => $this->pieceView($piece), 'created' => false];
+		}
+		if (!$this->model->speechAvailable()) {
+			throw new Unavailable('El modelo de voz no está disponible. La pieza se enviará de nuevo en unos segundos.');
 		}
 		$piece = new Piece();
 		$piece->setMeetingId($meeting->getId());

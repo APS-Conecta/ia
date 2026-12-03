@@ -30,7 +30,7 @@ class ModelCheck implements ISetupCheck {
 	}
 
 	public function run(): SetupResult {
-		$health = $this->health->status();
+		$health = $this->health->status('model');
 		if (!$health['provider']) {
 			return SetupResult::error('Ningún proveedor responde core:text2text, así que «IA» no puede pedir nada al modelo. Revisa el conector en Administración › Inteligencia artificial.');
 		}
