@@ -17,7 +17,9 @@ boletines, cuya edición se escribe fuera de horario y llega a sus lectores; en 
 los grupos editores, el fuera de horario y si «Escriba Virtual» está encendido y para qué grupos. «Escriba Virtual», si hay un proveedor para el modelo de voz, graba una
 reunión en el navegador, muestra su texto por partes, escrito por el modelo de voz, y la termina; el modelo escribe
 su acta, con el encabezado que se escribió al comenzar copiado tal cual, que queda como ODT en la carpeta «Actas» del
-destino elegido; cada persona guarda sus destinos, uno predeterminado, y su página lista sus reuniones por estado. La
+destino elegido; cada persona guarda sus destinos, uno predeterminado, y su página lista sus reuniones por estado.
+En un acta lista se escucha cada parte, se rehace el acta en un archivo nuevo o se finaliza, lo que borra la grabación
+y la transcripción, como lo hace solo un día después de escrita el acta. La
 especificación es
 [gestion-aio#162](https://github.com/APS-Conecta/gestion-aio/issues/162), y el trabajo pendiente está en los issues
 de este repositorio. «IA» se publica solo cuando pasen la revisión de privacidad

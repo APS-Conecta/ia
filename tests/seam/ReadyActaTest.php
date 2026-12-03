@@ -163,10 +163,21 @@ final class ReadyActaTest extends SeamTestCase {
 		self::assertSame('secretary', self::meeting(self::$secretary, self::$meeting)['finalizedBy'], 'the job finalized a Finalizada Meeting again');
 	}
 
+	public function testAFileThePersonDeletesStillGoesToTheirTrashBin(): void {
+		self::upload(self::$someone, 'Borrador.txt', "Un borrador\n");
+		self::remove(self::$someone, 'Borrador.txt');
+		self::assertCount(1, self::trashed(dirname(self::home(self::$someone)), 'Borrador.txt'));
+	}
+
 	/** The Meeting's folder is gone from the Recordings account's home, and its trash bin holds nothing of it. */
 	private static function assertRecordingGone(int $meeting): void {
 		self::assertDirectoryDoesNotExist(self::recordings() . "/$meeting");
-		self::assertSame([], glob(dirname(self::recordings()) . "/files_trashbin/files/$meeting.d*") ?: [], 'the Recording went to the trash bin');
+		self::assertSame([], self::trashed(dirname(self::recordings()), (string)$meeting), 'the Recording went to the trash bin');
+	}
+
+	/** @return list<string> what the trash bin of the account whose data folder is $account holds of $name */
+	private static function trashed(string $account, string $name): array {
+		return glob("$account/files_trashbin/files/$name.d*") ?: [];
 	}
 
 	/** The person's Files on disk. */

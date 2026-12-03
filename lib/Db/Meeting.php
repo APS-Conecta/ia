@@ -11,9 +11,9 @@ use OCP\AppFramework\Db\Entity;
 /**
  * A Meeting (CONTEXT.md) its Secretario de actas records: its title and the rest of the header
  * they typed (place, who presides, Asistentes, «Se excusan» and the Tabla, each possibly empty;
- * a list one item per line), its Destination's folder (by file id), its state, when it started and when it ended, and its Acta's file and when that file
- * was saved. Its Recording and Transcript are files in the Recordings account's home (ADR 0005),
- * never columns here.
+ * a list one item per line), its Destination's folder (by file id), its state, when it started and when it ended, its Acta's file and when that file
+ * was saved, and when and by whom it was Finalizada. Its Recording and Transcript are files in the
+ * Recordings account's home (ADR 0005), never columns here.
  *
  * @method string getSecretary()
  * @method void setSecretary(string $secretary)
@@ -41,6 +41,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setActaFile(?int $actaFile)
  * @method ?int getReadyAt()
  * @method void setReadyAt(?int $readyAt)
+ * @method ?int getFinalizedAt()
+ * @method void setFinalizedAt(int $finalizedAt)
+ * @method ?string getFinalizedBy()
+ * @method void setFinalizedBy(string $finalizedBy)
  */
 class Meeting extends Entity {
 	public const RECORDING = 'recording';
@@ -49,6 +53,12 @@ class Meeting extends Entity {
 	public const WRITING = 'writing';
 	/** Its Acta is saved in its Destination. */
 	public const READY = 'ready';
+	/** Its Recording and Transcript are gone; only its Acta's file remains. */
+	public const FINALIZADA = 'finalizada';
+	/** Finalizada by its Secretario de actas' «Finalizar». */
+	public const BY_SECRETARY = 'secretary';
+	/** Finalizada by the retention job, a day after its Acta was saved. */
+	public const BY_RETENTION = 'retention';
 
 	// Null until set: Entity writes only the fields a setter changed.
 	protected ?string $secretary = null;
@@ -64,6 +74,8 @@ class Meeting extends Entity {
 	protected ?int $endedAt = null;
 	protected ?int $actaFile = null;
 	protected ?int $readyAt = null;
+	protected ?int $finalizedAt = null;
+	protected ?string $finalizedBy = null;
 
 	public function __construct() {
 		$this->addType('folder', 'integer');
@@ -71,5 +83,6 @@ class Meeting extends Entity {
 		$this->addType('endedAt', 'integer');
 		$this->addType('actaFile', 'integer');
 		$this->addType('readyAt', 'integer');
+		$this->addType('finalizedAt', 'integer');
 	}
 }

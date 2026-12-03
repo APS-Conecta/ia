@@ -33,12 +33,12 @@
 						:name="meeting.title"
 						:href="`#escriba/${meeting.id}`"
 						:details="STATES[meeting.state]"
-						@click="openHere($event, `#escriba/${meeting.id}`)">
+						@click="open($event, meeting)">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiMicrophone" />
 						</template>
 						<template #subname>
-							{{ when(meeting.startedAt) }}
+							{{ subname(meeting) }}
 						</template>
 					</NcListItem>
 				</ul>
@@ -58,7 +58,7 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ocsGet } from './api.js'
-import { STATES } from './escriba.js'
+import { finalizedText, keptFor, STATES } from './escriba.js'
 import { mdiMicrophone, mdiMicrophoneMessage, mdiPlus } from './icons.js'
 import { openHere } from './page.js'
 import { when } from './reviews.js'
@@ -68,13 +68,24 @@ const BLOCKS = [
 	{ name: 'Ahora', states: ['recording'] },
 	{ name: 'En curso', states: ['transcribing', 'writing'] },
 	{ name: 'Listas para revisar', states: ['ready'] },
+	{ name: 'Finalizadas', states: ['finalizada'] },
 ]
+/** The states whose Meeting opens in the sidebar (EscribaSidebar), not on a page of its own. */
+const IN_SIDEBAR = ['ready', 'finalizada']
 
-/** «Escriba Virtual»'s home: «Nueva acta» and the person's Meetings, by state, newest first. */
+/**
+ * «Escriba Virtual»'s home: «Nueva acta» and the person's Meetings, by state, newest first; a
+ * ready or Finalizada Acta opens in the sidebar, the others on their own page.
+ */
 export default {
 	name: 'EscribaHome',
 	components: { NcButton, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard },
-	setup: () => ({ mdiMicrophone, mdiMicrophoneMessage, mdiPlus, openHere, STATES, when }),
+	props: {
+		/** Moves on each time a Meeting changes in the sidebar: the list loads again. */
+		version: { type: Number, default: 0 },
+	},
+	emits: ['open'],
+	setup: () => ({ mdiMicrophone, mdiMicrophoneMessage, mdiPlus, STATES }),
 	data: () => ({ state: 'loading', meetings: [] }),
 	computed: {
 		blocks() {
@@ -82,14 +93,40 @@ export default {
 				.filter((block) => block.meetings.length > 0)
 		},
 	},
-	async mounted() {
-		try {
-			this.meetings = (await ocsGet('meetings')).meetings
-			this.state = 'ready'
-		} catch (error) {
-			console.error('ia: the Meetings did not load', error)
-			this.state = 'failed'
-		}
+	watch: {
+		version() {
+			this.load()
+		},
+	},
+	mounted() {
+		this.load()
+	},
+	methods: {
+		async load() {
+			try {
+				this.meetings = (await ocsGet('meetings')).meetings
+				this.state = 'ready'
+			} catch (error) {
+				console.error('ia: the Meetings did not load', error)
+				this.state = 'failed'
+			}
+		},
+		open(event, meeting) {
+			if (!IN_SIDEBAR.includes(meeting.state)) {
+				openHere(event, `#escriba/${meeting.id}`)
+				return
+			}
+			event.preventDefault()
+			this.$emit('open', meeting.id)
+		},
+		/** When the Meeting started, and for a ready or Finalizada Acta what became of its Recording. */
+		subname(meeting) {
+			const started = when(meeting.startedAt)
+			if (meeting.state === 'ready') {
+				return `${started} · La grabación se borra ${keptFor(meeting)} o al finalizar.`
+			}
+			return meeting.state === 'finalizada' ? `${started} · ${finalizedText(meeting)}` : started
+		},
 	},
 }
 </script>
