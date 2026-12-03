@@ -45,6 +45,10 @@ use Throwable;
  *   its «Actas» folder, made when missing; «Acta <Título> <AAAA-MM-DD>.odt», with « (2)», « (3)»
  *   when the name is taken; the Meeting is ready, and its Secretario is told. A Destination that is
  *   gone, or that they can no longer create files in, fails the Run, and they are told.
+ * - **Again.** «Rehacer acta» puts the done Run back in line from its first step (again): the
+ *   Model writes the Acta anew from the kept Transcript, and it is saved as a new file beside the
+ *   last one, which «IA» never rewrites (ADR 0004). When that Run fails on the Model's third answer
+ *   or on saving, the Meeting is ready again with its last Acta (keep).
  *
  * Its progress is the Run's results: the round, the notes the round merges and the round's
  * answers so far. The Transcript itself is read from the Recordings account's home each time.
@@ -125,6 +129,31 @@ class ActaRun implements Kind {
 		$this->next($run, $meeting, self::state($run));
 	}
 
+	/**
+	 * «Rehacer acta»: the ready Meeting's done Run back in line from its first step, the Meeting being
+	 * written again, and its first step asked at once. False when its Run is not done, or another
+	 * process moved it first.
+	 */
+	public function again(Meeting $meeting): bool {
+		$run = $this->runs->of(Run::ACTA, (string)$meeting->getId());
+		if ($run?->getState() !== Run::DONE) {
+			return false;
+		}
+		$run->setState(Run::WAITING);
+		$run->setStep(0);
+		$run->setSteps(0);
+		$run->setAttempts(0);
+		$run->setLastError(null);
+		$run->setResults(null);
+		if (!$this->runs->save($run)) {
+			return false;
+		}
+		$meeting->setState(Meeting::WRITING);
+		$this->meetings->update($meeting);
+		$this->next($run, $meeting, self::state($run));
+		return true;
+	}
+
 	public function resume(Run $run): void {
 		$meeting = $this->meeting($run);
 		if ($meeting !== null) {
@@ -146,6 +175,9 @@ class ActaRun implements Kind {
 		if ($error !== null || $acta['tabla'] === []) {
 			$run->retry($error ?? 'El modelo respondió vacío.');
 			$this->runs->save($run);
+			if ($run->getState() === Run::FAILED) {
+				$this->keep($meeting);
+			}
 			return;
 		}
 		$run->setAttempts(0);
@@ -285,11 +317,24 @@ class ActaRun implements Kind {
 		return $actas;
 	}
 
-	/** Fails the Run with $error, which «Estado» shows, and tells the Meeting's Secretario. */
+	/** Fails the Run with $error, which «Estado» shows, keeps a redone Acta's Meeting ready, and tells its Secretario. */
 	private function failed(Run $run, Meeting $meeting, string $error): void {
 		$run->fail($error);
 		$this->runs->save($run);
+		$this->keep($meeting);
 		$this->tell($meeting, 'acta_failed', ['name' => $meeting->getTitle()]);
+	}
+
+	/**
+	 * Puts the Meeting of a redone Acta whose Run failed back to ready, with its last Acta file and
+	 * ready time, so that «Finalizar» and the retention job still delete its Recording.
+	 */
+	private function keep(Meeting $meeting): void {
+		if ($meeting->getActaFile() === null) {
+			return;
+		}
+		$meeting->setState(Meeting::READY);
+		$this->meetings->update($meeting);
 	}
 
 	/**

@@ -27,7 +27,9 @@ use Throwable;
  * «Escriba Virtual»'s Meetings and their Pieces (spec ia#53): a Secretario de actas starts a
  * Meeting, one at a time, may pause and resume it, and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
  * Piece's text comes back through TaskListener. Once the Meeting has ended and every Piece is
- * settled, its Acta is written (ActaRun). A Meeting is its Secretario's alone: to anyone else it
+ * settled, its Acta is written (ActaRun). On a ready Acta its Secretario hears any Piece, has the
+ * Acta written again («Rehacer acta») and finalizes it («Finalizar»); the retention job finalizes
+ * it a day after it was saved (KEEP). A Meeting is its Secretario's alone: to anyone else it
  * does not exist. Every action of a person is refused while «Escriba Virtual» is off for them
  * (Access::escriba).
  *
@@ -49,6 +51,9 @@ class Meetings {
 	public const MAX_LINE = 200;
 	/** The most characters typed Asistentes, «Se excusan» or a Tabla take, their line breaks included. */
 	public const MAX_LIST = 4000;
+	/** Seconds a ready Acta's Recording and Transcript are kept, unless its Secretario finalizes it first: a day. */
+	public const KEEP = 24 * 60 * 60;
+	private const NOT_READY = 'Esta acta todavía no está lista o ya se finalizó.';
 	private const NO_ACTA = 'Esa reunión ya no tiene su acta: elige otra acta anterior.';
 
 	public function __construct(
@@ -220,6 +225,62 @@ class Meetings {
 	}
 
 	/**
+	 * «Rehacer acta» on $userId's Meeting $id: the Model writes its Acta again from the kept
+	 * Transcript, into a new file beside the last one, which stays as it is.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when its Acta is not ready
+	 */
+	public function redo(string $userId, int $id): array {
+		$meeting = $this->own($userId, $id);
+		if ($meeting->getState() !== Meeting::READY || !$this->actas->again($meeting)) {
+			throw new Refused(self::NOT_READY);
+		}
+		return $this->view($meeting, -1);
+	}
+
+	/**
+	 * «Finalizar» on $userId's Meeting $id: its Recording and Transcript are deleted, and it is
+	 * Finalizada; its Acta files stay.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when its Acta is not ready
+	 */
+	public function finalize(string $userId, int $id): array {
+		$meeting = $this->own($userId, $id);
+		if ($meeting->getState() !== Meeting::READY) {
+			throw new Refused(self::NOT_READY);
+		}
+		$this->finish($meeting, Meeting::BY_SECRETARY);
+		return $this->view($meeting, -1);
+	}
+
+	/** The retention job: every Meeting whose Acta was saved KEEP or more before $now is Finalizada. */
+	public function finalizeKept(int $now): void {
+		foreach ($this->meetings->readySince($now - self::KEEP) as $meeting) {
+			$this->finish($meeting, Meeting::BY_RETENTION);
+		}
+	}
+
+	/**
+	 * The WAV audio of the Piece $sequence of $userId's Meeting $id, as it was uploaded.
+	 *
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when the Meeting is not theirs or has no such Piece
+	 */
+	public function audio(string $userId, int $id, int $sequence): string {
+		$meeting = $this->own($userId, $id);
+		if ($this->pieces->bySequence($meeting->getId(), $sequence) === null) {
+			throw new DoesNotExistException('No such Piece');
+		}
+		return $this->recordings->audio($meeting->getId(), $sequence);
+	}
+
+	/**
 	 * Takes the Piece $sequence of $userId's Meeting $id: its WAV $audio, where it starts in recording
 	 * time and how long it lasts, in milliseconds. The same sequence number again is the Piece
 	 * already taken, unchanged.
@@ -344,6 +405,21 @@ class Meetings {
 		}
 	}
 
+	/**
+	 * The Meeting is Finalizada by $by: its folder in the Recordings account's home is deleted first,
+	 * then its Pieces, so that a failure leaves it ready for the next try.
+	 *
+	 * @param Meeting::BY_* $by
+	 */
+	private function finish(Meeting $meeting, string $by): void {
+		$this->recordings->remove($meeting->getId());
+		$this->pieces->forgetMeeting($meeting->getId());
+		$meeting->setState(Meeting::FINALIZADA);
+		$meeting->setFinalizedAt($this->time->getTime());
+		$meeting->setFinalizedBy($by);
+		$this->meetings->update($meeting);
+	}
+
 	/** @throws Forbidden while «Escriba Virtual» is off for $userId */
 	private function allowed(string $userId): void {
 		if (!$this->access->escriba($userId)) {
@@ -410,6 +486,9 @@ class Meetings {
 			'startedAt' => $meeting->getStartedAt(),
 			'endedAt' => $meeting->getEndedAt(),
 			'readyAt' => $meeting->getReadyAt(),
+			'keptUntil' => $meeting->getState() === Meeting::READY ? $meeting->getReadyAt() + self::KEEP : null,
+			'finalizedAt' => $meeting->getFinalizedAt(),
+			'finalizedBy' => $meeting->getFinalizedBy(),
 			'acta' => $this->acta($meeting),
 		];
 	}

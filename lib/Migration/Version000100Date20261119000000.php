@@ -136,6 +136,8 @@ class Version000100Date20261119000000 extends SimpleMigrationStep {
 			$meetings->addColumn('ended_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$meetings->addColumn('acta_file', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$meetings->addColumn('ready_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$meetings->addColumn('finalized_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$meetings->addColumn('finalized_by', Types::STRING, ['notnull' => false, 'length' => 16]);
 			$meetings->setPrimaryKey(['id']);
 			$meetings->addIndex(['secretary'], 'ia_meetings_secretary');
 		}

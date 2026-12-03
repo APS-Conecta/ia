@@ -10,6 +10,12 @@ export async function ocsGet(path) {
 	return data.ocs.data
 }
 
+/** A file «IA»'s OCS API answers as it is, outside the OCS envelope, as a Blob. */
+export async function ocsBlob(path) {
+	const { data } = await axios.get(generateOcsUrl(`/apps/ia/api/v1/${path}`), { responseType: 'blob' })
+	return data
+}
+
 export async function ocsPost(path, body = {}) {
 	const { data } = await axios.post(generateOcsUrl(`/apps/ia/api/v1/${path}`), body)
 	return data.ocs.data
