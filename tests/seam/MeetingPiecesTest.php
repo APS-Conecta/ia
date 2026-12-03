@@ -321,19 +321,6 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame(self::$audio, file_get_contents(self::recordings() . '/' . self::$meeting . '/0.wav'));
 	}
 
-	/**
-	 * A fresh Secretario de actas and the Meeting they are recording: a person records one Meeting
-	 * at a time.
-	 *
-	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
-	 */
-	private static function freshMeeting(): array {
-		$secretary = self::person();
-		$answer = self::startMeeting($secretary, ['title' => 'Reunión de sector', 'folder' => self::folder($secretary, 'Actas'), 'consent' => true]);
-		self::assertSame(201, $answer['status'], json_encode($answer['data']));
-		return [$secretary, $answer['data']['meeting']['id']];
-	}
-
 	/** A WAV of $bytes of silence (48 kHz, 16-bit, mono). */
 	private static function wav(int $bytes): string {
 		$data = str_repeat("\0", $bytes);

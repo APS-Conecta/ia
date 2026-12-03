@@ -20,6 +20,8 @@ const LOOK = /\/api\/v1\/meetings\/\d+\?since=/
 const PIECE = /\/api\/v1\/meetings\/\d+\/pieces\/(\d+)\?/
 /** The end of a Meeting. */
 const END = /\/api\/v1\/meetings\/\d+\/end$/
+/** What the page says when the browser refuses the microphone or the capture. */
+const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
 
 /** Each test's Secretario de actas: a fresh account whose one Destination is the folder DESTINATION, removed afterwards. */
 const test = base.extend({
@@ -137,6 +139,12 @@ async function shows(page, text, timeout = 5_000) {
 	await expect(toast).toBeHidden({ timeout: 15_000 })
 }
 
+/** The id of the Meeting the page shows. */
+const shown = (page) => Number(/#escriba\/(\d+)$/.exec(page.url())[1])
+
+/** The seconds in a time as clock() shows it: mm:ss, or h:mm:ss past an hour. */
+const seconds = (text) => text.split(':').reduce((total, part) => total * 60 + Number(part), 0)
+
 /** The time the page has recorded, shown while it records. */
 const timer = (page) => page.getByRole('timer', { name: 'Tiempo grabado' })
 
@@ -154,4 +162,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, fill, go, microphone, pick, refused, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, end, expect, fill, go, microphone, pick, refused, seconds, shown, shows, silence, start, test, timer, tone, transcript, uploads }

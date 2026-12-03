@@ -250,6 +250,16 @@ abstract class SeamTestCase extends TestCase {
 	}
 
 	/**
+	 * The run engine's tick on the clock tick() moves, $minutes from now or less than a minute
+	 * before: what this class did a minute before the call is at least $minutes - 1 old at the tick,
+	 * and what it did since is under $minutes old.
+	 */
+	protected static function tickIn(int $minutes): void {
+		self::$clockStart ??= time();
+		self::tick(intdiv(time() - self::$clockStart, 60) + $minutes);
+	}
+
+	/**
 	 * The night's sweep of the Automatic action folders, as the scheduler runs it: by default as a
 	 * new night's, which tonight's earlier sweeps (another class's, an earlier run's) never stop;
 	 * $newNight false runs it again the same night.
@@ -584,6 +594,19 @@ abstract class SeamTestCase extends TestCase {
 		return self::ocs($person, 'POST', '/apps/ia/api/v1/meetings', $body);
 	}
 
+	/**
+	 * A fresh Secretario de actas and the Meeting they are recording: a person records one Meeting
+	 * at a time.
+	 *
+	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
+	 */
+	protected static function freshMeeting(): array {
+		$secretary = self::person();
+		$answer = self::startMeeting($secretary, ['title' => 'Reunión de sector', 'folder' => self::folder($secretary, 'Actas'), 'consent' => true]);
+		self::assertSame(201, $answer['status'], json_encode($answer['data']));
+		return [$secretary, $answer['data']['meeting']['id']];
+	}
+
 	/** A body that is a WAV by its header and holds no audio: the Speech model fails its Piece. */
 	protected static function noAudio(): string {
 		return 'RIFF' . pack('V', 4 + 110) . 'WAVE' . str_repeat('no es audio', 10);
@@ -602,6 +625,16 @@ abstract class SeamTestCase extends TestCase {
 	/** @return array{status: int, data: mixed} $person's answer to ending the Meeting $meeting */
 	protected static function endMeeting(string $person, int $meeting): array {
 		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/end");
+	}
+
+	/** @return array{status: int, data: mixed} $person's answer to the heartbeat of the Meeting $meeting, as the recording page sends it */
+	protected static function heartbeat(string $person, int $meeting): array {
+		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/heartbeat");
+	}
+
+	/** @return array{status: int, data: mixed} $person's answer to «Continuar grabación» on the Meeting $meeting */
+	protected static function continueMeeting(string $person, int $meeting): array {
+		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/continue");
 	}
 
 	/**
