@@ -185,10 +185,11 @@ final class AdminSettingsTest extends SeamTestCase {
 
 	/**
 	 * Every «Escriba Virtual» route $person calls answers 403 with a reason: listing, starting, reading,
-	 * pausing, resuming and ending a Meeting, and uploading a Piece.
+	 * pausing, resuming and ending a Meeting, uploading a Piece and hearing it, «Rehacer acta» and «Finalizar».
 	 */
 	private static function assertRefused(string $person, int $folder, int $meeting): void {
 		$audio = (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav');
+		$listened = self::pieceAudio($person, $meeting, 0);
 		foreach ([
 			'list' => self::ocs($person, 'GET', self::MEETINGS),
 			'start' => self::startMeeting($person, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true]),
@@ -197,6 +198,9 @@ final class AdminSettingsTest extends SeamTestCase {
 			'resume' => self::resumeMeeting($person, $meeting),
 			'end' => self::endMeeting($person, $meeting),
 			'piece' => self::putPiece($person, $meeting, 0, 0, 7_080, $audio),
+			'listen' => ['status' => $listened[0], 'data' => json_decode($listened[1], true)['ocs']['data'] ?? null],
+			'redo' => self::redo($person, $meeting),
+			'finalize' => self::finalize($person, $meeting),
 		] as $route => $answer) {
 			self::assertSame(403, $answer['status'], "$route: " . json_encode($answer['data']));
 			self::assertNotSame('', trim($answer['data']['message']), $route);

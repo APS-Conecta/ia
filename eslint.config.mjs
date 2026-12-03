@@ -85,7 +85,8 @@ export default [
 		files: ['src/**/*.{js,vue}'],
 		// A flat config declares no browser globals of its own, so no-undef needs the surface the
 		// app actually uses named. __webpack_public_path__: main.js points the lazy chunks (the
-		// file picker's) at the app's js/. The audio ones are «Escriba Virtual»'s capture (escriba.js).
+		// file picker's) at the app's js/. The audio ones are «Escriba Virtual»'s capture (escriba.js) and
+		// its Transcript's playback (EscribaSidebar.vue).
 		languageOptions: {
 			globals: {
 				console: 'readonly',
@@ -97,6 +98,8 @@ export default [
 				Blob: 'readonly',
 				AudioContext: 'readonly',
 				AudioWorkletNode: 'readonly',
+				Audio: 'readonly',
+				URL: 'readonly',
 				__webpack_public_path__: 'writable',
 			},
 		},

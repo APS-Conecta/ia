@@ -246,7 +246,7 @@ abstract class SeamTestCase extends TestCase {
 
 	/** The run engine's tick, as the scheduler would run its TimedJob; at clock($minutes) when given. */
 	protected static function tick(int $minutes = 0): void {
-		self::job('OCA\\Ia\\BackgroundJob\\RunJob', $minutes);
+		self::job('OCA\\Ia\\BackgroundJob\\RunJob', self::clock($minutes));
 	}
 
 	/**
@@ -258,19 +258,28 @@ abstract class SeamTestCase extends TestCase {
 		if ($newNight) {
 			self::occ('config:app:delete', 'ia', 'readings_swept');
 		}
-		self::job('OCA\\Ia\\BackgroundJob\\ReadingSweepJob', 0);
+		self::job('OCA\\Ia\\BackgroundJob\\ReadingSweepJob', []);
 	}
 
 	/** «IA»'s daily retention job, $days after this class first moved the clock. */
 	protected static function retention(int $days): void {
-		self::job('OCA\\Ia\\BackgroundJob\\RetentionJob', $days * 24 * 60);
+		self::job('OCA\\Ia\\BackgroundJob\\RetentionJob', self::clock($days * 24 * 60));
 	}
 
-	/** One of «IA»'s jobs, as the scheduler would run it, at clock($minutes). */
-	private static function job(string $class, int $minutes): void {
+	/** «IA»'s daily retention job, as the scheduler would run it at the Unix time $time. */
+	protected static function retentionAt(int $time): void {
+		self::job('OCA\\Ia\\BackgroundJob\\RetentionJob', self::at($time));
+	}
+
+	/**
+	 * One of «IA»'s jobs, as the scheduler would run it, in the environment $env (clock, at).
+	 *
+	 * @param array<string, string> $env
+	 */
+	private static function job(string $class, array $env): void {
 		$jobs = json_decode(self::occ('background-job:list', '--class=' . $class, '--output=json'), true);
 		self::assertCount(1, $jobs, "$class is registered once");
-		self::occWithEnv(self::clock($minutes), 'background-job:execute', '--force-execute', (string)$jobs[0]['id']);
+		self::occWithEnv($env, 'background-job:execute', '--force-execute', (string)$jobs[0]['id']);
 	}
 
 	/**
@@ -300,7 +309,16 @@ abstract class SeamTestCase extends TestCase {
 			return [];
 		}
 		self::$clockStart ??= time();
-		return ['LD_PRELOAD' => self::FAKETIME, 'FAKETIME' => '@' . gmdate('Y-m-d H:i:s', self::$clockStart + $minutes * 60), 'FAKETIME_DONT_FAKE_MONOTONIC' => '1', 'TZ' => 'UTC'];
+		return self::at(self::$clockStart + $minutes * 60);
+	}
+
+	/**
+	 * The environment that runs occ with its clock starting at the Unix time $time.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function at(int $time): array {
+		return ['LD_PRELOAD' => self::FAKETIME, 'FAKETIME' => '@' . gmdate('Y-m-d H:i:s', $time), 'FAKETIME_DONT_FAKE_MONOTONIC' => '1', 'TZ' => 'UTC'];
 	}
 
 	/** @return list<array<string, mixed>> the tasks of «IA»'s Runs in TaskProcessing now: not the Model's health probe */
@@ -574,6 +592,12 @@ abstract class SeamTestCase extends TestCase {
 		return $answer['data'];
 	}
 
+	/** @return array<int, array<string, mixed>> the failed Actas' Runs «Estado» lists to the admin $admin, by id */
+	protected static function failedActas(string $admin): array {
+		$failed = array_filter(self::estado($admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta');
+		return array_combine(array_column($failed, 'id'), $failed);
+	}
+
 	/**
 	 * $person's answer to starting a Meeting with $body.
 	 *
@@ -620,6 +644,47 @@ abstract class SeamTestCase extends TestCase {
 		return $answer['data']['meeting'];
 	}
 
+	/** @return array{status: int, data: mixed} $person's answer to «Rehacer acta» on the Meeting $meeting */
+	protected static function redo(string $person, int $meeting): array {
+		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/redo");
+	}
+
+	/** @return array{status: int, data: mixed} $person's answer to «Finalizar» on the Meeting $meeting */
+	protected static function finalize(string $person, int $meeting): array {
+		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/finalize");
+	}
+
+	/**
+	 * $person's ask for the audio of the Meeting $meeting's Piece $sequence, as the page plays it.
+	 *
+	 * @return array{0: int, 1: string, 2: string} status, body and media type
+	 */
+	protected static function pieceAudio(string $person, int $meeting, int $sequence): array {
+		return self::http($person, 'GET', self::BASE . "/apps/ia/api/v1/meetings/$meeting/pieces/$sequence", ['OCS-APIRequest: true', 'Accept: application/json']);
+	}
+
+	/**
+	 * Waits until $person's Meeting $id is no longer being written, or $seconds have passed,
+	 * gathering the input of each «IA» Model task it sees meanwhile.
+	 *
+	 * @return array{0: array<string, mixed>, 1: array<int, string>} the Meeting, and the inputs by task id
+	 */
+	protected static function written(string $person, int $id, int $seconds): array {
+		$inputs = [];
+		$until = time() + $seconds;
+		$meeting = self::meeting($person, $id);
+		while ($meeting['state'] === 'writing' && time() < $until) {
+			foreach (self::tasks() as $task) {
+				if (!str_starts_with((string)$task['customId'], 'piece:')) {
+					$inputs[$task['id']] = json_encode($task['input'], JSON_UNESCAPED_UNICODE);
+				}
+			}
+			sleep(2);
+			$meeting = self::meeting($person, $id);
+		}
+		return [$meeting, $inputs];
+	}
+
 	/**
 	 * Asks $person's Meeting until its Piece $sequence is no longer being transcribed, or fails after PIECE_WAIT.
 	 *
@@ -653,6 +718,12 @@ abstract class SeamTestCase extends TestCase {
 		sleep(5);
 	}
 
+	/** Writes $text as the Transcript of the Meeting $meeting: its Piece 0's text, on disk as an operator could. */
+	protected static function transcriptOnDisk(int $meeting, string $text): void {
+		file_put_contents(self::recordings() . "/$meeting/0.txt", $text);
+		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+	}
+
 	/**
 	 * Puts a folder where the text of the Meeting's Piece $sequence goes, made on disk as an operator
 	 * could, so that storing the text fails; or takes it away.
@@ -665,7 +736,12 @@ abstract class SeamTestCase extends TestCase {
 
 	/** The Recordings account's Files on disk, as the operator's backup sees them. */
 	protected static function recordings(): string {
-		return trim(self::occ('config:system:get', 'datadirectory')) . '/' . self::ACCOUNT . '/files';
+		return self::home(self::ACCOUNT);
+	}
+
+	/** The account's Files on disk. */
+	protected static function home(string $account): string {
+		return trim(self::occ('config:system:get', 'datadirectory')) . "/$account/files";
 	}
 
 	/** @return list<string> the tables of «IA»'s Meetings and Runs and of TaskProcessing with a row that holds $needle */
@@ -707,7 +783,7 @@ abstract class SeamTestCase extends TestCase {
 
 	/**
 	 * @param list<string> $headers
-	 * @return array{0: int, 1: string} status and body
+	 * @return array{0: int, 1: string, 2: string} status, body and media type
 	 */
 	private static function http(?string $person, string $method, string $url, array $headers, ?string $body = null): array {
 		$curl = curl_init($url);
@@ -727,6 +803,6 @@ abstract class SeamTestCase extends TestCase {
 		if ($text === false) {
 			throw new RuntimeException("$method $url: " . curl_error($curl));
 		}
-		return [(int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE), (string)$text];
+		return [(int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE), (string)$text, (string)curl_getinfo($curl, CURLINFO_CONTENT_TYPE)];
 	}
 }

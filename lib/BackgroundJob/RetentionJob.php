@@ -8,6 +8,7 @@ namespace OCA\Ia\BackgroundJob;
 
 use DateTimeImmutable;
 use OCA\Ia\Bulletin\Bulletins;
+use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Model\ModelGateway;
 use OCA\Ia\Review\Reviews;
 use OCA\Ia\Run\Runs;
@@ -19,7 +20,8 @@ use OCP\BackgroundJob\TimedJob;
  * Retention (gestion-aio#162, APS-Conecta/ia#16), once a day in Nextcloud's maintenance window:
  * reports go after 90 days and Editions after 12 months, each with its Run and notifications, so
  * old copies of document content don't pile up; «IA»'s TaskProcessing tasks that ended and nothing
- * waits for go too.
+ * waits for go too. Every Meeting whose Acta has been ready for a day is Finalizada, its Recording
+ * and Transcript deleted (APS-Conecta/ia#63).
  */
 class RetentionJob extends TimedJob {
 	public const INTERVAL = 24 * 60 * 60;
@@ -32,6 +34,7 @@ class RetentionJob extends TimedJob {
 		private Bulletins $bulletins,
 		private Runs $runs,
 		private ModelGateway $model,
+		private Meetings $meetings,
 	) {
 		parent::__construct($time);
 		$this->setInterval(self::INTERVAL);
@@ -43,5 +46,6 @@ class RetentionJob extends TimedJob {
 		$this->reviews->forgetBefore($now->modify(self::REPORT_RETENTION)->getTimestamp());
 		$this->bulletins->forgetEditionsBefore($now->modify(self::EDITION_RETENTION)->format('Y-m-d'));
 		$this->model->sweep($now->getTimestamp(), $this->runs->awaited());
+		$this->meetings->finalizeKept($now->getTimestamp());
 	}
 }
