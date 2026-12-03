@@ -139,6 +139,9 @@ let pumping = null
 /** The screen's wake lock while this page records, or null. */
 let awake = null
 
+/** The browser's default microphone, as microphones() offers it. */
+export const DEFAULT_MICROPHONE = { id: '', label: 'Micrófono del equipo (predeterminado)' }
+
 /**
  * The microphones the browser offers, as { id, label }: the browser's default first, with the id
  * ''. Before the person allows the microphone, browsers give no names: those are numbered.
@@ -147,7 +150,7 @@ export async function microphones() {
 	const inputs = (await navigator.mediaDevices.enumerateDevices())
 		.filter((device) => device.kind === 'audioinput' && !['', 'default', 'communications'].includes(device.deviceId))
 	return [
-		{ id: '', label: 'Micrófono del equipo (predeterminado)' },
+		DEFAULT_MICROPHONE,
 		...inputs.map((device, i) => ({ id: device.deviceId, label: device.label || `Micrófono ${i + 1}` })),
 	]
 }

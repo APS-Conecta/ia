@@ -83,7 +83,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { ocsPost, refusal } from './api.js'
-import { listen, microphones, record, recording, release } from './escriba.js'
+import { DEFAULT_MICROPHONE, listen, microphones, record, recording, release } from './escriba.js'
 import { mdiFolderOutline, mdiMicrophone } from './icons.js'
 import { pickFolder } from './page.js'
 
@@ -97,7 +97,7 @@ export default {
 	name: 'EscribaNew',
 	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
 	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording }),
-	data: () => ({ title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', folder: null, microphone: '', microphoneOptions: [{ id: '', label: 'Micrófono del equipo (predeterminado)' }], consent: false, starting: false, elsewhere: null }),
+	data: () => ({ title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', folder: null, microphone: '', microphoneOptions: [DEFAULT_MICROPHONE], consent: false, starting: false, elsewhere: null }),
 	computed: {
 		/** The Meeting the person is recording, as { id, message }, or null. */
 		running() {
@@ -106,9 +106,12 @@ export default {
 			}
 			return this.elsewhere
 		},
-		/** What still keeps «Comenzar grabación» disabled, or null. */
+		/**
+		 * What still keeps «Comenzar grabación» disabled, or null. Only this page's own recording
+		 * does: after a refusal for a Meeting recorded elsewhere, the server decides again.
+		 */
 		missing() {
-			if (this.running !== null) {
+			if (recording.meeting !== null) {
 				return 'Termina la grabación en curso para comenzar otra.'
 			}
 			if (this.title.trim() === '') {
