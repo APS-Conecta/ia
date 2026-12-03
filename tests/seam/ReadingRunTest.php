@@ -29,8 +29,9 @@ final class ReadingRunTest extends SeamTestCase {
 	private static string $sentinel;
 
 	public static function setUpBeforeClass(): void {
-		// Off hours all day: the sweep and the Readings happen now.
-		self::offHoursWindow('00:00', '23:59');
+		// Off hours around now, at any time of day: the sweep and the Readings happen now, and the
+		// class's sweeps fall in one night.
+		self::offHoursNow();
 		self::$ana = self::person();
 		$editors = self::group(self::$ana, self::person());
 		self::$admin = self::admin();
