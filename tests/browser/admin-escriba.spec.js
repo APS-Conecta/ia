@@ -42,12 +42,17 @@ async function offered(page) {
 /** The section's switch, a checkbox to assistive technology, and its label. */
 const SWITCH = '«Escriba Virtual» encendido'
 
+/** Waits for the section's next save and answers its request's body and its response's status. */
+async function saved(page) {
+	const response = await page.waitForResponse((response) => ESCRIBA.test(response.url()) && response.request().method() === 'PUT')
+	return { body: response.request().postDataJSON(), status: response.status() }
+}
+
 /** Flips the section's switch, as a person clicks its label, and answers the save's request and response. */
 async function flip(page) {
-	const saved = page.waitForResponse((response) => ESCRIBA.test(response.url()) && response.request().method() === 'PUT')
+	const save = saved(page)
 	await page.getByText(SWITCH, { exact: true }).click()
-	const response = await saved
-	return { body: response.request().postDataJSON(), status: response.status() }
+	return save
 }
 
 test('an admin turns «Escriba Virtual» off and on and limits it to a group, and «IA»\'s navigation follows', async ({ page, admin }) => {
@@ -93,14 +98,13 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 
 		await test.step('limited to a group the admin is not in, their navigation leaves it out', async () => {
 			await page.goto(SETTINGS)
-			const saved = page.waitForResponse((response) => ESCRIBA.test(response.url()) && response.request().method() === 'PUT')
+			const save = saved(page)
 			const picker = page.getByLabel('Grupos que lo usan')
 			await picker.click()
 			await picker.fill(groupName)
 			// NcSelect ellipsises a long option's name in the middle: its text holds the whole name.
 			await page.getByRole('option').filter({ hasText: groupName }).click()
-			const response = await saved
-			expect({ body: response.request().postDataJSON(), status: response.status() }).toEqual({ body: { enabled: true, groups: [group] }, status: 200 })
+			expect(await save).toEqual({ body: { enabled: true, groups: [group] }, status: 200 })
 			await expect(page.getByText('Lo usan solo los miembros de estos grupos.')).toBeVisible()
 			expect(await offered(page)).toBe(false)
 		})

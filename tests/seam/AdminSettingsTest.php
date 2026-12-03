@@ -92,15 +92,7 @@ final class AdminSettingsTest extends SeamTestCase {
 	public function testEscribaVirtualIsOnForAllStaffUntilAnAdminChangesItAndPreviewsTheThemingLetterhead(): void {
 		self::occ('config:app:delete', 'ia', 'escriba_enabled');
 		self::occ('config:app:delete', 'ia', 'escriba_groups');
-		$establishment = 'CESFAM ' . bin2hex(random_bytes(3));
-		$image = imagecreatetruecolor(30, 30);
-		ob_start();
-		imagepng($image);
-		$logo = (string)ob_get_clean();
-		$file = sys_get_temp_dir() . '/ia-escriba-logo.png';
-		file_put_contents($file, $logo);
-		self::occ('theming:config', 'name', $establishment);
-		self::occ('theming:config', 'logo', $file);
+		[$establishment, $logo] = self::letterhead();
 		try {
 			// The web server keeps app config in APCu for 3 s (AppConfig::LOCAL_CACHE_TTL), which occ can't clear.
 			sleep(4);
@@ -115,8 +107,7 @@ final class AdminSettingsTest extends SeamTestCase {
 			self::assertSame(200, $status, $escriba['letterhead']['logo']);
 			self::assertSame($logo, $shown, 'the preview shows another logo than theming\'s');
 		} finally {
-			self::occ('theming:config', 'name', '--reset');
-			self::occ('theming:config', 'logo', '--reset');
+			self::resetLetterhead();
 		}
 		self::assertTrue(self::ocs(self::person(), 'GET', '/apps/ia/api/v1/me')['data']['escriba']);
 	}

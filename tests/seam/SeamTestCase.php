@@ -336,6 +336,34 @@ abstract class SeamTestCase extends TestCase {
 	}
 
 	/**
+	 * Sets the Letterhead through theming in occ: a run-unique establishment name and a generated
+	 * logo, whose file goes once occ has read it.
+	 *
+	 * @return array{string, string} the establishment's name and the logo's bytes
+	 */
+	protected static function letterhead(): array {
+		$name = 'CESFAM ' . bin2hex(random_bytes(3));
+		self::occ('theming:config', 'name', $name);
+		ob_start();
+		imagepng(imagecreatetruecolor(40, 20));
+		$logo = (string)ob_get_clean();
+		$file = (string)tempnam(sys_get_temp_dir(), 'ia-logo');
+		file_put_contents($file, $logo);
+		try {
+			self::occ('theming:config', 'logo', $file);
+		} finally {
+			unlink($file);
+		}
+		return [$name, $logo];
+	}
+
+	/** Puts theming's name and logo, the Letterhead, back to their defaults through occ. */
+	protected static function resetLetterhead(): void {
+		self::occ('theming:config', 'name', '--reset');
+		self::occ('theming:config', 'logo', '--reset');
+	}
+
+	/**
 	 * Ends a first phase: leaves $state for the second, and keeps the people it names (in
 	 * $state['people']) for it.
 	 *
