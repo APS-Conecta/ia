@@ -48,18 +48,21 @@ for (const store of ['IndexedDB', 'no IndexedDB']) {
 			await expect.poll(() => beats, { timeout: BEAT }).toContain(200)
 		})
 
+		let online = []
 		await test.step('offline, the page says the Pieces wait in this browser, and the recording goes on', async () => {
+			online = answered(sent)
 			await context.setOffline(true)
 			await expect(page.getByText(OFFLINE)).toBeVisible({ timeout: 40_000 })
 			const heard = seconds(await timer(page).textContent())
 			// Another Piece is cut while offline.
 			await expect.poll(async () => seconds(await timer(page).textContent()), { timeout: 30_000 }).toBeGreaterThan(heard + 12)
-			expect(answered(sent)).toEqual(['0:201'])
+			expect(answered(sent)).toEqual(online)
 		})
 
 		await test.step('back online, the Pieces are sent in order and the notice goes', async () => {
 			await context.setOffline(false)
-			await expect.poll(() => sent.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(3)
+			// The two Pieces cut offline, at least.
+			await expect.poll(() => sent.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(online.length + 2)
 			await expect(page.getByText(OFFLINE)).toBeHidden()
 			expect(answered(sent)).toEqual(sent.map((piece, i) => `${i}:201`))
 			for (let i = 1; i < sent.length; i++) {
