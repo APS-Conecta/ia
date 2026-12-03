@@ -54,7 +54,7 @@ final class ActaTest extends SeamTestCase {
 		self::$admin = self::admin();
 		self::$secretary = self::person();
 		self::$name = 'Secretaria ' . bin2hex(random_bytes(3));
-		self::occ('user:modify', self::$secretary, 'displayname', self::$name);
+		self::occ('user:setting', self::$secretary, 'settings', 'display_name', self::$name);
 		self::$establishment = 'CESFAM ' . bin2hex(random_bytes(3));
 		self::occ('theming:config', 'name', self::$establishment);
 		$image = imagecreatetruecolor(40, 20);
@@ -64,6 +64,15 @@ final class ActaTest extends SeamTestCase {
 		$logo = sys_get_temp_dir() . '/ia-acta-logo.png';
 		file_put_contents($logo, self::$logo);
 		self::occ('theming:config', 'logo', $logo);
+	}
+
+	public static function tearDownAfterClass(): void {
+		self::occ('theming:config', 'name', '--reset');
+		self::occ('theming:config', 'logo', '--reset');
+		parent::tearDownAfterClass();
+	}
+
+	public function testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled(): void {
 		$folder = self::folder(self::$secretary, 'Consejo técnico');
 
 		$started = self::startMeeting(self::$secretary, ['title' => 'Consejo técnico', 'folder' => $folder, 'consent' => true]);
@@ -98,23 +107,15 @@ final class ActaTest extends SeamTestCase {
 			sleep(10);
 			self::$ready = self::meeting(self::$secretary, self::$meeting);
 		}
-		// The tests say what is missing when no Acta was saved.
-		[self::$lines, self::$pictures] = (self::$ready['acta'] ?? null) === null ? [[], ''] : self::odt(self::$secretary, self::$ready['acta']['folder'], self::$ready['acta']['name']);
-	}
 
-	public static function tearDownAfterClass(): void {
-		self::occ('theming:config', 'name', '--reset');
-		self::occ('theming:config', 'logo', '--reset');
-		parent::tearDownAfterClass();
-	}
-
-	public function testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled(): void {
 		self::assertSame(['ended' => 'transcribing', 'one Piece left' => 'transcribing', 'every Piece settled' => 'writing', 'Estado' => '1'], self::$states);
 		self::assertSame('ready', self::$ready['state'], 'the Acta was not saved after ' . self::WAIT . ' s');
 		self::assertGreaterThanOrEqual(self::$settledAt, self::$ready['readyAt']);
 		self::assertLessThanOrEqual(time(), self::$ready['readyAt']);
+		[self::$lines, self::$pictures] = self::odt(self::$secretary, self::$ready['acta']['folder'], self::$ready['acta']['name']);
 	}
 
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheModelTakesTheTranscriptInChunksThenMergesThem(): void {
 		self::assertGreaterThan(self::CHUNK, mb_strlen(self::$transcript), 'the Transcript fits one chunk: make it longer');
 		self::assertLessThan(2 * (self::CHUNK - 2_000), mb_strlen(self::$transcript), 'the Transcript takes more than two chunks');
@@ -124,6 +125,7 @@ final class ActaTest extends SeamTestCase {
 		), 'a pass for each of two chunks, then one merge');
 	}
 
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheActaIsSavedInTheMeetingsFolderNamedByItsTitleAndLocalDate(): void {
 		$date = self::local(self::$ready['startedAt'])->format('Y-m-d');
 		self::assertSame("Acta Consejo técnico $date.odt", self::$ready['acta']['name']);
@@ -131,6 +133,7 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame(self::$ready['acta']['fileId'], self::file(self::$secretary, "Consejo técnico/Acta Consejo técnico $date.odt")['fileId']);
 	}
 
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheActaHasTheClassicLayout(): void {
 		$text = array_column(self::$lines, 1);
 		$start = self::local(self::$ready['startedAt']);
@@ -152,6 +155,7 @@ final class ActaTest extends SeamTestCase {
 		}
 	}
 
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheTablaNumbersTheTopicsTheDesarrolloFollows(): void {
 		$tabla = self::section('TABLA');
 		self::assertNotSame([], $tabla, 'the Model wrote no Tabla');
@@ -163,6 +167,7 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame($tabla, array_values(array_filter(self::section('DESARROLLO'), static fn (string $line): bool => in_array($line, $tabla, true))));
 	}
 
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheAcuerdosAreATableOfNumberAcuerdoResponsableAndPlazo(): void {
 		$cells = self::section('ACUERDOS Y COMPROMISOS');
 		self::assertSame(['N°', 'Acuerdo', 'Responsable', 'Plazo'], array_slice($cells, 0, 4));
@@ -171,10 +176,12 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame(array_map('strval', range(1, count($numbers))), $numbers);
 	}
 
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheLetterheadCarriesTheThemingLogo(): void {
 		self::assertSame(self::$logo, self::$pictures);
 	}
 
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheSecretarioIsToldWithALinkToTheFile(): void {
 		$told = self::notified(self::$secretary, 'El acta está lista');
 		self::assertCount(1, $told);
@@ -182,6 +189,7 @@ final class ActaTest extends SeamTestCase {
 		self::assertStringEndsWith('/f/' . self::$ready['acta']['fileId'], $told[0]['link']);
 	}
 
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheModelsTasksAreGoneAndNeitherALogNorATableHoldsTheActa(): void {
 		self::assertSame([], self::tasks());
 		$tabla = self::section('TABLA');
