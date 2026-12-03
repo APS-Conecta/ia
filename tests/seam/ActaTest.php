@@ -183,7 +183,7 @@ final class ActaTest extends SeamTestCase {
 
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheSecretarioIsToldWithALinkToTheFile(): void {
-		$told = self::notified(self::$secretary, 'El acta está lista');
+		$told = array_values(array_filter(self::notified(self::$secretary, 'El acta está lista'), static fn (array $told): bool => $told['object_id'] === (string)self::$meeting));
 		self::assertCount(1, $told);
 		self::assertSame('El acta está lista: Consejo técnico', $told[0]['subject']);
 		self::assertStringEndsWith('/f/' . self::$ready['acta']['fileId'], $told[0]['link']);
@@ -251,7 +251,7 @@ final class ActaTest extends SeamTestCase {
 		$failed = array_values(array_filter(self::estado(self::$admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta'));
 		self::assertCount(1, $failed);
 		self::assertSame([null, null, 'No se pudo guardar el acta en su carpeta.'], [$failed[0]['name'], $failed[0]['date'], $failed[0]['error']]);
-		self::assertSame([], self::notified(self::$secretary, 'El acta está lista: Reunión de sector'));
+		self::assertSame([], array_filter(self::notified(self::$secretary, 'El acta está lista'), static fn (array $told): bool => $told['object_id'] === (string)$id), 'the Secretario was told of an Acta not saved');
 
 		self::assertSame(200, self::ocs(self::$admin, 'POST', '/apps/ia/api/v1/admin/runs/' . $failed[0]['id'] . '/retry')['status']);
 		self::assertSame(0, count(array_filter(self::estado(self::$admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta')), 'back in line');

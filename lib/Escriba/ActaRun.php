@@ -55,6 +55,7 @@ class ActaRun implements Kind {
 		. "PENDIENTE: un tema que quedó abierto para la próxima reunión\n"
 		. "OBSERVACION: un problema o una alerta de cumplimiento que se mencionó\n"
 		. "PROXIMA REUNION: cuándo o dónde será la próxima reunión, si se dijo\n"
+		. 'Escribe cada TEMA con su DESARROLLO en la misma línea, y cada ACUERDO con su RESPONSABLE y su PLAZO. '
 		. 'Escribe al menos un TEMA. No agregues nada que no se haya dicho. ' . ModelGateway::CLOSE;
 	private const WHOLE = 'Lee la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ' . self::FORMAT;
 	private const PART = 'Lee la parte %d de %d de la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ' . self::FORMAT;
@@ -250,16 +251,22 @@ class ActaRun implements Kind {
 
 	/**
 	 * The Acta's sections in an answer: each line goes to the section of its first key, kept when
-	 * that key has a value.
+	 * that key has a value; a line with none of those keys (a DESARROLLO, a RESPONSABLE written on
+	 * a line of its own) gives its fields to the item kept above it.
 	 *
 	 * @return IaActaContent
 	 */
 	private static function acta(string $answer): array {
 		$acta = array_fill_keys(array_values(self::SECTIONS), []);
+		$last = null;
 		foreach (ModelGateway::lines($answer) as $line) {
 			$key = array_key_first(array_intersect_key($line, self::SECTIONS));
-			if ($key !== null && trim($line[$key]) !== '') {
-				$acta[self::SECTIONS[$key]][] = $line;
+			if ($key === null && $last !== null) {
+				$item = array_key_last($acta[$last]);
+				$acta[$last][$item] = array_merge($acta[$last][$item], array_filter($line, static fn (string $value): bool => trim($value) !== ''));
+			} elseif ($key !== null && trim($line[$key]) !== '') {
+				$last = self::SECTIONS[$key];
+				$acta[$last][] = $line;
 			}
 		}
 		/** @var IaActaContent $acta */
