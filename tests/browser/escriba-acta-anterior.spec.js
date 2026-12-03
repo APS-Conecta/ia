@@ -9,7 +9,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { BASE, basic, dav, login } = require('./instance')
-const { DESTINATION, MEETINGS, expect, refused, test } = require('./escriba')
+const { DESTINATION, MEETINGS, expect, pick, refused, test } = require('./escriba')
 
 /** An Acta anterior's Carry-over. */
 const CARRY_OVER = /\/api\/v1\/meetings\/\d+\/carry-over$/
@@ -138,6 +138,20 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue('Otra sala')
 	})
 
+	await test.step('a Carry-over with no Destination keeps the Destination already chosen', async () => {
+		await pick(page, DESTINATION)
+		await page.route(CARRY_OVER, async (route) => {
+			const response = await route.fetch()
+			const json = await response.json()
+			json.ocs.data.carryOver.folder = null
+			await route.fulfill({ response, json })
+		}, { times: 1 })
+		await picker.click()
+		await option(page, `Consejo técnico ${tag}`).click()
+		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Consejo técnico ${tag}`)
+		await expect(page.getByText(DESTINATION, { exact: true })).toBeVisible()
+		await expect(page.getByText('Ningún destino elegido')).toHaveCount(0)
+	})
 })
 
 test('with no Acta that has a file there is no picker, and a list that does not load says so', async ({ page, who }) => {
