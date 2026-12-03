@@ -35,6 +35,17 @@
 					</NcButton>
 				</div>
 			</div>
+			<section v-if="current >= 0">
+				<h3>El acta</h3>
+				<ol class="ia-steps" aria-label="Avance del acta">
+					<li v-for="(step, i) in steps"
+						:key="step"
+						:aria-current="i === current ? 'step' : null"
+						:class="{ 'ia-hint': i > current }">
+						{{ step }}
+					</li>
+				</ol>
+			</section>
 			<NcNoteCard v-if="waiting >= BEHIND" type="info" heading="El texto va atrasado">
 				El servidor está ocupado y el texto va {{ waiting }} partes atrás. La grabación está completa: el texto se pone al día solo.
 			</NcNoteCard>
@@ -80,10 +91,13 @@ import { when } from './reviews.js'
 const POLL = 3
 /** Pieces waiting for their text from which the text is running behind: one is always on its way. */
 const BEHIND = 2
+/** The states an ended Meeting goes through until its Acta is saved, in order. */
+const STEPS = ['transcribing', 'writing', 'ready']
 
 /**
  * One Meeting: while this page records it, the time heard, the microphone's level and «Terminar
- * reunión»; and its Pieces' texts as they arrive, the Pieces still waiting shown as «procesando…».
+ * reunión»; once it has ended, the steps to its Acta, the one it is at marked; and its Pieces'
+ * texts as they arrive, the Pieces still waiting shown as «procesando…».
  */
 export default {
 	name: 'EscribaMeeting',
@@ -97,6 +111,13 @@ export default {
 		/** Whether this page records the Meeting. */
 		here() {
 			return recording.meeting === this.id
+		},
+		/** Where the Meeting is among STEPS; -1 while it records. */
+		current() {
+			return STEPS.indexOf(this.meeting.state)
+		},
+		steps() {
+			return ['Transcribiendo', 'Redactando el acta', `Guardada en ${this.meeting.acta?.folder ?? 'tu carpeta'}`]
 		},
 		settled() {
 			return this.pieces.filter((piece) => piece.state !== 'transcribing')
@@ -167,6 +188,10 @@ export default {
 	height: 100%;
 	transform-origin: left;
 	background: var(--color-primary-element);
+}
+
+.ia-steps li[aria-current] {
+	font-weight: bold;
 }
 
 .ia-transcript {

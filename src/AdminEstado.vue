@@ -30,6 +30,8 @@
 				<dd>{{ estado.waiting.edition }}</dd>
 				<dt>Lecturas de documentos de acciones automáticas</dt>
 				<dd>{{ estado.waiting.reading }}</dd>
+				<dt>Actas de reuniones</dt>
+				<dd>{{ estado.waiting.acta }}</dd>
 				<dt>Último trabajo terminado</dt>
 				<dd>{{ estado.lastDone ? `${runName(estado.lastDone)} · ${when(estado.lastDone.at)}` : 'Ninguno todavía' }}</dd>
 			</dl>
@@ -75,7 +77,7 @@ import { when } from './reviews.js'
 const ALERT_MINUTES = 30
 const MODEL = { up: 'Responde', down: 'No responde', unknown: 'Sin comprobar todavía' }
 
-/** How «Estado» names a Run: a manual Review stays its requester's. */
+/** How «Estado» names a Run: a manual Review stays its requester's, an Acta its Secretario de actas'. */
 function runName({ kind, name, date }) {
 	if (kind === 'edition') {
 		return name === null ? 'Edición de un boletín eliminado' : `${name} · edición del ${longDate(date)}`
@@ -88,6 +90,9 @@ function runName({ kind, name, date }) {
 	}
 	if (kind === 'reading') {
 		return name === null ? 'Lectura de un documento de una acción eliminada' : `Lectura de un documento · ${name}`
+	}
+	if (kind === 'acta') {
+		return 'Acta de una reunión'
 	}
 	return 'Revisión pedida a mano'
 }

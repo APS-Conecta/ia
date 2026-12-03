@@ -10,7 +10,7 @@ use OCP\AppFramework\Db\Entity;
 
 /**
  * A Run (gestion-aio#162, Runs): one piece of AI work, unique per (kind, target). A review's target
- * is its report's id. `results` holds what the finished steps gave, as JSON, until the last one,
+ * is its report's id; an Acta's, its Meeting's. `results` holds what the finished steps gave, as JSON, until the last one,
  * so a Run put back in line resumes from its last finished step. An Off-hours Run is asked only
  * in Off hours.
  *
@@ -50,6 +50,8 @@ class Run extends Entity {
 	public const EDITION = 'edition';
 	/** A Reading of a document only an Automatic action watches (ReadingRun). */
 	public const READING = 'reading';
+	/** The Acta of a Meeting (ActaRun). */
+	public const ACTA = 'acta';
 
 	public const WAITING = 'waiting';
 	public const WORKING = 'working';
@@ -72,7 +74,7 @@ class Run extends Entity {
 	protected ?string $actor = null;
 	/** The Automatic action or Flow rule an automatic Review or a Reading is for; null for any other Run. */
 	protected ?int $rule = null;
-	/** A Review's origin, as its report's: manual, action or flow; null for an Edition or a Reading. */
+	/** A Review's origin, as its report's: manual, action or flow; null for an Edition, a Reading or an Acta. */
 	protected ?string $origin = null;
 	protected ?string $results = null;
 	protected ?int $updatedAt = null;
@@ -100,9 +102,9 @@ class Run extends Entity {
 
 	/**
 	 * Where it comes from: a Review asked for by hand, an Automatic action's or a Flow rule's Review,
-	 * an Edition, or a Reading.
+	 * an Edition, a Reading, or an Acta.
 	 *
-	 * @return 'manual'|'action'|'flow'|'edition'|'reading'
+	 * @return 'manual'|'action'|'flow'|'edition'|'reading'|'acta'
 	 */
 	public function origin(): string {
 		/** @var 'manual'|'action'|'flow' */
@@ -110,6 +112,7 @@ class Run extends Entity {
 		return match ($this->getKind()) {
 			self::EDITION => 'edition',
 			self::READING => 'reading',
+			self::ACTA => 'acta',
 			default => $origin,
 		};
 	}

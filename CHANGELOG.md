@@ -116,6 +116,19 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   asks first, sends the last Piece and moves the Meeting to transcribing; the home lists the person's Meetings by
   state. API v1 lists a person's Meetings and ends one. Seam 2, headless Chromium with a synthetic meeting as the
   microphone, runs in CI next to seam 1.
+- The Acta lands in the folder (#57): once a Meeting has ended and every Piece is settled, a Run of the new kind
+  «acta» starts at once, with the run engine's recovery, three attempts and stuck-task rules. The Model reads the
+  Transcript in chunks that fit its context and merges their notes in rounds into the Acta's topics with their
+  Desarrollo, the Acuerdos with their responsible person and deadline, the Pendientes, the Observaciones and the next
+  Meeting; a Transcript with no text is written without the Model. The Acta is an ODT written with PHP's zip and XML
+  in the classic format: the letterhead with the theming name and logo, «ACTA DE REUNIÓN — <TÍTULO>», Fecha and
+  Horario in the server's time zone, the Secretario de actas, the headings «ASISTENTES», «TABLA», «DESARROLLO»,
+  «ACUERDOS Y COMPROMISOS» (a N° / Acuerdo / Responsable / Plazo table), «PENDIENTES», «OBSERVACIONES Y ALERTAS» and
+  «PRÓXIMA REUNIÓN», the closing line and «Borrador redactado con IA a partir de la grabación; revisado por …», with
+  no number or signatures. It is saved as the Secretario in the Meeting's folder as «Acta <Título> <AAAA-MM-DD>.odt»,
+  « (2)», « (3)» on a clash; the Meeting is ready with its ready time, and the notification «El acta está lista»
+  links the file. A folder that is gone fails the Run into «Estado», which counts Actas in line. The Meeting's page
+  shows Transcribiendo → Redactando el acta → Guardada en <carpeta>, and the home lists ready Actas apart.
 
 ### Fixed
 

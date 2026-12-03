@@ -196,7 +196,7 @@ namespace OCA\Ia;
  *
  * @psalm-type IaRunItem = array{
  *     id: int,
- *     kind: 'manual'|'action'|'flow'|'edition'|'reading',
+ *     kind: 'manual'|'action'|'flow'|'edition'|'reading'|'acta',
  *     name: ?string,
  *     date: ?string,
  *     error: ?string,
@@ -211,28 +211,38 @@ namespace OCA\Ia;
  *     text: ?string,
  * }
  *
+ * @psalm-type IaActaFile = array{
+ *     fileId: int,
+ *     name: string,
+ *     folder: string,
+ * }
+ *
  * @psalm-type IaEscribaMeetingItem = array{
  *     id: int,
  *     title: string,
  *     folder: int,
- *     state: 'recording'|'transcribing',
+ *     state: 'recording'|'transcribing'|'writing'|'ready',
  *     startedAt: int,
  *     endedAt: ?int,
+ *     readyAt: ?int,
+ *     acta: ?IaActaFile,
  * }
  *
  * @psalm-type IaEscribaMeeting = array{
  *     id: int,
  *     title: string,
  *     folder: int,
- *     state: 'recording'|'transcribing',
+ *     state: 'recording'|'transcribing'|'writing'|'ready',
  *     startedAt: int,
  *     endedAt: ?int,
+ *     readyAt: ?int,
+ *     acta: ?IaActaFile,
  *     pieces: list<IaPiece>,
  * }
  *
  * @psalm-type IaEstado = array{
  *     model: IaModelHealth,
- *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int},
+ *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int, acta: int},
  *     lastDone: ?IaRunItem,
  *     failed: list<IaRunItem>,
  * }

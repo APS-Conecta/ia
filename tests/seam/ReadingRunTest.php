@@ -69,14 +69,14 @@ final class ReadingRunTest extends SeamTestCase {
 	public function testNothingIsReadBeforeTheNightsSweep(): void {
 		self::tick();
 		self::assertSame(['curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses());
-		self::assertSame(0, self::estado()['waiting']['reading']);
+		self::assertSame(0, self::estado(self::$admin)['waiting']['reading']);
 	}
 
 	/** @depends testNothingIsReadBeforeTheNightsSweep */
 	public function testTheNightsSweepReadsEachDocumentOnlyAnActionWatches(): void {
 		self::sweep();
 		self::assertSame(['curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses(), 'the sweep only lines them up');
-		self::assertSame(3, self::estado()['waiting']['reading']);
+		self::assertSame(3, self::estado(self::$admin)['waiting']['reading']);
 
 		$row = self::shownAs('higiene.txt', 'read', self::READING);
 		self::assertSame(self::$expires, $row['expires']);
@@ -98,7 +98,7 @@ final class ReadingRunTest extends SeamTestCase {
 		$document = self::ocs(self::$ana, 'GET', self::API . '/documents/' . $row['fileId'])['data']['document'];
 		self::assertNotSame('', trim((string)$document['summary']));
 
-		$estado = self::estado();
+		$estado = self::estado(self::$admin);
 		self::assertSame(0, $estado['waiting']['reading']);
 		self::assertSame(['reading', 'Revisar normas'], [$estado['lastDone']['kind'], $estado['lastDone']['name']]);
 		self::assertSame([], self::logsHolding(self::$sentinel), 'the document text reached a log');
@@ -112,10 +112,10 @@ final class ReadingRunTest extends SeamTestCase {
 			. "Lavarse las manos antes y después de cada atención, y tras retirarse los guantes.\n");
 		self::sweep(false);
 		self::assertSame('unread', self::statuses()['higiene.txt']);
-		self::assertSame(0, self::estado()['waiting']['reading'], 'tonight was swept already');
+		self::assertSame(0, self::estado(self::$admin)['waiting']['reading'], 'tonight was swept already');
 
 		self::sweep();
-		self::assertSame(1, self::estado()['waiting']['reading'], 'only the new version');
+		self::assertSame(1, self::estado(self::$admin)['waiting']['reading'], 'only the new version');
 		$row = self::shownAs('higiene.txt', 'read', self::READING);
 		self::assertNull($row['expires'], 'the new version says no date');
 	}
@@ -149,12 +149,5 @@ final class ReadingRunTest extends SeamTestCase {
 			sleep(5);
 		} while (time() < $until);
 		self::fail("$name was not $status after $seconds s: " . $row['status']);
-	}
-
-	/** @return array<string, mixed> «Estado», as the admin sees it */
-	private static function estado(): array {
-		$answer = self::ocs(self::$admin, 'GET', self::API . '/admin/estado');
-		self::assertSame(200, $answer['status']);
-		return $answer['data'];
 	}
 }

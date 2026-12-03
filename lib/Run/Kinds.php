@@ -8,6 +8,7 @@ namespace OCA\Ia\Run;
 
 use OCA\Ia\Bulletin\EditionRun;
 use OCA\Ia\Db\Run;
+use OCA\Ia\Escriba\ActaRun;
 use OCA\Ia\Reading\ReadingRun;
 use OCA\Ia\Review\Reviews;
 
@@ -17,6 +18,7 @@ class Kinds {
 		private Reviews $reviews,
 		private EditionRun $editions,
 		private ReadingRun $readings,
+		private ActaRun $actas,
 	) {
 	}
 
@@ -24,6 +26,7 @@ class Kinds {
 		return match ($run->getKind()) {
 			Run::EDITION => $this->editions,
 			Run::READING => $this->readings,
+			Run::ACTA => $this->actas,
 			default => $this->reviews,
 		};
 	}

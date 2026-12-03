@@ -722,12 +722,12 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * End one of the caller's Meetings: it stops recording, and its Pieces are transcribed
+	 * End one of the caller's Meetings: it stops recording, its Pieces are transcribed, and its Acta is written into its folder once every Piece is settled
 	 *
 	 * @param int $id The Meeting's id
 	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
-	 * 200: The Meeting, transcribing
+	 * 200: The Meeting: transcribing, writing its Acta, or ready
 	 * 404: No such Meeting of the caller's
 	 * 422: The Meeting is no longer recording
 	 */

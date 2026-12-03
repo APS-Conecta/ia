@@ -29,7 +29,8 @@ use OCP\Files\File;
  * @psalm-type IaReadingProgress = array{part: int, parts: list<array{summary: string, expires: ?string, cargos: list<string>}>}
  */
 class Readings {
-	private const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+	/** The months as Spanish writes them, January first. */
+	public const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 	private const FORMAT = "Responde con estas líneas, exactamente así:\n"
 		. "RESUMEN: qué establece, en dos o tres oraciones\n"
 		. 'VENCE: la fecha de vencimiento o de próxima revisión que dice el texto, como AAAA-MM-DD, o - si no la dice';

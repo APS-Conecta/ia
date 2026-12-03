@@ -20,6 +20,26 @@
             }
         },
         "schemas": {
+            "ActaFile": {
+                "type": "object",
+                "required": [
+                    "fileId",
+                    "name",
+                    "folder"
+                ],
+                "properties": {
+                    "fileId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "folder": {
+                        "type": "string"
+                    }
+                }
+            },
             "Action": {
                 "type": "object",
                 "required": [
@@ -522,6 +542,8 @@
                     "state",
                     "startedAt",
                     "endedAt",
+                    "readyAt",
+                    "acta",
                     "pieces"
                 ],
                 "properties": {
@@ -540,7 +562,9 @@
                         "type": "string",
                         "enum": [
                             "recording",
-                            "transcribing"
+                            "transcribing",
+                            "writing",
+                            "ready"
                         ]
                     },
                     "startedAt": {
@@ -551,6 +575,19 @@
                         "type": "integer",
                         "format": "int64",
                         "nullable": true
+                    },
+                    "readyAt": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "acta": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ActaFile"
+                            }
+                        ]
                     },
                     "pieces": {
                         "type": "array",
@@ -568,7 +605,9 @@
                     "folder",
                     "state",
                     "startedAt",
-                    "endedAt"
+                    "endedAt",
+                    "readyAt",
+                    "acta"
                 ],
                 "properties": {
                     "id": {
@@ -586,7 +625,9 @@
                         "type": "string",
                         "enum": [
                             "recording",
-                            "transcribing"
+                            "transcribing",
+                            "writing",
+                            "ready"
                         ]
                     },
                     "startedAt": {
@@ -597,6 +638,19 @@
                         "type": "integer",
                         "format": "int64",
                         "nullable": true
+                    },
+                    "readyAt": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "acta": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ActaFile"
+                            }
+                        ]
                     }
                 }
             },
@@ -619,7 +673,8 @@
                             "action",
                             "flow",
                             "edition",
-                            "reading"
+                            "reading",
+                            "acta"
                         ],
                         "properties": {
                             "manual": {
@@ -639,6 +694,10 @@
                                 "format": "int64"
                             },
                             "reading": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "acta": {
                                 "type": "integer",
                                 "format": "int64"
                             }
@@ -1091,7 +1150,8 @@
                             "action",
                             "flow",
                             "edition",
-                            "reading"
+                            "reading",
+                            "acta"
                         ]
                     },
                     "name": {
@@ -6801,7 +6861,7 @@
         "/ocs/v2.php/apps/ia/api/v1/meetings/{id}/end": {
             "post": {
                 "operationId": "api-end-meeting",
-                "summary": "End one of the caller's Meetings: it stops recording, and its Pieces are transcribed",
+                "summary": "End one of the caller's Meetings: it stops recording, its Pieces are transcribed, and its Acta is written into its folder once every Piece is settled",
                 "tags": [
                     "api"
                 ],
@@ -6837,7 +6897,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The Meeting, transcribing",
+                        "description": "The Meeting: transcribing, writing its Acta, or ready",
                         "content": {
                             "application/json": {
                                 "schema": {
