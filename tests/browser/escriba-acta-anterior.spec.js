@@ -8,12 +8,10 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { BASE, basic, login } = require('./instance')
-const { DESTINATION, expect, refused, test } = require('./escriba')
+const { BASE, basic, dav, login } = require('./instance')
+const { DESTINATION, MEETINGS, expect, refused, test } = require('./escriba')
 
-/** «IA»'s Meetings, as the page lists them for the picker. */
-const MEETINGS = /\/api\/v1\/meetings$/
-/** An Acta anterior's carry-over. */
+/** An Acta anterior's Carry-over. */
 const CARRY_OVER = /\/api\/v1\/meetings\/\d+\/carry-over$/
 /** The corrected Acta anterior, Seam 1's fixture. */
 const CORRECTED = fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures', 'acta-anterior-corregida.odt'))
@@ -39,9 +37,6 @@ async function ocs(who, method, url, body) {
 	})
 	return (await response.json()).ocs.data
 }
-
-/** $who's file or folder $name in WebDAV, each part of its path encoded. */
-const dav = (who, name) => `/remote.php/dav/files/${who.uid}/${name.split('/').map(encodeURIComponent).join('/')}`
 
 /** The id of $who's folder $name, as their client reads it. */
 async function folderId(who, name) {
@@ -142,6 +137,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await expect(page.getByText('No se pudo leer el acta anterior. Vuelve a intentarlo en un momento.')).toBeVisible()
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue('Otra sala')
 	})
+
 })
 
 test('with no Acta that has a file there is no picker, and a list that does not load says so', async ({ page, who }) => {

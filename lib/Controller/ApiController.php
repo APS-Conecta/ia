@@ -737,7 +737,7 @@ class ApiController extends OCSController {
 	 * @param int $id The Meeting's id
 	 * @return DataResponse<Http::STATUS_OK, array{carryOver: IaCarryOver}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
-	 * 200: The carry-over; a heading the Acta file no longer has offers nothing and is named in a notice
+	 * 200: The Carry-over; a heading the Acta file no longer has offers nothing and is named in a notice
 	 * 404: No such Meeting of the caller's
 	 * 422: The Meeting has no Acta file the caller can open, its file can't be read, or it is in the «Recursos Humanos» folder
 	 */

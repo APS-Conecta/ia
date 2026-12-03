@@ -101,7 +101,7 @@ final class RecursosHumanosTest extends SeamTestCase {
 		self::assertSame(200, self::ocs(self::$ana, 'GET', self::API . "/meetings/$id/carry-over")['status'], 'the Acta outside it is carried over');
 		self::transfer(self::$ana, 'MOVE', $acta, 'Unidades/Recursos Humanos/' . basename($acta));
 		self::assertRefused(self::ocs(self::$ana, 'GET', self::API . "/meetings/$id/carry-over"), 'the Acta inside it as Acta anterior');
-		self::assertNull(self::ocs(self::$ana, 'GET', self::API . '/meetings')['data']['meetings'][0]['acta'], 'the Acta inside it is still listed with its file');
+		self::assertNull(self::ocs(self::$ana, 'GET', self::API . '/meetings')['data']['meetings'][0]['acta'], 'the Meeting whose Acta is inside it is listed without its file');
 	}
 
 	/** @param array{status: int, data: array<string, mixed>} $answer */

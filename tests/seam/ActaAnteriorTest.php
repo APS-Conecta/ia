@@ -111,7 +111,7 @@ final class ActaAnteriorTest extends SeamTestCase {
 		self::endMeeting(self::$secretary, $recording);
 	}
 
-	/** @return array<string, mixed> $person's carry-over of their Meeting $id's Acta */
+	/** @return array<string, mixed> $person's Carry-over of their Meeting $id's Acta */
 	private static function carryOver(string $person, int $id): array {
 		$answer = self::ocs($person, 'GET', self::API . "/$id/carry-over");
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
@@ -131,18 +131,20 @@ final class ActaAnteriorTest extends SeamTestCase {
 		}
 		$copy = sys_get_temp_dir() . '/ia-acta-anterior-' . bin2hex(random_bytes(3)) . '.odt';
 		copy($fixture, $copy);
-		$zip = new ZipArchive();
-		self::assertTrue($zip->open($copy));
-		$content = (string)$zip->getFromName('content.xml');
-		foreach ($plain as $heading) {
-			$found = '<text:h text:style-name="Seccion" text:outline-level="1">' . $heading . '</text:h>';
-			self::assertStringContainsString($found, $content, "the fixture has no heading $heading");
-			$content = str_replace($found, "<text:p>$heading</text:p>", $content);
+		try {
+			$zip = new ZipArchive();
+			self::assertTrue($zip->open($copy));
+			$content = (string)$zip->getFromName('content.xml');
+			foreach ($plain as $heading) {
+				$found = '<text:h text:style-name="Seccion" text:outline-level="1">' . $heading . '</text:h>';
+				self::assertStringContainsString($found, $content, "the fixture has no heading $heading");
+				$content = str_replace($found, "<text:p>$heading</text:p>", $content);
+			}
+			$zip->addFromString('content.xml', $content);
+			$zip->close();
+			return (string)file_get_contents($copy);
+		} finally {
+			unlink($copy);
 		}
-		$zip->addFromString('content.xml', $content);
-		$zip->close();
-		$odt = (string)file_get_contents($copy);
-		unlink($copy);
-		return $odt;
 	}
 }

@@ -6985,7 +6985,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The carry-over; a heading the Acta file no longer has offers nothing and is named in a notice",
+                        "description": "The Carry-over; a heading the Acta file no longer has offers nothing and is named in a notice",
                         "content": {
                             "application/json": {
                                 "schema": {

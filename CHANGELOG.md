@@ -141,7 +141,7 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   into the form, and offers for the Tabla each line under «PENDIENTES» («Pendiente: …») and each row of «ACUERDOS Y
   COMPROMISOS» («Seguimiento del acuerdo N: …»), read from the file as people corrected it (ADR 0004); «Agregar a la
   Tabla» adds one as its last line. A heading the file no longer has offers nothing and the form says why. API v1's
-  carry-over answers it, refusing a Meeting with no Acta file the person can open, one that can't be read and one
+  Carry-over answers it, refusing a Meeting with no Acta file the person can open, one that can't be read and one
   in the «Recursos Humanos» folder. An ODT's table row reads as one line, its cells apart by a tab.
 
 ### Fixed

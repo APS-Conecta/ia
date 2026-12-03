@@ -29,9 +29,9 @@ use ZipArchive;
  * @psalm-type IaActaContent = array{tabla: list<array<string, string>>, acuerdos: list<array<string, string>>, pendientes: list<array<string, string>>, observaciones: list<array<string, string>>, proxima: list<array<string, string>>}
  */
 class ActaFile {
-	/** The heading the Acuerdos table sits under, which the carry-over of an Acta anterior reads. */
+	/** The heading the Acuerdos table sits under, which the Carry-over of an Acta anterior reads. */
 	public const ACUERDOS = 'ACUERDOS Y COMPROMISOS';
-	/** The heading the Pendientes sit under, which the carry-over of an Acta anterior reads. */
+	/** The heading the Pendientes sit under, which the Carry-over of an Acta anterior reads. */
 	public const PENDIENTES = 'PENDIENTES';
 	/** The logo's height on the letterhead, in centimetres. */
 	private const LOGO_HEIGHT = 1.5;

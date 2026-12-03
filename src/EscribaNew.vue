@@ -9,14 +9,14 @@
 			<a :href="`#escriba/${recording.meeting}`">Ir a la grabación</a>
 		</NcNoteCard>
 		<div class="ia-form">
-			<NcNoteCard v-if="anteriores === null" type="warning">
+			<NcNoteCard v-if="previousActas === null" type="warning">
 				No se pudieron cargar tus actas anteriores. Completa el encabezado a mano o recarga la página.
 			</NcNoteCard>
-			<template v-else-if="anteriores.length > 0">
-				<NcSelect :model-value="anterior"
+			<template v-else-if="previousActas.length > 0">
+				<NcSelect :model-value="previousActa"
 					input-label="Acta anterior"
 					placeholder="Ninguna"
-					:options="anteriores"
+					:options="previousActas"
 					:clearable="false"
 					@update:model-value="carry" />
 				<p class="ia-hint">
@@ -126,7 +126,7 @@ export default {
 		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', folder: null, consent: false, starting: false,
 		// The Meetings that can be the Acta anterior (null when they did not load), the one chosen,
 		// what it offers for the Tabla, the headings it lost and why it was refused.
-		anteriores: [], anterior: null, offered: [], notices: [], refused: null,
+		previousActas: [], previousActa: null, offered: [], notices: [], refused: null,
 	}),
 	computed: {
 		/** What still keeps «Comenzar grabación» disabled, or null. */
@@ -149,11 +149,11 @@ export default {
 	async mounted() {
 		try {
 			// NcSelect shows an option's `label`.
-			this.anteriores = (await ocsGet('meetings')).meetings.filter((meeting) => meeting.acta !== null)
+			this.previousActas = (await ocsGet('meetings')).meetings.filter((meeting) => meeting.acta !== null)
 				.map((meeting) => ({ ...meeting, label: `${meeting.title} (${when(meeting.startedAt)})` }))
 		} catch (error) {
 			console.error('ia: the Meetings did not load', error)
-			this.anteriores = null
+			this.previousActas = null
 		}
 	},
 	methods: {
@@ -162,7 +162,7 @@ export default {
 			try {
 				const { carryOver } = await ocsGet(`meetings/${meeting.id}/carry-over`)
 				Object.assign(this, {
-					anterior: meeting,
+					previousActa: meeting,
 					title: carryOver.title,
 					place: carryOver.place,
 					presides: carryOver.presides,

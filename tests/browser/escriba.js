@@ -20,6 +20,8 @@ const LOOK = /\/api\/v1\/meetings\/\d+\?since=/
 const PIECE = /\/api\/v1\/meetings\/\d+\/pieces\/(\d+)\?/
 /** The end of a Meeting. */
 const END = /\/api\/v1\/meetings\/\d+\/end$/
+/** «IA»'s Meetings: the person's list, and the start of a Meeting. */
+const MEETINGS = /\/api\/v1\/meetings$/
 
 /** Each test's Secretario de actas: a fresh account with the folder DESTINATION, removed afterwards. */
 const test = base.extend({
@@ -132,4 +134,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MEETINGS, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, tone, transcript, uploads }
