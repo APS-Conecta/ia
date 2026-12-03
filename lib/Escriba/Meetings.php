@@ -24,7 +24,7 @@ use Throwable;
 
 /**
  * «Escriba Virtual»'s Meetings and their Pieces (spec ia#53): a Secretario de actas starts a
- * Meeting and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
+ * Meeting, one at a time, may pause and resume it, and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
  * Piece's text comes back through TaskListener. Once the Meeting has ended and every Piece is
  * settled, its Acta is written (ActaRun). A Meeting is its Secretario's alone: to anyone else it
  * does not exist. Every action of a person is refused while «Escriba Virtual» is off for them
@@ -40,6 +40,8 @@ class Meetings {
 	public const MAX_DURATION = 30_000;
 	/** The largest Piece, in bytes: 30 s of 16 kHz mono 16-bit WAV is under 1 MB. */
 	public const MAX_BYTES = 2 * 1024 * 1024;
+	/** The longest Recording, in milliseconds of recording time (paused time left out): 3 hours. The browser ends the Meeting there; a Piece past it is refused. */
+	public const MAX_RECORDING = 3 * 3600 * 1000;
 	private const OFF = '«Escriba Virtual» no está disponible para ti. Pide a quien administra «IA» que te lo active.';
 	/** The most characters a typed Lugar or Preside takes. */
 	public const MAX_LINE = 200;
@@ -87,6 +89,7 @@ class Meetings {
 	 * @return IaEscribaMeeting
 	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws Refused without consent, a title or a folder they can open, with a folder in the «Recursos Humanos» folder, with a typed field over its limit, or under MIN_FREE free on the Recordings' disk
+	 * @throws StillRecording while they are recording another Meeting or have it paused
 	 */
 	public function start(string $userId, string $title, int $folder, bool $consent, string $place, string $presides, string $attendees, string $excused, string $tabla): array {
 		$this->allowed($userId);
@@ -105,6 +108,10 @@ class Meetings {
 		$free = $this->recordings->space()['free'];
 		if ($free !== null && $free < self::MIN_FREE) {
 			throw new Refused('No hay espacio para grabar: quedan menos de ' . intdiv(self::MIN_FREE, 1024 ** 3) . ' GB libres en el disco de las grabaciones. Pide a quien administra «IA» que libere espacio.');
+		}
+		$running = $this->meetings->running($userId);
+		if ($running !== null) {
+			throw new StillRecording($running);
 		}
 		$meeting = new Meeting();
 		$meeting->setSecretary($userId);
@@ -133,17 +140,41 @@ class Meetings {
 	}
 
 	/**
+	 * Pauses $userId's Meeting $id: its browser captures nothing until it is resumed.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it is not recording
+	 */
+	public function pause(string $userId, int $id): array {
+		return $this->move($userId, $id, Meeting::RECORDING, Meeting::PAUSED, 'Esta reunión no se está grabando.');
+	}
+
+	/**
+	 * Resumes $userId's paused Meeting $id.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it is not paused
+	 */
+	public function resume(string $userId, int $id): array {
+		return $this->move($userId, $id, Meeting::PAUSED, Meeting::RECORDING, 'Esta reunión no está en pausa.');
+	}
+
+	/**
 	 * Ends $userId's Meeting $id: it stops recording, its Pieces are transcribed, and its Acta is
 	 * written once they all are.
 	 *
 	 * @return IaEscribaMeeting
 	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when it is not theirs
-	 * @throws Refused when it is no longer recording
+	 * @throws Refused when it is neither recording nor paused
 	 */
 	public function end(string $userId, int $id): array {
 		$meeting = $this->own($userId, $id);
-		if ($meeting->getState() !== Meeting::RECORDING) {
+		if (!in_array($meeting->getState(), [Meeting::RECORDING, Meeting::PAUSED], true)) {
 			throw new Refused('Esta reunión ya terminó.');
 		}
 		$meeting->setState(Meeting::TRANSCRIBING);
@@ -161,7 +192,7 @@ class Meetings {
 	 * @return array{piece: IaPiece, created: bool}
 	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when the Meeting is not theirs
-	 * @throws Refused when a number is out of bounds or the audio is no WAV or too large
+	 * @throws Refused when a number is out of bounds, the Piece ends past MAX_RECORDING, or the audio is no WAV or too large
 	 * @throws Unavailable when no provider takes the Speech model's `core:audio2text` tasks
 	 */
 	public function upload(string $userId, int $id, int $sequence, int $offset, int $duration, string $audio): array {
@@ -171,6 +202,9 @@ class Meetings {
 		}
 		if ($duration <= 0 || $duration > self::MAX_DURATION) {
 			throw new Refused('La pieza debe durar más de 0 y hasta 30 segundos.');
+		}
+		if ($offset + $duration > self::MAX_RECORDING) {
+			throw new Refused('Una reunión se graba hasta 3 horas.');
 		}
 		if (strlen($audio) > self::MAX_BYTES) {
 			throw new Refused('La pieza no puede pesar más de 2 MB.');
@@ -236,6 +270,24 @@ class Meetings {
 			return;
 		}
 		$this->take($piece->getId(), $task, false);
+	}
+
+	/**
+	 * Moves $userId's Meeting $id from the state $from to $to.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused with $refusal when it is not in $from
+	 */
+	private function move(string $userId, int $id, string $from, string $to, string $refusal): array {
+		$meeting = $this->own($userId, $id);
+		if ($meeting->getState() !== $from) {
+			throw new Refused($refusal);
+		}
+		$meeting->setState($to);
+		$this->meetings->update($meeting);
+		return $this->view($meeting, -1);
 	}
 
 	/** Ends the Piece $piece as $state, with no task; the last one of an ended Meeting has its Acta written. */
