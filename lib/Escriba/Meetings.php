@@ -138,6 +138,7 @@ class Meetings {
 	 * Pauses $userId's Meeting $id: its browser captures nothing until it is resumed.
 	 *
 	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when it is not theirs
 	 * @throws Refused when it is not recording
 	 */
@@ -149,6 +150,7 @@ class Meetings {
 	 * Resumes $userId's paused Meeting $id.
 	 *
 	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when it is not theirs
 	 * @throws Refused when it is not paused
 	 */
@@ -265,11 +267,12 @@ class Meetings {
 	 * Moves $userId's Meeting $id from the state $from to $to.
 	 *
 	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when it is not theirs
 	 * @throws Refused with $refusal when it is not in $from
 	 */
 	private function move(string $userId, int $id, string $from, string $to, string $refusal): array {
-		$meeting = $this->meetings->ofSecretary($userId, $id);
+		$meeting = $this->own($userId, $id);
 		if ($meeting->getState() !== $from) {
 			throw new Refused($refusal);
 		}

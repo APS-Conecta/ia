@@ -763,9 +763,10 @@ class ApiController extends OCSController {
 	 * Pause one of the caller's Meetings: its browser captures nothing until it is resumed, and the paused time is left out of its Recording
 	 *
 	 * @param int $id The Meeting's id
-	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 200: The Meeting, paused
+	 * 403: «Escriba Virtual» is off for the caller
 	 * 404: No such Meeting of the caller's
 	 * 422: The Meeting is not recording
 	 */
@@ -780,9 +781,10 @@ class ApiController extends OCSController {
 	 * Resume one of the caller's paused Meetings
 	 *
 	 * @param int $id The Meeting's id
-	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 200: The Meeting, recording
+	 * 403: «Escriba Virtual» is off for the caller
 	 * 404: No such Meeting of the caller's
 	 * 422: The Meeting is not paused
 	 */
