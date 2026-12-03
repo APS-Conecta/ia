@@ -382,17 +382,54 @@ test.beforeEach(async ({ page }) => {
 				if (name === 'resume') {
 					sinceResume = performance.now()
 					const before = context.currentTime
-					for (const wait of [1000, 4000]) {
-						setTimeout(() => log(`${wait} ms after resume; state`, context.state, 'currentTime advanced', (context.currentTime - before).toFixed(2), 'first batch', sinceResume === null ? 'arrived' : 'NONE'), wait)
+					for (const wait of [1000, 4000, 5500]) {
+						setTimeout(() => {
+							log(`${wait} ms after resume; state`, context.state, 'currentTime advanced', (context.currentTime - before).toFixed(2), 'first batch', sinceResume === null ? 'arrived' : 'NONE', 'track', track?.readyState, track?.muted, track?.enabled)
+							if (wait === 4000) {
+								window.iaRemedy()
+							}
+						}, wait)
 					}
 				}
+			}
+		}
+		let lastProbe = ''
+		let capture = null
+		let workletNode = null
+		const createSource = AudioContext.prototype.createMediaStreamSource
+		AudioContext.prototype.createMediaStreamSource = function(stream) {
+			const source = createSource.call(this, stream)
+			capture = { context: this, stream, source, node: workletNode }
+			return source
+		}
+		// Remedy probe: 4 s after a resume with no batch, a fresh source from the same stream.
+		window.iaRemedy = () => {
+			if (capture?.node && sinceResume !== null) {
+				log('remedy: a fresh MediaStreamSource')
+				capture.context.createMediaStreamSource(capture.stream).connect(capture.node)
 			}
 		}
 		const Node = window.AudioWorkletNode
 		window.AudioWorkletNode = class extends Node {
 			constructor(...args) {
 				super(...args)
-				this.port.addEventListener('message', ({ data }) => {
+				workletNode = this
+				const port = this.port
+				const set = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage').set
+				Object.defineProperty(port, 'onmessage', {
+					set(handler) {
+						set.call(port, handler && ((event) => event.data?.probe === undefined && handler(event)))
+					},
+				})
+				port.addEventListener('message', ({ data }) => {
+					if (data?.probe !== undefined) {
+						const line = `worklet: channels ${data.probe.channels}, empty ${data.probe.empty > 0 ? (data.probe.empty === data.probe.calls ? 'all' : 'some') : 'none'}`
+						if (line !== lastProbe) {
+							log(line, `(calls ${data.probe.calls}, empty ${data.probe.empty})`)
+							lastProbe = line
+						}
+						return
+					}
 					if (sinceResume !== null) {
 						log('first batch after resume in', (performance.now() - sinceResume).toFixed(0), 'ms, samples', data.length)
 						sinceResume = null
