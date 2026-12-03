@@ -46,7 +46,8 @@ function samples(wav) {
 /** Seam 1's fixture: one Chilean Spanish question, 7.08 s, 48 kHz mono 16-bit. */
 const SPOKEN = samples(fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures', 'pregunta-chilena.wav')))
 const silence = (seconds) => new Int16Array(Math.round(seconds * RATE))
-const tone = (seconds) => Int16Array.from({ length: Math.round(seconds * RATE) }, (_, i) => Math.round(0.3 * 0x7fff * Math.sin(2 * Math.PI * 440 * i / RATE)))
+/** A 440 Hz tone of $seconds whose loudness (root mean square, as the page measures it) is $loudness. */
+const tone = (seconds, loudness = 0.2) => Int16Array.from({ length: Math.round(seconds * RATE) }, (_, i) => Math.round(loudness * Math.SQRT2 * 0x7fff * Math.sin(2 * Math.PI * 440 * i / RATE)))
 
 /**
  * Writes $parts one after another as a 48 kHz mono 16-bit WAV named $name, and answers Chromium's
