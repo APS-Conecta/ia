@@ -140,13 +140,21 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   staff), saved through API v1; a read-only preview of the Letterhead from theming with «Cambiar en Diseño», and the
   fixed keep time and language. While it is off for a person, «IA»'s navigation leaves it out and its Meeting routes
   answer 403. A setup check warns while it is on and no provider takes the Speech model's `core:audio2text` tasks.
-- The Acta anterior carries its Pendientes and Acuerdos (#60): «Nueva acta»'s «Acta anterior» picker lists the
-  person's Actas that have a file; choosing one copies its Meeting's title, Lugar, Preside, Asistentes and Destination
-  into the form, and offers for the Tabla each line under «PENDIENTES» («Pendiente: …») and each row of «ACUERDOS Y
-  COMPROMISOS» («Seguimiento del acuerdo N: …»), read from the file as people corrected it (ADR 0004); «Agregar a la
-  Tabla» adds one as its last line. A heading the file no longer has offers nothing and the form says why. API v1's
-  Carry-over answers it, refusing a Meeting with no Acta file the person can open, one that can't be read and one
-  in the «Recursos Humanos» folder. An ODT's table row reads as one line, its cells apart by a tab.
+- Destinations (#59): «Destinos» lists a person's Destinations; they add a folder they can create files in with
+  Nextcloud's folder picker (the first one is the default), make another the default and remove one, whose Actas
+  stay. API v1 lists, adds, makes default and removes them; anyone else's is 404, and a folder in the «Recursos
+  Humanos» folder is refused. «Nueva acta» offers the person's Destinations with the default chosen and links
+  «Administrar destinos». An Acta is saved in the Destination itself when it is named «Actas», otherwise in its
+  «Actas» folder, made when missing; a Destination that is gone, or that its Secretario can no longer create files
+  in, fails the Run with the reason in «Estado», and the Secretario is told «No se pudo guardar el acta».
+- The Acta anterior carries its Pendientes and Acuerdos (#60): «Nueva acta»'s «Acta anterior» picker lists the person's
+  Actas that have a file; choosing one copies its Meeting's title, Lugar, Preside, Asistentes and Destination (when it
+  is one of the person's Destinations) into the form, and offers for the Tabla each line under «PENDIENTES» («Pendiente:
+  …») and each row of «ACUERDOS Y COMPROMISOS» («Seguimiento del acuerdo N: …»), read from the file as people corrected
+  it (ADR 0004); «Agregar a la Tabla» adds one as its last line. A heading the file no longer has offers nothing and the
+  form says why. API v1's Carry-over answers it, refusing a Meeting with no Acta file the person can open, one that
+  can't be read and one in the «Recursos Humanos» folder. An ODT's table row reads as one line, its cells apart by a
+  tab.
 
 ### Fixed
 

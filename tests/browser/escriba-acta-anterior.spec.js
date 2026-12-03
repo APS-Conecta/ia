@@ -8,8 +8,8 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { BASE, basic, dav, login } = require('./instance')
-const { DESTINATION, MEETINGS, expect, pick, refused, test } = require('./escriba')
+const { BASE, credentials, dav, destination, folder, login } = require('./instance')
+const { DESTINATION, MEETINGS, expect, refused, test } = require('./escriba')
 
 /** An Acta anterior's Carry-over. */
 const CARRY_OVER = /\/api\/v1\/meetings\/\d+\/carry-over$/
@@ -24,7 +24,7 @@ async function as(who, method, url, body, headers = {}) {
 	const response = await fetch(BASE + url, {
 		method,
 		body,
-		headers: { ...basic(who), ...headers },
+		headers: { ...credentials(who), ...headers },
 	})
 	expect(response.ok, `${method} ${url} answered ${response.status}`).toBe(true)
 	return response
@@ -38,16 +38,9 @@ async function ocs(who, method, url, body) {
 	return (await response.json()).ocs.data
 }
 
-/** The id of $who's folder $name, as their client reads it. */
-async function folderId(who, name) {
-	const response = await as(who, 'PROPFIND', dav(who, name),
-		'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:fileid/></d:prop></d:propfind>', { Depth: '0' })
-	return Number(/<oc:fileid>(\d+)<\/oc:fileid>/.exec(await response.text())[1])
-}
-
-/** Starts and ends a Meeting of $who's with $header, and answers its Acta's path in their Files. */
-async function acta(who, header) {
-	const { meeting } = await ocs(who, 'POST', 'meetings', { ...header, folder: await folderId(who, DESTINATION), consent: true })
+/** Starts and ends a Meeting of $who's with $header, its Acta going to the folder $folder, and answers its Acta's path in their Files. */
+async function acta(who, folder, header) {
+	const { meeting } = await ocs(who, 'POST', 'meetings', { ...header, folder, consent: true })
 	const ended = (await ocs(who, 'POST', `meetings/${meeting.id}/end`)).meeting
 	expect(ended.state).toBe('ready')
 	return `${ended.acta.folder}/${ended.acta.name}`
@@ -58,7 +51,11 @@ const put = (who, name, content) => as(who, 'PUT', dav(who, name), content)
 
 test('choosing an Acta anterior copies its header and offers its corrected Pendientes and Acuerdos for the Tabla', async ({ page, who }) => {
 	const tag = Date.now().toString(36)
-	const corrected = await acta(who, {
+	const council = `Consejo ${tag}`
+	const councilFolder = await folder(who, council)
+	await destination(who, councilFolder)
+	const home = (await ocs(who, 'GET', 'destinations')).destinations.find((one) => one.default).folder
+	const corrected = await acta(who, councilFolder, {
 		title: `Consejo técnico ${tag}`,
 		place: `Sala de reuniones ${tag}`,
 		presides: `Carolina Fuentes ${tag} — Directora`,
@@ -66,8 +63,8 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		excused: `Pedro Soto ${tag}`,
 	})
 	await put(who, corrected, CORRECTED)
-	await acta(who, { title: `Reunión de sector ${tag}` })
-	const gone = await acta(who, { title: `Reunión sin acta ${tag}` })
+	await acta(who, home, { title: `Reunión de sector ${tag}` })
+	const gone = await acta(who, home, { title: `Reunión sin acta ${tag}` })
 	await as(who, 'DELETE', dav(who, gone))
 
 	await login(page, who, '#escriba/nueva')
@@ -80,13 +77,14 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 	})
 
 	await test.step('choosing it copies the header and the Destination, never «Se excusan»', async () => {
+		await expect(page.getByText(`/${DESTINATION} (predeterminado)`, { exact: true })).toBeVisible()
 		await option(page, `Consejo técnico ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Consejo técnico ${tag}`)
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue(`Sala de reuniones ${tag}`)
 		await expect(page.getByLabel('Preside', { exact: true })).toHaveValue(`Carolina Fuentes ${tag} — Directora`)
 		await expect(page.getByLabel('Asistentes', { exact: true })).toHaveValue(`Ana Pérez ${tag} — Enfermera coordinadora\nLuis Soto ${tag}`)
 		await expect(page.getByLabel('Se excusan', { exact: true })).toHaveValue('')
-		await expect(page.getByText(DESTINATION, { exact: true })).toBeVisible()
+		await expect(page.getByText(`/${council}`, { exact: true })).toBeVisible()
 	})
 
 	const offered = page.getByRole('list', { name: 'Para agregar a la Tabla' })
@@ -118,6 +116,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await picker.click()
 		await option(page, `Reunión de sector ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Reunión de sector ${tag}`)
+		await expect(page.getByText(`/${DESTINATION} (predeterminado)`, { exact: true })).toBeVisible()
 		await expect(page.getByText(notice)).toBeVisible()
 		await expect(offered).toHaveCount(0)
 	})
@@ -139,7 +138,6 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 	})
 
 	await test.step('a Carry-over with no Destination keeps the Destination already chosen', async () => {
-		await pick(page, DESTINATION)
 		await page.route(CARRY_OVER, async (route) => {
 			const response = await route.fetch()
 			const json = await response.json()
@@ -149,8 +147,8 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await picker.click()
 		await option(page, `Consejo técnico ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Consejo técnico ${tag}`)
-		await expect(page.getByText(DESTINATION, { exact: true })).toBeVisible()
-		await expect(page.getByText('Ningún destino elegido')).toHaveCount(0)
+		await expect(page.getByText(`/${DESTINATION} (predeterminado)`, { exact: true })).toBeVisible()
+		await expect(page.getByText(`/${council}`, { exact: true })).toHaveCount(0)
 	})
 })
 

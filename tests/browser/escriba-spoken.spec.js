@@ -7,7 +7,7 @@
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const { login } = require('./instance')
-const { DESTINATION, END, LOOK, MEETINGS, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, transcript, uploads } = require('./escriba')
+const { DESTINATION, END, LOOK, MEETINGS, PIECE, SPOKEN, end, expect, go, microphone, refused, shows, silence, start, test, transcript, uploads } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -22,13 +22,6 @@ const HEADER = {
 }
 /** The most characters the server takes in each field of the header (Meetings::start). */
 const HEADER_LIMITS = { Lugar: 200, Preside: 200, Asistentes: 4000, 'Se excusan': 4000, 'Tabla (opcional)': 4000 }
-
-/** Sees the toast that says $text, and waits until it goes. */
-async function shows(page, text) {
-	const toast = page.getByText(text, { exact: true })
-	await expect(toast).toBeVisible()
-	await expect(toast).toBeHidden({ timeout: 15_000 })
-}
 
 // Four spoken sentences with a pause after each: about 37 s.
 test.use(microphone('spoken', [silence(1), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(3)]))
@@ -93,12 +86,12 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 	await expect(transcript(page).getByRole('listitem').first()).toHaveText(/^\s*00:00\s*\S/)
 	await expect(page.getByRole('button', { name: 'Terminar reunión' })).toHaveCount(0)
 
-	await test.step('the steps to the Acta end at the folder it is saved in', async () => {
+	await test.step('the steps to the Acta end at its Destination\'s «Actas» folder', async () => {
 		const steps = page.getByRole('list', { name: 'Avance del acta' }).getByRole('listitem')
 		await expect(steps).toHaveCount(3)
 		await expect(steps.nth(0)).toHaveText('Transcribiendo')
 		await expect(steps.nth(1)).toHaveText('Redactando el acta')
-		await expect(steps.nth(2)).toHaveText(`Guardada en ${DESTINATION}`, { timeout: ACTA_WAIT })
+		await expect(steps.nth(2)).toHaveText(`Guardada en ${DESTINATION}/Actas`, { timeout: ACTA_WAIT })
 		await expect(steps.nth(2)).toHaveAttribute('aria-current', 'step')
 		await expect(page.getByText(/Comenzó el .* · Acta lista/)).toBeVisible()
 	})
@@ -211,20 +204,12 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 	})
 
 	const button = page.getByRole('button', { name: 'Comenzar grabación' })
-	await test.step('«Comenzar grabación» waits for the title, the Destination and the consent', async () => {
+	await test.step('«Comenzar grabación» waits for the title and the consent, the default Destination chosen', async () => {
 		await go(page, '#escriba/nueva')
 		await expect(button).toBeDisabled()
 		await expect(page.getByText('Falta el título.')).toBeVisible()
+		await expect(page.getByText(`/${DESTINATION} (predeterminado)`)).toBeVisible()
 		await page.getByLabel('Título o tipo de reunión').fill('Comité de calidad')
-		await expect(page.getByText('Falta elegir el destino.')).toBeVisible()
-		await page.getByRole('button', { name: 'Elegir destino' }).click()
-		const picker = page.getByRole('dialog', { name: 'Elegir el destino' })
-		await expect(picker).toBeVisible()
-		await page.keyboard.press('Escape')
-		await expect(picker).toBeHidden()
-		await expect(page.getByText('Ningún destino elegido')).toBeVisible()
-		await expect(button).toBeDisabled()
-		await pick(page, DESTINATION)
 		await expect(page.getByText('Falta confirmar que informaste la grabación.')).toBeVisible()
 		await expect(button).toBeDisabled()
 		const consent = page.getByText('Informé a los asistentes que la reunión será grabada.')

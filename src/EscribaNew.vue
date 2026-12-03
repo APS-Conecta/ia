@@ -67,16 +67,18 @@
 					</NcButton>
 				</li>
 			</ul>
-			<div class="ia-chips">
-				<NcIconSvgWrapper :path="mdiFolderOutline" />
-				<span>{{ folder?.name ?? 'Ningún destino elegido' }}</span>
-				<NcButton variant="secondary" @click="pick">
-					{{ folder ? 'Cambiar destino' : 'Elegir destino' }}
-				</NcButton>
-			</div>
+			<NcSelect v-model="destination"
+				input-label="Destino"
+				:options="destinations"
+				:clearable="false"
+				placeholder="Ningún destino elegido" />
 			<p class="ia-hint">
-				La carpeta donde quedará el acta.
+				El acta queda en la carpeta «Actas» del destino, o en el destino si ya se llama así.
+				<a href="#escriba/destinos">Administrar destinos</a>
 			</p>
+			<NcNoteCard v-if="failed" type="error">
+				No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
+			</NcNoteCard>
 			<NcCheckboxRadioSwitch v-model="consent">
 				Informé a los asistentes que la reunión será grabada.
 			</NcCheckboxRadioSwitch>
@@ -107,23 +109,22 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { ocsGet, ocsPost, refusal } from './api.js'
 import { listen, record, recording, release } from './escriba.js'
-import { mdiFolderOutline, mdiMicrophone } from './icons.js'
-import { pickFolder } from './page.js'
+import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
 /**
  * «Nueva acta»: the Meeting's header (its title, then Lugar, Preside, Asistentes, «Se excusan» and
- * the Tabla, each optional and copied into the Acta as typed), its Destination and the consent,
- * then «Comenzar grabación». An Acta anterior, one of the person's Actas that has a file, fills
- * in its header and Destination and offers its Pendientes and Acuerdos, each added to the Tabla
- * on request.
+ * the Tabla, each optional and copied into the Acta as typed), one of the person's Destinations
+ * (the default first) and the consent, then «Comenzar grabación». An Acta anterior, one of the
+ * person's Actas that has a file, fills in its header and Destination and offers its Pendientes
+ * and Acuerdos, each added to the Tabla on request.
  */
 export default {
 	name: 'EscribaNew',
 	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
-	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording }),
+	setup: () => ({ mdiMicrophone, recording }),
 	data: () => ({
-		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', folder: null, consent: false, starting: false,
+		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', destinations: [], destination: null, failed: false, consent: false, starting: false,
 		// The Meetings that can be the Acta anterior (null when they did not load), the one chosen,
 		// what it offers for the Tabla, the headings it lost and why it was refused.
 		previousActas: [], previousActa: null, offered: [], notices: [], refused: null,
@@ -137,7 +138,7 @@ export default {
 			if (this.title.trim() === '') {
 				return 'Falta el título.'
 			}
-			if (this.folder === null) {
+			if (this.destination === null) {
 				return 'Falta elegir el destino.'
 			}
 			if (!this.consent) {
@@ -147,6 +148,15 @@ export default {
 		},
 	},
 	async mounted() {
+		try {
+			// A Destination whose folder the person can no longer open is not offered; NcSelect shows each one's label.
+			this.destinations = (await ocsGet('destinations')).destinations.filter((destination) => destination.path !== null)
+				.map((destination) => ({ ...destination, label: destination.path + (destination.default ? ' (predeterminado)' : '') }))
+			this.destination = this.destinations.find((destination) => destination.default) ?? null
+		} catch (error) {
+			console.error('ia: the Destinations did not load', error)
+			this.failed = true
+		}
 		try {
 			// NcSelect shows an option's `label`.
 			this.previousActas = (await ocsGet('meetings')).meetings.filter((meeting) => meeting.acta !== null)
@@ -167,7 +177,8 @@ export default {
 					place: carryOver.place,
 					presides: carryOver.presides,
 					attendees: carryOver.attendees,
-					folder: carryOver.folder ?? this.folder,
+					// The person's Destination whose folder is the Acta anterior's, or the one already chosen.
+					destination: this.destinations.find((destination) => destination.folder === carryOver.folder?.id) ?? this.destination,
 					offered: carryOver.items,
 					notices: carryOver.notices,
 					refused: null,
@@ -180,9 +191,6 @@ export default {
 		add(item) {
 			this.tabla = this.tabla.trim() === '' ? item : `${this.tabla.trimEnd()}\n${item}`
 			this.offered = this.offered.filter((one) => one !== item)
-		},
-		async pick() {
-			this.folder = await pickFolder('Elegir el destino') ?? this.folder
 		},
 		async start() {
 			this.starting = true
@@ -202,7 +210,7 @@ export default {
 					attendees: this.attendees,
 					excused: this.excused,
 					tabla: this.tabla,
-					folder: Number(this.folder.id),
+					folder: this.destination.folder,
 					consent: this.consent,
 				})
 				record(meeting.id, meeting.title)

@@ -102,7 +102,8 @@ Acuerdos read from its file as people corrected it, offered for the Tabla.
 _Avoid_: import, copia
 
 **Destination** (destino):
-A folder where a person's Actas are saved; each person keeps a list of them, one the default.
+A folder where a person's Actas are saved, in its «Actas» folder (or in itself when it is named «Actas»); each person
+keeps a list of them, one the default.
 _Avoid_: carpeta de actas, ubicación
 
 **Secretario/a de actas** (Secretary):
