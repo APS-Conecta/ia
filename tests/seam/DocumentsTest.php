@@ -84,6 +84,7 @@ final class DocumentsTest extends SeamTestCase {
 		self::assertSame(403, self::ocs(self::$dario, 'GET', self::API . '/documents')['status'], 'a Reader is no Editor');
 		self::assertSame(403, self::ocs(self::$dario, 'GET', self::API . '/documents/' . self::$private)['status']);
 		self::assertSame(422, self::ocs(self::$ana, 'GET', self::API . '/documents?filter=todos')['status']);
+		self::assertSame(422, self::ocs(self::$ana, 'GET', self::API . '/documents?filter=cargo')['status'], 'no Cargo filter: what «IA» builds from Cargos ships hidden (#51)');
 	}
 
 	public function testItListsWhatTheGroupWatchesThatEachEditorCanOpenBeforeAnyReading(): void {
@@ -113,7 +114,7 @@ final class DocumentsTest extends SeamTestCase {
 			'norma.txt is in no Bulletin: no Edition reads it');
 		self::assertSame([self::$expires, '2031-03-01', null], [$rows['curaciones.txt']['expires'], $rows['agresiones.txt']['expires'], $rows['antiguo.txt']['expires']]);
 		foreach ($rows as $name => $row) {
-			self::assertSame([], array_diff($row['cargos'], self::CARGOS), "$name names only Cargos of the list");
+			self::assertArrayNotHasKey('cargos', $row, "$name shows no Cargos (#51)");
 		}
 		self::assertSame(['id' => $review['id'], 'findings' => count($review['findings'])], $rows['norma.txt']['review']);
 		self::assertNull($rows['curaciones.txt']['review'], 'nobody reviewed it');
@@ -127,11 +128,9 @@ final class DocumentsTest extends SeamTestCase {
 			self::names(self::documents(self::$ana, 'changed')['documents']), 'antiguo.txt last changed a month ago');
 		self::assertSame(['antiguo.txt', 'curaciones.txt', 'privado.txt'], self::names(self::documents(self::$ana, 'expiring')['documents']),
 			'within 30 days, or read without a date; never the unreadable');
-		$forNurses = self::names(array_filter($all['documents'], static fn (array $row): bool => in_array('Enfermera', $row['cargos'], true)));
-		self::assertSame($forNurses, self::names(self::documents(self::$ana, 'cargo')['documents']), "Ana's Cargo is Enfermera");
 		$found = array_values(array_filter($all['documents'], static fn (array $row): bool => ($row['review']['findings'] ?? 0) > 0));
 		self::assertSame(self::names($found), self::names(self::documents(self::$ana, 'findings')['documents']));
-		self::assertSame(['all' => 7, 'changed' => 6, 'expiring' => 3, 'findings' => count($found), 'cargo' => count($forNurses)], $all['counts']);
+		self::assertSame(['all' => 7, 'changed' => 6, 'expiring' => 3, 'findings' => count($found)], $all['counts'], 'no Cargo count (#51)');
 		self::assertSame(6, self::documents(self::$bea)['counts']['all']);
 	}
 
@@ -143,6 +142,7 @@ final class DocumentsTest extends SeamTestCase {
 		self::assertSame([['bulletin' => ['id' => self::$bulletin, 'name' => 'Boletín de protocolos'], 'edition' => ['id' => $edition, 'date' => self::edition(self::$ana, $edition)['date']]]],
 			$document['appearsIn']);
 		self::assertNull($document['latestReview'], 'nobody reviewed it');
+		self::assertArrayNotHasKey('cargos', $document, 'its Reading shows no Cargos (#51)');
 		$norma = self::document(self::$ana, 'norma.txt');
 		self::assertSame([null, null, []], [$norma['summary'], $norma['readAt'], $norma['appearsIn']]);
 		$review = self::ocs(self::$ana, 'GET', self::API . '/reviews/' . $norma['review']['id'])['data']['review'];

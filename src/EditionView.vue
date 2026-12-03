@@ -60,7 +60,7 @@
 			</p>
 
 			<h3>Para ti en esta edición</h3>
-			<PersonalList :meetings="edition.personal.meetings" :documents="edition.personal.documents" @open="reading = $event" />
+			<PersonalList :meetings="edition.personal.meetings" />
 
 			<h3>Documentos nuevos y cambiados</h3>
 			<p v-if="edition.changed.length === 0" class="ia-hint">

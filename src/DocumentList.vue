@@ -31,7 +31,6 @@
 						<th>Nombre</th>
 						<th>Lectura</th>
 						<th>Vigencia</th>
-						<th>Le concierne a</th>
 						<th>Revisión</th>
 					</tr>
 				</thead>
@@ -54,11 +53,6 @@
 							<span v-else>{{ document.expires ? fullDate(document.expires) : '—' }}</span>
 						</td>
 						<td>
-							<div class="ia-chips">
-								<NcChip v-for="cargo in document.cargos" :key="cargo" :text="cargo" no-close />
-							</div>
-						</td>
-						<td>
 							<NcChip v-if="document.review"
 								:text="findingsText(document.review.findings)"
 								:variant="document.review.findings > 0 ? 'warning' : 'success'"
@@ -70,7 +64,7 @@
 			</table>
 		</div>
 		<p class="ia-hint">
-			La lectura de cada documento (resumen, vigencia y cargos) se hace una vez por versión, fuera de horario, y la usan todos los boletines.
+			La lectura de cada documento (resumen y vigencia) se hace una vez por versión, fuera de horario, y la usan todos los boletines.
 		</p>
 	</div>
 </template>
@@ -87,7 +81,7 @@ import { fullDate } from './bulletins.js'
 import { findingsText, READING } from './documents.js'
 import { mdiFileDocumentOutline } from './icons.js'
 
-const FILTERS = [['all', 'Todos'], ['changed', 'Nuevos y cambiados'], ['expiring', 'Por vencer'], ['findings', 'Con hallazgos'], ['cargo', 'Para mi cargo']]
+const FILTERS = [['all', 'Todos'], ['changed', 'Nuevos y cambiados'], ['expiring', 'Por vencer'], ['findings', 'Con hallazgos']]
 
 /** «Documentos», for Editors: the documents their groups watch, filtered; each opens in the sidebar. */
 export default {

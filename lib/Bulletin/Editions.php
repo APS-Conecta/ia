@@ -36,7 +36,9 @@ use OCP\IUserManager;
  *   date found), «Fuentes que no se pudieron leer» (scans and failures). Each document carries its
  *   Reading; the summary while the Reading is still of that version.
  * - **Each Reader's own part**, the Personal list: their meetings in the Edition's period (from its
- *   date to the next one's) and its documents whose Reading names one of their Cargo groups.
+ *   date to the next one's).
+ * - **No Cargos shown** (APS-Conecta/ia#51): a Reading's Cargos are stored, never shown, so the
+ *   Personal list lists no documents for the Reader's Cargo; gate 2 finds them right too rarely.
  *
  * @psalm-import-type IaAppearance from ResponseDefinitions
  * @psalm-import-type IaEdition from ResponseDefinitions
@@ -116,12 +118,7 @@ class Editions {
 		if ($edition->isWithdrawn() && $role !== 'editor') {
 			throw new Withdrawn('Sus editores retiraron esta edición.');
 		}
-		$cargos = $this->settings->cargos();
-		$readerCargos = $this->personal->cargosOf($userId, $cargos);
-		$stored = self::files($edition);
-		$documents = array_map(fn (array $document): array => $this->document($document, $cargos), $stored);
-		$personal = array_filter($documents, static fn (array $document, int $i): bool => $document['status'] === Reading::READ
-			&& array_intersect($stored[$i]['cargos'], $readerCargos) !== [], ARRAY_FILTER_USE_BOTH);
+		$documents = array_map($this->document(...), self::files($edition));
 		$limit = self::limit($edition);
 		$read = array_filter($documents, static fn (array $document): bool => $document['status'] === Reading::READ);
 		$expiring = array_filter($read, static fn (array $document): bool => self::expiresBy($document, $limit));
@@ -134,7 +131,7 @@ class Editions {
 			'expiring' => $expiring,
 			'undated' => array_values(array_filter($read, static fn (array $document): bool => $document['expires'] === null)),
 			'unreadable' => array_values(array_filter($documents, static fn (array $document): bool => $document['status'] !== Reading::READ)),
-			'personal' => ['meetings' => $this->meetings($userId, $edition), 'documents' => array_values($personal)],
+			'personal' => ['meetings' => $this->meetings($userId, $edition)],
 		];
 	}
 
@@ -291,13 +288,12 @@ class Editions {
 
 	/**
 	 * A document as an Edition shows it, with its Reading; the summary only while the Reading is of
-	 * the version the Edition read, and its Cargo groups by name, those still on the list.
+	 * the version the Edition read.
 	 *
 	 * @param array<string, mixed> $document as stored
-	 * @param array<string, string> $cargos the Cargo list, name by group id (Settings::cargos)
 	 * @return IaEditionDocument
 	 */
-	private function document(array $document, array $cargos): array {
+	private function document(array $document): array {
 		$current = $this->readings->of($document['fileId'], $document['etag']);
 		return [
 			'fileId' => $document['fileId'],
@@ -307,7 +303,6 @@ class Editions {
 			'summary' => $current?->getSummary(),
 			'readAt' => $current?->getReadAt(),
 			'expires' => $document['expires'],
-			'cargos' => array_values(Settings::listedCargos($cargos, $document['cargos'])),
 		];
 	}
 
