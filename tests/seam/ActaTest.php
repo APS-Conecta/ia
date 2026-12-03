@@ -324,7 +324,7 @@ final class ActaTest extends SeamTestCase {
 		$folder = self::folder(self::$secretary, 'Se borra el acta');
 		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
-		self::remove(self::$secretary, 'Se borra el acta/' . $ended['acta']['name']);
+		self::remove(self::$secretary, $ended['acta']['folder'] . '/' . $ended['acta']['name']);
 		self::assertSame(['ready', null], [self::meeting(self::$secretary, $id)['state'], self::meeting(self::$secretary, $id)['acta']]);
 	}
 
