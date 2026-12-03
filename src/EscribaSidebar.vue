@@ -39,7 +39,7 @@
 				{{ finalizedText(meeting) }} El archivo sigue en su carpeta y se puede corregir.
 			</NcNoteCard>
 			<template v-else-if="meeting.state === 'ready'">
-				<NcNoteCard type="warning" heading="La grabación se borra en 1 día">
+				<NcNoteCard type="warning" :heading="`La grabación se borra ${keptFor(meeting)}`">
 					Se borran {{ keptFor(meeting) }}, o antes, cuando finalices el acta. Hasta entonces puedes escuchar partes o rehacer el acta.
 				</NcNoteCard>
 				<h3>¿Quedó mal el acta?</h3>
@@ -127,7 +127,7 @@ export default {
 	},
 	emits: ['close', 'changed'],
 	setup: () => ({ STATES, clock, finalizedText, keptFor, mdiCheckCircleOutline, mdiFileDocumentOutline, mdiOpenInNew, mdiPlay, mdiRefresh, mdiTextBoxOutline }),
-	data: () => ({ tab: 'acta', meeting: null, failure: null, asking: null, playing: null, audio: null, closed: false }),
+	data: () => ({ tab: 'acta', meeting: null, failure: null, asking: null, playing: null, asked: null, audio: null, closed: false }),
 	computed: {
 		fileLink() {
 			return generateUrl(`/f/${this.meeting.acta.fileId}`)
@@ -157,10 +157,12 @@ export default {
 		/** Plays the Piece from the Recording, and stops the one playing. */
 		async play(piece) {
 			this.stop()
+			// The Piece this click asked for: a later click on another Piece changes it.
+			this.asked = piece.sequence
 			try {
 				const blob = await ocsBlob(`meetings/${this.id}/pieces/${piece.sequence}`)
-				// Audio that arrives after the sidebar has closed plays nowhere.
-				if (this.closed) {
+				// Audio that arrives after the sidebar has closed, or after another Piece was asked for, plays nowhere.
+				if (this.closed || this.asked !== piece.sequence) {
 					return
 				}
 				this.audio = new Audio(URL.createObjectURL(blob))
