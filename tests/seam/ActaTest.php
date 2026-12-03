@@ -62,20 +62,11 @@ final class ActaTest extends SeamTestCase {
 		self::$secretary = self::person();
 		self::$name = 'Secretaria ' . bin2hex(random_bytes(3));
 		self::occ('user:setting', self::$secretary, 'settings', 'display_name', self::$name);
-		self::$establishment = 'CESFAM ' . bin2hex(random_bytes(3));
-		self::occ('theming:config', 'name', self::$establishment);
-		$image = imagecreatetruecolor(40, 20);
-		ob_start();
-		imagepng($image);
-		self::$logo = (string)ob_get_clean();
-		$logo = sys_get_temp_dir() . '/ia-acta-logo.png';
-		file_put_contents($logo, self::$logo);
-		self::occ('theming:config', 'logo', $logo);
+		[self::$establishment, self::$logo] = self::letterhead();
 	}
 
 	public static function tearDownAfterClass(): void {
-		self::occ('theming:config', 'name', '--reset');
-		self::occ('theming:config', 'logo', '--reset');
+		self::resetLetterhead();
 		if (self::$teamFolder !== null) {
 			self::occ('groupfolders:delete', '--force', (string)self::$teamFolder);
 		}

@@ -180,10 +180,22 @@ namespace OCA\Ia;
  *     leftOut: list<array{id: string, name: string, sources: list<string>}>,
  * }
  *
+ * @psalm-type IaLetterhead = array{
+ *     name: string,
+ *     logo: string,
+ * }
+ *
+ * @psalm-type IaEscribaSettings = array{
+ *     enabled: bool,
+ *     groups: list<IaGroup>,
+ *     letterhead: IaLetterhead,
+ * }
+ *
  * @psalm-type IaAdminSettings = array{
  *     editorGroups: list<IaGroup>,
  *     offHours: IaOffHours,
  *     timezone: string,
+ *     escriba: IaEscribaSettings,
  * }
  *
  * @psalm-type IaModelHealth = array{

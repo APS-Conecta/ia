@@ -193,6 +193,12 @@ class Access {
 		return array_values(array_intersect($this->settings->editorGroups(), $this->groupsOf($userId)));
 	}
 
+	/** Whether $userId may use «Escriba Virtual»: it is on, and limited to no group or to one of theirs. */
+	public function escriba(string $userId): bool {
+		$groups = $this->settings->escribaGroups();
+		return $this->settings->escribaEnabled() && ($groups === [] || array_intersect($groups, $this->groupsOf($userId)) !== []);
+	}
+
 	/** @return list<string> the groups $userId belongs to now */
 	public function groupsOf(string $userId): array {
 		$user = $this->users->get($userId);

@@ -32,7 +32,7 @@
 						<NcIconSvgWrapper :path="mdiFileDocumentCheckOutline" />
 					</template>
 				</NcAppNavigationItem>
-				<!-- Only while a provider takes the Speech model's tasks. -->
+				<!-- Only while it is on for the caller and a provider takes the Speech model's tasks. -->
 				<NcAppNavigationItem v-if="escriba"
 					name="Escriba Virtual"
 					href="#escriba"

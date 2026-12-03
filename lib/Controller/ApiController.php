@@ -13,6 +13,7 @@ use OCA\Ia\Bulletin\Bulletins;
 use OCA\Ia\Bulletin\Editions;
 use OCA\Ia\Bulletin\ParaTi;
 use OCA\Ia\Document\Documents;
+use OCA\Ia\Escriba\ActaFile;
 use OCA\Ia\Escriba\Destinations;
 use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Flow\FlowRules;
@@ -104,6 +105,7 @@ class ApiController extends OCSController {
 		private Documents $documents,
 		private Meetings $meetings,
 		private Destinations $destinations,
+		private ActaFile $actaFile,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -212,7 +214,7 @@ class ApiController extends OCSController {
 	/**
 	 * The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an
 	 * Editor, whether they may open «Estado» (an admin, or a group the admin page is delegated to),
-	 * and whether «Escriba Virtual» shows (a provider takes the Speech model's tasks)
+	 * and whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)
 	 *
 	 * @return DataResponse<Http::STATUS_OK, array{editorGroups: list<IaGroup>, admin: bool, escriba: bool}, array{}>
 	 *
@@ -225,12 +227,12 @@ class ApiController extends OCSController {
 		return new DataResponse([
 			'editorGroups' => $this->named($this->access->editorGroups($this->user())),
 			'admin' => $this->access->admin($this->user()),
-			'escriba' => $this->meetings->offered(),
+			'escriba' => $this->meetings->offered($this->user()),
 		]);
 	}
 
 	/**
-	 * The «IA» admin page: the Editor groups, Off hours and the timezone they are read in
+	 * The «IA» admin page: the Editor groups, Off hours and the timezone they are read in, and «Escriba Virtual»'s section with the Letterhead from theming
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>
 	 *
@@ -259,6 +261,28 @@ class ApiController extends OCSController {
 	public function saveAdminSettings(array $editorGroups, array $offHours): DataResponse {
 		try {
 			$this->settings->save($editorGroups, $offHours);
+		} catch (Refused $e) {
+			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+		return new DataResponse($this->adminView());
+	}
+
+	/**
+	 * Turn «Escriba Virtual» on or off and limit it to groups
+	 *
+	 * @param bool $enabled Whether «Escriba Virtual» is on
+	 * @param list<string> $groups The ids of the groups it is limited to; none for all staff
+	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The settings, saved
+	 * 422: A group doesn't exist
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/admin/escriba')]
+	public function saveEscribaSettings(bool $enabled, array $groups): DataResponse {
+		try {
+			$this->settings->saveEscriba($enabled, $groups);
 		} catch (Refused $e) {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
@@ -677,15 +701,16 @@ class ApiController extends OCSController {
 	/**
 	 * The caller's Meetings, newest first, without their Pieces
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{meetings: list<IaEscribaMeetingItem>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{meetings: list<IaEscribaMeetingItem>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN, array{message: string}, array{}>
 	 *
 	 * 200: The Meetings; none for anyone who never recorded one
+	 * 403: «Escriba Virtual» is off for the caller
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings')]
 	public function meetings(): DataResponse {
-		return new DataResponse(['meetings' => $this->meetings->mine($this->user())]);
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meetings' => $this->meetings->mine($this->user())]), self::NO_MEETING);
 	}
 
 	/**
@@ -699,9 +724,10 @@ class ApiController extends OCSController {
 	 * @param string $attendees The Asistentes, one per line as «Nombre — Cargo», up to 4000 characters
 	 * @param string $excused Those who sent apologies («Se excusan»), one per line, up to 4000 characters
 	 * @param string $tabla The Tabla, one topic per line, up to 4000 characters; empty, the Model writes it from what was said
-	 * @return DataResponse<Http::STATUS_CREATED, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: The Meeting, recording
+	 * 403: «Escriba Virtual» is off for the caller
 	 * 422: No consent, no title or one over 200 characters, a folder the caller can't open or in the «Recursos Humanos» folder, or a typed field over its limit
 	 */
 	#[NoAdminRequired]
@@ -718,9 +744,10 @@ class ApiController extends OCSController {
 	 *
 	 * @param int $id The Meeting's id
 	 * @param int $since The sequence number of the last Piece the caller has; -1 for all of them
-	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
 	 * 200: The Meeting
+	 * 403: «Escriba Virtual» is off for the caller
 	 * 404: No such Meeting of the caller's
 	 */
 	#[NoAdminRequired]
@@ -734,9 +761,10 @@ class ApiController extends OCSController {
 	 * End one of the caller's Meetings: it stops recording, its Pieces are transcribed, and its Acta is written into its Destination's «Actas» folder once every Piece is settled
 	 *
 	 * @param int $id The Meeting's id
-	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 200: The Meeting: transcribing, writing its Acta, or ready
+	 * 403: «Escriba Virtual» is off for the caller
 	 * 404: No such Meeting of the caller's
 	 * 422: The Meeting is no longer recording
 	 */
@@ -757,10 +785,11 @@ class ApiController extends OCSController {
 	 * @param int $sequence The Piece's sequence number, from 0
 	 * @param int $offset Where the Piece starts in recording time, in milliseconds
 	 * @param int $duration How long the Piece lasts, in milliseconds: more than 0 and up to 30 000
-	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{piece: IaPiece}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{piece: IaPiece}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: The Piece, being transcribed
 	 * 200: The Piece already uploaded with this sequence number
+	 * 403: «Escriba Virtual» is off for the caller
 	 * 404: No such Meeting of the caller's
 	 * 422: A number out of bounds, or a body that is no WAV or is over 2 MiB
 	 */
@@ -871,11 +900,16 @@ class ApiController extends OCSController {
 			'editorGroups' => $this->named($this->settings->editorGroups()),
 			'offHours' => $this->settings->offHours(),
 			'timezone' => $this->settings->timezone(),
+			'escriba' => [
+				'enabled' => $this->settings->escribaEnabled(),
+				'groups' => $this->named($this->settings->escribaGroups()),
+				'letterhead' => $this->actaFile->letterhead(),
+			],
 		];
 	}
 
 	/**
-	 * @param list<string> $ids groups that exist
+	 * @param list<string> $ids groups; one deleted since is named by its id
 	 * @return list<IaGroup>
 	 */
 	private function named(array $ids): array {

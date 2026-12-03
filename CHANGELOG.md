@@ -136,6 +136,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   « — » (a line without it is all name), the «Se excusan» line, and a typed Tabla numbered, each item heading the
   Desarrollo of the Model's topic in its place; the Model is told the typed Tabla's items and never the other fields.
   An empty field leaves its line out.
+- «Escriba Virtual» in the «IA» admin page (#64): a switch, on by default, and the groups it is limited to (none: all
+  staff), saved through API v1; a read-only preview of the Letterhead from theming with «Cambiar en Diseño», and the
+  fixed keep time and language. While it is off for a person, «IA»'s navigation leaves it out and its Meeting routes
+  answer 403. A setup check warns while it is on and no provider takes the Speech model's `core:audio2text` tasks.
 - Destinations (#59): «Destinos» lists a person's Destinations; they add a folder they can create files in with
   Nextcloud's folder picker (the first one is the default), make another the default and remove one, whose Actas
   stay. API v1 lists, adds, makes default and removes them; anyone else's is 404, and a folder in the «Recursos
