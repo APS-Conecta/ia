@@ -133,11 +133,13 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::speechTasks(false);
 		try {
 			$refused = self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio);
+			$speech = self::estado(self::admin())['speech'];
 		} finally {
 			self::speechTasks(true);
 		}
 		self::assertSame(503, $refused['status'], 'with no provider the browser keeps the Piece and sends it again');
 		self::assertSame('El modelo de voz no está disponible. La pieza se enviará de nuevo en unos segundos.', $refused['data']['message']);
+		self::assertFalse($speech['provider'], '«Estado» says no provider takes the Speech model\'s tasks');
 		self::assertSame([], self::meeting(self::$secretary, $meeting)['pieces']);
 		self::assertFileDoesNotExist(self::recordings() . "/$meeting/0.wav");
 		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);

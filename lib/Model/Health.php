@@ -8,6 +8,7 @@ namespace OCA\Ia\Model;
 
 use OCA\Ia\Access\Access;
 use OCA\Ia\AppInfo\Application;
+use OCA\Ia\Escriba\Recordings;
 use OCA\Ia\ResponseDefinitions;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IAppConfig;
@@ -15,37 +16,49 @@ use OCP\Notification\IManager;
 use Throwable;
 
 /**
- * Whether the Model answers (gestion-aio#162, «Estado» and the model-down alert), found out through
- * TaskProcessing like everything else «IA» asks (gestion-aio ADR 0003).
+ * Whether the Model and the Speech model answer (gestion-aio#162 and spec ia#53, «Estado» and the
+ * model-down alert), found out through TaskProcessing like everything else «IA» asks (gestion-aio
+ * ADR 0003), and whether the disk that holds the Recordings runs low.
  *
- * Each tick takes the outcome of the probe, a one-word ask, once it has one: that is a check. A
- * probe still waiting in TaskProcessing's queue, however long, has none yet (ModelGateway::outcome).
- * A new probe goes out when the last answer is older than EVERY, and on every tick while the Model
- * is down. The Model is down from the first failed check. When it has been down ALERT, the admins
- * get one notification and the setup check warns, until it answers again. A tick more than GAP
- * after the previous one means the server itself was stopped (the nightly backup stops it): that
- * time doesn't count, so the time it went down moves on by it.
+ * Each tick takes the outcome of each model's probe once it has one: that is a check. The Model's
+ * probe is a one-word ask, the Speech model's a second of silence (Recordings::probeAudio). A probe
+ * still waiting in TaskProcessing's queue, however long, has none yet (ModelGateway::outcome). A new
+ * probe goes out when the model's last answer is older than EVERY, and on every tick while it is
+ * down. A model is down from its first failed check. When it has been down ALERT, the admins get
+ * one notification, and for the Model the setup check warns, until it answers again. A tick more
+ * than GAP after the previous one means the server itself was stopped (the nightly backup stops
+ * it): that time doesn't count, so the time each model went down moves on by it.
+ *
+ * Each tick also reads the free space on the Recordings' disk: the admins get one notification when
+ * it falls under LOW_FREE, and one more each time it falls under it again.
  *
  * Its state is a few app config values, so that it survives a restart.
  *
  * @psalm-import-type IaModelHealth from ResponseDefinitions
  */
 class Health {
-	/** Seconds between probes while the Model answers. */
+	/** Seconds between probes while a model answers. */
 	private const EVERY = 30 * 60;
-	/** Seconds the Model is down, from the first failed check, before the admins are told: the model-down alert. */
+	/** Seconds a model is down, from the first failed check, before the admins are told: the model-down alert. */
 	public const ALERT = 30 * 60;
 	/** Seconds between two ticks that mean the server was stopped in between. */
 	private const GAP = 15 * 60;
+	/** Bytes free on the Recordings' disk under which the admins are told. */
+	public const LOW_FREE = 5 * 1024 ** 3;
+
+	/** Each model Health checks, as «Estado» names it, with the prefix of its app config keys. */
+	private const WATCHED = ['model' => 'health_', 'speech' => 'speech_'];
 
 	private const TICKED_KEY = 'health_ticked';
-	private const PROBE_KEY = 'health_probe';
-	private const DOWN_KEY = 'health_down';
-	private const ANSWERED_KEY = 'health_answered';
-	private const ALERTED_KEY = 'health_alerted';
+	private const PROBE = 'probe';
+	private const DOWN = 'down';
+	private const ANSWERED = 'answered';
+	private const ALERTED = 'alerted';
+	private const DISK_LOW_KEY = 'disk_low';
 
 	public function __construct(
 		private ModelGateway $model,
+		private Recordings $recordings,
 		private IAppConfig $config,
 		private Access $access,
 		private IManager $notifications,
@@ -58,12 +71,41 @@ class Health {
 		$now = $this->time->getTime();
 		$ticked = $this->int(self::TICKED_KEY);
 		$this->config->setValueInt(Application::APP_ID, self::TICKED_KEY, $now, true);
-		$down = $this->int(self::DOWN_KEY);
+		foreach (self::WATCHED as $watched => $prefix) {
+			$this->checkOne($watched, $prefix, $now, $ticked);
+		}
+		$this->checkDisk();
+	}
+
+	/** The probes it waits for. @return list<int> */
+	public function awaited(): array {
+		return array_values(array_filter(array_map(fn (string $prefix): int => $this->int($prefix . self::PROBE), array_values(self::WATCHED))));
+	}
+
+	/**
+	 * @param 'model'|'speech' $watched the Model or the Speech model
+	 * @return IaModelHealth
+	 */
+	public function status(string $watched): array {
+		$prefix = self::WATCHED[$watched];
+		$down = $this->int($prefix . self::DOWN);
+		$answered = $this->int($prefix . self::ANSWERED);
+		return [
+			'state' => $down !== 0 ? 'down' : ($answered !== 0 ? 'up' : 'unknown'),
+			'since' => $down !== 0 ? $down : null,
+			'answered' => $answered !== 0 ? $answered : null,
+			'alerted' => $this->config->getValueBool(Application::APP_ID, $prefix . self::ALERTED, false, true),
+			'provider' => $watched === 'model' ? $this->model->available() : $this->model->speechAvailable(),
+		];
+	}
+
+	private function checkOne(string $watched, string $prefix, int $now, int $ticked): void {
+		$down = $this->int($prefix . self::DOWN);
 		if ($down !== 0 && $ticked !== 0 && ($now - $ticked > self::GAP || $now < $ticked)) {
 			// The server was stopped since the last tick: that time doesn't count. A clock gone back starts the count again.
-			$this->config->setValueInt(Application::APP_ID, self::DOWN_KEY, $now < $ticked ? $now : $down + $now - $ticked, true);
+			$this->config->setValueInt(Application::APP_ID, $prefix . self::DOWN, $now < $ticked ? $now : $down + $now - $ticked, true);
 		}
-		$probe = $this->int(self::PROBE_KEY);
+		$probe = $this->int($prefix . self::PROBE);
 		if ($probe !== 0) {
 			$task = $this->model->outcome($probe);
 			if ($task === null) {
@@ -72,63 +114,58 @@ class Health {
 			if ($task !== false) {
 				$this->model->forget($task);
 			}
-			$this->config->setValueInt(Application::APP_ID, self::PROBE_KEY, 0, true);
-			$this->record($task !== false, $now);
+			$this->config->setValueInt(Application::APP_ID, $prefix . self::PROBE, 0, true);
+			$this->record($watched, $prefix, $task !== false, $now);
 		}
-		if ($this->int(self::DOWN_KEY) === 0 && $now - $this->int(self::ANSWERED_KEY) < self::EVERY) {
+		if ($this->int($prefix . self::DOWN) === 0 && $now - $this->int($prefix . self::ANSWERED) < self::EVERY) {
 			return;
 		}
 		try {
-			$this->config->setValueInt(Application::APP_ID, self::PROBE_KEY, $this->model->probe(), true);
+			$this->config->setValueInt(Application::APP_ID, $prefix . self::PROBE, $watched === 'model' ? $this->model->probe() : $this->model->probeSpeech($this->recordings->probeAudio()), true);
 		} catch (Throwable) {
-			// No provider takes core:text2text, or TaskProcessing refused the probe: a failed check too.
-			$this->record(false, $now);
+			// No provider takes the probe's task type, or TaskProcessing refused the probe: a failed check too.
+			$this->record($watched, $prefix, false, $now);
 		}
 	}
 
-	/** The probe it waits for, or null. */
-	public function awaited(): ?int {
-		$probe = $this->int(self::PROBE_KEY);
-		return $probe === 0 ? null : $probe;
-	}
-
-	/** @return IaModelHealth */
-	public function status(): array {
-		$down = $this->int(self::DOWN_KEY);
-		$answered = $this->int(self::ANSWERED_KEY);
-		return [
-			'state' => $down !== 0 ? 'down' : ($answered !== 0 ? 'up' : 'unknown'),
-			'since' => $down !== 0 ? $down : null,
-			'answered' => $answered !== 0 ? $answered : null,
-			'alerted' => $this->config->getValueBool(Application::APP_ID, self::ALERTED_KEY, false, true),
-			'provider' => $this->model->available(),
-		];
-	}
-
-	private function record(bool $answered, int $now): void {
+	private function record(string $watched, string $prefix, bool $answered, int $now): void {
 		if ($answered) {
-			$this->config->setValueInt(Application::APP_ID, self::ANSWERED_KEY, $now, true);
-			$this->config->setValueInt(Application::APP_ID, self::DOWN_KEY, 0, true);
-			$this->config->setValueBool(Application::APP_ID, self::ALERTED_KEY, false, true);
+			$this->config->setValueInt(Application::APP_ID, $prefix . self::ANSWERED, $now, true);
+			$this->config->setValueInt(Application::APP_ID, $prefix . self::DOWN, 0, true);
+			$this->config->setValueBool(Application::APP_ID, $prefix . self::ALERTED, false, true);
 			return;
 		}
-		$down = $this->int(self::DOWN_KEY);
+		$down = $this->int($prefix . self::DOWN);
 		if ($down === 0) {
-			$this->config->setValueInt(Application::APP_ID, self::DOWN_KEY, $now, true);
-		} elseif ($now - $down >= self::ALERT && !$this->config->getValueBool(Application::APP_ID, self::ALERTED_KEY, false, true)) {
-			$this->config->setValueBool(Application::APP_ID, self::ALERTED_KEY, true, true);
-			$this->tell();
+			$this->config->setValueInt(Application::APP_ID, $prefix . self::DOWN, $now, true);
+		} elseif ($now - $down >= self::ALERT && !$this->config->getValueBool(Application::APP_ID, $prefix . self::ALERTED, false, true)) {
+			$this->config->setValueBool(Application::APP_ID, $prefix . self::ALERTED, true, true);
+			$this->tell($watched, 'down');
 		}
 	}
 
-	private function tell(): void {
+	/** Tells the admins once each time the free space on the Recordings' disk falls under LOW_FREE. */
+	private function checkDisk(): void {
+		$free = $this->recordings->space()['free'];
+		$low = $free !== null && $free < self::LOW_FREE;
+		if ($low === $this->config->getValueBool(Application::APP_ID, self::DISK_LOW_KEY, false, true)) {
+			return;
+		}
+		$this->config->setValueBool(Application::APP_ID, self::DISK_LOW_KEY, $low, true);
+		if ($low) {
+			$this->tell('disk', 'low');
+		}
+	}
+
+	/** Notifies every admin of what happened to $object: the subject is "{$object}_{$what}". */
+	private function tell(string $object, string $what): void {
 		foreach ($this->access->members('admin') as $admin) {
 			$this->notifications->notify($this->notifications->createNotification()
 				->setApp(Application::APP_ID)
 				->setUser($admin->getUID())
 				->setDateTime($this->time->getDateTime())
-				->setObject('model', 'down')
-				->setSubject('model_down'));
+				->setObject($object, $what)
+				->setSubject("{$object}_{$what}"));
 		}
 	}
 

@@ -140,6 +140,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   staff), saved through API v1; a read-only preview of the Letterhead from theming with «Cambiar en Diseño», and the
   fixed keep time and language. While it is off for a person, «IA»'s navigation leaves it out and its Meeting routes
   answer 403. A setup check warns while it is on and no provider takes the Speech model's `core:audio2text` tasks.
+- «Estado» for «Escriba Virtual» (#65): Health probes the Speech model with a second of silence through TaskProcessing
+  (every 30 minutes while it answers, every tick while it is down), and the admins are notified once after 30 minutes
+  down; «Estado» shows it as «Modelo de voz», never naming the engine. «Trabajo pendiente» counts the Pieces being
+  transcribed, and «Grabaciones» shows the space the Recordings take and what is free on their disk, outside the
+  backups. A Meeting can't start under 1 GB free, and the admins are notified once each time it falls under 5 GB. A
+  Piece uploaded while no provider takes `core:audio2text` is answered 503 in Spanish, so the browser sends it again.
 
 ### Fixed
 

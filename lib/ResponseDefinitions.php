@@ -252,9 +252,16 @@ namespace OCA\Ia;
  *     pieces: list<IaPiece>,
  * }
  *
+ * @psalm-type IaRecordingsDisk = array{
+ *     used: int,
+ *     free: ?int,
+ * }
+ *
  * @psalm-type IaEstado = array{
  *     model: IaModelHealth,
- *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int, acta: int},
+ *     speech: IaModelHealth,
+ *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int, acta: int, pieces: int},
+ *     disk: IaRecordingsDisk,
  *     lastDone: ?IaRunItem,
  *     failed: list<IaRunItem>,
  * }
