@@ -162,6 +162,9 @@ final class EditionsTest extends SeamTestCase {
 		self::assertSame(array_column(array_values($ahead), 'title'), array_column($paraTi['meetings'], 'title'), 'only the meetings not yet ended (#28)');
 		self::assertArrayNotHasKey('documents', $paraTi, 'no documents for her Cargo (#51)');
 		self::assertSame(['curaciones.txt'], array_column($paraTi['expiring'], 'name'));
+		foreach ($paraTi['expiring'] as $document) {
+			self::assertArrayNotHasKey('cargos', $document, "{$document['name']} shows no Cargos (#51)");
+		}
 		self::assertSame(['bulletins' => [], 'editions' => [], 'meetings' => [], 'expiring' => []],
 			self::ocs(self::$ana, 'GET', self::API . '/para-ti')['data'], 'editing a Bulletin is not reading it');
 	}
