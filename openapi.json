@@ -296,7 +296,6 @@
                     "folder",
                     "status",
                     "expires",
-                    "cargos",
                     "review",
                     "modifiedAt"
                 ],
@@ -323,12 +322,6 @@
                     "expires": {
                         "type": "string",
                         "nullable": true
-                    },
-                    "cargos": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        }
                     },
                     "review": {
                         "type": "object",
@@ -373,8 +366,7 @@
                             "all",
                             "changed",
                             "expiring",
-                            "findings",
-                            "cargo"
+                            "findings"
                         ],
                         "properties": {
                             "all": {
@@ -390,10 +382,6 @@
                                 "format": "int64"
                             },
                             "findings": {
-                                "type": "integer",
-                                "format": "int64"
-                            },
-                            "cargo": {
                                 "type": "integer",
                                 "format": "int64"
                             }
@@ -465,8 +453,7 @@
                     "status",
                     "summary",
                     "readAt",
-                    "expires",
-                    "cargos"
+                    "expires"
                 ],
                 "properties": {
                     "fileId": {
@@ -499,12 +486,6 @@
                     "expires": {
                         "type": "string",
                         "nullable": true
-                    },
-                    "cargos": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        }
                     }
                 }
             },
@@ -967,7 +948,6 @@
                     "bulletins",
                     "editions",
                     "meetings",
-                    "documents",
                     "expiring"
                 ],
                 "properties": {
@@ -989,12 +969,6 @@
                             "$ref": "#/components/schemas/Meeting"
                         }
                     },
-                    "documents": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/EditionDocument"
-                        }
-                    },
                     "expiring": {
                         "type": "array",
                         "items": {
@@ -1006,20 +980,13 @@
             "PersonalList": {
                 "type": "object",
                 "required": [
-                    "meetings",
-                    "documents"
+                    "meetings"
                 ],
                 "properties": {
                     "meetings": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Meeting"
-                        }
-                    },
-                    "documents": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/EditionDocument"
                         }
                     }
                 }
@@ -5315,7 +5282,7 @@
                     {
                         "name": "filter",
                         "in": "query",
-                        "description": "Which: all, changed in the last week, expiring within 30 days or undated, with findings, or for the caller's Cargo",
+                        "description": "Which: all, changed in the last week, expiring within 30 days or undated, or with findings",
                         "schema": {
                             "type": "string",
                             "default": "all",
@@ -5323,8 +5290,7 @@
                                 "all",
                                 "changed",
                                 "expiring",
-                                "findings",
-                                "cargo"
+                                "findings"
                             ]
                         }
                     },

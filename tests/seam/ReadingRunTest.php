@@ -85,17 +85,9 @@ final class ReadingRunTest extends SeamTestCase {
 		// order, which Nextcloud leaves to the database: the scan may wait for the other's Reading.
 		self::shownAs('escaneado.pdf', 'scan', self::READING);
 		$headerRow = self::shownAs('curaciones.docx', 'read', self::READING);
-		$headerCargos = $headerRow['cargos'];
-		sort($headerCargos);
-		self::assertSame(
-			['expires' => self::$headerExpires, 'cargos' => ['Enfermera', 'Médico', 'TENS']],
-			['expires' => $headerRow['expires'], 'cargos' => $headerCargos],
-			'the date its page header says, and the Cargos of the list its «Alcance» names',
-		);
-		self::assertSame([], array_diff($row['cargos'], self::CARGOS), 'it names only Cargos of the list');
+		self::assertSame(self::$headerExpires, $headerRow['expires'], 'the date its page header says');
+		self::assertSame([false, false], [array_key_exists('cargos', $headerRow), array_key_exists('cargos', $row)], 'no Cargos shown (#51)');
 		self::assertContains('higiene.txt', self::names('expiring'), 'it expires within 30 days');
-		$forAna = array_keys(array_filter(['curaciones.docx' => $headerRow, 'higiene.txt' => $row], static fn (array $read): bool => in_array('Enfermera', $read['cargos'], true)));
-		self::assertEqualsCanonicalizing($forAna, self::names('cargo'), "for Ana's Cargo when it names Enfermera");
 		$document = self::ocs(self::$ana, 'GET', self::API . '/documents/' . $row['fileId'])['data']['document'];
 		self::assertNotSame('', trim((string)$document['summary']));
 

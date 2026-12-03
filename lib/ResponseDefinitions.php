@@ -87,7 +87,6 @@ namespace OCA\Ia;
  *     folder: string,
  *     status: 'read'|'scan'|'failed'|'unread',
  *     expires: ?string,
- *     cargos: list<string>,
  *     review: ?array{id: int, findings: int},
  *     modifiedAt: int,
  * }
@@ -106,7 +105,7 @@ namespace OCA\Ia;
  *
  * @psalm-type IaDocuments = array{
  *     documents: list<IaDocumentItem>,
- *     counts: array{all: int, changed: int, expiring: int, findings: int, cargo: int},
+ *     counts: array{all: int, changed: int, expiring: int, findings: int},
  * }
  *
  * @psalm-type IaFlowRule = array{
@@ -137,7 +136,6 @@ namespace OCA\Ia;
  *     summary: ?string,
  *     readAt: ?int,
  *     expires: ?string,
- *     cargos: list<string>,
  * }
  *
  * @psalm-type IaMeeting = array{
@@ -150,7 +148,6 @@ namespace OCA\Ia;
  *
  * @psalm-type IaPersonalList = array{
  *     meetings: list<IaMeeting>,
- *     documents: list<IaEditionDocument>,
  * }
  *
  * @psalm-type IaEditionSummary = IaEditionItem&array{
@@ -171,7 +168,6 @@ namespace OCA\Ia;
  *     bulletins: list<IaBulletinItem>,
  *     editions: list<IaEditionSummary>,
  *     meetings: list<IaMeeting>,
- *     documents: list<IaEditionDocument>,
  *     expiring: list<IaEditionDocument>,
  * }
  *
