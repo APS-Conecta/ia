@@ -169,10 +169,12 @@ export async function listen(microphone = '') {
 		await context.resume()
 		await context.audioWorklet.addModule(generateFilePath('ia', '', 'js/ia-escriba-worklet.js'))
 		const node = new AudioWorkletNode(context, 'ia-capture')
-		context.createMediaStreamSource(stream).connect(node)
+		const source = context.createMediaStreamSource(stream)
+		source.connect(node)
 		// Connected so that every browser runs it; it writes nothing.
 		node.connect(context.destination)
-		capture = { stream, context, node }
+		// The source is held here: one the page lets go of is collected while paused, and resume() then hears nothing.
+		capture = { stream, context, source, node }
 	} catch (error) {
 		stream.getTracks().forEach((track) => track.stop())
 		context.close()
