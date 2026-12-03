@@ -13,16 +13,19 @@
 				label="Título o tipo de reunión"
 				placeholder="Por ejemplo: Consejo técnico"
 				:maxlength="200" />
-			<div class="ia-chips">
-				<NcIconSvgWrapper :path="mdiFolderOutline" />
-				<span>{{ folder?.name ?? 'Ningún destino elegido' }}</span>
-				<NcButton variant="secondary" @click="pick">
-					{{ folder ? 'Cambiar destino' : 'Elegir destino' }}
-				</NcButton>
-			</div>
+			<NcSelect v-model="destination"
+				input-label="Destino"
+				:options="destinations"
+				:get-option-label="(option) => option.path + (option.default ? ' (predeterminado)' : '')"
+				:clearable="false"
+				placeholder="Ningún destino elegido" />
 			<p class="ia-hint">
-				La carpeta donde quedará el acta.
+				El acta queda en la carpeta «Actas» del destino, o en el destino si ya se llama así.
+				<a href="#escriba/destinos">Administrar destinos</a>
 			</p>
+			<NcNoteCard v-if="failed" type="error">
+				No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
+			</NcNoteCard>
 			<NcCheckboxRadioSwitch v-model="consent">
 				Informé a los asistentes que la reunión será grabada.
 			</NcCheckboxRadioSwitch>
@@ -48,18 +51,18 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { ocsPost, refusal } from './api.js'
+import { ocsGet, ocsPost, refusal } from './api.js'
 import { listen, record, recording, release } from './escriba.js'
-import { mdiFolderOutline, mdiMicrophone } from './icons.js'
-import { pickFolder } from './page.js'
+import { mdiMicrophone } from './icons.js'
 
-/** «Nueva acta»: the Meeting's title, its Destination and the consent, then «Comenzar grabación». */
+/** «Nueva acta»: the Meeting's title, one of the person's Destinations (the default first) and the consent, then «Comenzar grabación». */
 export default {
 	name: 'EscribaNew',
-	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcTextField },
-	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording }),
-	data: () => ({ title: '', folder: null, consent: false, starting: false }),
+	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextField },
+	setup: () => ({ mdiMicrophone, recording }),
+	data: () => ({ title: '', destinations: [], destination: null, failed: false, consent: false, starting: false }),
 	computed: {
 		/** What still keeps «Comenzar grabación» disabled, or null. */
 		missing() {
@@ -69,7 +72,7 @@ export default {
 			if (this.title.trim() === '') {
 				return 'Falta el título.'
 			}
-			if (this.folder === null) {
+			if (this.destination === null) {
 				return 'Falta elegir el destino.'
 			}
 			if (!this.consent) {
@@ -78,10 +81,17 @@ export default {
 			return null
 		},
 	},
+	async mounted() {
+		try {
+			// A Destination whose folder the person can no longer open is not offered.
+			this.destinations = (await ocsGet('destinations')).destinations.filter((destination) => destination.path !== null)
+			this.destination = this.destinations.find((destination) => destination.default) ?? null
+		} catch (error) {
+			console.error('ia: the Destinations did not load', error)
+			this.failed = true
+		}
+	},
 	methods: {
-		async pick() {
-			this.folder = await pickFolder('Elegir el destino') ?? this.folder
-		},
 		async start() {
 			this.starting = true
 			try {
@@ -93,7 +103,7 @@ export default {
 				return
 			}
 			try {
-				const { meeting } = await ocsPost('meetings', { title: this.title, folder: Number(this.folder.id), consent: this.consent })
+				const { meeting } = await ocsPost('meetings', { title: this.title, folder: this.destination.folder, consent: this.consent })
 				record(meeting.id, meeting.title)
 				window.location.hash = `#escriba/${meeting.id}`
 			} catch (error) {

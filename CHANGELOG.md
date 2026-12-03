@@ -129,6 +129,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   « (2)», « (3)» on a clash; the Meeting is ready with its ready time, and the notification «El acta está lista»
   links the file. A folder that is gone fails the Run into «Estado», which counts Actas in line. The Meeting's page
   shows Transcribiendo → Redactando el acta → Guardada en <carpeta>, and the home lists ready Actas apart.
+- Destinations (#59): «Destinos» lists a person's Destinations; they add a folder they can create files in with
+  Nextcloud's folder picker (the first one is the default), make another the default and remove one, whose Actas
+  stay. API v1 lists, adds, makes default and removes them; anyone else's is 404, and a folder in the «Recursos
+  Humanos» folder is refused. «Nueva acta» offers the person's Destinations with the default chosen and links
+  «Administrar destinos». An Acta is saved in the Destination itself when it is named «Actas», otherwise in its
+  «Actas» folder, made when missing; a Destination that is gone, or that its Secretario can no longer create files
+  in, fails the Run with the reason in «Estado», and the Secretario is told «No se pudo guardar el acta».
 
 ### Fixed
 

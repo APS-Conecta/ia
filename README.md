@@ -16,7 +16,8 @@ horario) y, con acciones automáticas, los que llegan o cambian en una carpeta; 
 boletines, cuya edición se escribe fuera de horario y llega a sus lectores; en su página de administración se eligen
 los grupos editores y el fuera de horario. «Escriba Virtual», si hay un proveedor para el modelo de voz, graba una
 reunión en el navegador, muestra su texto por partes, escrito por el modelo de voz, y la termina; el modelo escribe
-su acta, que queda como ODT en la carpeta elegida; su página lista las reuniones de cada persona por estado. La especificación es
+su acta, que queda como ODT en la carpeta «Actas» del destino elegido; cada persona guarda sus destinos, uno
+predeterminado, y su página lista sus reuniones por estado. La especificación es
 [gestion-aio#162](https://github.com/APS-Conecta/gestion-aio/issues/162), y el trabajo pendiente está en los issues
 de este repositorio. «IA» se publica solo cuando pasen la revisión de privacidad
 ([gestion-aio#164](https://github.com/APS-Conecta/gestion-aio/issues/164)) y la prueba de calidad

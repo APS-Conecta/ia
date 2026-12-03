@@ -17,7 +17,6 @@ use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\Files\IRootFolder;
 use OCP\TaskProcessing\Task;
 use Throwable;
 
@@ -46,7 +45,6 @@ class Meetings {
 		private ModelGateway $model,
 		private ActaRun $actas,
 		private Access $access,
-		private IRootFolder $root,
 		private ITimeFactory $time,
 	) {
 	}
@@ -66,7 +64,7 @@ class Meetings {
 	}
 
 	/**
-	 * Starts recording a Meeting of $userId's, titled $title, whose Acta goes to the folder $folder.
+	 * Starts recording a Meeting of $userId's, titled $title, whose Acta goes to the Destination $folder.
 	 *
 	 * @return IaEscribaMeeting
 	 * @throws Refused without consent, a title or a folder they can open, or a folder in the «Recursos Humanos» folder
@@ -249,7 +247,7 @@ class Meetings {
 		return $file === null ? null : [
 			'fileId' => $file->getId(),
 			'name' => $file->getName(),
-			'folder' => ltrim((string)$this->root->getUserFolder($meeting->getSecretary())->getRelativePath($file->getParent()->getPath()), '/'),
+			'folder' => ltrim($this->access->path($meeting->getSecretary(), $file->getParent()), '/'),
 		];
 	}
 

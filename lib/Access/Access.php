@@ -199,6 +199,11 @@ class Access {
 		return $user === null ? [] : array_values($this->groups->getUserGroupIds($user));
 	}
 
+	/** Where $node is in $userId's Files, from their root: «/» for the root itself. */
+	public function path(string $userId, Node $node): string {
+		return '/' . ltrim((string)$this->root->getUserFolder($userId)->getRelativePath($node->getPath()), '/');
+	}
+
 	/** The file $fileId as $userId can open it now, or null. */
 	public function file(string $userId, int $fileId): ?File {
 		$node = $this->node($userId, $fileId, 'file');
