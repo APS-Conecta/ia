@@ -107,12 +107,24 @@ async function pick(page, name) {
 	await expect(page.getByText(name, { exact: true })).toBeVisible()
 }
 
-/** From «Escriba Virtual»'s home, fills «Nueva acta» titled $title and starts recording. */
-async function start(page, title) {
+/**
+ * From «Escriba Virtual»'s home, fills «Nueva acta» titled $title, with the microphone named
+ * $microphone when one is given.
+ */
+async function fill(page, title, microphone = null) {
 	await page.getByRole('link', { name: 'Nueva acta' }).or(page.getByRole('button', { name: 'Nueva acta' })).click()
 	await page.getByLabel('Título o tipo de reunión').fill(title)
 	await pick(page, DESTINATION)
+	if (microphone !== null) {
+		await page.getByRole('combobox', { name: 'Micrófono' }).click()
+		await page.getByRole('option', { name: microphone, exact: true }).click()
+	}
 	await page.getByText('Informé a los asistentes que la reunión será grabada.').click()
+}
+
+/** From «Escriba Virtual»'s home, fills «Nueva acta» as fill() does and starts recording. */
+async function start(page, title, microphone = null) {
+	await fill(page, title, microphone)
 	await page.getByRole('button', { name: 'Comenzar grabación' }).click()
 	await page.waitForURL(/#escriba\/\d+$/)
 	await expect(page.getByRole('timer', { name: 'Tiempo grabado' })).toBeVisible()
@@ -132,4 +144,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, fill, go, microphone, pick, refused, silence, start, test, tone, transcript, uploads }
