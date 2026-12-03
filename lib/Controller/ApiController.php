@@ -715,18 +715,23 @@ class ApiController extends OCSController {
 	 * @param string $title The Meeting's title, up to 200 characters
 	 * @param int $folder The file id of the folder its Acta goes to: one the caller can open
 	 * @param bool $consent Whether the caller told the people present that the Meeting is recorded: it must be true
+	 * @param string $place Where the Meeting is held, up to 200 characters; the Acta copies it as «Lugar»
+	 * @param string $presides Who presides, as «Nombre — Cargo», up to 200 characters
+	 * @param string $attendees The Asistentes, one per line as «Nombre — Cargo», up to 4000 characters
+	 * @param string $excused Those who sent apologies («Se excusan»), one per line, up to 4000 characters
+	 * @param string $tabla The Tabla, one topic per line, up to 4000 characters; empty, the Model writes it from what was said
 	 * @return DataResponse<Http::STATUS_CREATED, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: The Meeting, recording
 	 * 403: «Escriba Virtual» is off for the caller
-	 * 422: No consent, no title or one over 200 characters, or a folder the caller can't open or in the «Recursos Humanos» folder
+	 * 422: No consent, no title or one over 200 characters, a folder the caller can't open or in the «Recursos Humanos» folder, or a typed field over its limit
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings')]
-	public function startMeeting(string $title, int $folder, bool $consent): DataResponse {
+	public function startMeeting(string $title, int $folder, bool $consent, string $place = '', string $presides = '', string $attendees = '', string $excused = '', string $tabla = ''): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse([
-			'meeting' => $this->meetings->start($this->user(), $title, $folder, $consent),
+			'meeting' => $this->meetings->start($this->user(), $title, $folder, $consent, $place, $presides, $attendees, $excused, $tabla),
 		], Http::STATUS_CREATED), self::NO_MEETING);
 	}
 

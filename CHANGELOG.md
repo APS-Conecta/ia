@@ -129,6 +129,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   « (2)», « (3)» on a clash; the Meeting is ready with its ready time, and the notification «El acta está lista»
   links the file. A folder that is gone fails the Run into «Estado», which counts Actas in line. The Meeting's page
   shows Transcribiendo → Redactando el acta → Guardada en <carpeta>, and the home lists ready Actas apart.
+- The typed header in the Acta (#58): «Nueva acta» takes Lugar, Preside, Asistentes and «Se excusan» (one person per
+  line, «Nombre — Cargo») and an optional Tabla (one topic per line); API v1's start takes them as `place`,
+  `presides`, `attendees`, `excused` and `tabla`, refusing Lugar or Preside over 200 characters and the others over
+  4000. The Acta copies them as typed: «Lugar» and «Preside» lines, the Asistentes as a Nombre / Cargo table split on
+  « — » (a line without it is all name), the «Se excusan» line, and a typed Tabla numbered, each item heading the
+  Desarrollo of the Model's topic in its place; the Model is told the typed Tabla's items and never the other fields.
+  An empty field leaves its line out.
 - «Escriba Virtual» in the «IA» admin page (#64): a switch, on by default, and the groups it is limited to (none: all
   staff), saved through API v1; a read-only preview of the Letterhead from theming with «Cambiar en Diseño», and the
   fixed keep time and language. While it is off for a person, «IA»'s navigation leaves it out and its Meeting routes

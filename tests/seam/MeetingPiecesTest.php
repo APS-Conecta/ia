@@ -17,6 +17,9 @@ final class MeetingPiecesTest extends SeamTestCase {
 	/** The longest Piece, in milliseconds, and the largest body, in bytes, an upload takes. */
 	private const MAX_DURATION = 30_000;
 	private const MAX_BYTES = 2 * 1024 * 1024;
+	/** The most characters a typed Lugar or Preside takes, and Asistentes, «Se excusan» or a Tabla. */
+	private const MAX_LINE = 200;
+	private const MAX_LIST = 4000;
 
 	private static string $secretary;
 	private static int $folder;
@@ -200,7 +203,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame([0], array_column(self::meeting(self::$secretary, self::$meeting)['pieces'], 'sequence'));
 	}
 
-	public function testAStartIsRefusedWithoutConsentATitleOrAFolderTheSecretarioCanOpen(): void {
+	public function testAStartIsRefusedWithoutConsentATitleOrAFolderTheSecretarioCanOpenOrWithATypedFieldOverItsLimit(): void {
 		$other = self::person();
 		$fields = ['title' => 'Consejo técnico', 'folder' => self::$folder, 'consent' => true];
 		$refused = [
@@ -209,6 +212,11 @@ final class MeetingPiecesTest extends SeamTestCase {
 			'a title over 200 characters' => ['title' => str_repeat('a', 201)] + $fields,
 			"someone else's folder" => ['folder' => self::folder($other, 'Ajena')] + $fields,
 			'a file for a folder' => ['folder' => self::upload(self::$secretary, 'nota.txt', "Nota\n")] + $fields,
+			'a Lugar over its limit' => ['place' => str_repeat('á', self::MAX_LINE + 1)] + $fields,
+			'a Preside over its limit' => ['presides' => str_repeat('á', self::MAX_LINE + 1)] + $fields,
+			'Asistentes over their limit' => ['attendees' => str_repeat('á', self::MAX_LIST + 1)] + $fields,
+			'a «Se excusan» over its limit' => ['excused' => str_repeat('á', self::MAX_LIST + 1)] + $fields,
+			'a Tabla over its limit' => ['tabla' => str_repeat('á', self::MAX_LIST + 1)] + $fields,
 		];
 		foreach ($refused as $case => $body) {
 			$answer = self::startMeeting(self::$secretary, $body);
@@ -216,6 +224,17 @@ final class MeetingPiecesTest extends SeamTestCase {
 			self::assertNotSame('', $answer['data']['message'], $case);
 		}
 		self::assertSame(201, self::startMeeting(self::$secretary, ['title' => str_repeat('a', 200)] + $fields)['status'], 'a title of 200 characters');
+		// Characters, not bytes: «á» takes two.
+		foreach ([0, 1] as $under) {
+			$typed = [
+				'place' => str_repeat('á', self::MAX_LINE - $under),
+				'presides' => str_repeat('á', self::MAX_LINE - $under),
+				'attendees' => str_repeat('á', self::MAX_LIST - $under),
+				'excused' => str_repeat('á', self::MAX_LIST - $under),
+				'tabla' => str_repeat('á', self::MAX_LIST - $under),
+			];
+			self::assertSame(201, self::startMeeting(self::$secretary, $typed + $fields)['status'], "typed fields $under under their limits");
+		}
 	}
 
 	public function testAnUploadIsRefusedOutsideItsLimits(): void {
