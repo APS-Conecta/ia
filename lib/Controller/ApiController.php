@@ -14,6 +14,7 @@ use OCA\Ia\Bulletin\Editions;
 use OCA\Ia\Bulletin\ParaTi;
 use OCA\Ia\Document\Documents;
 use OCA\Ia\Escriba\Meetings;
+use OCA\Ia\Escriba\StillRecording;
 use OCA\Ia\Flow\FlowRules;
 use OCA\Ia\Forbidden;
 use OCA\Ia\Refused;
@@ -690,18 +691,23 @@ class ApiController extends OCSController {
 	 * @param string $title The Meeting's title, up to 200 characters
 	 * @param int $folder The file id of the folder its Acta goes to: one the caller can open
 	 * @param bool $consent Whether the caller told the people present that the Meeting is recorded: it must be true
-	 * @return DataResponse<Http::STATUS_CREATED, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_CONFLICT, array{message: string, meeting: int}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: The Meeting, recording
+	 * 409: The caller is recording another Meeting or has it paused: its id, to go back to it
 	 * 422: No consent, no title or one over 200 characters, or a folder the caller can't open or in the «Recursos Humanos» folder
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings')]
 	public function startMeeting(string $title, int $folder, bool $consent): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse([
-			'meeting' => $this->meetings->start($this->user(), $title, $folder, $consent),
-		], Http::STATUS_CREATED), self::NO_MEETING);
+		try {
+			return $this->refusable(fn (): DataResponse => new DataResponse([
+				'meeting' => $this->meetings->start($this->user(), $title, $folder, $consent),
+			], Http::STATUS_CREATED), self::NO_MEETING);
+		} catch (StillRecording $e) {
+			return new DataResponse(['message' => $e->getMessage(), 'meeting' => $e->meeting->getId()], Http::STATUS_CONFLICT);
+		}
 	}
 
 	/**
@@ -722,6 +728,40 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Pause one of the caller's Meetings: its browser captures nothing until it is resumed, and the paused time is left out of its Recording
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, paused
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting is not recording
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/pause')]
+	public function pauseMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->pause($this->user(), $id)]), self::NO_MEETING);
+	}
+
+	/**
+	 * Resume one of the caller's paused Meetings
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, recording
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting is not paused
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/resume')]
+	public function resumeMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->resume($this->user(), $id)]), self::NO_MEETING);
+	}
+
+	/**
 	 * End one of the caller's Meetings: it stops recording, its Pieces are transcribed, and its Acta is written into its folder once every Piece is settled
 	 *
 	 * @param int $id The Meeting's id
@@ -729,7 +769,7 @@ class ApiController extends OCSController {
 	 *
 	 * 200: The Meeting: transcribing, writing its Acta, or ready
 	 * 404: No such Meeting of the caller's
-	 * 422: The Meeting is no longer recording
+	 * 422: The Meeting is neither recording nor paused
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
@@ -753,7 +793,7 @@ class ApiController extends OCSController {
 	 * 201: The Piece, being transcribed
 	 * 200: The Piece already uploaded with this sequence number
 	 * 404: No such Meeting of the caller's
-	 * 422: A number out of bounds, or a body that is no WAV or is over 2 MiB
+	 * 422: A number out of bounds, a Piece that ends past 3 hours of recording, or a body that is no WAV or is over 2 MiB
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::PIECE_LIMIT, period: self::PERIOD)]

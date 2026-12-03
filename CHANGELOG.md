@@ -129,6 +129,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   « (2)», « (3)» on a clash; the Meeting is ready with its ready time, and the notification «El acta está lista»
   links the file. A folder that is gone fails the Run into «Estado», which counts Actas in line. The Meeting's page
   shows Transcribiendo → Redactando el acta → Guardada en <carpeta>, and the home lists ready Actas apart.
+- Pause, limits and phones (#61): «Pausar» sends the Piece heard so far and stops the capture until «Reanudar»; the
+  paused time is neither recorded nor counted, and the Acta's Horario still runs from start to end. A person records
+  one Meeting at a time: API v1 refuses a second start with 409 and the running Meeting's id, and «Nueva acta» links
+  to it. The page ends a Meeting at 3 hours of recording as «Terminar reunión» does, and API v1 refuses a Piece that
+  ends past 3 hours. While the page records, a link above every view of «IA» leads back to the recording. «Nueva
+  acta» offers the browser's microphones; the page keeps the screen on through the Wake Lock API where the browser
+  offers it, and at a phone's width says that a locked screen stops recording. API v1 pauses and resumes a Meeting.
 
 ### Fixed
 

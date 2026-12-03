@@ -1,11 +1,14 @@
 import axios from '@nextcloud/axios'
+import { showError, showInfo } from '@nextcloud/dialogs'
 import { generateFilePath, generateOcsUrl } from '@nextcloud/router'
 import { reactive } from 'vue'
+import { ocsPost, refusal } from './api.js'
 
 // «Escriba Virtual»'s recording, in the browser (spec ia#53, Browser capture): the microphone
 // through an AudioWorklet (escriba-worklet.js) at 16 kHz mono, cut into Pieces on pauses, each
 // uploaded as a WAV in order. It lives in this module, not in a view, so the recording goes on
-// while the person moves around «IA».
+// while the person moves around «IA». A pause stops the capture; a Meeting ends by itself at
+// LONGEST_MEETING of recording; the screen is kept awake while this page records.
 
 /** The Speech model's rate: every Piece is a 16 kHz mono 16-bit WAV. */
 const RATE = 16_000
@@ -13,6 +16,8 @@ const RATE = 16_000
 const SHORTEST = 10 * RATE
 /** A Piece is cut here, pause or not: 30 s, the longest the server takes (Meetings::MAX_DURATION). */
 const LONGEST = 30 * RATE
+/** The longest Recording, paused time left out: 3 hours, the most the server takes (Meetings::MAX_RECORDING). */
+const LONGEST_MEETING = 3 * 3600 * RATE
 /** How long a quiet stretch lasts before it is a pause: 0.5 s. */
 const PAUSE = RATE / 2
 /** The stretch whose loudness decides whether it is quiet: 20 ms. */
@@ -23,7 +28,7 @@ const QUIET = 0.01
 const RETRY = 3
 
 /** A Meeting's state, as the page says it. */
-export const STATES = { recording: 'Grabando', transcribing: 'Transcribiendo', writing: 'Redactando el acta', ready: 'Acta lista' }
+export const STATES = { recording: 'Grabando', paused: 'En pausa', transcribing: 'Transcribiendo', writing: 'Redactando el acta', ready: 'Acta lista' }
 
 /** $seconds as the page shows a time in a recording: 04:05, or 1:02:03 past an hour. */
 export function clock(seconds) {
@@ -58,11 +63,13 @@ function wav(samples) {
 /**
  * Cuts the 16 kHz samples it is given into Pieces: on the first pause once a Piece lasts SHORTEST,
  * and at LONGEST, pause or not. Each Piece goes to $onPiece with its sequence number, where it
- * starts and how long it lasts, in milliseconds, and its WAV.
+ * starts and how long it lasts, in milliseconds, and its WAV. At LONGEST_MEETING it cuts the last
+ * Piece, takes no more samples and calls $onFull once.
  */
 class Cutter {
-	constructor(onPiece) {
+	constructor(onPiece, onFull) {
 		this.onPiece = onPiece
+		this.onFull = onFull
 		this.samples = new Float32Array(LONGEST)
 		this.length = 0
 		this.offset = 0
@@ -75,6 +82,9 @@ class Cutter {
 
 	push(chunk) {
 		for (const sample of chunk) {
+			if (this.offset === LONGEST_MEETING) {
+				break
+			}
 			this.samples[this.length++] = sample
 			this.energy += sample * sample
 			if (++this.inFrame === FRAME) {
@@ -86,9 +96,14 @@ class Cutter {
 					this.cut()
 				}
 			}
-			if (this.length === LONGEST) {
+			if (this.length === LONGEST || this.offset + this.length === LONGEST_MEETING) {
 				this.cut()
 			}
+		}
+		if (this.offset === LONGEST_MEETING && this.onFull !== null) {
+			const onFull = this.onFull
+			this.onFull = null
+			onFull()
 		}
 	}
 
@@ -112,24 +127,40 @@ class Cutter {
 }
 
 /**
- * The recording this page holds, for the views: which Meeting, its title, the seconds heard, the
- * microphone's level (0 to 1), the Pieces cut so far and those the server refused.
+ * The recording this page holds, for the views: which Meeting, its title, whether it is paused, the
+ * seconds heard, the microphone's level (0 to 1), the Pieces cut so far and those the server refused.
  */
-export const recording = reactive({ meeting: null, title: '', seconds: 0, level: 0, cut: 0, refused: 0 })
+export const recording = reactive({ meeting: null, title: '', paused: false, seconds: 0, level: 0, cut: 0, refused: 0 })
 
 let capture = null
 let cutter = null
 const queue = []
 let pumping = null
+/** The screen's wake lock while this page records, or null. */
+let awake = null
 
 /**
- * Opens the microphone and the capture worklet, before the Meeting exists: a refused microphone
- * starts no Meeting. What it hears is dropped until record().
+ * The microphones the browser offers, as { id, label }: the browser's default first, with the id
+ * ''. Before the person allows the microphone, browsers give no names: those are numbered.
+ */
+export async function microphones() {
+	const inputs = (await navigator.mediaDevices.enumerateDevices())
+		.filter((device) => device.kind === 'audioinput' && !['', 'default', 'communications'].includes(device.deviceId))
+	return [
+		{ id: '', label: 'Micrófono del equipo (predeterminado)' },
+		...inputs.map((device, i) => ({ id: device.deviceId, label: device.label || `Micrófono ${i + 1}` })),
+	]
+}
+
+/**
+ * Opens the microphone $microphone (an id from microphones(); '' for the browser's default) and
+ * the capture worklet, before the Meeting exists: a refused microphone starts no Meeting. What it
+ * hears is dropped until record().
  *
  * @throws when the microphone or the worklet cannot be used
  */
-export async function listen() {
-	const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+export async function listen(microphone = '') {
+	const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: microphone === '' ? undefined : { exact: microphone }, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
 	const context = new AudioContext()
 	try {
 		await context.resume()
@@ -154,31 +185,118 @@ export function release() {
 	capture = null
 }
 
-/** Records what listen() hears into the Meeting $meeting, titled $title. */
+/**
+ * Records what listen() hears into the Meeting $meeting, titled $title, and keeps the screen
+ * awake. At LONGEST_MEETING the Meeting ends as «Terminar reunión» ends it.
+ */
 export function record(meeting, title) {
-	Object.assign(recording, { meeting, title, seconds: 0, level: 0, cut: 0, refused: 0 })
+	Object.assign(recording, { meeting, title, paused: false, seconds: 0, level: 0, cut: 0, refused: 0 })
 	cutter = new Cutter((piece) => {
 		recording.cut++
 		queue.push({ meeting, ...piece })
 		pumping ??= pump().finally(() => {
 			pumping = null
 		})
+	}, async () => {
+		try {
+			await endMeeting(meeting)
+			showInfo('La reunión llegó a 3 horas de grabación y terminó sola.')
+		} catch (error) {
+			showError(refusal(error) ?? 'La reunión llegó a 3 horas de grabación y no se pudo terminar. Termínala tú.')
+		}
 	})
 	capture.node.port.onmessage = ({ data }) => {
+		// What arrives once paused was heard before the pause, after its last Piece was cut.
+		if (recording.paused) {
+			return
+		}
 		cutter.push(data)
 		recording.seconds = Math.floor((cutter.offset + cutter.length) / RATE)
 		recording.level = Math.min(1, Math.max(0, (20 * Math.log10(cutter.loudness) + 60) / 60))
 	}
+	keepAwake()
+}
+
+/**
+ * Pauses the recording: the capture stops, the Piece heard so far is cut and sent, and nothing is
+ * heard until resume(). The pause is undone when the server refuses it. Answers the Meeting, paused.
+ *
+ * @throws when the capture cannot stop or the server refuses the pause
+ */
+export async function pause() {
+	await capture.context.suspend()
+	recording.paused = true
+	recording.level = 0
+	cutter.finish()
+	try {
+		return (await ocsPost(`meetings/${recording.meeting}/pause`)).meeting
+	} catch (error) {
+		recording.paused = false
+		await capture.context.resume()
+		throw error
+	}
+}
+
+/**
+ * Resumes the paused recording: the next Piece starts where the last one ended, in recording time.
+ * The capture stops again when the server refuses it. Answers the Meeting, recording.
+ *
+ * @throws when the capture cannot restart or the server refuses the resume
+ */
+export async function resume() {
+	await capture.context.resume()
+	try {
+		const { meeting } = await ocsPost(`meetings/${recording.meeting}/resume`)
+		recording.paused = false
+		return meeting
+	} catch (error) {
+		await capture.context.suspend()
+		throw error
+	}
+}
+
+/**
+ * Ends the Meeting $meeting, as «Terminar reunión»: when this page records it, it stops listening
+ * and sends the last Piece first.
+ *
+ * @throws when the server refuses the end
+ */
+export async function endMeeting(meeting) {
+	if (recording.meeting === meeting) {
+		await finish()
+	}
+	await ocsPost(`meetings/${meeting}/end`)
 }
 
 /** Stops listening, sends the last Piece, and resolves once every Piece cut is uploaded or refused. */
-export async function finish() {
+async function finish() {
 	capture.node.port.onmessage = null
 	release()
 	cutter.finish()
+	awake?.release().catch(() => {})
+	awake = null
 	await pumping
-	Object.assign(recording, { meeting: null, title: '', seconds: 0, level: 0 })
+	Object.assign(recording, { meeting: null, title: '', paused: false, seconds: 0, level: 0 })
 }
+
+/**
+ * Asks the browser to keep the screen on, where it offers the Wake Lock API: a phone whose screen
+ * locks stops recording. The browser lets the lock go when the page is hidden; it is asked again
+ * when the page shows while recording.
+ */
+async function keepAwake() {
+	try {
+		awake = await navigator.wakeLock?.request('screen') ?? null
+	} catch (error) {
+		console.error('ia: the screen cannot be kept on', error)
+	}
+}
+
+document.addEventListener('visibilitychange', () => {
+	if (document.visibilityState === 'visible' && recording.meeting !== null && (awake === null || awake.released)) {
+		keepAwake()
+	}
+})
 
 /**
  * Uploads the waiting Pieces one at a time, in order. A refusal (a 4xx other than 429) cannot

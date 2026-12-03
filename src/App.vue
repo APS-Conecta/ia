@@ -69,6 +69,15 @@
 		</NcAppNavigation>
 
 		<NcAppContent :page-heading="HEADINGS[view.name]">
+			<!-- While this page records a Meeting, anywhere in «IA»: back to the recording. -->
+			<div v-if="recording.meeting !== null" class="ia-recording">
+				<NcButton :href="`#escriba/${recording.meeting}`" variant="tertiary" title="Volver a la grabación">
+					<template #icon>
+						<NcIconSvgWrapper :path="recording.paused ? mdiPause : mdiRecordRec" />
+					</template>
+					{{ recording.paused ? 'En pausa' : 'Grabando' }} · {{ clock(recording.seconds) }}
+				</NcButton>
+			</div>
 			<ParaTi v-if="view.name === 'para-ti'" />
 			<BulletinList v-else-if="view.name === 'boletines'"
 				:bulletins="bulletins"
@@ -125,6 +134,7 @@ import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcAppNavigationNew from '@nextcloud/vue/components/NcAppNavigationNew'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import ActionList from './ActionList.vue'
@@ -141,7 +151,8 @@ import ParaTi from './ParaTi.vue'
 import ReviewList from './ReviewList.vue'
 import ReviewReport from './ReviewReport.vue'
 import { ocsGet, ocsPost } from './api.js'
-import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPlus, mdiPulse, mdiRobotOutline, mdiStarOutline } from './icons.js'
+import { clock, recording } from './escriba.js'
+import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiPulse, mdiRecordRec, mdiRobotOutline, mdiStarOutline } from './icons.js'
 import { reads, requestFailedText, requestedText } from './reviews.js'
 
 /** Each place's page heading, for screen readers. */
@@ -174,8 +185,8 @@ function viewOf(hash) {
 
 export default {
 	name: 'App',
-	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, DocumentList, DocumentSidebar, EscribaHome, EscribaMeeting, EscribaNew, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
-	setup: () => ({ HEADINGS, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPlus, mdiPulse, mdiRobotOutline, mdiStarOutline, estadoUrl: generateUrl('/settings/admin/ia') }),
+	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, DocumentList, DocumentSidebar, EscribaHome, EscribaMeeting, EscribaNew, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
+	setup: () => ({ HEADINGS, clock, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiPulse, mdiRecordRec, mdiRobotOutline, mdiStarOutline, recording, estadoUrl: generateUrl('/settings/admin/ia') }),
 	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: false, escriba: false, bulletins: [], sidebar: null, version: 0 }),
 	async mounted() {
 		window.addEventListener('hashchange', this.follow)
@@ -258,6 +269,17 @@ export default {
 	min-height: var(--default-clickable-area);
 	margin: var(--app-navigation-padding) 0 0;
 	padding-inline: calc(var(--default-clickable-area) + var(--default-grid-baseline) * 3) 24px;
+}
+
+/* The way back to the recording, above every view while this page records. */
+.ia-recording {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	justify-content: flex-end;
+	padding: var(--app-navigation-padding);
+	background: var(--color-main-background);
 }
 
 .ia-page > :not(h2) {

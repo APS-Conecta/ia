@@ -4,9 +4,9 @@
 		<p class="ia-lead">
 			Completa lo que no se dice en la reunión. Lo demás se escribe desde la grabación.
 		</p>
-		<NcNoteCard v-if="recording.meeting !== null" type="warning" heading="Hay una grabación en curso">
-			Ya estás grabando «{{ recording.title }}». Este equipo graba una reunión a la vez: termínala antes de comenzar otra.
-			<a :href="`#escriba/${recording.meeting}`">Ir a la grabación</a>
+		<NcNoteCard v-if="running !== null" type="warning" heading="Hay una grabación en curso">
+			{{ running.message }}
+			<a :href="`#escriba/${running.id}`">Ir a la grabación</a>
 		</NcNoteCard>
 		<div class="ia-form">
 			<NcTextField v-model="title"
@@ -23,6 +23,11 @@
 			<p class="ia-hint">
 				La carpeta donde quedará el acta.
 			</p>
+			<NcSelect v-model="microphone"
+				input-label="Micrófono"
+				:options="microphoneOptions"
+				:reduce="(option) => option.id"
+				:clearable="false" />
 			<NcCheckboxRadioSwitch v-model="consent">
 				Informé a los asistentes que la reunión será grabada.
 			</NcCheckboxRadioSwitch>
@@ -48,22 +53,34 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { ocsPost, refusal } from './api.js'
-import { listen, record, recording, release } from './escriba.js'
+import { listen, microphones, record, recording, release } from './escriba.js'
 import { mdiFolderOutline, mdiMicrophone } from './icons.js'
 import { pickFolder } from './page.js'
 
-/** «Nueva acta»: the Meeting's title, its Destination and the consent, then «Comenzar grabación». */
+/**
+ * «Nueva acta»: the Meeting's title, its Destination, the microphone and the consent, then
+ * «Comenzar grabación». A person records one Meeting at a time: while this page records one, or
+ * the server refused the start for one recording elsewhere, it links to that one.
+ */
 export default {
 	name: 'EscribaNew',
-	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcTextField },
+	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextField },
 	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording }),
-	data: () => ({ title: '', folder: null, consent: false, starting: false }),
+	data: () => ({ title: '', folder: null, microphone: '', microphoneOptions: [{ id: '', label: 'Micrófono del equipo (predeterminado)' }], consent: false, starting: false, elsewhere: null }),
 	computed: {
+		/** The Meeting the person is recording, as { id, message }, or null. */
+		running() {
+			if (recording.meeting !== null) {
+				return { id: recording.meeting, message: `Ya estás grabando «${recording.title}». Este equipo graba una reunión a la vez: termínala antes de comenzar otra.` }
+			}
+			return this.elsewhere
+		},
 		/** What still keeps «Comenzar grabación» disabled, or null. */
 		missing() {
-			if (recording.meeting !== null) {
+			if (this.running !== null) {
 				return 'Termina la grabación en curso para comenzar otra.'
 			}
 			if (this.title.trim() === '') {
@@ -78,6 +95,13 @@ export default {
 			return null
 		},
 	},
+	async mounted() {
+		try {
+			this.microphoneOptions = await microphones()
+		} catch (error) {
+			console.error('ia: the microphones could not be listed', error)
+		}
+	},
 	methods: {
 		async pick() {
 			this.folder = await pickFolder('Elegir el destino') ?? this.folder
@@ -85,7 +109,7 @@ export default {
 		async start() {
 			this.starting = true
 			try {
-				await listen()
+				await listen(this.microphone)
 			} catch (error) {
 				console.error('ia: the microphone could not be used', error)
 				showError('No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.')
@@ -98,7 +122,13 @@ export default {
 				window.location.hash = `#escriba/${meeting.id}`
 			} catch (error) {
 				release()
-				showError(refusal(error) ?? 'No se pudo comenzar la grabación. Vuelve a intentarlo en un momento.')
+				// The server refuses a second Meeting with the one the person is recording elsewhere.
+				const elsewhere = error?.response?.status === 409 ? error.response.data.ocs.data : null
+				if (elsewhere !== null) {
+					this.elsewhere = { id: elsewhere.meeting, message: elsewhere.message }
+				} else {
+					showError(refusal(error) ?? 'No se pudo comenzar la grabación. Vuelve a intentarlo en un momento.')
+				}
 				this.starting = false
 			}
 		},

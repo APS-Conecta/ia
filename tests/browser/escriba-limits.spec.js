@@ -85,36 +85,50 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 	await expect(back(page)).toBeHidden()
 })
 
-test('a pause the server refuses keeps the recording going, and a refused resume keeps it paused', async ({ page, who }) => {
+test('a pause or a resume the server or the browser refuses leaves the recording as it was', async ({ page, who }) => {
 	await login(page, who, '#escriba')
 	await start(page, 'Pausa rechazada')
 	const failed = page.getByText('No se pudo cambiar la grabación. Vuelve a intentarlo en un momento.')
 
-	await test.step('a refused pause', async () => {
-		await page.route(SWITCH, (route) => route.fulfill({ status: 500 }), { times: 1 })
-		await page.getByRole('button', { name: 'Pausar' }).click()
-		await expect(failed).toBeVisible()
-		await expect(page.getByRole('button', { name: 'Pausar' })).toBeEnabled()
-		await expect(back(page)).toContainText('Grabando')
-		const held = await timer(page).textContent()
-		await expect(timer(page)).not.toHaveText(held)
-		await expect(failed).toBeHidden({ timeout: 15_000 })
-	})
+	/** Refuses the next pause or resume: the server's (500) or the browser's (the audio context's $method rejects). */
+	const refuseNext = (by, method) => (by === 'server'
+		? page.route(SWITCH, (route) => route.fulfill({ status: 500 }), { times: 1 })
+		: page.evaluate((name) => {
+			const original = AudioContext.prototype[name]
+			AudioContext.prototype[name] = function() {
+				AudioContext.prototype[name] = original
+				return Promise.reject(new DOMException('Refused', 'InvalidStateError'))
+			}
+		}, method))
 
-	await test.step('a refused resume', async () => {
-		await page.getByRole('button', { name: 'Pausar' }).click()
-		await expect(back(page)).toContainText('En pausa')
-		await page.route(SWITCH, (route) => route.fulfill({ status: 500 }), { times: 1 })
-		await page.getByRole('button', { name: 'Reanudar' }).click()
-		await expect(failed).toBeVisible()
-		await expect(back(page)).toContainText('En pausa')
-		const held = await timer(page).textContent()
-		await page.waitForTimeout(2000)
-		await expect(timer(page)).toHaveText(held)
-		await page.getByRole('button', { name: 'Reanudar' }).click()
-		await expect(back(page)).toContainText('Grabando')
-		await expect(timer(page)).not.toHaveText(held)
-	})
+	for (const by of ['server', 'browser']) {
+		await test.step(`a pause the ${by} refuses keeps recording`, async () => {
+			await refuseNext(by, 'suspend')
+			await page.getByRole('button', { name: 'Pausar' }).click()
+			await expect(failed).toBeVisible()
+			await expect(page.getByRole('button', { name: 'Pausar' })).toBeEnabled()
+			await expect(back(page)).toContainText('Grabando')
+			const held = await timer(page).textContent()
+			await expect(timer(page)).not.toHaveText(held)
+			await expect(failed).toBeHidden({ timeout: 15_000 })
+		})
+
+		await test.step(`a resume the ${by} refuses stays paused, and asked again it resumes`, async () => {
+			await page.getByRole('button', { name: 'Pausar' }).click()
+			await expect(back(page)).toContainText('En pausa')
+			await refuseNext(by, 'resume')
+			await page.getByRole('button', { name: 'Reanudar' }).click()
+			await expect(failed).toBeVisible()
+			await expect(back(page)).toContainText('En pausa')
+			const held = await timer(page).textContent()
+			await page.waitForTimeout(2000)
+			await expect(timer(page)).toHaveText(held)
+			await page.getByRole('button', { name: 'Reanudar' }).click()
+			await expect(back(page)).toContainText('Grabando')
+			await expect(timer(page)).not.toHaveText(held)
+			await expect(failed).toBeHidden({ timeout: 15_000 })
+		})
+	}
 	await end(page)
 	await page.waitForURL(/#escriba$/)
 })
@@ -144,58 +158,74 @@ test('a second start is refused with a link to the Meeting recording in another 
 	await other.waitForURL(/#escriba$/)
 })
 
-test('a Meeting ends by itself at 3 hours of recording, as «Terminar reunión»', async ({ page, who }) => {
-	test.setTimeout(15 * 60_000)
-	// The capture worklet's node, so that the test can post it 3 hours of sound in minutes.
-	await page.addInitScript(() => {
-		const Node = window.AudioWorkletNode
-		window.AudioWorkletNode = class extends Node {
-			constructor(...args) {
-				super(...args)
-				window.iaCapture = this
-			}
-		}
-	})
-	// The Pieces are answered here: 3 hours of tone would keep the Speech model busy for hours.
-	await page.route(PIECE, (route) => {
-		const query = new URL(route.request().url()).searchParams
-		route.fulfill({ status: 201, json: { ocs: { meta: { status: 'ok', statuscode: 201, message: 'OK' }, data: { piece: { sequence: Number(PIECE.exec(route.request().url())[1]), offset: Number(query.get('offset')), duration: Number(query.get('duration')), state: 'transcribing', text: null } } } } })
-	})
-	const sent = uploads(page)
-	/** The Piece uploads and the ends the page asks, in the order it asks them. */
-	const asked = []
-	page.on('request', (request) => {
-		if (END.test(request.url())) {
-			asked.push('end')
-		} else if (PIECE.test(request.url()) && request.method() === 'PUT') {
-			asked.push('piece')
-		}
-	})
-	await login(page, who, '#escriba')
-	await start(page, 'Tres horas')
-
-	// Ten minutes of loud sound at a time, in the worklet's batches of 100 ms: 20 Pieces of 30 s.
-	for (let minutes = 10; minutes <= 180; minutes += 10) {
-		await page.evaluate(() => {
-			const batch = new Float32Array(1600).fill(0.5)
-			for (let i = 0; i < 6000; i++) {
-				window.iaCapture.port.onmessage?.({ data: batch })
+for (const answer of ['answered', 'refused']) {
+	test(`a Meeting ends by itself at 3 hours of recording, as «Terminar reunión», its end ${answer}`, async ({ page, who }) => {
+		test.setTimeout(15 * 60_000)
+		// The capture worklet's node, so that the test can post it 3 hours of sound in minutes.
+		await page.addInitScript(() => {
+			const Node = window.AudioWorkletNode
+			window.AudioWorkletNode = class extends Node {
+				constructor(...args) {
+					super(...args)
+					window.iaCapture = this
+				}
 			}
 		})
-		await expect.poll(() => sent.length, { timeout: 120_000 }).toBeGreaterThanOrEqual(minutes * 2)
-	}
+		// The Pieces are answered here: 3 hours of tone would keep the Speech model busy for hours.
+		await page.route(PIECE, (route) => {
+			const query = new URL(route.request().url()).searchParams
+			route.fulfill({ status: 201, json: { ocs: { meta: { status: 'ok', statuscode: 201, message: 'OK' }, data: { piece: { sequence: Number(PIECE.exec(route.request().url())[1]), offset: Number(query.get('offset')), duration: Number(query.get('duration')), state: 'transcribing', text: null } } } } })
+		})
+		const sent = uploads(page)
+		/** The Piece uploads and the ends the page asks, in the order it asks them. */
+		const asked = []
+		page.on('request', (request) => {
+			if (END.test(request.url())) {
+				asked.push('end')
+			} else if (PIECE.test(request.url()) && request.method() === 'PUT') {
+				asked.push('piece')
+			}
+		})
+		await login(page, who, '#escriba')
+		await start(page, 'Tres horas')
+		if (answer === 'refused') {
+			await page.route(END, (route) => route.fulfill({ status: 500 }), { times: 1 })
+		}
 
-	await expect(page.getByText('La reunión llegó a 3 horas de grabación y terminó sola.')).toBeVisible({ timeout: 60_000 })
-	await expect.poll(() => asked.at(-1)).toBe('end')
-	expect(asked.filter((one) => one === 'end')).toHaveLength(1)
-	expect(sent).toHaveLength(asked.length - 1)
-	expect(sent.at(-1).offset + sent.at(-1).duration).toBe(LONGEST_MEETING)
-	await expect(back(page)).toBeHidden()
-	await expect(timer(page)).toBeHidden()
-	const count = sent.length
-	await page.waitForTimeout(2000)
-	expect(sent).toHaveLength(count)
-})
+		// Ten minutes of loud sound at a time, in the worklet's batches of 100 ms: 20 Pieces of 30 s.
+		for (let minutes = 10; minutes <= 180; minutes += 10) {
+			await page.evaluate(() => {
+				const batch = new Float32Array(1600).fill(0.5)
+				for (let i = 0; i < 6000; i++) {
+					window.iaCapture.port.onmessage?.({ data: batch })
+				}
+			})
+			await expect.poll(() => sent.length, { timeout: 120_000 }).toBeGreaterThanOrEqual(minutes * 2)
+		}
+
+		await expect(page.getByText(answer === 'answered'
+			? 'La reunión llegó a 3 horas de grabación y terminó sola.'
+			: 'La reunión llegó a 3 horas de grabación y no se pudo terminar. Termínala tú.')).toBeVisible({ timeout: 60_000 })
+		await expect.poll(() => asked.at(-1)).toBe('end')
+		expect(asked.filter((one) => one === 'end')).toHaveLength(1)
+		expect(sent).toHaveLength(asked.length - 1)
+		expect(sent.at(-1).offset + sent.at(-1).duration).toBe(LONGEST_MEETING)
+		await expect(back(page)).toBeHidden()
+		await expect(timer(page)).toBeHidden()
+		const count = sent.length
+		await page.waitForTimeout(2000)
+		expect(sent).toHaveLength(count)
+
+		if (answer === 'refused') {
+			await test.step('the Meeting the server did not end is ended with «Terminar reunión»', async () => {
+				await end(page)
+				await page.waitForURL(/#escriba$/)
+				expect(asked.filter((one) => one === 'end')).toHaveLength(2)
+				expect(sent).toHaveLength(count)
+			})
+		}
+	})
+}
 
 test('the microphone picked in «Nueva acta» is the one recorded, and a list the browser refuses leaves its default', async ({ page, who }) => {
 	await page.addInitScript(() => {
@@ -224,6 +254,22 @@ test('the microphone picked in «Nueva acta» is the one recorded, and a list th
 		expect(await page.evaluate(() => window.iaAsked)).toEqual([chosen.id, null])
 		await end(page)
 		await page.waitForURL(/#escriba$/)
+	})
+
+	await test.step('microphones the browser lists without names are numbered, its default and cameras left out', async () => {
+		await page.evaluate(() => {
+			navigator.mediaDevices.enumerateDevices = async () => [
+				{ kind: 'audioinput', deviceId: 'default', label: '' },
+				{ kind: 'audioinput', deviceId: 'mesa', label: '' },
+				{ kind: 'videoinput', deviceId: 'camara', label: '' },
+				{ kind: 'audioinput', deviceId: 'sala', label: '' },
+			]
+		})
+		await go(page, '#escriba/nueva')
+		await page.getByRole('combobox', { name: 'Micrófono' }).click()
+		await expect(page.getByRole('option')).toHaveText(['Micrófono del equipo (predeterminado)', 'Micrófono 1', 'Micrófono 2'])
+		await page.keyboard.press('Escape')
+		await go(page, '#escriba')
 	})
 
 	await test.step('a list of microphones the browser refuses leaves only its default', async () => {
@@ -284,8 +330,19 @@ for (const [api, offer] of Object.entries(LOCKS)) {
 					document.dispatchEvent(new Event('visibilitychange'))
 				})
 				await expect.poll(locks).toEqual([['screen', true], ['screen', false]])
+				// A page that hides, or shows once the recording is over, asks for none.
+				await page.evaluate(() => {
+					window.iaLocks[1].released = true
+					Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+					document.dispatchEvent(new Event('visibilitychange'))
+					delete document.visibilityState
+					window.iaLocks[1].released = false
+				})
+				expect(await locks()).toEqual([['screen', true], ['screen', false]])
 				await end(page)
 				await expect.poll(locks).toEqual([['screen', true], ['screen', true]])
+				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+				expect(await locks()).toEqual([['screen', true], ['screen', true]])
 			})
 		} else {
 			await end(page)

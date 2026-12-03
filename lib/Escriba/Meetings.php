@@ -23,7 +23,7 @@ use Throwable;
 
 /**
  * «Escriba Virtual»'s Meetings and their Pieces (spec ia#53): a Secretario de actas starts a
- * Meeting and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
+ * Meeting, one at a time, may pause and resume it, and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
  * Piece's text comes back through TaskListener. Once the Meeting has ended and every Piece is
  * settled, its Acta is written (ActaRun). A Meeting is its Secretario's alone: to anyone else it
  * does not exist.
@@ -38,6 +38,8 @@ class Meetings {
 	public const MAX_DURATION = 30_000;
 	/** The largest Piece, in bytes: 30 s of 16 kHz mono 16-bit WAV is under 1 MB. */
 	public const MAX_BYTES = 2 * 1024 * 1024;
+	/** The longest Recording, in milliseconds of recording time (paused time left out): 3 hours. The browser ends the Meeting there; a Piece past it is refused. */
+	public const MAX_RECORDING = 3 * 3600 * 1000;
 
 	public function __construct(
 		private MeetingMapper $meetings,
@@ -70,6 +72,7 @@ class Meetings {
 	 *
 	 * @return IaEscribaMeeting
 	 * @throws Refused without consent, a title or a folder they can open, or a folder in the «Recursos Humanos» folder
+	 * @throws StillRecording while they are recording another Meeting or have it paused
 	 */
 	public function start(string $userId, string $title, int $folder, bool $consent): array {
 		if (!$consent) {
@@ -78,6 +81,10 @@ class Meetings {
 		$title = Actions::name($title, 'la reunión');
 		if ($this->access->chosen($userId, $folder, 'folder') === null) {
 			throw new Refused(Actions::NO_FOLDER);
+		}
+		$running = $this->meetings->running($userId);
+		if ($running !== null) {
+			throw new StillRecording($running);
 		}
 		$meeting = new Meeting();
 		$meeting->setSecretary($userId);
@@ -100,16 +107,38 @@ class Meetings {
 	}
 
 	/**
+	 * Pauses $userId's Meeting $id: its browser captures nothing until it is resumed.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it is not recording
+	 */
+	public function pause(string $userId, int $id): array {
+		return $this->move($userId, $id, Meeting::RECORDING, Meeting::PAUSED, 'Esta reunión no se está grabando.');
+	}
+
+	/**
+	 * Resumes $userId's paused Meeting $id.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it is not paused
+	 */
+	public function resume(string $userId, int $id): array {
+		return $this->move($userId, $id, Meeting::PAUSED, Meeting::RECORDING, 'Esta reunión no está en pausa.');
+	}
+
+	/**
 	 * Ends $userId's Meeting $id: it stops recording, its Pieces are transcribed, and its Acta is
 	 * written once they all are.
 	 *
 	 * @return IaEscribaMeeting
 	 * @throws DoesNotExistException when it is not theirs
-	 * @throws Refused when it is no longer recording
+	 * @throws Refused when it is neither recording nor paused
 	 */
 	public function end(string $userId, int $id): array {
 		$meeting = $this->meetings->ofSecretary($userId, $id);
-		if ($meeting->getState() !== Meeting::RECORDING) {
+		if (!in_array($meeting->getState(), [Meeting::RECORDING, Meeting::PAUSED], true)) {
 			throw new Refused('Esta reunión ya terminó.');
 		}
 		$meeting->setState(Meeting::TRANSCRIBING);
@@ -126,7 +155,7 @@ class Meetings {
 	 *
 	 * @return array{piece: IaPiece, created: bool}
 	 * @throws DoesNotExistException when the Meeting is not theirs
-	 * @throws Refused when a number is out of bounds or the audio is no WAV or too large
+	 * @throws Refused when a number is out of bounds, the Piece ends past MAX_RECORDING, or the audio is no WAV or too large
 	 */
 	public function upload(string $userId, int $id, int $sequence, int $offset, int $duration, string $audio): array {
 		$meeting = $this->meetings->ofSecretary($userId, $id);
@@ -135,6 +164,9 @@ class Meetings {
 		}
 		if ($duration <= 0 || $duration > self::MAX_DURATION) {
 			throw new Refused('La pieza debe durar más de 0 y hasta 30 segundos.');
+		}
+		if ($offset + $duration > self::MAX_RECORDING) {
+			throw new Refused('Una reunión se graba hasta 3 horas.');
 		}
 		if (strlen($audio) > self::MAX_BYTES) {
 			throw new Refused('La pieza no puede pesar más de 2 MB.');
@@ -197,6 +229,23 @@ class Meetings {
 			return;
 		}
 		$this->take($piece->getId(), $task, false);
+	}
+
+	/**
+	 * Moves $userId's Meeting $id from the state $from to $to.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused with $refusal when it is not in $from
+	 */
+	private function move(string $userId, int $id, string $from, string $to, string $refusal): array {
+		$meeting = $this->meetings->ofSecretary($userId, $id);
+		if ($meeting->getState() !== $from) {
+			throw new Refused($refusal);
+		}
+		$meeting->setState($to);
+		$this->meetings->update($meeting);
+		return $this->view($meeting, -1);
 	}
 
 	/** Ends the Piece $piece as $state, with no task; the last one of an ended Meeting has its Acta written. */
