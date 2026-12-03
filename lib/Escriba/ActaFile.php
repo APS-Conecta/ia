@@ -21,9 +21,10 @@ use ZipArchive;
  * An Acta (CONTEXT.md) as an ODT, in the classic acta format (spec ia#53, Writing the Acta), written
  * with PHP's zip and XML alone: the letterhead with the establishment's name and logo from
  * Nextcloud's theming, «ACTA DE REUNIÓN — <TÍTULO>», Fecha and Horario in the suite's time zone, the
- * Secretario de actas, then the sections under the exact headings the carry-over of an Acta
- * anterior reads, the closing line and the line that says how it was drafted. No number, no
- * signatures.
+ * Lugar, Preside and the Secretario de actas, then the sections under the exact headings the
+ * carry-over of an Acta anterior reads, the closing line and the line that says how it was
+ * drafted. No number, no signatures. What the Secretario typed is copied word for word, and an
+ * empty field leaves its line out.
  *
  * @psalm-type IaActaContent = array{tabla: list<array<string, string>>, acuerdos: list<array<string, string>>, pendientes: list<array<string, string>>, observaciones: list<array<string, string>>, proxima: list<array<string, string>>}
  */
@@ -58,7 +59,9 @@ class ActaFile {
 
 	/**
 	 * The ODT of the Meeting's Acta, with $acta's sections as the Model gave them: each topic of the
-	 * Tabla with its Desarrollo, each Acuerdo with its responsible person and deadline.
+	 * Tabla with its Desarrollo, each Acuerdo with its responsible person and deadline. A Tabla the
+	 * Secretario typed is the Tabla instead, each of its items followed by the Desarrollo of the
+	 * Model's topic in the same place.
 	 *
 	 * @param IaActaContent $acta
 	 */
@@ -67,19 +70,25 @@ class ActaFile {
 		$end = $this->local((int)$meeting->getEndedAt());
 		$secretary = (string)$this->users->getDisplayName($meeting->getSecretary());
 		$logo = $this->defaults->getLogoImage();
-		$topics = array_map(static fn (array $topic): string => $topic['TEMA'], $acta['tabla']);
+		$topics = self::lines($meeting->getTabla()) ?: array_map(static fn (array $topic): string => $topic['TEMA'], $acta['tabla']);
+		$attendees = array_map(static fn (string $line): array => explode(' — ', $line, 2) + [1 => ''], self::lines($meeting->getAttendees()));
+		$acuerdos = array_map(static fn (int $i, array $acuerdo): array => [(string)($i + 1), $acuerdo['ACUERDO'], self::said($acuerdo, 'RESPONSABLE'), self::said($acuerdo, 'PLAZO')], array_keys($acta['acuerdos']), $acta['acuerdos']);
 		$body = '<text:p text:style-name="Membrete">' . ($logo === null ? '' : self::logo($logo['content'])) . self::xml($this->defaults->getName()) . '</text:p>'
 			. self::paragraph('ACTA DE REUNIÓN — ' . mb_strtoupper($meeting->getTitle()), 'Titulo')
 			. self::paragraph('Fecha: ' . $start->format('j') . ' de ' . Readings::MONTHS[(int)$start->format('n') - 1] . ' de ' . $start->format('Y'))
 			. self::paragraph('Horario: ' . $start->format('H:i') . ' a ' . $end->format('H:i') . ' h.')
+			. self::typed('Lugar', (string)$meeting->getPlace())
+			. self::typed('Preside', (string)$meeting->getPresides())
 			. self::paragraph("Secretario/a de actas: $secretary")
 			. self::heading('ASISTENTES')
+			. ($attendees === [] ? '' : self::table('Asistentes', [['Nombre', 'Cargo'], ...$attendees]))
+			. self::typed('Se excusan', implode('; ', self::lines($meeting->getExcused())))
 			. self::heading('TABLA')
 			. implode('', array_map(static fn (int $i, string $topic): string => self::paragraph(($i + 1) . ". $topic"), array_keys($topics), $topics))
 			. self::heading('DESARROLLO')
-			. implode('', array_map(static fn (int $i, array $topic): string => self::paragraph(($i + 1) . '. ' . $topic['TEMA'], 'Tema') . self::paragraph(self::said($topic, 'DESARROLLO')), array_keys($acta['tabla']), $acta['tabla']))
+			. implode('', array_map(static fn (int $i, string $topic): string => self::paragraph(($i + 1) . ". $topic", 'Tema') . self::paragraph(self::said($acta['tabla'][$i] ?? [], 'DESARROLLO')), array_keys($topics), $topics))
 			. self::heading('ACUERDOS Y COMPROMISOS')
-			. self::table($acta['acuerdos'])
+			. self::table('Acuerdos', [['N°', 'Acuerdo', 'Responsable', 'Plazo'], ...$acuerdos])
 			. self::heading('PENDIENTES')
 			. implode('', array_map(static fn (array $item): string => self::paragraph($item['PENDIENTE']), $acta['pendientes']))
 			. self::heading('OBSERVACIONES Y ALERTAS')
@@ -90,6 +99,15 @@ class ActaFile {
 			. self::paragraph("Borrador redactado con IA a partir de la grabación; revisado por $secretary.");
 		return $this->zip('<?xml version="1.0" encoding="UTF-8"?><office:document-content ' . self::NS . '>' . self::STYLES
 			. "<office:body><office:text>$body</office:text></office:body></office:document-content>", $logo);
+	}
+
+	/**
+	 * The lines of a field the Secretario de actas typed, trimmed, without the blank ones.
+	 *
+	 * @return list<string>
+	 */
+	public static function lines(?string $text): array {
+		return array_values(array_filter(array_map('trim', explode("\n", (string)$text)), static fn (string $line): bool => $line !== ''));
 	}
 
 	/** $time in the suite's time zone. */
@@ -135,20 +153,21 @@ class ActaFile {
 	}
 
 	/**
-	 * The Acuerdos as a table, N° / Acuerdo / Responsable / Plazo, a row each.
+	 * A table named $name of $rows, its first row the column names, a paragraph per cell.
 	 *
-	 * @param list<array<string, string>> $acuerdos
+	 * @param non-empty-list<list<string>> $rows
 	 */
-	private static function table(array $acuerdos): string {
-		$rows = [['N°', 'Acuerdo', 'Responsable', 'Plazo']];
-		foreach ($acuerdos as $i => $acuerdo) {
-			$rows[] = [(string)($i + 1), $acuerdo['ACUERDO'], self::said($acuerdo, 'RESPONSABLE'), self::said($acuerdo, 'PLAZO')];
-		}
-		return '<table:table table:name="Acuerdos"><table:table-column table:number-columns-repeated="4"/>'
+	private static function table(string $name, array $rows): string {
+		return '<table:table table:name="' . $name . '"><table:table-column table:number-columns-repeated="' . count($rows[0]) . '"/>'
 			. implode('', array_map(static fn (array $row): string => '<table:table-row>'
 				. implode('', array_map(static fn (string $cell): string => '<table:table-cell table:style-name="Celda" office:value-type="string">' . self::paragraph($cell) . '</table:table-cell>', $row))
 				. '</table:table-row>', $rows))
 			. '</table:table>';
+	}
+
+	/** «$label: $text», a field the Secretario de actas typed; nothing when they left it empty. */
+	private static function typed(string $label, string $text): string {
+		return $text === '' ? '' : self::paragraph("$label: $text");
 	}
 
 	/**
