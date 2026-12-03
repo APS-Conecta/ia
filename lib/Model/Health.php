@@ -10,6 +10,7 @@ use OCA\Ia\Access\Access;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Escriba\Recordings;
 use OCA\Ia\ResponseDefinitions;
+use OCA\Ia\Settings\Settings;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IAppConfig;
 use OCP\Notification\IManager;
@@ -28,7 +29,8 @@ use Throwable;
  * has been down ALERT, the admins get one notification, and for the Model the setup check warns,
  * until it answers again. A tick more than GAP after the previous one means the server itself was
  * stopped (the nightly backup stops it): that time doesn't count, so the time each model went down
- * moves on by it.
+ * moves on by it. While no provider takes the Speech model's tasks or «Escriba Virtual» is off, the
+ * Speech model is not probed and is not down.
  *
  * Each tick also reads the free space on the Recordings' disk: the admins get one notification when
  * it falls under LOW_FREE, and one more each time it falls under it again.
@@ -62,6 +64,7 @@ class Health {
 		private Recordings $recordings,
 		private IAppConfig $config,
 		private Access $access,
+		private Settings $settings,
 		private IManager $notifications,
 		private ITimeFactory $time,
 	) {
@@ -101,6 +104,11 @@ class Health {
 	}
 
 	private function checkOne(string $watched, string $prefix, int $now, int $ticked): void {
+		if ($watched === 'speech' && (!$this->model->speechAvailable() || !$this->settings->escribaEnabled())) {
+			$this->config->setValueInt(Application::APP_ID, $prefix . self::DOWN, 0, true);
+			$this->config->setValueBool(Application::APP_ID, $prefix . self::ALERTED, false, true);
+			return;
+		}
 		$down = $this->int($prefix . self::DOWN);
 		if ($down !== 0 && $ticked !== 0 && ($now - $ticked > self::GAP || $now < $ticked)) {
 			// The server was stopped since the last tick: that time doesn't count. A clock gone back starts the count again.
