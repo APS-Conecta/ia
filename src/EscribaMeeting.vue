@@ -11,10 +11,10 @@
 			<p class="ia-lead">
 				Comenzó el {{ when(meeting.startedAt) }} · {{ STATES[meeting.state] }}
 			</p>
-			<div v-if="meeting.state === 'recording'" class="ia-form">
+			<div v-if="meeting.state === 'recording' || meeting.state === 'paused'" class="ia-form">
 				<template v-if="here">
 					<p class="ia-chips">
-						<strong>Grabando</strong>
+						<strong>{{ recording.paused ? 'En pausa' : 'Grabando' }}</strong>
 						<span role="timer" aria-label="Tiempo grabado">{{ clock(recording.seconds) }}</span>
 					</p>
 					<div class="ia-meter"
@@ -25,8 +25,28 @@
 						:aria-valuenow="Math.round(recording.level * 100)">
 						<div :style="{ transform: `scaleX(${recording.level})` }" />
 					</div>
+					<NcNoteCard v-if="recording.paused" type="info" heading="En pausa">
+						Lo que se diga mientras está en pausa no se graba ni queda en el acta.
+					</NcNoteCard>
+					<p v-if="isMobile" class="ia-hint">
+						En un teléfono, deja la pantalla encendida: si se bloquea, la grabación se detiene. Escriba Virtual la mantiene encendida mientras graba.
+					</p>
 				</template>
 				<div class="ia-chips">
+					<template v-if="here">
+						<NcButton v-if="recording.paused" variant="secondary" :disabled="switching" @click="toggle(resume)">
+							<template #icon>
+								<NcIconSvgWrapper :path="mdiPlay" />
+							</template>
+							Reanudar
+						</NcButton>
+						<NcButton v-else variant="secondary" :disabled="switching" @click="toggle(pause)">
+							<template #icon>
+								<NcIconSvgWrapper :path="mdiPause" />
+							</template>
+							Pausar
+						</NcButton>
+					</template>
 					<NcButton variant="error" @click="confirming = true">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiStop" />
@@ -82,9 +102,10 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { ocsGet, ocsPost, refusal } from './api.js'
-import { clock, finish, recording, STATES } from './escriba.js'
-import { mdiMicrophoneMessage, mdiStop } from './icons.js'
+import { ocsGet, refusal } from './api.js'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
+import { clock, endMeeting, pause, recording, resume, STATES } from './escriba.js'
+import { mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop } from './icons.js'
 import { when } from './reviews.js'
 
 /** Seconds between two looks at the Meeting's Pieces. */
@@ -95,8 +116,9 @@ const BEHIND = 2
 const STEPS = ['transcribing', 'writing', 'ready']
 
 /**
- * One Meeting: while this page records it, the time heard, the microphone's level and «Terminar
- * reunión»; once it has ended, the steps to its Acta, the one it is at marked; and its Pieces'
+ * One Meeting: while this page records it, the time heard, the microphone's level, «Pausar» or
+ * «Reanudar», and on a phone's width the warning that a locked screen stops recording; while it
+ * records or is paused, «Terminar reunión»; once it has ended, the steps to its Acta, the one it is at marked; and its Pieces'
  * texts as they arrive, the Pieces still waiting shown as «procesando…».
  */
 export default {
@@ -105,8 +127,8 @@ export default {
 	props: {
 		id: { type: Number, required: true },
 	},
-	setup: () => ({ BEHIND, clock, mdiMicrophoneMessage, mdiStop, recording, STATES, when }),
-	data: () => ({ state: 'loading', meeting: null, pieces: [], confirming: false, timer: null, stopped: false }),
+	setup: () => ({ BEHIND, clock, isMobile: useIsMobile(), mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop, pause, recording, resume, STATES, when }),
+	data: () => ({ state: 'loading', meeting: null, pieces: [], confirming: false, switching: false, timer: null, stopped: false }),
 	computed: {
 		/** Whether this page records the Meeting. */
 		here() {
@@ -160,12 +182,20 @@ export default {
 			}
 			this.timer = setTimeout(this.load, POLL * 1000)
 		},
+		/** Pauses or resumes, by $change: the Meeting shows its new state. */
+		async toggle(change) {
+			this.switching = true
+			try {
+				this.meeting.state = (await change()).state
+			} catch (error) {
+				showError(refusal(error) ?? 'No se pudo cambiar la grabación. Vuelve a intentarlo en un momento.')
+			} finally {
+				this.switching = false
+			}
+		},
 		async end() {
 			try {
-				if (this.here) {
-					await finish()
-				}
-				await ocsPost(`meetings/${this.id}/end`)
+				await endMeeting(this.id)
 				window.location.hash = '#escriba'
 			} catch (error) {
 				showError(refusal(error) ?? 'No se pudo terminar la reunión. Vuelve a intentarlo en un momento.')

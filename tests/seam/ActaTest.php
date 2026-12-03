@@ -286,11 +286,26 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame(['1. Extensión horaria de diciembre', '', '2. Varios', ''], self::sectionOf($lines, 'DESARROLLO'));
 	}
 
+	public function testAPausedMeetingsActaKeepsItsHorarioFromStartToEndAndSaysNothingOfThePause(): void {
+		$folder = self::folder(self::$secretary, 'Con pausa');
+		$started = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting'];
+		foreach (['pause', 'resume', 'pause'] as $step) {
+			$answer = $step === 'pause' ? self::pauseMeeting(self::$secretary, $started['id']) : self::resumeMeeting(self::$secretary, $started['id']);
+			self::assertSame(200, $answer['status'], "$step: " . json_encode($answer['data']));
+		}
+		$ended = self::endMeeting(self::$secretary, $started['id'])['data']['meeting'];
+		self::assertSame(['ready', $started['startedAt']], [$ended['state'], $ended['startedAt']]);
+		$text = array_column(self::odt(self::$secretary, 'Con pausa/Actas', $ended['acta']['name'])[0], 1);
+		self::assertContains('Horario: ' . self::local($ended['startedAt'])->format('H:i') . ' a ' . self::local($ended['endedAt'])->format('H:i') . ' h.', $text);
+		foreach ($text as $line) {
+			self::assertDoesNotMatchRegularExpression('/paus|reanud/iu', $line, 'the Acta mentions the pause');
+		}
+	}
+
 	public function testAPieceThatFailedLeavesNoTextAndTheActaIsWrittenWithoutIt(): void {
 		$folder = self::folder(self::$secretary, 'Pieza fallida');
 		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
-		$noAudio = 'RIFF' . pack('V', 4 + 110) . 'WAVE' . str_repeat('no es audio', 10);
-		self::putPiece(self::$secretary, $id, 0, 0, 1_000, $noAudio);
+		self::putPiece(self::$secretary, $id, 0, 0, 1_000, self::noAudio());
 		self::assertSame('failed', self::transcribed(self::$secretary, $id, 0)['state']);
 		self::assertSame('recording', self::meeting(self::$secretary, $id)['state'], 'a Piece settled while recording wrote the Acta');
 		self::assertSame('ready', self::endMeeting(self::$secretary, $id)['data']['meeting']['state']);

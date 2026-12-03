@@ -48,6 +48,8 @@ use OCP\AppFramework\Db\Entity;
  */
 class Meeting extends Entity {
 	public const RECORDING = 'recording';
+	/** Its Secretario paused it: nothing is captured until they resume it. */
+	public const PAUSED = 'paused';
 	public const TRANSCRIBING = 'transcribing';
 	/** Every Piece is settled: the Model writes its Acta (ActaRun). */
 	public const WRITING = 'writing';

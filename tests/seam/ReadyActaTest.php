@@ -178,7 +178,7 @@ final class ReadyActaTest extends SeamTestCase {
 		foreach (['Reunión de sector', 'Comité de calidad'] as $title) {
 			$id = self::startMeeting(self::$secretary, ['title' => $title, 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 			// A Piece that is no audio fails, so the Meeting has a Recording and its Acta needs no Model.
-			self::putPiece(self::$secretary, $id, 0, 0, 1_000, 'RIFF' . pack('V', 4 + 110) . 'WAVE' . str_repeat('no es audio', 10));
+			self::putPiece(self::$secretary, $id, 0, 0, 1_000, self::noAudio());
 			self::assertSame('failed', self::transcribed(self::$secretary, $id, 0)['state']);
 			self::assertSame('ready', self::endMeeting(self::$secretary, $id)['data']['meeting']['state']);
 			$ready[$id] = self::meeting(self::$secretary, $id)['readyAt'];

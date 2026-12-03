@@ -83,13 +83,6 @@ function microphone(name, parts) {
 	}
 }
 
-/** Sees the toast that says $text, and waits until it goes. */
-async function shows(page, text) {
-	const toast = page.getByText(text, { exact: true })
-	await expect(toast).toBeVisible()
-	await expect(toast).toBeHidden({ timeout: 15_000 })
-}
-
 /** A refusal as «IA»'s OCS API answers one. */
 const refused = (message) => ({ ocs: { meta: { status: 'failure', statuscode: 422, message: '' }, data: { message } } })
 
@@ -115,16 +108,39 @@ async function pick(page, name) {
 	await expect(picker).toBeHidden()
 }
 
-/** From «Escriba Virtual»'s home, fills «Nueva acta» titled $title, with the default Destination, and starts recording. */
-async function start(page, title) {
+/**
+ * From «Escriba Virtual»'s home, fills «Nueva acta» titled $title, with the default Destination and
+ * the microphone named $microphone when one is given.
+ */
+async function fill(page, title, microphone = null) {
 	await page.getByRole('link', { name: 'Nueva acta' }).or(page.getByRole('button', { name: 'Nueva acta' })).click()
 	await page.getByLabel('Título o tipo de reunión').fill(title)
 	await expect(page.getByText(`/${DESTINATION} (predeterminado)`)).toBeVisible()
+	if (microphone !== null) {
+		await page.getByRole('combobox', { name: 'Micrófono' }).click()
+		// NcSelect cuts a long name in two, so the option's name is not the microphone's: its title is.
+		await page.getByRole('option').getByTitle(microphone, { exact: true }).click()
+	}
 	await page.getByText('Informé a los asistentes que la reunión será grabada.').click()
+}
+
+/** From «Escriba Virtual»'s home, fills «Nueva acta» as fill() does and starts recording. */
+async function start(page, title, microphone = null) {
+	await fill(page, title, microphone)
 	await page.getByRole('button', { name: 'Comenzar grabación' }).click()
 	await page.waitForURL(/#escriba\/\d+$/)
-	await expect(page.getByRole('timer', { name: 'Tiempo grabado' })).toBeVisible()
+	await expect(timer(page)).toBeVisible()
 }
+
+/** Sees the toast that says $text, within $timeout milliseconds, and waits until it goes. */
+async function shows(page, text, timeout = 5_000) {
+	const toast = page.getByText(text, { exact: true })
+	await expect(toast).toBeVisible({ timeout })
+	await expect(toast).toBeHidden({ timeout: 15_000 })
+}
+
+/** The time the page has recorded, shown while it records. */
+const timer = (page) => page.getByRole('timer', { name: 'Tiempo grabado' })
 
 /** Asks «Terminar reunión» and confirms it. */
 async function end(page) {
@@ -140,4 +156,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, SPOKEN_WAV, end, expect, go, microphone, pick, refused, shows, silence, start, test, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, SPOKEN_WAV, end, expect, fill, go, microphone, pick, refused, shows, silence, start, test, timer, tone, transcript, uploads }
