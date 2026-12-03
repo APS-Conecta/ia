@@ -38,7 +38,7 @@ SETTINGS := {"apps": {"$(CONNECTOR)": {"url": "http://ollama:11434/v1", "default
 # (SeamTestCase::timezone).
 WORKER := while :; do php occ background-job:worker -t 30 'OC\TaskProcessing\SynchronousBackgroundJob'; done
 
-.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check test-seam test-browser openapi model-digest clean
+.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check test-seam test-seam-suite test-seam-phases test-browser openapi model-digest clean
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -105,16 +105,23 @@ model-check:
 speech-check:
 	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/speech-check.php custom_apps/ia/tests/seam/fixtures/pregunta-chilena.wav
 
-# The Speech model paused, so that its requests hang, first: no task of «IA» is waiting yet, so
-# TaskProcessing's one worker hangs on the group's own Piece. Then the seam suite, then the groups
-# that need the instance changed between two phases: Ollama stopped mid-task and started again,
-# Nextcloud restarted mid-Run, the Speech model stopped, and the Model down.
+# Seam 1 in two shards by test class, each on an instance of its own in CI (ci.yml, job seam).
+# test-seam-suite: the seam suite, every class outside the phase groups. test-seam-phases: the
+# Speech model paused, so that its requests hang, first: no task of «IA» is waiting yet, so
+# TaskProcessing's one worker hangs on the group's own Piece. Then the groups that need the
+# instance changed between two phases: Ollama stopped mid-task and started again, Nextcloud
+# restarted mid-Run, the Speech model stopped, and the Model down. test-seam runs both, on one
+# instance.
 PHPUNIT := $(COMPOSE) exec --user www-data -w /var/www/html/custom_apps/ia nextcloud \
 	php vendor/bin/phpunit --configuration phpunit.seam.xml --testdox
-test-seam: model-check speech-check
+test-seam: test-seam-suite test-seam-phases
+
+test-seam-suite: model-check speech-check
+	$(PHPUNIT) --exclude-group ollama-stop-a,ollama-stop-b,restart-a,restart-b,speech-stuck,speech-down,model-down
+
+test-seam-phases: model-check speech-check
 	$(COMPOSE) pause speech
 	$(PHPUNIT) --group speech-stuck; status=$$?; $(COMPOSE) unpause speech; exit $$status
-	$(PHPUNIT) --exclude-group ollama-stop-a,ollama-stop-b,restart-a,restart-b,speech-stuck,speech-down,model-down
 	$(PHPUNIT) --group ollama-stop-a
 	$(COMPOSE) stop ollama
 	$(COMPOSE) up -d --wait ollama
