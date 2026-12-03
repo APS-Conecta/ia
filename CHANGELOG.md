@@ -107,3 +107,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   answer a Piece could not take is taken at the run engine's next tick. A folder in the «Recursos Humanos» folder is
   refused for a Meeting too. The dev instance runs the Speech
   model pinned beside the Model, and `make speech-check` proves it answers through TaskProcessing.
+
+### Fixed
+
+- A Reading of a DOCX reads its page headers before the body (#71): a protocol that states its expiry date only in its
+  page header gets that date, and the page header's text counts toward the document's pages.
+- A Reading names a document's Cargos by the establishment's list, for whom its scope («Alcance») says it applies to
+  (#71): a scope written in plural common nouns maps to the list's names, and the document's signers are not counted.

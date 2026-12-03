@@ -24,8 +24,10 @@ use ZipArchive;
  * - **PDF** through smalot/pdfparser, vendored with a prefix (scripts/vendor-pdfparser.sh). A PDF
  *   whose pages are mostly without text is a scan, which «IA» doesn't read in v1 (no OCR).
  * - **DOCX and ODT** through PHP's zip and XML readers; a heading starts a section; text boxes are
- *   read once, deleted changes and comments not at all. The page count is the larger of the
- *   file's own statistics and CHARS_PER_PAGE characters a page.
+ *   read once, deleted changes and comments not at all. A DOCX's page headers come first, each
+ *   different one once: they may hold what the body doesn't say, such as the expiry date
+ *   (APS-Conecta/ia#71). The page count is the larger of the file's own statistics and
+ *   CHARS_PER_PAGE characters a page.
  * - A file that won't open, or holds no text, is refused in Spanish; why is logged by its class
  *   and the file's id only, never its text.
  */
@@ -67,8 +69,8 @@ class TextReader {
 				'txt' => self::plain($content, []),
 				'md' => self::markdown($content),
 				'pdf' => self::pdf($content),
-				'docx' => $this->zipped($content, 'word/document.xml', 'docProps/app.xml', self::docx(...), '~<Pages>(\d+)</Pages>~'),
-				'odt' => $this->zipped($content, 'content.xml', 'meta.xml', self::odt(...), '~meta:page-count="(\d+)"~'),
+				'docx' => $this->zipped($content, 'word/document.xml', 'docProps/app.xml', self::docx(...), '~<Pages>(\d+)</Pages>~', '~^word/header\d+\.xml$~'),
+				'odt' => $this->zipped($content, 'content.xml', 'meta.xml', self::odt(...), '~meta:page-count="(\d+)"~', null),
 			};
 		} catch (Refused $e) {
 			throw $e;
@@ -121,13 +123,15 @@ class TextReader {
 	}
 
 	/**
-	 * A DOCX or ODT: $body's XML read by $read into text and section marks, and the page count
-	 * from $statistics when $pageCount finds one there.
+	 * A DOCX or ODT: $body's XML read by $read into text and section marks, after the text of the
+	 * parts whose names $headers matches, each different one once; and the page count from
+	 * $statistics when $pageCount finds one there.
 	 *
 	 * @param callable(string): array{0: string, 1: array<int, string>} $read
 	 */
-	private function zipped(string $content, string $body, string $statistics, callable $read, string $pageCount): Document {
+	private function zipped(string $content, string $body, string $statistics, callable $read, string $pageCount, ?string $headers): Document {
 		$path = $this->temp->getTemporaryFile();
+		$above = [];
 		try {
 			file_put_contents($path, $content);
 			$zip = new ZipArchive();
@@ -136,6 +140,12 @@ class TextReader {
 			}
 			$xml = $zip->getFromName($body);
 			$stats = (string)$zip->getFromName($statistics);
+			for ($i = 0; $i < $zip->numFiles; $i++) {
+				$name = (string)$zip->getNameIndex($i);
+				if ($headers !== null && preg_match($headers, $name) === 1) {
+					$above[$name] = (string)$zip->getFromIndex($i);
+				}
+			}
 			$zip->close();
 		} finally {
 			unlink($path);
@@ -143,21 +153,28 @@ class TextReader {
 		if ($xml === false) {
 			throw new Refused(self::UNREADABLE);
 		}
+		ksort($above, SORT_NATURAL);
 		$errors = libxml_use_internal_errors(true);
 		try {
 			[$text, $marks] = $read($xml);
+			$header = implode("\n", array_unique(array_filter(array_map(static fn (string $part): string => $read($part)[0], $above), static fn (string $part): bool => $part !== '')));
 		} finally {
 			libxml_clear_errors();
 			libxml_use_internal_errors($errors);
+		}
+		if ($header !== '') {
+			$shift = strlen($header) + 1;
+			$marks = array_combine(array_map(static fn (int $at): int => $at + $shift, array_keys($marks)), $marks);
+			$text = "$header\n$text";
 		}
 		$stated = preg_match($pageCount, $stats, $count) === 1 ? (int)$count[1] : 0;
 		return new Document($text, max($stated, self::pagesOf($text)), $marks);
 	}
 
 	/**
-	 * word/document.xml's paragraphs. A paragraph styled as a heading, or with an outline level
-	 * above body text, starts a section; a paragraph inside another (a text box) joins it, and
-	 * mc:Fallback, which repeats a text box for older readers, is skipped.
+	 * word/document.xml's paragraphs, or a page header's. A paragraph styled as a heading, or with
+	 * an outline level above body text, starts a section; a paragraph inside another (a text box)
+	 * joins it, and mc:Fallback, which repeats a text box for older readers, is skipped.
 	 *
 	 * @return array{0: string, 1: array<int, string>}
 	 */

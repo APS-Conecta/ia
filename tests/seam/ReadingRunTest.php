@@ -9,17 +9,23 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * Readings of the documents only an Automatic action watches (APS-Conecta/ia#42): the night's sweep
  * of the action folders lines them up, the run engine reads them in Off hours as an Editor group
- * member, and «Documentos» shows them with their Reading.
+ * member, and «Documentos» shows them with their Reading. A DOCX's expiry date counts when only its
+ * page header says it, and its Cargos are the list's names for who its «Alcance» says it applies to
+ * (APS-Conecta/ia#71).
  */
 final class ReadingRunTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
-	private const CARGOS = ['Enfermera', 'Médico', 'TENS'];
+	/** Ana's Cargo and the Cargos of curaciones.docx's «Alcance» first, then its signers' Cargos and the suite's other Cargos (tests/tools/ReadingQualityTest.php). */
+	private const CARGOS = ['Enfermera', 'Médico', 'TENS', 'Abastecimiento y Finanzas', 'Administrativo SOME', 'Cirujano Dentista', 'Director/a de CESFAM',
+		'Educador/a de Párvulos', 'Jefe/a de SOME', 'Kinesiólogo/a', 'Matrona/Matrón', 'Nutricionista', 'Podólogo/a', 'Psicólogo/a',
+		'Químico Farmacéutico (Dir. Técnico Farmacia)', 'Terapeuta Ocupacional', 'Trabajador/a Social'];
 	/** How long a short document's Reading may take behind the other Off-hours Runs, in seconds. */
 	private const READING = 600;
 
 	private static string $ana;
 	private static string $admin;
 	private static string $expires;
+	private static string $headerExpires;
 	private static string $sentinel;
 
 	public static function setUpBeforeClass(): void {
@@ -42,6 +48,17 @@ final class ReadingRunTest extends SeamTestCase {
 		self::upload(self::$ana, 'Normas/higiene.txt', "Norma de higiene de manos\nDirigida a: Enfermera y TENS.\n"
 			. 'Lavarse las manos antes y después de cada atención (' . self::$sentinel . ").\n"
 			. 'Vigencia: esta norma vence el ' . self::spanishDate($expires) . ".\n");
+		// The suite's protocols state their expiry date in the page header alone; their «Alcance» names
+		// who they apply to in plural common nouns, not in the Cargo list's names, and their signers
+		// hold Cargos of the list.
+		$headerExpires = new \DateTimeImmutable('+40 days');
+		self::$headerExpires = $headerExpires->format('Y-m-d');
+		self::upload(self::$ana, 'Normas/curaciones.docx', self::docx(
+			'Vigencia: este protocolo vence el ' . self::spanishDate($headerExpires) . '.',
+			"Protocolo de curación avanzada de heridas\nElaborado por: Jefe/a de SOME\nAprobado por: Director/a de CESFAM\nAlcance\n"
+				. "Se aplica a las enfermeras, los médicos de sector y los TENS del CESFAM que realizan curaciones.\n"
+				. 'Lavar la herida por arrastre con suero fisiológico.',
+		));
 		self::upload(self::$ana, 'Normas/escaneado.pdf', (string)file_get_contents(__DIR__ . '/fixtures/escaneado.pdf'));
 		self::upload(self::$ana, 'Normas/fotos.png', 'not a document');
 		self::shareWithGroup(self::$ana, '/Normas', $editors);
@@ -51,24 +68,33 @@ final class ReadingRunTest extends SeamTestCase {
 
 	public function testNothingIsReadBeforeTheNightsSweep(): void {
 		self::tick();
-		self::assertSame(['escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses());
+		self::assertSame(['curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses());
 		self::assertSame(0, self::estado()['waiting']['reading']);
 	}
 
 	/** @depends testNothingIsReadBeforeTheNightsSweep */
 	public function testTheNightsSweepReadsEachDocumentOnlyAnActionWatches(): void {
 		self::sweep();
-		self::assertSame(['escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses(), 'the sweep only lines them up');
-		self::assertSame(2, self::estado()['waiting']['reading']);
+		self::assertSame(['curaciones.docx' => 'unread', 'escaneado.pdf' => 'unread', 'higiene.txt' => 'unread'], self::statuses(), 'the sweep only lines them up');
+		self::assertSame(3, self::estado()['waiting']['reading']);
 
 		$row = self::shownAs('higiene.txt', 'read', self::READING);
 		self::assertSame(self::$expires, $row['expires']);
 		// A scan's Reading, without the Model. The sweep lines the two up in the folder listing's
 		// order, which Nextcloud leaves to the database: the scan may wait for the other's Reading.
 		self::shownAs('escaneado.pdf', 'scan', self::READING);
+		$headerRow = self::shownAs('curaciones.docx', 'read', self::READING);
+		$headerCargos = $headerRow['cargos'];
+		sort($headerCargos);
+		self::assertSame(
+			['expires' => self::$headerExpires, 'cargos' => ['Enfermera', 'Médico', 'TENS']],
+			['expires' => $headerRow['expires'], 'cargos' => $headerCargos],
+			'the date its page header says, and the Cargos of the list its «Alcance» names',
+		);
 		self::assertSame([], array_diff($row['cargos'], self::CARGOS), 'it names only Cargos of the list');
 		self::assertContains('higiene.txt', self::names('expiring'), 'it expires within 30 days');
-		self::assertSame(in_array('Enfermera', $row['cargos'], true) ? ['higiene.txt'] : [], self::names('cargo'), "for Ana's Cargo when it names Enfermera");
+		$forAna = array_keys(array_filter(['curaciones.docx' => $headerRow, 'higiene.txt' => $row], static fn (array $read): bool => in_array('Enfermera', $read['cargos'], true)));
+		self::assertEqualsCanonicalizing($forAna, self::names('cargo'), "for Ana's Cargo when it names Enfermera");
 		$document = self::ocs(self::$ana, 'GET', self::API . '/documents/' . $row['fileId'])['data']['document'];
 		self::assertNotSame('', trim((string)$document['summary']));
 
