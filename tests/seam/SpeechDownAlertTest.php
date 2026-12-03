@@ -14,8 +14,9 @@ use PHPUnit\Framework\Attributes\Group;
  * speech-down group), as ModelDownAlertTest stops Ollama. A Piece sent meanwhile fails. Each tick,
  * and TaskProcessing's worker after it, runs at a minute of a clock moved on (libfaketime): the
  * Speech model is down from the first failed check of Health's probe, and once it has been down
- * half an hour the admins are told once; the Model, which answers, is not marked down. That the
- * time a server is stopped doesn't count is ModelDownAlertTest's: both models share that code.
+ * half an hour the admins are told once; the Model, which answers, is not marked down. With
+ * «Escriba Virtual» turned off, the Speech model is neither probed nor shown down. That the time
+ * a server is stopped doesn't count is ModelDownAlertTest's: both models share that code.
  */
 #[Group('speech-down')]
 final class SpeechDownAlertTest extends SeamTestCase {
@@ -64,5 +65,18 @@ final class SpeechDownAlertTest extends SeamTestCase {
 		self::later(70);
 		self::assertCount(1, self::notified(self::$admin, self::ALERT), 'told once, however many ticks');
 		self::assertSame([], self::notified(self::$admin, self::MODEL_ALERT), 'the Model\'s alert is its own');
+	}
+
+	#[Depends('testDownHalfAnHourTheAdminsAreToldOnce')]
+	public function testWithEscribaVirtualTurnedOffTheSpeechModelIsNotProbed(): void {
+		self::occ('config:app:set', 'ia', 'escriba_enabled', '--value=false', '--type=boolean');
+		try {
+			self::later(72);
+			$speech = self::health(self::$admin, 'speech');
+		} finally {
+			self::occ('config:app:delete', 'ia', 'escriba_enabled');
+		}
+		self::assertNotSame('down', $speech['state']);
+		self::assertFalse($speech['alerted']);
 	}
 }
