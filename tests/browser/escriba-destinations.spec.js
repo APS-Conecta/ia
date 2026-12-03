@@ -60,7 +60,11 @@ test('a Secretario de actas keeps their Destinations, one the default, and «Nue
 		await expect(picker).toBeVisible()
 		await page.keyboard.press('Escape')
 		await expect(picker).toBeHidden()
+		const listed = page.waitForResponse((r) => DESTINATIONS.test(r.url()) && r.request().method() === 'GET')
+		await go(page, '#escriba/nueva')
+		await listed
 		expect(additions).toEqual([])
+		await go(page, '#escriba/destinos')
 		await expect(list(page).getByRole('listitem')).toHaveCount(2)
 	})
 
