@@ -10,7 +10,8 @@ namespace OCA\Ia\Tests\Seam;
  * Listen, «Rehacer acta» and «Finalizar» (APS-Conecta/ia#63): on a ready Acta its Secretario de
  * actas hears any Piece, has the Model write the Acta again from the kept Transcript into a new
  * file beside the old one, which stays as corrected, and finalizes it: the Meeting's folder in
- * the Recordings account's home goes, audio and text, and the Meeting is Finalizada. The
+ * the Recordings account's home goes, audio and text, and the Meeting is Finalizada. An Acta
+ * redone that fails leaves the Meeting ready with its last Acta, to be finalized. The
  * retention job finalizes every Meeting whose Acta has been ready for a day. Only what doesn't
  * depend on the Model's wording is asserted.
  */
@@ -29,11 +30,20 @@ final class ReadyActaTest extends SeamTestCase {
 	private static int $meeting;
 	/** @var array<string, mixed> the Meeting once its first Acta is ready */
 	private static array $ready;
+	/** The team folder whose Secretario can only read it while their Acta is written again. */
+	private static ?int $teamFolder = null;
 
 	public static function setUpBeforeClass(): void {
 		self::$secretary = self::person();
 		self::$someone = self::person();
 		self::$audio = (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav');
+	}
+
+	public static function tearDownAfterClass(): void {
+		if (self::$teamFolder !== null) {
+			self::occ('groupfolders:delete', '--force', (string)self::$teamFolder);
+		}
+		parent::tearDownAfterClass();
 	}
 
 	public function testAReadyActaSaysWhereItsFileIsAndUntilWhenItsRecordingIsKept(): void {
@@ -43,8 +53,7 @@ final class ReadyActaTest extends SeamTestCase {
 		self::assertSame('done', self::transcribed(self::$secretary, self::$meeting, 0)['state']);
 		// The Piece 0 says a short Meeting, with a mark only its Transcript holds.
 		self::$tag = bin2hex(random_bytes(4));
-		file_put_contents(self::recordings() . '/' . self::$meeting . '/0.txt', 'Se acuerda revisar la lista de espera cardiovascular, código ' . self::$tag . ". Responsable: la enfermera coordinadora, para el viernes.\n");
-		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+		self::transcriptOnDisk(self::$meeting, 'Se acuerda revisar la lista de espera cardiovascular, código ' . self::$tag . ". Responsable: la enfermera coordinadora, para el viernes.\n");
 		self::endMeeting(self::$secretary, self::$meeting);
 
 		[self::$ready] = self::written(self::$secretary, self::$meeting, self::WAIT);
@@ -91,6 +100,41 @@ final class ReadyActaTest extends SeamTestCase {
 		self::assertSame($corrected, file_get_contents(self::home(self::$secretary) . "/{$old['folder']}/{$old['name']}"), 'the old Acta was touched');
 		self::assertSame(['done'], array_column(self::meeting(self::$secretary, self::$meeting)['pieces'], 'state'), 'the Transcript was not kept');
 		self::$ready = $ready;
+	}
+
+	public function testARedoneActaThatFailsLeavesTheMeetingReadyWithItsLastActaToFinalize(): void {
+		// Another Secretario, so that this class's own records one Meeting at a time.
+		$secretary = self::person();
+		$admin = self::admin();
+		// A team folder the Secretario can create files in until they ask «Rehacer acta», and only read after.
+		$team = self::group($secretary);
+		$name = 'Sector ' . bin2hex(random_bytes(3));
+		self::$teamFolder = (int)self::occ('groupfolders:create', $name);
+		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read', 'write', 'delete');
+		$id = self::startMeeting($secretary, ['title' => 'Reunión de sector', 'folder' => self::file($secretary, $name)['fileId'], 'consent' => true])['data']['meeting']['id'];
+		self::putPiece($secretary, $id, 0, 0, 7_080, self::$audio);
+		self::assertSame('done', self::transcribed($secretary, $id, 0)['state']);
+		// A Transcript with no text: the first Acta is saved without the Model.
+		self::transcriptOnDisk($id, '');
+		$ready = self::endMeeting($secretary, $id)['data']['meeting'];
+		self::assertSame('ready', $ready['state']);
+		self::transcriptOnDisk($id, "Se acuerda revisar la lista de espera cardiovascular. Responsable: la enfermera coordinadora, para el viernes.\n");
+		$before = self::failedActas($admin);
+
+		self::assertSame(200, self::redo($secretary, $id)['status']);
+		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read');
+		$until = time() + self::WAIT;
+		while (($failed = array_diff_key(self::failedActas($admin), $before)) === [] && time() < $until) {
+			self::tick();
+			sleep(2);
+		}
+
+		self::assertCount(1, $failed, 'the redone Acta did not fail after ' . self::WAIT . ' s');
+		$meeting = self::meeting($secretary, $id);
+		self::assertSame(['ready', $ready['acta'], $ready['keptUntil']], [$meeting['state'], $meeting['acta'], $meeting['keptUntil']]);
+		$finalized = self::finalize($secretary, $id);
+		self::assertSame(200, $finalized['status'], json_encode($finalized['data']));
+		self::assertRecordingGone($id);
 	}
 
 	public function testRehacerActaAndFinalizarWaitForAReadyActa(): void {

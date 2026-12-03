@@ -7,17 +7,13 @@
 // the page records one. Only what doesn't depend on the Model's or the Speech model's wording is
 // asserted.
 
-const fs = require('node:fs')
-const path = require('node:path')
 const { folder, login, ocs } = require('./instance')
-const { expect, go, refused, shows, test } = require('./escriba')
+const { SPOKEN_WAV, expect, go, refused, shows, test } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
 /** Milliseconds a Piece may take to come back from the Speech model on a CPU runner. */
 const PIECE_WAIT = 3 * 60_000
-/** Seam 1's fixture: one Chilean Spanish question, 7.08 s. */
-const SPOKEN = fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures', 'pregunta-chilena.wav'))
 /** A look at one Meeting, as the sidebar loads it. */
 const MEETING = /\/api\/v1\/meetings\/\d+(\?since=-1)?$/
 /** The home's list of Meetings. */
@@ -70,6 +66,24 @@ async function open(page, name, title) {
 	return sidebar(page, title)
 }
 
+/** A held answer: `until` settles once `release()` is called. */
+function hold() {
+	let release = null
+	const until = new Promise((resolve) => {
+		release = resolve
+	})
+	return { until, release }
+}
+
+/** Counts each audio the page plays in `window.played`, without playing it. */
+const countPlays = (page) => page.evaluate(() => {
+	window.played = 0
+	HTMLMediaElement.prototype.play = () => {
+		window.played++
+		return Promise.resolve()
+	}
+})
+
 /** Asks for $button in the sidebar $side, and confirms it in the dialog $dialog with $confirm. */
 async function confirm(page, side, button, dialog, confirmation) {
 	await side.getByRole('button', { name: button, exact: true }).click()
@@ -79,7 +93,7 @@ async function confirm(page, side, button, dialog, confirmation) {
 test('a ready Acta opens in Euro-Office from its sidebar, its Transcript plays piece by piece, «Rehacer acta» writes a new file and «Finalizar» deletes the Recording', async ({ page, who }) => {
 	// The config's 5 minutes, and the Model's ACTA_WAIT twice.
 	test.setTimeout(5 * 60_000 + 2 * ACTA_WAIT)
-	const id = await recorded(who, 'Consejo técnico', await folder(who, 'Consejo'), [SPOKEN])
+	const id = await recorded(who, 'Consejo técnico', await folder(who, 'Consejo'), [SPOKEN_WAV, SPOKEN_WAV])
 	const first = await settled(who, id, ready, ACTA_WAIT)
 	await login(page, who, '#escriba')
 	const side = await open(page, 'Listas para revisar', 'Consejo técnico')
@@ -92,17 +106,38 @@ test('a ready Acta opens in Euro-Office from its sidebar, its Transcript plays p
 		await expect(item(page, 'Listas para revisar', 'Consejo técnico')).toContainText('La grabación se borra en 24 horas o al finalizar.')
 	})
 
-	await test.step('the Transcript tab lists the Pieces, and one plays from the Recording', async () => {
+	await test.step('the Transcript tab lists the Pieces, one plays from the Recording, and of two clicks that overlap the second plays', async () => {
 		await side.getByRole('tab', { name: 'Transcripción' }).click()
 		const pieces = side.getByRole('list', { name: 'Transcripción' }).getByRole('button')
-		await expect(pieces).toHaveCount(1)
+		await expect(pieces).toHaveCount(2)
 		await expect(pieces.first()).toHaveText(/^\s*00:00\s+\S/)
+		await expect(pieces.nth(1)).toHaveText(/^\s*00:07\s+\S/)
 		await expect(pieces.first()).toHaveAttribute('aria-pressed', 'false')
 		const heard = page.waitForResponse((response) => AUDIO.test(response.url()) && response.request().method() === 'GET')
 		await pieces.first().click()
 		const response = await heard
 		expect([response.status(), response.headers()['content-type']]).toEqual([200, 'audio/wav'])
 		await expect(pieces.first()).toHaveAttribute('aria-pressed', 'true')
+
+		// Two clicks that overlap: the first Piece's answer comes after the second Piece was asked for, and before its answer.
+		await countPlays(page)
+		const first = hold()
+		const late = page.waitForResponse((response) => response.url().endsWith('/pieces/0'))
+		await page.route(AUDIO, async (route) => {
+			if (route.request().url().endsWith('/pieces/0')) {
+				await first.until
+			} else {
+				first.release()
+				await (await late).finished()
+			}
+			await route.continue()
+		})
+		await pieces.first().click()
+		await pieces.nth(1).click()
+		await expect(pieces.nth(1)).toHaveAttribute('aria-pressed', 'true')
+		await expect.poll(() => page.evaluate(() => window.played)).toBe(1)
+		await expect(pieces.first()).toHaveAttribute('aria-pressed', 'false')
+		await page.unroute(AUDIO)
 	})
 
 	await test.step('«Rehacer acta» writes the Acta again into a new file beside the first', async () => {
@@ -242,7 +277,7 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 		await shows(page, NOT_PLAYED)
 		await expect(piece).toHaveAttribute('aria-pressed', 'false')
 
-		await page.route(AUDIO, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: SPOKEN }))
+		await page.route(AUDIO, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: SPOKEN_WAV }))
 		await page.evaluate(() => {
 			HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('Not allowed', 'NotAllowedError'))
 		})
@@ -253,31 +288,29 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 	})
 
 	await test.step('audio that arrives after the sidebar has closed plays nowhere', async () => {
-		let release = null
-		const held = new Promise((resolve) => {
-			release = resolve
-		})
+		const answer = hold()
 		await page.route(AUDIO, async (route) => {
-			await held
-			await route.fulfill({ status: 200, contentType: 'audio/wav', body: SPOKEN })
+			await answer.until
+			await route.fulfill({ status: 200, contentType: 'audio/wav', body: SPOKEN_WAV })
 		})
-		await page.evaluate(() => {
-			window.played = 0
-			HTMLMediaElement.prototype.play = () => {
-				window.played++
-				return Promise.resolve()
-			}
-		})
+		await countPlays(page)
 		const side = sidebar(page, 'Reunión de sector')
 		const answered = page.waitForResponse(AUDIO)
 		await side.getByRole('list', { name: 'Transcripción' }).getByRole('button').click()
 		await go(page, '#escriba/destinos')
 		await expect(side).toBeHidden()
-		release()
+		answer.release()
 		await answered
-		// The answer's handling is a microtask away: a second is ample for a play that should not come.
-		await page.waitForTimeout(1_000)
-		expect(await page.evaluate(() => window.played)).toBe(0)
+		// The Piece played once the sidebar is open again is the only play: the late answer played nothing.
+		await go(page, '#escriba')
+		const reopened = await open(page, 'Listas para revisar', 'Reunión de sector')
+		await reopened.getByRole('tab', { name: 'Transcripción' }).click()
+		const piece = reopened.getByRole('list', { name: 'Transcripción' }).getByRole('button')
+		await piece.click()
+		await expect(piece).toHaveAttribute('aria-pressed', 'true')
+		await expect.poll(() => page.evaluate(() => window.played)).toBe(1)
+		await go(page, '#escriba/destinos')
+		await expect(reopened).toBeHidden()
 		await page.unroute(AUDIO)
 		await page.unroute(MEETING)
 	})
@@ -304,6 +337,7 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 			await go(page, '#escriba')
 			await expect(item(page, 'Listas para revisar', 'Reunión de sector')).toContainText(`La grabación se borra ${text} o al finalizar.`)
 			const side = await open(page, 'Listas para revisar', 'Reunión de sector')
+			await expect(side.getByText(`La grabación se borra ${text}`, { exact: true })).toBeVisible()
 			await expect(side.getByText(`Se borran ${text}, o antes, cuando finalices el acta.`, { exact: false })).toBeVisible()
 			await go(page, '#escriba/destinos')
 			await expect(side).toBeHidden()

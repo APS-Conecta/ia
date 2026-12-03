@@ -43,8 +43,10 @@ function samples(wav) {
 	throw new Error('the WAV has no data chunk')
 }
 
-/** Seam 1's fixture: one Chilean Spanish question, 7.08 s, 48 kHz mono 16-bit. */
-const SPOKEN = samples(fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures', 'pregunta-chilena.wav')))
+/** Seam 1's fixture as a WAV file: one Chilean Spanish question, 7.08 s, 48 kHz mono 16-bit. */
+const SPOKEN_WAV = fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures', 'pregunta-chilena.wav'))
+/** The samples of SPOKEN_WAV. */
+const SPOKEN = samples(SPOKEN_WAV)
 const silence = (seconds) => new Int16Array(Math.round(seconds * RATE))
 /** A 440 Hz tone of $seconds whose loudness (root mean square, as the page measures it) is $loudness. */
 const tone = (seconds, loudness = 0.2) => Int16Array.from({ length: Math.round(seconds * RATE) }, (_, i) => Math.round(loudness * Math.SQRT2 * 0x7fff * Math.sin(2 * Math.PI * 440 * i / RATE)))
@@ -138,4 +140,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, shows, silence, start, test, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, SPOKEN_WAV, end, expect, go, microphone, pick, refused, shows, silence, start, test, tone, transcript, uploads }

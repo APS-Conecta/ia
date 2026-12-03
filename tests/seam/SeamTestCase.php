@@ -592,6 +592,12 @@ abstract class SeamTestCase extends TestCase {
 		return $answer['data'];
 	}
 
+	/** @return array<int, array<string, mixed>> the failed Actas' Runs «Estado» lists to the admin $admin, by id */
+	protected static function failedActas(string $admin): array {
+		$failed = array_filter(self::estado($admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta');
+		return array_combine(array_column($failed, 'id'), $failed);
+	}
+
 	/**
 	 * $person's answer to starting a Meeting with $body.
 	 *
@@ -695,6 +701,12 @@ abstract class SeamTestCase extends TestCase {
 		self::assertSame(array_fill(0, $count, 'STATUS_SUCCESSFUL'), $statuses(), 'the Speech model did not answer');
 		// The worker hands an answer to «IA» right after it marks the task successful.
 		sleep(5);
+	}
+
+	/** Writes $text as the Transcript of the Meeting $meeting: its Piece 0's text, on disk as an operator could. */
+	protected static function transcriptOnDisk(int $meeting, string $text): void {
+		file_put_contents(self::recordings() . "/$meeting/0.txt", $text);
+		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
 	}
 
 	/**
