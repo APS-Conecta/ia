@@ -59,11 +59,12 @@ _Avoid_: ficha, profile, metadata
 The Nextcloud group the suite keeps for a Cargo; «IA» stores its id and shows its name.
 
 **Personal list** (lista personal):
-The part of an Edition built for one Reader from their own calendar and Cargo, without the Model.
+The part of an Edition built for one Reader from their own calendar, without the Model. It lists no documents for
+their Cargo while a Reading's Cargos are hidden (APS-Conecta/ia#51).
 
 **«Para ti»**:
 Everyone's start page: what is ahead in the Personal lists of the Bulletins the person reads (the meetings not yet
-ended, the documents new or changed), merged.
+ended), merged.
 
 **«Documentos»**:
 An Editor's view of the documents their Editor group watches, in its Bulletins' Sources and its Automatic actions'
