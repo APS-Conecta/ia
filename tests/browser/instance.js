@@ -78,4 +78,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, credentials, dav, destination, folder, login, occ, person, remove }
+module.exports = { BASE, IA, credentials, dav, destination, folder, login, occ, person, remove }

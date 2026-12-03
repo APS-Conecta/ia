@@ -4,9 +4,9 @@
 		<p class="ia-lead">
 			Completa lo que no se dice en la reunión. Lo demás se escribe desde la grabación.
 		</p>
-		<NcNoteCard v-if="recording.meeting !== null" type="warning" heading="Hay una grabación en curso">
-			Ya estás grabando «{{ recording.title }}». Este equipo graba una reunión a la vez: termínala antes de comenzar otra.
-			<a :href="`#escriba/${recording.meeting}`">Ir a la grabación</a>
+		<NcNoteCard v-if="running !== null" type="warning" heading="Hay una grabación en curso">
+			{{ running.message }}
+			<a :href="`#escriba/${running.id}`">Ir a la grabación</a>
 		</NcNoteCard>
 		<div class="ia-form">
 			<NcNoteCard v-if="previousActas === null" type="warning">
@@ -79,6 +79,11 @@
 			<NcNoteCard v-if="failed" type="error">
 				No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
 			</NcNoteCard>
+			<NcSelect v-model="microphone"
+				input-label="Micrófono"
+				:options="microphoneOptions"
+				:reduce="(option) => option.id"
+				:clearable="false" />
 			<NcCheckboxRadioSwitch v-model="consent">
 				Informé a los asistentes que la reunión será grabada.
 			</NcCheckboxRadioSwitch>
@@ -108,29 +113,41 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { listen, record, recording, release } from './escriba.js'
+import { DEFAULT_MICROPHONE, listen, microphones, record, recording, release } from './escriba.js'
 import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
 /**
  * «Nueva acta»: the Meeting's header (its title, then Lugar, Preside, Asistentes, «Se excusan» and
  * the Tabla, each optional and copied into the Acta as typed), one of the person's Destinations
- * (the default first) and the consent, then «Comenzar grabación». An Acta anterior, one of the
- * person's Actas that has a file, fills in its header and Destination and offers its Pendientes
- * and Acuerdos, each added to the Tabla on request.
+ * (the default first), the microphone and the consent, then «Comenzar grabación». An Acta anterior,
+ * one of the person's Actas that has a file, fills in its header and Destination and offers its
+ * Pendientes and Acuerdos, each added to the Tabla on request. A person records one Meeting at a
+ * time: while this page records one, or the server refused the start for one recording elsewhere,
+ * it links to that one.
  */
 export default {
 	name: 'EscribaNew',
 	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
 	setup: () => ({ mdiMicrophone, recording }),
 	data: () => ({
-		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', destinations: [], destination: null, failed: false, consent: false, starting: false,
+		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', destinations: [], destination: null, failed: false, microphone: '', microphoneOptions: [DEFAULT_MICROPHONE], consent: false, starting: false, elsewhere: null,
 		// The Meetings that can be the Acta anterior (null when they did not load), the one chosen,
 		// what it offers for the Tabla, the headings it lost and why it was refused.
 		previousActas: [], previousActa: null, offered: [], notices: [], refused: null,
 	}),
 	computed: {
-		/** What still keeps «Comenzar grabación» disabled, or null. */
+		/** The Meeting the person is recording, as { id, message }, or null. */
+		running() {
+			if (recording.meeting !== null) {
+				return { id: recording.meeting, message: `Ya estás grabando «${recording.title}». Este equipo graba una reunión a la vez: termínala antes de comenzar otra.` }
+			}
+			return this.elsewhere
+		},
+		/**
+		 * What still keeps «Comenzar grabación» disabled, or null. Only this page's own recording
+		 * does: after a refusal for a Meeting recorded elsewhere, the server decides again.
+		 */
 		missing() {
 			if (recording.meeting !== null) {
 				return 'Termina la grabación en curso para comenzar otra.'
@@ -165,6 +182,11 @@ export default {
 			console.error('ia: the Meetings did not load', error)
 			this.previousActas = null
 		}
+		try {
+			this.microphoneOptions = await microphones()
+		} catch (error) {
+			console.error('ia: the microphones could not be listed', error)
+		}
 	},
 	methods: {
 		/** Takes the header, the Destination and the offered items of the Acta anterior $meeting. */
@@ -195,7 +217,7 @@ export default {
 		async start() {
 			this.starting = true
 			try {
-				await listen()
+				await listen(this.microphone)
 			} catch (error) {
 				console.error('ia: the microphone could not be used', error)
 				showError('No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.')
@@ -217,7 +239,13 @@ export default {
 				window.location.hash = `#escriba/${meeting.id}`
 			} catch (error) {
 				release()
-				showError(refusal(error) ?? 'No se pudo comenzar la grabación. Vuelve a intentarlo en un momento.')
+				// The server refuses a second Meeting with the one the person is recording elsewhere.
+				const elsewhere = error?.response?.status === 409 ? error.response.data.ocs.data : null
+				if (elsewhere !== null) {
+					this.elsewhere = { id: elsewhere.meeting, message: elsewhere.message }
+				} else {
+					showError(refusal(error) ?? 'No se pudo comenzar la grabación. Vuelve a intentarlo en un momento.')
+				}
 				this.starting = false
 			}
 		},

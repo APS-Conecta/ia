@@ -584,6 +584,21 @@ abstract class SeamTestCase extends TestCase {
 		return self::ocs($person, 'POST', '/apps/ia/api/v1/meetings', $body);
 	}
 
+	/** A body that is a WAV by its header and holds no audio: the Speech model fails its Piece. */
+	protected static function noAudio(): string {
+		return 'RIFF' . pack('V', 4 + 110) . 'WAVE' . str_repeat('no es audio', 10);
+	}
+
+	/** @return array{status: int, data: mixed} $person's answer to pausing the Meeting $meeting */
+	protected static function pauseMeeting(string $person, int $meeting): array {
+		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/pause");
+	}
+
+	/** @return array{status: int, data: mixed} $person's answer to resuming the Meeting $meeting */
+	protected static function resumeMeeting(string $person, int $meeting): array {
+		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/resume");
+	}
+
 	/** @return array{status: int, data: mixed} $person's answer to ending the Meeting $meeting */
 	protected static function endMeeting(string $person, int $meeting): array {
 		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/end");

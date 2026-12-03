@@ -7,7 +7,7 @@
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const { login } = require('./instance')
-const { DESTINATION, END, LOOK, MEETINGS, PIECE, SPOKEN, end, expect, go, microphone, refused, shows, silence, start, test, transcript, uploads } = require('./escriba')
+const { DESTINATION, END, LOOK, MEETINGS, PIECE, SPOKEN, end, expect, go, microphone, refused, shows, silence, start, test, timer, transcript, uploads } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -43,8 +43,8 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 
 	await start(page, 'Consejo técnico')
 	await expect(page.getByRole('heading', { name: 'Consejo técnico', level: 2 })).toBeVisible()
-	const timer = page.getByRole('timer', { name: 'Tiempo grabado' })
-	await expect(timer).toHaveText(/^00:0[3-9]$/)
+	const recorded = timer(page)
+	await expect(recorded).toHaveText(/^00:0[3-9]$/)
 	const meter = page.getByRole('meter', { name: 'Nivel de sonido' })
 	await expect.poll(async () => Number(await meter.getAttribute('aria-valuenow')), { timeout: 15_000 }).toBeGreaterThan(0)
 
@@ -63,7 +63,7 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 		await expect(page.getByText('Termina la grabación en curso para comenzar otra.')).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Comenzar grabación' })).toBeDisabled()
 		await page.getByRole('link', { name: 'Ir a la grabación' }).click()
-		await expect(timer).toBeVisible()
+		await expect(recorded).toBeVisible()
 	})
 
 	await test.step('«Seguir grabando» keeps recording', async () => {
@@ -71,8 +71,8 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 		const dialog = page.getByRole('dialog', { name: '¿Terminar la reunión?' })
 		await dialog.getByRole('button', { name: 'Seguir grabando' }).click()
 		await expect(dialog).toBeHidden()
-		const shown = await timer.textContent()
-		await expect(timer).not.toHaveText(shown)
+		const shown = await recorded.textContent()
+		await expect(recorded).not.toHaveText(shown)
 		expect(ends).toEqual([])
 	})
 

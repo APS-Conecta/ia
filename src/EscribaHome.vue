@@ -65,7 +65,7 @@ import { when } from './reviews.js'
 
 /** The home list's blocks, in order, and the states each one shows. */
 const BLOCKS = [
-	{ name: 'Ahora', states: ['recording'] },
+	{ name: 'Ahora', states: ['recording', 'paused'] },
 	{ name: 'En curso', states: ['transcribing', 'writing'] },
 	{ name: 'Listas para revisar', states: ['ready'] },
 ]
