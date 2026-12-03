@@ -137,13 +137,6 @@ final class EstadoTest extends SeamTestCase {
 		}
 	}
 
-	/** @return array<string, mixed> «Estado» as $person reads it */
-	private static function estado(string $person): array {
-		$answer = self::ocs($person, 'GET', self::ESTADO);
-		self::assertSame(200, $answer['status'], json_encode($answer['data']));
-		return $answer['data'];
-	}
-
 	/**
 	 * @param list<array<string, mixed>> $runs
 	 * @return array<string, mixed>|null this class's Bulletin's Run among them

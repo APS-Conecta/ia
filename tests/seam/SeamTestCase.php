@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Tests\Seam;
 
+use PDO;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -26,6 +27,10 @@ abstract class SeamTestCase extends TestCase {
 	private const WORKER_RUN = 30;
 	/** Seconds TaskProcessing caches the task types it can take (Manager::getAvailableTaskTypes, 60), and a margin. */
 	private const TASK_TYPES_CACHED = 65;
+	/** The Recordings account, as ADR 0005 names it. */
+	protected const ACCOUNT = 'ia-grabaciones';
+	/** Seconds a Piece may take to come back from the Speech model on a CPU runner. */
+	private const PIECE_WAIT = 300;
 	/** What runs an occ command with its clock moved on (Makefile, instance-up). */
 	private const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1';
 
@@ -527,6 +532,113 @@ abstract class SeamTestCase extends TestCase {
 			sleep(5);
 		} while (time() < $until);
 		self::fail("Review $id was not $what after {$seconds} s: " . json_encode(array_diff_key($answer['data']['review'], ['findings' => 0])));
+	}
+
+	/** @return array<string, mixed> «Estado», as the admin $admin reads it */
+	protected static function estado(string $admin): array {
+		$answer = self::ocs($admin, 'GET', '/apps/ia/api/v1/admin/estado');
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data'];
+	}
+
+	/**
+	 * $person's answer to starting a Meeting with $body.
+	 *
+	 * @param array<string, mixed> $body
+	 * @return array{status: int, data: mixed}
+	 */
+	protected static function startMeeting(string $person, array $body): array {
+		return self::ocs($person, 'POST', '/apps/ia/api/v1/meetings', $body);
+	}
+
+	/** @return array{status: int, data: mixed} $person's answer to ending the Meeting $meeting */
+	protected static function endMeeting(string $person, int $meeting): array {
+		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/end");
+	}
+
+	/**
+	 * Uploads a Piece as the browser does: its WAV as the body.
+	 *
+	 * @return array{status: int, data: mixed}
+	 */
+	protected static function putPiece(string $person, int $meeting, int $sequence, int $offset, int $duration, string $wav): array {
+		return self::ocsBody($person, 'PUT', "/apps/ia/api/v1/meetings/$meeting/pieces/$sequence?offset=$offset&duration=$duration", $wav, 'audio/wav');
+	}
+
+	/** @return array<string, mixed> the Meeting as $person reads it, with its Pieces after $since */
+	protected static function meeting(string $person, int $id, ?int $since = null): array {
+		$answer = self::ocs($person, 'GET', "/apps/ia/api/v1/meetings/$id" . ($since === null ? '' : "?since=$since"));
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data']['meeting'];
+	}
+
+	/**
+	 * Asks $person's Meeting until its Piece $sequence is no longer being transcribed, or fails after PIECE_WAIT.
+	 *
+	 * @return array<string, mixed> the Piece
+	 */
+	protected static function transcribed(string $person, int $meeting, int $sequence): array {
+		$until = time() + self::PIECE_WAIT;
+		do {
+			foreach (self::meeting($person, $meeting)['pieces'] as $piece) {
+				if ($piece['sequence'] === $sequence && $piece['state'] !== 'transcribing') {
+					return $piece;
+				}
+			}
+			sleep(2);
+		} while (time() < $until);
+		self::fail("the Piece $sequence of the Meeting $meeting was still being transcribed after " . self::PIECE_WAIT . ' s');
+	}
+
+	/**
+	 * Waits until the Speech model has answered $count Pieces' tasks that «IA» has not taken, or fails
+	 * after PIECE_WAIT; then waits out the worker's hand-over of those answers.
+	 */
+	protected static function untakenAnswers(int $count): void {
+		$statuses = static fn (): array => array_column(array_filter(self::tasks(), static fn (array $task): bool => str_starts_with((string)$task['customId'], 'piece:')), 'status');
+		$until = time() + self::PIECE_WAIT;
+		while ($statuses() !== array_fill(0, $count, 'STATUS_SUCCESSFUL') && time() < $until) {
+			sleep(2);
+		}
+		self::assertSame(array_fill(0, $count, 'STATUS_SUCCESSFUL'), $statuses(), 'the Speech model did not answer');
+		// The worker hands an answer to «IA» right after it marks the task successful.
+		sleep(5);
+	}
+
+	/**
+	 * Puts a folder where the text of the Meeting's Piece $sequence goes, made on disk as an operator
+	 * could, so that storing the text fails; or takes it away.
+	 */
+	protected static function textInTheWay(int $meeting, int $sequence, bool $inTheWay): void {
+		$path = self::recordings() . "/$meeting/$sequence.txt";
+		$inTheWay ? mkdir($path, 0770, true) : rmdir($path);
+		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+	}
+
+	/** The Recordings account's Files on disk, as the operator's backup sees them. */
+	protected static function recordings(): string {
+		return trim(self::occ('config:system:get', 'datadirectory')) . '/' . self::ACCOUNT . '/files';
+	}
+
+	/** @return list<string> the tables of «IA»'s Meetings and Runs and of TaskProcessing with a row that holds $needle */
+	protected static function tablesHolding(string $needle): array {
+		// A JSON column keeps accents escaped: the needle is looked for both ways.
+		$forms = [$needle, trim((string)json_encode($needle), '"')];
+		$holding = [];
+		foreach (['ia_meetings', 'ia_pieces', 'ia_runs', 'taskprocessing_tasks'] as $table) {
+			$values = implode("\n", array_map('strval', array_merge(...array_map('array_values', self::rows($table)))));
+			if (array_filter($forms, static fn (string $form): bool => str_contains($values, $form)) !== []) {
+				$holding[] = $table;
+			}
+		}
+		return $holding;
+	}
+
+	/** @return list<array<string, mixed>> the rows of the instance's table $table (without its prefix) that $where matches */
+	protected static function rows(string $table, string $where = 'TRUE'): array {
+		$config = static fn (string $key): string => trim(self::occ('config:system:get', $key));
+		$db = new PDO('pgsql:host=' . $config('dbhost') . ';dbname=' . $config('dbname'), $config('dbuser'), $config('dbpassword'));
+		return $db->query('SELECT * FROM ' . $config('dbtableprefix') . "$table WHERE $where")->fetchAll(PDO::FETCH_ASSOC);
 	}
 
 	/** The Nextcloud log files that hold $needle. @return list<string> */

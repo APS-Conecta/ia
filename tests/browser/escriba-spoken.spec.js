@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Escriba Virtual» in the browser (APS-Conecta/ia#56), with a spoken meeting as the microphone:
-// a Secretario de actas fills «Nueva acta», records, watches the text appear piece by piece and
-// ends the Meeting; and what the page does when the server, the microphone or the worklet refuse.
+// «Escriba Virtual» in the browser (APS-Conecta/ia#56, #57), with a spoken meeting as the microphone:
+// a Secretario de actas fills «Nueva acta», records, watches the text appear piece by piece, ends
+// the Meeting and follows the steps to its Acta; and what the page does when the server, the
+// microphone or the worklet refuse.
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const { login } = require('./instance')
-const { DESTINATION, END, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, transcript, uploads } = require('./escriba')
+const { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, transcript, uploads } = require('./escriba')
 
+/** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
+const ACTA_WAIT = 10 * 60_000
 const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
 
 /** Sees the toast that says $text, and waits until it goes. */
@@ -20,7 +23,9 @@ async function shows(page, text) {
 // Four spoken sentences with a pause after each: about 37 s.
 test.use(microphone('spoken', [silence(1), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(3)]))
 
-test('a Meeting records, its text appears piece by piece, and «Terminar reunión» ends it', async ({ page, who }) => {
+test('a Meeting records, its text appears piece by piece, «Terminar reunión» ends it, and its Acta lands in the folder', async ({ page, who }) => {
+	// The config's 5 minutes, and the Model's ACTA_WAIT.
+	test.setTimeout(5 * 60_000 + ACTA_WAIT)
 	const sent = uploads(page)
 	const ends = []
 	page.on('request', (request) => {
@@ -70,12 +75,40 @@ test('a Meeting records, its text appears piece by piece, and «Terminar reunió
 
 	await end(page)
 	await page.waitForURL(/#escriba$/)
-	await expect(page.getByRole('list', { name: 'En curso' }).getByRole('listitem').filter({ hasText: 'Consejo técnico' })).toContainText('Transcribiendo')
+	// The Model writes its Acta once every Piece is back: «Transcribiendo», then «Redactando el acta».
+	await expect(page.getByRole('list', { name: 'En curso' }).getByRole('listitem').filter({ hasText: 'Consejo técnico' })).toContainText(/Transcribiendo|Redactando el acta/)
 	await expect(page.getByRole('list', { name: 'Ahora' })).toHaveCount(0)
 	await page.getByRole('list', { name: 'En curso' }).getByRole('link', { name: /Consejo técnico/ }).click()
-	await expect(page.getByText(/Comenzó el .* · Transcribiendo/)).toBeVisible()
+	await expect(page.getByText(/Comenzó el .* · (Transcribiendo|Redactando el acta)/)).toBeVisible()
 	await expect(transcript(page).getByRole('listitem').first()).toHaveText(/^\s*00:00\s*\S/)
 	await expect(page.getByRole('button', { name: 'Terminar reunión' })).toHaveCount(0)
+
+	await test.step('the steps to the Acta end at the folder it is saved in', async () => {
+		const steps = page.getByRole('list', { name: 'Avance del acta' }).getByRole('listitem')
+		await expect(steps).toHaveCount(3)
+		await expect(steps.nth(0)).toHaveText('Transcribiendo')
+		await expect(steps.nth(1)).toHaveText('Redactando el acta')
+		await expect(steps.nth(2)).toHaveText(`Guardada en ${DESTINATION}`, { timeout: ACTA_WAIT })
+		await expect(steps.nth(2)).toHaveAttribute('aria-current', 'step')
+		await expect(page.getByText(/Comenzó el .* · Acta lista/)).toBeVisible()
+	})
+
+	await test.step('an Acta file the server no longer finds is said to be in the person\'s folder', async () => {
+		await page.route(LOOK, async (route) => {
+			const response = await route.fetch()
+			const json = await response.json()
+			json.ocs.data.meeting.acta = null
+			await route.fulfill({ response, json })
+		})
+		await expect(page.getByRole('list', { name: 'Avance del acta' }).getByRole('listitem').nth(2)).toHaveText('Guardada en tu carpeta')
+		await page.unroute(LOOK)
+	})
+
+	await test.step('the home lists the Meeting as ready to review', async () => {
+		await go(page, '#escriba')
+		await expect(page.getByRole('list', { name: 'Listas para revisar' }).getByRole('listitem').filter({ hasText: 'Consejo técnico' })).toContainText('Acta lista')
+		await expect(page.getByRole('list', { name: 'En curso' })).toHaveCount(0)
+	})
 
 	// Every Piece was taken, in order, back to back, each but the last from 10 to 30 s, and all of them before the end.
 	expect(sent.map((piece) => piece.sequence)).toEqual(sent.map((_, i) => i))
@@ -132,7 +165,7 @@ test('a refused Piece is dropped, a failed or throttled upload is sent again in 
 		await expect(page.getByRole('meter', { name: 'Nivel de sonido' })).toHaveCount(0)
 		await end(page)
 		await page.waitForURL(/#escriba$/)
-		await expect(page.getByRole('list', { name: 'En curso' })).toContainText('Reunión de sector')
+		await expect(page.getByRole('listitem').filter({ hasText: 'Reunión de sector' })).toBeVisible()
 		expect(ends).toBe(2)
 	})
 })
