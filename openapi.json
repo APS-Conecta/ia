@@ -85,7 +85,8 @@
                 "required": [
                     "editorGroups",
                     "offHours",
-                    "timezone"
+                    "timezone",
+                    "escriba"
                 ],
                 "properties": {
                     "editorGroups": {
@@ -99,6 +100,9 @@
                     },
                     "timezone": {
                         "type": "string"
+                    },
+                    "escriba": {
+                        "$ref": "#/components/schemas/EscribaSettings"
                     }
                 }
             },
@@ -654,6 +658,28 @@
                     }
                 }
             },
+            "EscribaSettings": {
+                "type": "object",
+                "required": [
+                    "enabled",
+                    "groups",
+                    "letterhead"
+                ],
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "groups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Group"
+                        }
+                    },
+                    "letterhead": {
+                        "$ref": "#/components/schemas/Letterhead"
+                    }
+                }
+            },
             "Estado": {
                 "type": "object",
                 "required": [
@@ -783,6 +809,21 @@
                         "type": "string"
                     },
                     "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "Letterhead": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "logo"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "logo": {
                         "type": "string"
                     }
                 }
@@ -2021,7 +2062,7 @@
         "/ocs/v2.php/apps/ia/api/v1/me": {
             "get": {
                 "operationId": "api-me",
-                "summary": "The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an Editor, whether they may open «Estado» (an admin, or a group the admin page is delegated to), and whether «Escriba Virtual» shows (a provider takes the Speech model's tasks)",
+                "summary": "The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an Editor, whether they may open «Estado» (an admin, or a group the admin page is delegated to), and whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)",
                 "tags": [
                     "api"
                 ],
@@ -2129,7 +2170,7 @@
         "/ocs/v2.php/apps/ia/api/v1/admin/settings": {
             "get": {
                 "operationId": "api-admin-settings",
-                "summary": "The «IA» admin page: the Editor groups, Off hours and the timezone they are read in",
+                "summary": "The «IA» admin page: the Editor groups, Off hours and the timezone they are read in, and «Escriba Virtual»'s section with the Letterhead from theming",
                 "description": "This endpoint requires admin access",
                 "tags": [
                     "api"
@@ -2330,6 +2371,189 @@
                     },
                     "422": {
                         "description": "A group doesn't exist or an hour isn't one",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Logged in account must be an admin",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/ia/api/v1/admin/escriba": {
+            "put": {
+                "operationId": "api-save-escriba-settings",
+                "summary": "Turn «Escriba Virtual» on or off and limit it to groups",
+                "description": "This endpoint requires admin access",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "enabled",
+                                    "groups"
+                                ],
+                                "properties": {
+                                    "enabled": {
+                                        "type": "boolean",
+                                        "description": "Whether «Escriba Virtual» is on"
+                                    },
+                                    "groups": {
+                                        "type": "array",
+                                        "description": "The ids of the groups it is limited to; none for all staff",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The settings, saved",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AdminSettings"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A group doesn't exist",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -6509,6 +6733,44 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "«Escriba Virtual» is off for the caller",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "401": {
                         "description": "Current user is not logged in",
                         "content": {
@@ -6649,6 +6911,44 @@
                                                     "properties": {
                                                         "meeting": {
                                                             "$ref": "#/components/schemas/EscribaMeeting"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "«Escriba Virtual» is off for the caller",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
                                                         }
                                                     }
                                                 }
@@ -6814,6 +7114,44 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "«Escriba Virtual» is off for the caller",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "404": {
                         "description": "No such Meeting of the caller's",
                         "content": {
@@ -6949,6 +7287,44 @@
                                                     "properties": {
                                                         "meeting": {
                                                             "$ref": "#/components/schemas/EscribaMeeting"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "«Escriba Virtual» is off for the caller",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
                                                         }
                                                     }
                                                 }
@@ -7207,6 +7583,44 @@
                                                     "properties": {
                                                         "piece": {
                                                             "$ref": "#/components/schemas/Piece"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "«Escriba Virtual» is off for the caller",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
                                                         }
                                                     }
                                                 }
