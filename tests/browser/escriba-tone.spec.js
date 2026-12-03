@@ -5,7 +5,7 @@
 // at 30 s without one.
 
 const { login } = require('./instance')
-const { LOOK, end, expect, microphone, silence, start, test, tone, transcript, uploads } = require('./escriba')
+const { LOOK, changeAnswer, end, expect, microphone, silence, start, test, tone, transcript, uploads } = require('./escriba')
 
 /** Seconds between EscribaMeeting's looks at the Meeting's Pieces. */
 const POLL = 3
@@ -38,13 +38,11 @@ test('Pieces are cut on a pause from 10 s and at 30 s, and the page says when th
 	await test.step('a Piece the Speech model could not read says so, and the text catches up', async () => {
 		await page.unroute(LOOK)
 		// The Piece 0 answered as failed, and as starting past an hour: the time shows the hours.
-		await page.route(LOOK, async (route) => {
-			const response = await route.fetch()
-			const json = await response.json()
-			for (const piece of json.ocs.data.meeting.pieces.filter((one) => one.sequence === 0)) {
+		await changeAnswer(page, LOOK, (data) => {
+			for (const piece of data.meeting.pieces.filter((one) => one.sequence === 0)) {
 				Object.assign(piece, { state: 'failed', text: null, offset: 3_723_000 })
 			}
-			await route.fulfill({ response, json })
+			return data
 		})
 		await expect(transcript(page).getByRole('listitem').first()).toHaveText(/^\s*1:02:03\s*No se pudo transcribir esta parte\.$/)
 		await expect(behind).toBeHidden({ timeout: 180_000 })

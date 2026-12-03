@@ -8,7 +8,7 @@
 const { randomBytes } = require('node:crypto')
 const { expect, test: base } = require('@playwright/test')
 const { login, occ, person, remove } = require('./instance')
-const { refused } = require('./escriba')
+const { changeAnswer, refused } = require('./escriba')
 
 /** The «IA» admin page. */
 const SETTINGS = '/index.php/settings/admin/ia'
@@ -123,12 +123,7 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
  * and answers the data it shows.
  */
 async function estadoAs(page, change) {
-	await page.route(ESTADO, async (route) => {
-		const response = await route.fetch()
-		const json = await response.json()
-		json.ocs.data = change(json.ocs.data)
-		await route.fulfill({ response, json })
-	})
+	await changeAnswer(page, ESTADO, change)
 	const answered = page.waitForResponse(ESTADO)
 	await page.goto(SETTINGS)
 	const data = (await (await answered).json()).ocs.data
