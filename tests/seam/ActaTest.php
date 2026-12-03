@@ -242,7 +242,7 @@ final class ActaTest extends SeamTestCase {
 		$shape = json_encode(array_map('mb_strlen', $desarrollo));
 		self::assertCount(6, $desarrollo, "the Desarrollo's lines, by length: $shape");
 		self::assertSame($numbered, [$desarrollo[0], $desarrollo[2], $desarrollo[4]], "the Desarrollo's lines, by length: $shape");
-		self::assertNotSame(['', '', ''], [$desarrollo[1], $desarrollo[3], $desarrollo[5]], 'the Model wrote no Desarrollo');
+		self::assertNotContains('', [$desarrollo[1], $desarrollo[3], $desarrollo[5]], "the Desarrollo's lines, by length: $shape");
 	}
 
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
