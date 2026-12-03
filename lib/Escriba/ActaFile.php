@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use OCA\Ia\Db\Meeting;
 use OCA\Ia\Reading\Readings;
+use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Settings\Settings;
 use OCP\Defaults;
 use OCP\Files\IFilenameValidator;
@@ -27,6 +28,7 @@ use ZipArchive;
  * empty field leaves its line out.
  *
  * @psalm-type IaActaContent = array{tabla: list<array<string, string>>, acuerdos: list<array<string, string>>, pendientes: list<array<string, string>>, observaciones: list<array<string, string>>, proxima: list<array<string, string>>}
+ * @psalm-import-type IaLetterhead from ResponseDefinitions
  */
 class ActaFile {
 	/** The logo's height on the letterhead, in centimetres. */
@@ -50,6 +52,16 @@ class ActaFile {
 		private Settings $settings,
 		private ITempManager $temp,
 	) {
+	}
+
+	/**
+	 * The Letterhead as an Acta takes it from theming now, for the admin page's preview: the
+	 * establishment's name and the address of the raster logo content() embeds.
+	 *
+	 * @return IaLetterhead
+	 */
+	public function letterhead(): array {
+		return ['name' => $this->defaults->getName(), 'logo' => $this->defaults->getLogo(false)];
 	}
 
 	/** «Acta <Título> <AAAA-MM-DD>», the Meeting's start date in the suite's time zone, as a file name allows it. */

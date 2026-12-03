@@ -330,9 +330,37 @@ abstract class SeamTestCase extends TestCase {
 			static fn (array $notification): bool => $notification['app'] === 'ia' && str_starts_with($notification['subject'], $subject)));
 	}
 
-	/** The severity of «IA»'s setup check, as `occ setupchecks` reports it (it exits 1 when any check errors). */
-	protected static function setupCheck(): string {
-		return json_decode(self::occExit([], 'setupchecks', '--output=json')[1], true)['ai']['OCA\\Ia\\SetupCheck\\ModelCheck']['severity'];
+	/** The severity of «IA»'s setup check $check (its class), as `occ setupchecks` reports it (it exits 1 when any check errors). */
+	protected static function setupCheck(string $check = 'ModelCheck'): string {
+		return json_decode(self::occExit([], 'setupchecks', '--output=json')[1], true)['ai']['OCA\\Ia\\SetupCheck\\' . $check]['severity'];
+	}
+
+	/**
+	 * Sets the Letterhead through theming in occ: a run-unique establishment name and a generated
+	 * logo, whose file goes once occ has read it.
+	 *
+	 * @return array{string, string} the establishment's name and the logo's bytes
+	 */
+	protected static function letterhead(): array {
+		$name = 'CESFAM ' . bin2hex(random_bytes(3));
+		self::occ('theming:config', 'name', $name);
+		ob_start();
+		imagepng(imagecreatetruecolor(40, 20));
+		$logo = (string)ob_get_clean();
+		$file = (string)tempnam(sys_get_temp_dir(), 'ia-logo');
+		file_put_contents($file, $logo);
+		try {
+			self::occ('theming:config', 'logo', $file);
+		} finally {
+			unlink($file);
+		}
+		return [$name, $logo];
+	}
+
+	/** Puts theming's name and logo, the Letterhead, back to their defaults through occ. */
+	protected static function resetLetterhead(): void {
+		self::occ('theming:config', 'name', '--reset');
+		self::occ('theming:config', 'logo', '--reset');
 	}
 
 	/**
@@ -659,6 +687,17 @@ abstract class SeamTestCase extends TestCase {
 	/** The Nextcloud log files that hold $needle. @return list<string> */
 	protected static function logsHolding(string $needle): array {
 		return array_values(array_filter(glob(self::LOGS) ?: [], static fn (string $log): bool => str_contains((string)file_get_contents($log), $needle)));
+	}
+
+	/**
+	 * A GET as the person of $url, a page or image as the server links it (absolute or from its root),
+	 * asked of the server itself.
+	 *
+	 * @return array{0: int, 1: string} status and body
+	 */
+	protected static function get(string $person, string $url): array {
+		$query = parse_url($url, PHP_URL_QUERY);
+		return self::http($person, 'GET', 'http://localhost' . parse_url($url, PHP_URL_PATH) . ($query === null ? '' : "?$query"), []);
 	}
 
 	/**

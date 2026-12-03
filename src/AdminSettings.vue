@@ -36,12 +36,48 @@
 				@search="search"
 				@update:model-value="save" />
 		</NcSettingsSection>
+
+		<NcSettingsSection name="Escriba Virtual"
+			description="Graba las reuniones en la sala y escribe su acta con el modelo del servidor. Si eliges grupos, solo sus miembros lo ven en «IA».">
+			<template v-if="settings">
+				<NcCheckboxRadioSwitch v-model="settings.escriba.enabled"
+					type="switch"
+					@update:model-value="saveEscriba">
+					«Escriba Virtual» encendido
+				</NcCheckboxRadioSwitch>
+				<NcSelect v-model="settings.escriba.groups"
+					input-label="Grupos que lo usan"
+					placeholder="Agregar un grupo…"
+					label="name"
+					:options="found"
+					:loading="searching"
+					:filterable="false"
+					multiple
+					@search="search"
+					@update:model-value="saveEscriba" />
+				<p class="hint">
+					{{ settings.escriba.groups.length === 0 ? 'Lo usa todo el personal.' : 'Lo usan solo los miembros de estos grupos.' }}
+				</p>
+				<figure class="letterhead" aria-label="Membrete de las actas">
+					<img :src="settings.escriba.letterhead.logo" alt="Logo del establecimiento">
+					<figcaption>{{ settings.escriba.letterhead.name }}</figcaption>
+				</figure>
+				<NcButton :href="theming" variant="secondary">
+					Cambiar en Diseño
+				</NcButton>
+				<p>La grabación y la transcripción se borran al finalizar el acta, o un día después de escrita.</p>
+				<p>Idioma: español.</p>
+			</template>
+		</NcSettingsSection>
 	</div>
 </template>
 
 <script>
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import '@nextcloud/dialogs/style.css'
+import { generateUrl } from '@nextcloud/router'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
@@ -56,11 +92,14 @@ const CHILE = ['America/Santiago', 'America/Punta_Arenas', 'Pacific/Easter']
 const asDate = (time) => (time ? new Date(`1970-01-01T${time}`) : null)
 const asTime = (date) => date?.toTimeString().slice(0, 5) ?? ''
 
-/** The «IA» admin page, for admins and the group it is delegated to: «Estado», Off hours and the Editor groups. */
+/** Where an admin changes the establishment's name and logo, which the Actas' Letterhead takes. */
+const theming = generateUrl('/settings/admin/theming')
+
+/** The «IA» admin page, for admins and the group it is delegated to: «Estado», Off hours, the Editor groups and «Escriba Virtual». */
 export default {
 	name: 'AdminSettings',
-	components: { AdminEstado, NcDateTimePickerNative, NcLoadingIcon, NcSelect, NcSettingsSection },
-	setup: () => ({ asDate, asTime }),
+	components: { AdminEstado, NcButton, NcCheckboxRadioSwitch, NcDateTimePickerNative, NcLoadingIcon, NcSelect, NcSettingsSection },
+	setup: () => ({ asDate, asTime, theming }),
 	data: () => ({ settings: null, found: [], searching: false }),
 	computed: {
 		zone() {
@@ -98,6 +137,19 @@ export default {
 				showError(refusal(error) ?? 'No se pudo guardar. Inténtalo de nuevo.')
 			}
 		},
+		/** Saves «Escriba Virtual»'s section; a refused save puts the section back as the server keeps it. */
+		async saveEscriba() {
+			try {
+				this.settings = await ocsPut('admin/escriba', {
+					enabled: this.settings.escriba.enabled,
+					groups: this.settings.escriba.groups.map((group) => group.id),
+				})
+				showSuccess('Guardado')
+			} catch (error) {
+				showError(refusal(error) ?? 'No se pudo guardar. Inténtalo de nuevo.')
+				this.settings = await ocsGet('admin/settings')
+			}
+		},
 	},
 }
 </script>
@@ -110,7 +162,19 @@ export default {
 	align-items: flex-end;
 }
 
-.zone {
+.zone,
+.hint {
 	color: var(--color-text-maxcontrast);
+}
+
+.letterhead {
+	display: flex;
+	gap: calc(var(--default-grid-baseline) * 2);
+	align-items: center;
+	margin-block: calc(var(--default-grid-baseline) * 2);
+}
+
+.letterhead img {
+	max-height: calc(var(--default-grid-baseline) * 12);
 }
 </style>

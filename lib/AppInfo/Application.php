@@ -14,6 +14,7 @@ use OCA\Ia\Listener\FilesScriptListener;
 use OCA\Ia\Listener\FlowListener;
 use OCA\Ia\Listener\TaskListener;
 use OCA\Ia\Notification\Notifier;
+use OCA\Ia\SetupCheck\EscribaCheck;
 use OCA\Ia\SetupCheck\ModelCheck;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -49,6 +50,7 @@ class Application extends App implements IBootstrap {
 		$context->registerNotifierService(Notifier::class);
 		$context->registerDashboardWidget(BulletinsWidget::class);
 		$context->registerSetupCheck(ModelCheck::class);
+		$context->registerSetupCheck(EscribaCheck::class);
 	}
 
 	public function boot(IBootContext $context): void {
