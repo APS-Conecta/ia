@@ -128,7 +128,7 @@ async function start(page, title, microphone = null) {
 	await fill(page, title, microphone)
 	await page.getByRole('button', { name: 'Comenzar grabación' }).click()
 	await page.waitForURL(/#escriba\/\d+$/)
-	await expect(page.getByRole('timer', { name: 'Tiempo grabado' })).toBeVisible()
+	await expect(timer(page)).toBeVisible()
 }
 
 /** Sees the toast that says $text, within $timeout milliseconds, and waits until it goes. */
@@ -137,6 +137,9 @@ async function shows(page, text, timeout = 5_000) {
 	await expect(toast).toBeVisible({ timeout })
 	await expect(toast).toBeHidden({ timeout: 15_000 })
 }
+
+/** The time the page has recorded, shown while it records. */
+const timer = (page) => page.getByRole('timer', { name: 'Tiempo grabado' })
 
 /** Asks «Terminar reunión» and confirms it. */
 async function end(page) {
@@ -152,4 +155,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, fill, go, microphone, pick, refused, shows, silence, start, test, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, fill, go, microphone, pick, refused, shows, silence, start, test, timer, tone, transcript, uploads }
