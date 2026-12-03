@@ -97,7 +97,8 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 			const picker = page.getByLabel('Grupos que lo usan')
 			await picker.click()
 			await picker.fill(groupName)
-			await page.getByRole('option', { name: groupName }).click()
+			// NcSelect ellipsises a long option's name in the middle: its text holds the whole name.
+			await page.getByRole('option').filter({ hasText: groupName }).click()
 			const response = await saved
 			expect({ body: response.request().postDataJSON(), status: response.status() }).toEqual({ body: { enabled: true, groups: [group] }, status: 200 })
 			await expect(page.getByText('Lo usan solo los miembros de estos grupos.')).toBeVisible()
