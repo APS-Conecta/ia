@@ -331,7 +331,7 @@ abstract class SeamTestCase extends TestCase {
 	}
 
 	/**
-	 * @param 'model'|'speech'|'disk' $part the Model's, the Speech model's or the Recordings' disk's
+	 * @param 'model'|'speech' $part the Model's or the Speech model's
 	 * @return array<string, mixed> that part of «Estado», as the admin $admin reads it once Health's last state is served
 	 */
 	protected static function health(string $admin, string $part): array {

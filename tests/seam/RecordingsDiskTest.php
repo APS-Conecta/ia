@@ -43,11 +43,11 @@ final class RecordingsDiskTest extends SeamTestCase {
 	}
 
 	public function testEstadoShowsTheSpaceTheRecordingsTakeAndWhatIsFree(): void {
-		$disk = self::health(self::$admin, 'disk');
+		$disk = self::estado(self::$admin)['disk'];
 		self::assertGreaterThanOrEqual(self::PROBE_BYTES, $disk['used'], 'the probe\'s audio is in the home');
 		self::assertGreaterThan(self::LOW_FREE, $disk['free'], 'without a quota, the runner\'s disk has room for this class');
 		self::quota(self::LOW_FREE);
-		self::assertSame(self::LOW_FREE, self::health(self::$admin, 'disk')['free'], 'the quota less what the home takes');
+		self::assertSame(self::LOW_FREE, self::estado(self::$admin)['disk']['free'], 'the quota less what the home takes');
 	}
 
 	#[Depends('testEstadoShowsTheSpaceTheRecordingsTakeAndWhatIsFree')]
@@ -82,7 +82,7 @@ final class RecordingsDiskTest extends SeamTestCase {
 
 	/** Sets the Recordings account's quota so that $free bytes are left for it: what its home takes, plus $free. */
 	private static function quota(int $free): void {
-		self::occ('user:setting', self::ACCOUNT, 'files', 'quota', (string)(self::health(self::$admin, 'disk')['used'] + $free));
+		self::occ('user:setting', self::ACCOUNT, 'files', 'quota', (string)(self::estado(self::$admin)['disk']['used'] + $free));
 	}
 
 	/** @return array{status: int, data: mixed} the Secretario's answer to starting a Meeting */
