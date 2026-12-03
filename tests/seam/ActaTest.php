@@ -297,7 +297,7 @@ final class ActaTest extends SeamTestCase {
 		}
 		$ended = self::endMeeting(self::$secretary, $started['id'])['data']['meeting'];
 		self::assertSame(['ready', $started['startedAt']], [$ended['state'], $ended['startedAt']]);
-		$text = array_column(self::odt(self::$secretary, 'Con pausa', $ended['acta']['name'])[0], 1);
+		$text = array_column(self::odt(self::$secretary, 'Con pausa/Actas', $ended['acta']['name'])[0], 1);
 		self::assertContains('Horario: ' . self::local($ended['startedAt'])->format('H:i') . ' a ' . self::local($ended['endedAt'])->format('H:i') . ' h.', $text);
 		foreach ($text as $line) {
 			self::assertDoesNotMatchRegularExpression('/paus|reanud/iu', $line, 'the Acta mentions the pause');
