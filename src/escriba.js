@@ -250,13 +250,13 @@ export function release() {
 
 /**
  * Records what listen() hears into the Meeting $meeting, titled $title, from the start or, after
- * «Continuar grabación», on from its last Piece: the last of $pieces, the Pieces the server holds,
+ * «Continuar grabación», on from its last Piece: the last of $taken, the Pieces the server holds,
  * and of those this browser still holds for it. It sends the heartbeat and keeps the screen awake.
  * At LONGEST_MEETING the Meeting ends as «Terminar reunión» ends it.
  */
-export async function record(meeting, title, pieces = []) {
+export async function record(meeting, title, taken = []) {
 	await kept
-	const last = [...pieces, ...queue.filter((piece) => piece.meeting === meeting)].reduce((latest, piece) => piece.sequence > latest.sequence ? piece : latest, { sequence: -1, offset: 0, duration: 0 })
+	const last = [...taken, ...queue.filter((piece) => piece.meeting === meeting)].reduce((latest, piece) => piece.sequence > latest.sequence ? piece : latest, { sequence: -1, offset: 0, duration: 0 })
 	Object.assign(recording, { meeting, title, paused: false, seconds: 0, level: 0, cut: 0, refused: 0 })
 	cutter = new Cutter((piece) => {
 		recording.cut++
@@ -271,7 +271,7 @@ export async function record(meeting, title, pieces = []) {
 		} catch (error) {
 			showError(refusal(error) ?? 'La reunión llegó a 3 horas de grabación y no se pudo terminar. Termínala tú.')
 		}
-	})
+	}, { sequence: last.sequence + 1, offset: last.offset + last.duration })
 	capture.node.port.onmessage = ({ data }) => {
 		// What arrives once paused was heard before the pause, after its last Piece was cut.
 		if (recording.paused) {
