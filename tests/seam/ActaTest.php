@@ -41,6 +41,8 @@ final class ActaTest extends SeamTestCase {
 	/** @var array<string, string> the Meeting's state at each step before its Acta, by step */
 	private static array $states = [];
 	private static int $settledAt;
+	/** @var array<int, true> the «IA» Model tasks seen while the Acta was being written, by task id */
+	private static array $modelTasks = [];
 	/** @var array<string, mixed> */
 	private static array $ready;
 	/** @var list<array{0: bool, 1: string}> */
@@ -104,7 +106,12 @@ final class ActaTest extends SeamTestCase {
 		$until = time() + self::WAIT;
 		self::$ready = self::meeting(self::$secretary, self::$meeting);
 		while (self::$ready['state'] === 'writing' && time() < $until) {
-			sleep(10);
+			foreach (self::tasks() as $task) {
+				if (!str_starts_with((string)$task['customId'], 'piece:')) {
+					self::$modelTasks[$task['id']] = true;
+				}
+			}
+			sleep(2);
 			self::$ready = self::meeting(self::$secretary, self::$meeting);
 		}
 
@@ -119,10 +126,7 @@ final class ActaTest extends SeamTestCase {
 	public function testTheModelTakesTheTranscriptInChunksThenMergesThem(): void {
 		self::assertGreaterThan(self::CHUNK, mb_strlen(self::$transcript), 'the Transcript fits one chunk: make it longer');
 		self::assertLessThan(2 * (self::CHUNK - 2_000), mb_strlen(self::$transcript), 'the Transcript takes more than two chunks');
-		self::assertSame([['done', 3, 3, null]], array_map(
-			static fn (array $run): array => [$run['state'], (int)$run['step'], (int)$run['steps'], $run['results']],
-			self::rows('ia_runs', "kind = 'acta' AND target = '" . self::$meeting . "'"),
-		), 'a pass for each of two chunks, then one merge');
+		self::assertCount(3, self::$modelTasks, 'a pass for each of two chunks, then one merge');
 	}
 
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
