@@ -20,15 +20,17 @@ use OCA\Ia\Run\Steps;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\Exception;
 use OCP\Files\Folder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\Notification\IManager as INotificationManager;
 use OCP\TaskProcessing\Task;
 use Throwable;
 
 /**
  * An Acta's Run (spec ia#53, Writing the Acta): once every Piece of an ended Meeting is settled,
- * the Model writes its Acta from the Transcript, and the Acta is saved as an ODT in the Meeting's
- * folder, as its Secretario de actas.
+ * the Model writes its Acta from the Transcript, and the Acta is saved as an ODT in the Actas
+ * folder of the Meeting's Destination, as its Secretario de actas.
  *
  * - **When.** At once, never in Off hours (open), with the engine's recovery, three attempts and
  *   stuck-task rules (Runs).
@@ -39,9 +41,10 @@ use Throwable;
  *   the Tabla. When the Secretario typed a Tabla, every ask names its items and wants a TEMA for
  *   each, in its order (format). No other typed field reaches the Model. A Transcript with no
  *   text is written without the Model. An answer without a TEMA is a failed attempt.
- * - **Saved.** As the Secretario, in the Meeting's folder, «Acta <Título> <AAAA-MM-DD>.odt», with
- *   « (2)», « (3)» when the name is taken; the Meeting is ready, and its Secretario is told. A
- *   folder they can no longer write to fails the Run.
+ * - **Saved.** As the Secretario, in the Destination itself when it is named «Actas», otherwise in
+ *   its «Actas» folder, made when missing; «Acta <Título> <AAAA-MM-DD>.odt», with « (2)», « (3)»
+ *   when the name is taken; the Meeting is ready, and its Secretario is told. A Destination that is
+ *   gone, or that they can no longer create files in, fails the Run, and they are told.
  *
  * Its progress is the Run's results: the round, the notes the round merges and the round's
  * answers so far. The Transcript itself is read from the Recordings account's home each time.
@@ -69,6 +72,8 @@ class ActaRun implements Kind {
 	private const PART = 'Lee la parte %d de %d de la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ';
 	private const MERGE = 'Estas son las notas de las partes de una reunión de un centro de salud, entre las marcas <<< y >>>. '
 		. 'Únelas: junta en un solo TEMA los temas iguales, con un DESARROLLO que reúna lo que dicen sus notas, y deja cada acuerdo, pendiente y observación una sola vez. ';
+	/** The folder name an Acta goes to inside its Destination. */
+	private const ACTAS = 'Actas';
 	/** The keys that tell more of an item: a topic's DESARROLLO, an Acuerdo's RESPONSABLE and PLAZO. */
 	private const DETAIL_KEYS = ['DESARROLLO', 'RESPONSABLE', 'PLAZO'];
 	/** Where a detail key starts on an item's line, with the separator before it: it is read from a line of its own. */
@@ -220,9 +225,10 @@ class ActaRun implements Kind {
 	}
 
 	/**
-	 * Saves the Acta in the Meeting's folder as its Secretario, under a name not taken; the Run is
-	 * done first, so that no other process saves it again. A folder that is gone, or that they can
-	 * no longer write to, fails the Run.
+	 * Saves the Acta in the Actas folder of the Meeting's Destination as its Secretario, under a name
+	 * not taken; the Run is done first, so that no other process saves it again. A Destination that
+	 * is gone, or that they can no longer create files in, fails the Run with the reason, and its
+	 * Secretario is told.
 	 *
 	 * @param IaActaContent $acta
 	 */
@@ -234,31 +240,70 @@ class ActaRun implements Kind {
 			return;
 		}
 		try {
-			$folder = $this->access->node($meeting->getSecretary(), $meeting->getFolder(), 'folder');
-			if (!$folder instanceof Folder) {
-				throw new NotFoundException();
-			}
+			$folder = $this->actas($this->access->node($meeting->getSecretary(), $meeting->getFolder(), 'folder'));
 			$base = $this->file->name($meeting);
 			$name = "$base.odt";
 			for ($n = 2; $folder->nodeExists($name); $n++) {
 				$name = "$base ($n).odt";
 			}
 			$file = $folder->newFile($name, $this->file->content($meeting, $acta));
+		} catch (NotPermittedException) {
+			$this->failed($run, $meeting, 'Ya no puedes crear archivos en la carpeta del acta.');
+			return;
 		} catch (Throwable) {
-			$run->fail('No se pudo guardar el acta en su carpeta.');
-			$this->runs->save($run);
+			$this->failed($run, $meeting, 'No se pudo guardar el acta en su carpeta.');
 			return;
 		}
 		$meeting->setState(Meeting::READY);
 		$meeting->setActaFile($file->getId());
 		$meeting->setReadyAt($this->time->getTime());
 		$this->meetings->update($meeting);
+		$this->tell($meeting, 'acta_ready', ['name' => $meeting->getTitle(), 'file' => $file->getId()]);
+	}
+
+	/**
+	 * The folder an Acta goes to in the Destination $destination: the Destination itself when it is
+	 * named «Actas», otherwise its «Actas» folder, made when it is missing.
+	 *
+	 * @throws NotFoundException when the Destination is gone, or its «Actas» is no folder
+	 * @throws NotPermittedException when «Actas» must be made where its Secretario can't create files
+	 */
+	private function actas(?Node $destination): Folder {
+		if (!$destination instanceof Folder) {
+			throw new NotFoundException();
+		}
+		if ($destination->getName() === self::ACTAS) {
+			return $destination;
+		}
+		if (!$destination->nodeExists(self::ACTAS)) {
+			return $destination->newFolder(self::ACTAS);
+		}
+		$actas = $destination->get(self::ACTAS);
+		if (!$actas instanceof Folder) {
+			throw new NotFoundException();
+		}
+		return $actas;
+	}
+
+	/** Fails the Run with $error, which «Estado» shows, and tells the Meeting's Secretario. */
+	private function failed(Run $run, Meeting $meeting, string $error): void {
+		$run->fail($error);
+		$this->runs->save($run);
+		$this->tell($meeting, 'acta_failed', ['name' => $meeting->getTitle()]);
+	}
+
+	/**
+	 * Notifies the Meeting's Secretario with $subject.
+	 *
+	 * @param array<string, int|string> $parameters
+	 */
+	private function tell(Meeting $meeting, string $subject, array $parameters): void {
 		$notification = $this->notifications->createNotification();
 		$notification->setApp(Application::APP_ID)
 			->setUser($meeting->getSecretary())
 			->setObject('meeting', (string)$meeting->getId())
 			->setDateTime($this->time->getDateTime())
-			->setSubject('acta_ready', ['name' => $meeting->getTitle(), 'file' => $file->getId()]);
+			->setSubject($subject, $parameters);
 		$this->notifications->notify($notification);
 	}
 

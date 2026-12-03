@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Seam 2's plumbing: the throwaway instance (`make instance-up`) as an operator and a person reach
-// it. Accounts are made through occ, a person's folder through WebDAV as their own client would,
-// and the person logs in through the login form. Every account is fresh and removed afterwards.
+// it. Accounts are made through occ, a person's folder through WebDAV and their Destination through
+// «IA»'s OCS API as their own client would, and the person logs in through the login form. Every account is fresh and removed afterwards.
 
 const { execFileSync } = require('node:child_process')
 const { randomBytes } = require('node:crypto')
@@ -38,13 +38,31 @@ function remove(uid) {
 	occ(['user:delete', uid])
 }
 
-/** Makes the folder $name in $who's Files, through WebDAV as their client would. */
+/** $who's Basic credentials, as their client sends them. */
+const credentials = (who) => ({ Authorization: 'Basic ' + Buffer.from(`${who.uid}:${who.password}`).toString('base64') })
+
+/** Makes the folder $name in $who's Files, through WebDAV as their client would, and answers its file id. */
 async function folder(who, name) {
-	const response = await fetch(`${BASE}/remote.php/dav/files/${who.uid}/${encodeURIComponent(name)}`, {
-		method: 'MKCOL',
-		headers: { Authorization: 'Basic ' + Buffer.from(`${who.uid}:${who.password}`).toString('base64') },
+	const url = `${BASE}/remote.php/dav/files/${who.uid}/${encodeURIComponent(name)}`
+	const made = await fetch(url, { method: 'MKCOL', headers: credentials(who) })
+	expect(made.status, `MKCOL ${name}`).toBe(201)
+	const found = await fetch(url, {
+		method: 'PROPFIND',
+		headers: { ...credentials(who), Depth: '0', 'Content-Type': 'application/xml' },
+		body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:fileid/></d:prop></d:propfind>',
 	})
-	expect(response.status, `MKCOL ${name}`).toBe(201)
+	expect(found.status, `PROPFIND ${name}`).toBe(207)
+	return Number(/<oc:fileid>(\d+)<\/oc:fileid>/.exec(await found.text())[1])
+}
+
+/** Adds the folder $id to $who's Destinations, through «IA»'s OCS API as the «Destinos» page does. */
+async function destination(who, id) {
+	const response = await fetch(`${BASE}/ocs/v2.php/apps/ia/api/v1/destinations`, {
+		method: 'POST',
+		headers: { ...credentials(who), 'OCS-APIRequest': 'true', Accept: 'application/json', 'Content-Type': 'application/json' },
+		body: JSON.stringify({ folder: id }),
+	})
+	expect(response.status, 'adding a Destination').toBe(201)
 }
 
 /** Logs $who in through the login form and opens «IA» at $hash. */
@@ -57,4 +75,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, folder, login, occ, person, remove }
+module.exports = { BASE, destination, folder, login, occ, person, remove }

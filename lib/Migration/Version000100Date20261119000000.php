@@ -14,8 +14,8 @@ use OCP\Migration\SimpleMigrationStep;
 
 /**
  * The Runs, the Reviews' reports, the Automatic actions, the Bulletins, their Editions and the
- * Readings (gestion-aio#162, Schema), and «Escriba Virtual»'s Meetings and Pieces (spec ia#53,
- * Schema). Later tickets add the other tables and the columns their work needs.
+ * Readings (gestion-aio#162, Schema), and «Escriba Virtual»'s Meetings, Pieces and Destinations
+ * (spec ia#53, Schema). Later tickets add the other tables and the columns their work needs.
  */
 class Version000100Date20261119000000 extends SimpleMigrationStep {
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
@@ -151,6 +151,16 @@ class Version000100Date20261119000000 extends SimpleMigrationStep {
 			$pieces->addColumn('task_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$pieces->setPrimaryKey(['id']);
 			$pieces->addUniqueIndex(['meeting_id', 'sequence'], 'ia_pieces_sequence');
+		}
+
+		if (!$schema->hasTable('ia_destinations')) {
+			$destinations = $schema->createTable('ia_destinations');
+			$destinations->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$destinations->addColumn('person', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$destinations->addColumn('folder', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$destinations->addColumn('is_default', Types::BOOLEAN, ['notnull' => false, 'default' => false]);
+			$destinations->setPrimaryKey(['id']);
+			$destinations->addUniqueIndex(['person', 'folder'], 'ia_destinations_folder');
 		}
 
 		return $schema;

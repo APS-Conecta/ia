@@ -14,6 +14,7 @@ use OCA\Ia\Bulletin\Editions;
 use OCA\Ia\Bulletin\ParaTi;
 use OCA\Ia\Document\Documents;
 use OCA\Ia\Escriba\ActaFile;
+use OCA\Ia\Escriba\Destinations;
 use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Flow\FlowRules;
 use OCA\Ia\Forbidden;
@@ -64,6 +65,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaEscribaMeeting from ResponseDefinitions
  * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
  * @psalm-import-type IaPiece from ResponseDefinitions
+ * @psalm-import-type IaDestination from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
 class ApiController extends OCSController {
@@ -85,6 +87,7 @@ class ApiController extends OCSController {
 	private const NO_DOCUMENT = 'No encontramos ese documento entre los que vigilan tus grupos editores, o ya no puedes abrirlo.';
 	private const NO_RUN = 'No encontramos ese trabajo.';
 	private const NO_MEETING = 'No encontramos esa reunión.';
+	private const NO_DESTINATION = 'No encontramos ese destino.';
 
 	public function __construct(
 		IRequest $request,
@@ -101,6 +104,7 @@ class ApiController extends OCSController {
 		private FlowRules $flowRules,
 		private Documents $documents,
 		private Meetings $meetings,
+		private Destinations $destinations,
 		private ActaFile $actaFile,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -713,7 +717,7 @@ class ApiController extends OCSController {
 	 * Start recording a Meeting, as its Secretario de actas
 	 *
 	 * @param string $title The Meeting's title, up to 200 characters
-	 * @param int $folder The file id of the folder its Acta goes to: one the caller can open
+	 * @param int $folder The file id of its Destination, the folder whose «Actas» folder its Acta goes to: one the caller can open
 	 * @param bool $consent Whether the caller told the people present that the Meeting is recorded: it must be true
 	 * @param string $place Where the Meeting is held, up to 200 characters; the Acta copies it as «Lugar»
 	 * @param string $presides Who presides, as «Nombre — Cargo», up to 200 characters
@@ -754,7 +758,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * End one of the caller's Meetings: it stops recording, its Pieces are transcribed, and its Acta is written into its folder once every Piece is settled
+	 * End one of the caller's Meetings: it stops recording, its Pieces are transcribed, and its Acta is written into its Destination's «Actas» folder once every Piece is settled
 	 *
 	 * @param int $id The Meeting's id
 	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
@@ -800,6 +804,72 @@ class ApiController extends OCSController {
 			['created' => $created, 'piece' => $piece] = $this->meetings->upload($this->user(), $id, $sequence, $offset, $duration, $audio);
 			return new DataResponse(['piece' => $piece], $created ? Http::STATUS_CREATED : Http::STATUS_OK);
 		}, self::NO_MEETING);
+	}
+
+	/**
+	 * The caller's Destinations, the folders their Actas go to, in the order they added them
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>
+	 *
+	 * 200: The Destinations, one the default; none for anyone who never added one
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/destinations')]
+	public function destinations(): DataResponse {
+		return new DataResponse(['destinations' => $this->destinations->mine($this->user())]);
+	}
+
+	/**
+	 * Add a folder to the caller's Destinations: their first one is the default
+	 *
+	 * @param int $folder The folder's file id: one the caller can create files in
+	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{destination: IaDestination}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 201: The Destination
+	 * 200: The Destination the folder already is
+	 * 422: A folder the caller can't open or create files in, or one in the «Recursos Humanos» folder
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/destinations')]
+	public function addDestination(int $folder): DataResponse {
+		return $this->refusable(function () use ($folder): DataResponse {
+			['created' => $created, 'destination' => $destination] = $this->destinations->add($this->user(), $folder);
+			return new DataResponse(['destination' => $destination], $created ? Http::STATUS_CREATED : Http::STATUS_OK);
+		}, self::NO_DESTINATION);
+	}
+
+	/**
+	 * Make one of the caller's Destinations their default, and no other
+	 *
+	 * @param int $id The Destination's id
+	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The caller's Destinations
+	 * 404: No such Destination of the caller's
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/destinations/{id}/default')]
+	public function makeDefaultDestination(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['destinations' => $this->destinations->makeDefault($this->user(), $id)]), self::NO_DESTINATION);
+	}
+
+	/**
+	 * Remove one of the caller's Destinations: the Actas in its folder stay, and when it was the default the first one left becomes it
+	 *
+	 * @param int $id The Destination's id
+	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The caller's Destinations left
+	 * 404: No such Destination of the caller's
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/destinations/{id}')]
+	public function removeDestination(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['destinations' => $this->destinations->remove($this->user(), $id)]), self::NO_DESTINATION);
 	}
 
 	/** @return list<IaGroup> up to GROUPS_SHOWN groups whose name or id holds $search */
