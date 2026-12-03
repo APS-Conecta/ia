@@ -252,6 +252,13 @@ namespace OCA\Ia;
  *     pieces: list<IaPiece>,
  * }
  *
+ * @psalm-type IaDestination = array{
+ *     id: int,
+ *     folder: int,
+ *     path: ?string,
+ *     default: bool,
+ * }
+ *
  * @psalm-type IaEstado = array{
  *     model: IaModelHealth,
  *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int, acta: int},

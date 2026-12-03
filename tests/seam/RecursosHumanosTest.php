@@ -9,8 +9,8 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * «IA» never reads the «Recursos Humanos» folder (APS-Conecta/ia#32, recursos-humanos ADR 0004):
  * the team folder Unidades/Recursos Humanos and anything in it is refused, with the reason, as a
- * Bulletin's Source, an Automatic action's folder, a Meeting's folder or a Review's document, even for its members and
- * through a share; and a folder above it never brings its documents in.
+ * Bulletin's Source, an Automatic action's folder, a Meeting's folder, a Destination (APS-Conecta/ia#59) or a Review's
+ * document, even for its members and through a share; and a folder above it never brings its documents in.
  */
 final class RecursosHumanosTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
@@ -58,6 +58,7 @@ final class RecursosHumanosTest extends SeamTestCase {
 			if ($type === 'folder') {
 				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/actions', ['name' => 'Revisar', 'editorGroup' => self::$anaEditors, 'folder' => (string)$id, 'instructions' => '']), "$path as an action's folder");
 				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/meetings', ['title' => 'Reunión de personal', 'folder' => $id, 'consent' => true]), "$path as a Meeting's folder");
+				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/destinations', ['folder' => $id]), "$path as a Destination");
 			} else {
 				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/reviews', ['fileId' => $id]), "$path reviewed");
 			}
@@ -72,6 +73,7 @@ final class RecursosHumanosTest extends SeamTestCase {
 		self::assertRefused(self::ocs(self::$bea, 'POST', self::API . '/reviews', ['fileId' => $file]), 'the shared file reviewed');
 		self::assertRefused(self::ocs(self::$bea, 'POST', self::API . '/bulletins', self::bulletinFor(self::$beaEditors, 'folder', $folder)), 'the shared folder as a Source');
 		self::assertRefused(self::ocs(self::$bea, 'POST', self::API . '/actions', ['name' => 'Revisar', 'editorGroup' => self::$beaEditors, 'folder' => (string)$folder, 'instructions' => '']), "the shared folder as an action's folder");
+		self::assertRefused(self::ocs(self::$bea, 'POST', self::API . '/destinations', ['folder' => $folder]), 'the shared folder as a Destination');
 		self::assertNothingLeft(self::$bea);
 	}
 
@@ -101,11 +103,12 @@ final class RecursosHumanosTest extends SeamTestCase {
 		self::assertStringContainsString('Recursos Humanos', (string)$answer['data']['message'], $what);
 	}
 
-	/** No Bulletin, Automatic action or Review came of a refusal. */
+	/** No Bulletin, Automatic action, Review or Destination came of a refusal. */
 	private static function assertNothingLeft(string $person): void {
 		self::assertSame([], self::ocs($person, 'GET', self::API . '/bulletins')['data']['bulletins']);
 		self::assertSame([], self::ocs($person, 'GET', self::API . '/actions')['data']['actions']);
 		self::assertSame([], self::ocs($person, 'GET', self::API . '/reviews')['data']['reviews']);
+		self::assertSame([], self::ocs($person, 'GET', self::API . '/destinations')['data']['destinations']);
 	}
 
 	/** @return array<string, mixed> a daily Bulletin for $editors with the one Source $id */
