@@ -143,6 +143,17 @@ final class EstadoTest extends SeamTestCase {
 		}
 	}
 
+	public function testAModelWhoseLastAnswerIsLaterThanNowIsProbedAtOnce(): void {
+		// The probe goes out at minute 120 of this class's moved clock, and its answer is taken at 121.
+		self::later(120);
+		self::later(121);
+		// A clock gone back an hour.
+		self::tick(60);
+		self::assertCount(1, self::probes(), 'a probe goes out at once');
+		self::later(60);
+		self::tick(60);
+	}
+
 	/**
 	 * @param list<array<string, mixed>> $runs
 	 * @return array<string, mixed>|null this class's Bulletin's Run among them

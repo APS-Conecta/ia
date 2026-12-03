@@ -165,7 +165,6 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   transcribed, and «Grabaciones» shows the space the Recordings take and what is free on their disk, outside the
   backups. A Meeting can't start under 1 GB free, and the admins are notified once each time it falls under 5 GB. A
   Piece uploaded while no provider takes `core:audio2text` is answered 503 in Spanish, so the browser sends it again.
-  A model whose last answer is later than now, as after a clock gone back, is probed at once.
   While no provider takes `core:audio2text` or «Escriba Virtual» is off, Health neither probes the Speech model nor
   marks it down.
 - Listen, «Rehacer acta» and «Finalizar» (#63): a ready or Finalizada Acta opens in a sidebar from «Escriba Virtual»'s
@@ -183,3 +182,4 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   page header gets that date, and the page header's text counts toward the document's pages.
 - A Reading names a document's Cargos by the establishment's list, for whom its scope («Alcance») says it applies to
   (#71): a scope written in plural common nouns maps to the list's names, and the document's signers are not counted.
+- A model whose last answer is later than now, as after a clock gone back, is probed at once (#65).

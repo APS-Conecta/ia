@@ -14,9 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  * group). Each tick, and TaskProcessing's worker after it, runs at a minute of a clock moved on
  * (libfaketime), as on the server's own clock: the Model is down from the first failed check, and
  * once it has been down half an hour the admins are told once and the setup check warns. The time
- * a server is stopped, as the nightly backup stops it, doesn't count. The speech-down group's moved
- * ticks run before this one and leave the Model's last answer later than this class's first ticks,
- * as a clock gone back would: a probe goes out all the same.
+ * a server is stopped, as the nightly backup stops it, doesn't count.
  */
 #[Group('model-down')]
 final class ModelDownAlertTest extends SeamTestCase {
