@@ -89,7 +89,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 	})
 
 	const offered = page.getByRole('list', { name: 'Para agregar a la Tabla' })
-	await test.step('its corrected Pendientes and Acuerdos are offered, and one added goes to the Tabla', async () => {
+	await test.step('its corrected Pendientes and Acuerdos are offered, and each one added becomes the last line of the Tabla', async () => {
 		await expect(offered.getByRole('listitem')).toHaveText([
 			/Pendiente: Definir el horario de extensión de diciembre/,
 			/Pendiente: Actualizar el mural del pasillo/,
@@ -97,10 +97,13 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 			/Seguimiento del acuerdo 2: Coordinar la campaña de influenza con los colegios del sector/,
 			/Seguimiento de un acuerdo: Presentar el informe de listas de espera/,
 		])
-		await page.getByLabel('Tabla (opcional)', { exact: true }).fill('Cuenta pública')
-		await offered.getByRole('listitem').filter({ hasText: 'Seguimiento del acuerdo 1:' }).getByRole('button', { name: 'Agregar a la Tabla' }).click()
-		await expect(page.getByLabel('Tabla (opcional)', { exact: true })).toHaveValue('Cuenta pública\nSeguimiento del acuerdo 1: Revisar el stock de insumos de curación')
-		await expect(offered.getByRole('listitem')).toHaveCount(4)
+		const tabla = page.getByLabel('Tabla (opcional)', { exact: true })
+		const add = (text) => offered.getByRole('listitem').filter({ hasText: text }).getByRole('button', { name: 'Agregar a la Tabla' }).click()
+		await add('Seguimiento del acuerdo 1:')
+		await expect(tabla).toHaveValue('Seguimiento del acuerdo 1: Revisar el stock de insumos de curación')
+		await add('Pendiente: Actualizar')
+		await expect(tabla).toHaveValue('Seguimiento del acuerdo 1: Revisar el stock de insumos de curación\nPendiente: Actualizar el mural del pasillo')
+		await expect(offered.getByRole('listitem')).toHaveCount(3)
 	})
 
 	await test.step('a heading the Acta anterior lost is said', async () => {
@@ -126,13 +129,27 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await page.getByRole('option', { name: new RegExp(`^Consejo técnico ${tag}`) }).click()
 		await expect(page.getByText(message)).toBeVisible()
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue('Otra sala')
+
+		await page.route(CARRY_OVER, (route) => route.fulfill({ status: 500 }), { times: 1 })
+		await picker.click()
+		await page.getByRole('option', { name: new RegExp(`^Consejo técnico ${tag}`) }).click()
+		await expect(page.getByText('No se pudo leer el acta anterior. Vuelve a intentarlo en un momento.')).toBeVisible()
+		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue('Otra sala')
 	})
 })
 
-test('a list of Meetings that does not load leaves the picker out and says so', async ({ page, who }) => {
-	await page.route(MEETINGS, (route) => route.fulfill({ status: 500 }))
+test('with no Acta that has a file there is no picker, and a list that does not load says so', async ({ page, who }) => {
+	const failed = page.getByText('No se pudieron cargar tus actas anteriores.', { exact: false })
+	const listed = page.waitForResponse((response) => MEETINGS.test(response.url()) && response.request().method() === 'GET')
 	await login(page, who, '#escriba/nueva')
-	await expect(page.getByText('No se pudieron cargar tus actas anteriores.', { exact: false })).toBeVisible()
+	expect((await listed).status()).toBe(200)
+	await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toBeVisible()
+	await expect(page.getByLabel('Acta anterior', { exact: true })).toHaveCount(0)
+	await expect(failed).toHaveCount(0)
+
+	await page.route(MEETINGS, (route) => route.fulfill({ status: 500 }))
+	await page.reload()
+	await expect(failed).toBeVisible()
 	await expect(page.getByLabel('Acta anterior', { exact: true })).toHaveCount(0)
 	await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toBeVisible()
 })

@@ -9,6 +9,27 @@
 			<a :href="`#escriba/${recording.meeting}`">Ir a la grabación</a>
 		</NcNoteCard>
 		<div class="ia-form">
+			<NcNoteCard v-if="anteriores === null" type="warning">
+				No se pudieron cargar tus actas anteriores. Completa el encabezado a mano o recarga la página.
+			</NcNoteCard>
+			<template v-else-if="anteriores.length > 0">
+				<NcSelect :model-value="anterior"
+					input-label="Acta anterior"
+					placeholder="Ninguna"
+					:options="anteriores"
+					:get-option-label="(meeting) => `${meeting.title} (${when(meeting.startedAt)})`"
+					:clearable="false"
+					@update:model-value="carry" />
+				<p class="ia-hint">
+					Copia su encabezado y su destino, y te ofrece sus pendientes y acuerdos para la Tabla.
+				</p>
+			</template>
+			<NcNoteCard v-if="refused !== null" type="error">
+				{{ refused }}
+			</NcNoteCard>
+			<NcNoteCard v-for="notice in notices" :key="notice" type="warning">
+				{{ notice }}
+			</NcNoteCard>
 			<NcTextField v-model="title"
 				label="Título o tipo de reunión"
 				placeholder="Por ejemplo: Consejo técnico"
@@ -39,6 +60,14 @@
 			<p class="ia-hint">
 				Si la dejas vacía, la IA arma la Tabla con los temas que se trataron.
 			</p>
+			<ul v-if="offered.length > 0" aria-label="Para agregar a la Tabla">
+				<li v-for="item in offered" :key="item" class="ia-chips">
+					<span>{{ item }}</span>
+					<NcButton variant="tertiary" @click="add(item)">
+						Agregar a la Tabla
+					</NcButton>
+				</li>
+			</ul>
 			<div class="ia-chips">
 				<NcIconSvgWrapper :path="mdiFolderOutline" />
 				<span>{{ folder?.name ?? 'Ningún destino elegido' }}</span>
@@ -74,23 +103,32 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { ocsPost, refusal } from './api.js'
+import { ocsGet, ocsPost, refusal } from './api.js'
 import { listen, record, recording, release } from './escriba.js'
 import { mdiFolderOutline, mdiMicrophone } from './icons.js'
 import { pickFolder } from './page.js'
+import { when } from './reviews.js'
 
 /**
  * «Nueva acta»: the Meeting's header (its title, then Lugar, Preside, Asistentes, «Se excusan» and
  * the Tabla, each optional and copied into the Acta as typed), its Destination and the consent,
- * then «Comenzar grabación».
+ * then «Comenzar grabación». An Acta anterior, one of the person's Actas that has a file, fills
+ * in its header and Destination and offers its Pendientes and Acuerdos, each added to the Tabla
+ * on request.
  */
 export default {
 	name: 'EscribaNew',
-	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcTextArea, NcTextField },
-	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording }),
-	data: () => ({ title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', folder: null, consent: false, starting: false }),
+	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
+	setup: () => ({ mdiFolderOutline, mdiMicrophone, recording, when }),
+	data: () => ({
+		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', folder: null, consent: false, starting: false,
+		// The Meetings that can be the Acta anterior (null when they did not load), the one chosen,
+		// what it offers for the Tabla, the headings it lost and why it was refused.
+		anteriores: [], anterior: null, offered: [], notices: [], refused: null,
+	}),
 	computed: {
 		/** What still keeps «Comenzar grabación» disabled, or null. */
 		missing() {
@@ -109,7 +147,39 @@ export default {
 			return null
 		},
 	},
+	async mounted() {
+		try {
+			this.anteriores = (await ocsGet('meetings')).meetings.filter((meeting) => meeting.acta !== null)
+		} catch (error) {
+			console.error('ia: the Meetings did not load', error)
+			this.anteriores = null
+		}
+	},
 	methods: {
+		/** Takes the header, the Destination and the offered items of the Acta anterior $meeting. */
+		async carry(meeting) {
+			try {
+				const { carryOver } = await ocsGet(`meetings/${meeting.id}/carry-over`)
+				Object.assign(this, {
+					anterior: meeting,
+					title: carryOver.title,
+					place: carryOver.place,
+					presides: carryOver.presides,
+					attendees: carryOver.attendees,
+					folder: carryOver.folder,
+					offered: carryOver.items,
+					notices: carryOver.notices,
+					refused: null,
+				})
+			} catch (error) {
+				this.refused = refusal(error) ?? 'No se pudo leer el acta anterior. Vuelve a intentarlo en un momento.'
+			}
+		},
+		/** Adds the offered $item to the Tabla as its last line. */
+		add(item) {
+			this.tabla = this.tabla.trim() === '' ? item : `${this.tabla.trimEnd()}\n${item}`
+			this.offered = this.offered.filter((one) => one !== item)
+		},
 		async pick() {
 			this.folder = await pickFolder('Elegir el destino') ?? this.folder
 		},

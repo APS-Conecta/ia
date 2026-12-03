@@ -136,6 +136,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   « — » (a line without it is all name), the «Se excusan» line, and a typed Tabla numbered, each item heading the
   Desarrollo of the Model's topic in its place; the Model is told the typed Tabla's items and never the other fields.
   An empty field leaves its line out.
+- The Acta anterior carries its Pendientes and Acuerdos (#60): «Nueva acta»'s «Acta anterior» picker lists the
+  person's Actas that have a file; choosing one copies its Meeting's title, Lugar, Preside, Asistentes and Destination
+  into the form, and offers for the Tabla each line under «PENDIENTES» («Pendiente: …») and each row of «ACUERDOS Y
+  COMPROMISOS» («Seguimiento del acuerdo N: …»), read from the file as people corrected it (ADR 0004); «Agregar a la
+  Tabla» adds one as its last line. A heading the file no longer has offers nothing and the form says why. API v1's
+  carry-over answers it, refusing a Meeting with no Acta file the person can open, one that can't be read and one
+  in the «Recursos Humanos» folder. An ODT's table row reads as one line, its cells apart by a tab.
 
 ### Fixed
 

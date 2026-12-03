@@ -111,20 +111,6 @@ final class ActaAnteriorTest extends SeamTestCase {
 		self::endMeeting(self::$secretary, $recording);
 	}
 
-	/**
-	 * Starts a Meeting of $person's with $body, ends it with no Piece so that its Acta is written at
-	 * once, and answers the Meeting's id and the Acta's path in their Files.
-	 *
-	 * @param array<string, mixed> $body
-	 * @return array{0: int, 1: string}
-	 */
-	private static function actaOf(string $person, array $body): array {
-		$id = self::startMeeting($person, $body)['data']['meeting']['id'];
-		$ended = self::endMeeting($person, $id)['data']['meeting'];
-		self::assertSame('ready', $ended['state']);
-		return [$id, $ended['acta']['folder'] . '/' . $ended['acta']['name']];
-	}
-
 	/** @return array<string, mixed> $person's carry-over of their Meeting $id's Acta */
 	private static function carryOver(string $person, int $id): array {
 		$answer = self::ocs($person, 'GET', self::API . "/$id/carry-over");

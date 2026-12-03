@@ -97,10 +97,9 @@ final class RecursosHumanosTest extends SeamTestCase {
 
 	public function testAnActaMovedIntoItIsRefusedAsActaAnterior(): void {
 		$folder = self::folder(self::$ana, 'Actas de Ana');
-		$id = self::ocs(self::$ana, 'POST', self::API . '/meetings', ['title' => 'Reunión de personal', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
-		$acta = self::ocs(self::$ana, 'POST', self::API . "/meetings/$id/end")['data']['meeting']['acta'];
+		[$id, $acta] = self::actaOf(self::$ana, ['title' => 'Reunión de personal', 'folder' => $folder, 'consent' => true]);
 		self::assertSame(200, self::ocs(self::$ana, 'GET', self::API . "/meetings/$id/carry-over")['status'], 'the Acta outside it is carried over');
-		self::transfer(self::$ana, 'MOVE', "Actas de Ana/{$acta['name']}", "Unidades/Recursos Humanos/{$acta['name']}");
+		self::transfer(self::$ana, 'MOVE', $acta, 'Unidades/Recursos Humanos/' . basename($acta));
 		self::assertRefused(self::ocs(self::$ana, 'GET', self::API . "/meetings/$id/carry-over"), 'the Acta inside it as Acta anterior');
 		self::assertNull(self::ocs(self::$ana, 'GET', self::API . '/meetings')['data']['meetings'][0]['acta'], 'the Acta inside it is still listed with its file');
 	}

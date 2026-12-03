@@ -24,10 +24,10 @@ use ZipArchive;
  * - **PDF** through smalot/pdfparser, vendored with a prefix (scripts/vendor-pdfparser.sh). A PDF
  *   whose pages are mostly without text is a scan, which «IA» doesn't read in v1 (no OCR).
  * - **DOCX and ODT** through PHP's zip and XML readers; a heading starts a section; text boxes are
- *   read once, deleted changes and comments not at all. A DOCX's page headers come first, each
- *   different one once: they may hold what the body doesn't say, such as the expiry date
- *   (APS-Conecta/ia#71). The page count is the larger of the file's own statistics and
- *   CHARS_PER_PAGE characters a page.
+ *   read once, deleted changes and comments not at all; an ODT table's row is one line. A DOCX's
+ *   page headers come first, each different one once: they may hold what the body doesn't say,
+ *   such as the expiry date (APS-Conecta/ia#71). The page count is the larger of the file's own
+ *   statistics and CHARS_PER_PAGE characters a page.
  * - A file that won't open, or holds no text, is refused in Spanish; why is logged by its class
  *   and the file's id only, never its text.
  */
@@ -95,7 +95,7 @@ class TextReader {
 		preg_match_all('/^#{1,6}[ \t]+(.+?)[ \t#]*$/m', $text, $headings, PREG_OFFSET_CAPTURE);
 		$marks = [];
 		foreach ($headings[1] as $i => [$title]) {
-			$marks[$headings[0][$i][1]] = "Sección «{$title}»";
+			$marks[$headings[0][$i][1]] = Document::heading($title);
 		}
 		return new Document($text, self::pagesOf($text), $marks);
 	}
@@ -224,7 +224,8 @@ class TextReader {
 
 	/**
 	 * content.xml's paragraphs and headings (text:h starts a section), their spaces, tabs and
-	 * line breaks; tracked deletions and comments are skipped.
+	 * line breaks; tracked deletions and comments are skipped. A table's row is one line: its
+	 * cells apart by a tab, an empty one included, each cell's paragraphs joined by a space.
 	 *
 	 * @return array{0: string, 1: array<int, string>}
 	 */
@@ -236,6 +237,9 @@ class TextReader {
 		$heading = false;
 		$depth = 0;
 		$skip = 0;
+		/** @var ?list<string> $row the cells of the table row being read */
+		$row = null;
+		$cell = null;
 		while ($reader->read()) {
 			$name = $reader->localName;
 			$element = $reader->nodeType === XMLReader::ELEMENT;
@@ -247,10 +251,32 @@ class TextReader {
 			if ($skip > 0) {
 				continue;
 			}
+			if ($name === 'table-row' && $depth === 0 && (($element && !$reader->isEmptyElement) || $end)) {
+				if ($element) {
+					$row = [];
+				} else {
+					$text .= implode("\t", $row ?? []) . "\n";
+					$row = null;
+				}
+				continue;
+			}
+			if ($name === 'table-cell' && $depth === 0 && $row !== null && ($element || $end)) {
+				if ($element && $reader->isEmptyElement) {
+					$row[] = '';
+				} elseif ($element) {
+					$cell = '';
+				} else {
+					$row[] = (string)$cell;
+					$cell = null;
+				}
+				continue;
+			}
 			if (($name === 'p' || $name === 'h') && (($element && !$reader->isEmptyElement) || $end)) {
 				if ($element && $depth++ === 0) {
 					[$paragraph, $heading] = ['', $name === 'h'];
-				} elseif ($end && --$depth === 0) {
+				} elseif ($end && --$depth === 0 && $cell !== null) {
+					$cell = trim($cell . ' ' . trim($paragraph));
+				} elseif ($end && $depth === 0) {
 					[$text, $marks] = self::paragraph($text, $marks, $paragraph, $heading);
 				} elseif ($end) {
 					$paragraph .= "\n";
@@ -283,7 +309,7 @@ class TextReader {
 	private static function paragraph(string $text, array $marks, string $paragraph, bool $heading): array {
 		$paragraph = trim($paragraph);
 		if ($heading && $paragraph !== '') {
-			$marks[strlen($text)] = "Sección «{$paragraph}»";
+			$marks[strlen($text)] = Document::heading($paragraph);
 		}
 		return [$text . $paragraph . "\n", $marks];
 	}

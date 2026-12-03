@@ -145,7 +145,7 @@ def acta_corrected():
             + row(cell("1"), cell('Revisar el stock de <text:span text:style-name="T1">insumos</text:span> de curación'), cell("Ana Pérez"), "<table:table-cell/>")
             + row(cell("2"), cell('Coordinar la campaña de influenza<text:change text:change-id="ct1"/>', "con los colegios del sector"), cell("Luis Soto"), cell("30 de mayo"))
             + row(cell("3"), cell(""), cell(""), cell(""))
-            + row(cell(""), cell("Presentar el informe de listas de espera"), cell("Marta Ruiz"), cell("junio"))
+            + row("<table:table-cell/>", cell("Presentar el informe de listas de espera"), cell("Marta Ruiz"), cell("junio"))
             + "</table:table>"
             + p("Revisado por la dirección.")
             + heading("PENDIENTES")

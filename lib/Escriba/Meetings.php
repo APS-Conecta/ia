@@ -13,10 +13,12 @@ use OCA\Ia\Db\MeetingMapper;
 use OCA\Ia\Db\Piece;
 use OCA\Ia\Db\PieceMapper;
 use OCA\Ia\Model\ModelGateway;
+use OCA\Ia\Reading\TextReader;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\TaskProcessing\Task;
 use Throwable;
@@ -32,6 +34,7 @@ use Throwable;
  * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
  * @psalm-import-type IaPiece from ResponseDefinitions
  * @psalm-import-type IaActaFile from ResponseDefinitions
+ * @psalm-import-type IaCarryOver from ResponseDefinitions
  */
 class Meetings {
 	/** The longest Piece, in milliseconds: the browser cuts one on a pause, at 30 s at the latest. */
@@ -42,6 +45,7 @@ class Meetings {
 	public const MAX_LINE = 200;
 	/** The most characters typed Asistentes, «Se excusan» or a Tabla take, their line breaks included. */
 	public const MAX_LIST = 4000;
+	private const NO_ACTA = 'Esa reunión ya no tiene su acta: elige otra acta anterior.';
 
 	public function __construct(
 		private MeetingMapper $meetings,
@@ -50,6 +54,7 @@ class Meetings {
 		private ModelGateway $model,
 		private ActaRun $actas,
 		private Access $access,
+		private TextReader $reader,
 		private IRootFolder $root,
 		private ITimeFactory $time,
 	) {
@@ -114,6 +119,43 @@ class Meetings {
 	 */
 	public function one(string $userId, int $id, int $since): array {
 		return $this->view($this->meetings->ofSecretary($userId, $id), $since);
+	}
+
+	/**
+	 * What $userId's Meeting $id carries over as the Acta anterior of a new one (ADR 0004): its
+	 * typed title, place, who presides and Asistentes, its Destination while they can open it,
+	 * and for the Tabla the Pendientes and Acuerdos its Acta file holds now, as people corrected
+	 * it; a heading the file no longer has offers nothing and is named in a notice.
+	 *
+	 * @return IaCarryOver
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it has no Acta file they can open, the file can't be read, or it is in the «Recursos Humanos» folder
+	 */
+	public function carryOver(string $userId, int $id): array {
+		$meeting = $this->meetings->ofSecretary($userId, $id);
+		$file = $meeting->getActaFile() === null ? null : $this->access->chosen($userId, $meeting->getActaFile(), 'file');
+		if (!$file instanceof File) {
+			throw new Refused(self::NO_ACTA);
+		}
+		$acta = $this->reader->read($file);
+		$pendientes = $acta->section(ActaFile::PENDIENTES);
+		$acuerdos = $acta->section(ActaFile::ACUERDOS);
+		$destination = $this->access->node($userId, $meeting->getFolder(), 'folder');
+		return [
+			'title' => $meeting->getTitle(),
+			'place' => (string)$meeting->getPlace(),
+			'presides' => (string)$meeting->getPresides(),
+			'attendees' => (string)$meeting->getAttendees(),
+			'folder' => $destination === null ? null : ['id' => $destination->getId(), 'name' => $destination->getName()],
+			'items' => [
+				...array_map(static fn (string $pendiente): string => "Pendiente: $pendiente", ActaFile::lines($pendientes)),
+				...self::acuerdos((string)$acuerdos),
+			],
+			'notices' => array_values(array_filter([
+				$pendientes === null ? 'El acta anterior ya no tiene el título «' . ActaFile::PENDIENTES . '»: no se ofrece ningún pendiente.' : null,
+				$acuerdos === null ? 'El acta anterior ya no tiene el título «' . ActaFile::ACUERDOS . '»: no se ofrece ningún acuerdo.' : null,
+			])),
+		];
 	}
 
 	/**
@@ -237,6 +279,24 @@ class Meetings {
 		if ($transcribing === []) {
 			$this->actas->open($meeting);
 		}
+	}
+
+	/**
+	 * «Seguimiento del acuerdo N: …» for each row of the Acuerdos table, N its «N°» cell, or
+	 * «Seguimiento de un acuerdo: …» when that cell is empty; the header row, a row whose Acuerdo
+	 * is empty and a line that is no row are left out.
+	 *
+	 * @return list<string>
+	 */
+	private static function acuerdos(string $section): array {
+		$items = [];
+		foreach (explode("\n", $section) as $row) {
+			[$number, $acuerdo] = explode("\t", $row) + [1 => ''];
+			if ($acuerdo !== '' && $number !== 'N°') {
+				$items[] = ($number === '' ? 'Seguimiento de un acuerdo: ' : "Seguimiento del acuerdo $number: ") . $acuerdo;
+			}
+		}
+		return $items;
 	}
 
 	/**

@@ -565,6 +565,20 @@ abstract class SeamTestCase extends TestCase {
 		return self::ocsBody($person, 'PUT', "/apps/ia/api/v1/meetings/$meeting/pieces/$sequence?offset=$offset&duration=$duration", $wav, 'audio/wav');
 	}
 
+	/**
+	 * Starts a Meeting of $person's with $body, ends it with no Piece so that its Acta is written at
+	 * once, and answers the Meeting's id and the Acta's path in their Files.
+	 *
+	 * @param array<string, mixed> $body
+	 * @return array{0: int, 1: string}
+	 */
+	protected static function actaOf(string $person, array $body): array {
+		$id = self::startMeeting($person, $body)['data']['meeting']['id'];
+		$ended = self::endMeeting($person, $id)['data']['meeting'];
+		self::assertSame('ready', $ended['state']);
+		return [$id, $ended['acta']['folder'] . '/' . $ended['acta']['name']];
+	}
+
 	/** @return array<string, mixed> the Meeting as $person reads it, with its Pieces after $since */
 	protected static function meeting(string $person, int $id, ?int $since = null): array {
 		$answer = self::ocs($person, 'GET', "/apps/ia/api/v1/meetings/$id" . ($since === null ? '' : "?since=$since"));

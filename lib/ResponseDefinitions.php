@@ -240,6 +240,21 @@ namespace OCA\Ia;
  *     pieces: list<IaPiece>,
  * }
  *
+ * @psalm-type IaFolder = array{
+ *     id: int,
+ *     name: string,
+ * }
+ *
+ * @psalm-type IaCarryOver = array{
+ *     title: string,
+ *     place: string,
+ *     presides: string,
+ *     attendees: string,
+ *     folder: ?IaFolder,
+ *     items: list<string>,
+ *     notices: list<string>,
+ * }
+ *
  * @psalm-type IaEstado = array{
  *     model: IaModelHealth,
  *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int, acta: int},

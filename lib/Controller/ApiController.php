@@ -63,6 +63,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaEscribaMeeting from ResponseDefinitions
  * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
  * @psalm-import-type IaPiece from ResponseDefinitions
+ * @psalm-import-type IaCarryOver from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
 class ApiController extends OCSController {
@@ -724,6 +725,27 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings/{id}')]
 	public function meeting(int $id, int $since = -1): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->one($this->user(), $id, $since)]), self::NO_MEETING);
+	}
+
+	/**
+	 * What one of the caller's Meetings carries over as the Acta anterior of a new one
+	 *
+	 * Its typed title, place, who presides and Asistentes, its Destination while the caller can
+	 * open it, and the items its Acta file offers for the Tabla now: each Pendiente under
+	 * «PENDIENTES» and each row of «ACUERDOS Y COMPROMISOS».
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{carryOver: IaCarryOver}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The carry-over; a heading the Acta file no longer has offers nothing and is named in a notice
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting has no Acta file the caller can open, its file can't be read, or it is in the «Recursos Humanos» folder
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings/{id}/carry-over')]
+	public function carryOver(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['carryOver' => $this->meetings->carryOver($this->user(), $id)]), self::NO_MEETING);
 	}
 
 	/**
