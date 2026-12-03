@@ -33,7 +33,11 @@ class Readings {
 	private const FORMAT = "Responde con estas líneas, exactamente así:\n"
 		. "RESUMEN: qué establece, en dos o tres oraciones\n"
 		. 'VENCE: la fecha de vencimiento o de próxima revisión que dice el texto, como AAAA-MM-DD, o - si no la dice';
-	private const CARGOS = "\nCARGOS: los cargos de esta lista a los que se dirige, escritos tal como aparecen y separados por punto y coma, o - si ninguno: %s";
+	/** The establishment's Cargos, one per line, kept apart from the CARGOS answer line. */
+	private const CARGO_LIST = "Estos son los cargos del establecimiento, uno por línea:\n%s\n";
+	/** The Cargos of the document's scope («Alcance»), by the list's names, never by the signers. */
+	private const CARGOS = "\nCARGOS: los cargos de esa lista a quienes se aplica el documento según su alcance, separados por punto y coma, o - si ninguno\n"
+		. 'En CARGOS escribe solo nombres de la lista, tal como están en ella, aunque el documento nombre a esas personas de otra forma, como en plural; no cuentes a quienes lo firman, elaboran o aprueban.';
 
 	public function __construct(
 		private ReadingMapper $readings,
@@ -122,7 +126,7 @@ class Readings {
 	private function prompt(int $part, int $parts, string $chunk): string {
 		$what = $parts === 1 ? 'el documento de un centro de salud' : "la parte $part de $parts de un documento de un centro de salud";
 		$cargos = $this->settings->cargos();
-		return "Lee $what que está entre las marcas <<< y >>>. " . self::FORMAT . ($cargos === [] ? '' : sprintf(self::CARGOS, implode('; ', $cargos)))
+		return "Lee $what que está entre las marcas <<< y >>>. " . ($cargos === [] ? self::FORMAT : sprintf(self::CARGO_LIST, implode("\n", $cargos)) . self::FORMAT . self::CARGOS)
 			. "\n" . ModelGateway::CLOSE . "\n\n<<<\n$chunk\n>>>";
 	}
 

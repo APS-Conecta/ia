@@ -116,3 +116,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   asks first, sends the last Piece and moves the Meeting to transcribing; the home lists the person's Meetings by
   state. API v1 lists a person's Meetings and ends one. Seam 2, headless Chromium with a synthetic meeting as the
   microphone, runs in CI next to seam 1.
+
+### Fixed
+
+- A Reading of a DOCX reads its page headers before the body (#71): a protocol that states its expiry date only in its
+  page header gets that date, and the page header's text counts toward the document's pages.
+- A Reading names a document's Cargos by the establishment's list, for whom its scope («Alcance») says it applies to
+  (#71): a scope written in plural common nouns maps to the list's names, and the document's signers are not counted.
