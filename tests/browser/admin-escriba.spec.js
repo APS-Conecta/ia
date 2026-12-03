@@ -175,7 +175,7 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 	await test.step('a refused «Estado» says so', async () => {
 		await page.route(ESTADO, (route) => route.fulfill({ status: 500, body: '' }))
 		await page.goto(SETTINGS)
-		await expect(page.getByText('No se pudo cargar «Estado». Recarga la página.')).toBeVisible()
+		await expect(page.getByText('No se pudo cargar «Estado». Recarga la página.', { exact: true })).toBeVisible()
 		await page.unroute(ESTADO)
 	})
 })
