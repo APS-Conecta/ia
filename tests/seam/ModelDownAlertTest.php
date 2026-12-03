@@ -18,7 +18,6 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[Group('model-down')]
 final class ModelDownAlertTest extends SeamTestCase {
-	private const ESTADO = '/apps/ia/api/v1/admin/estado';
 	private const ALERT = 'El modelo de «IA» no responde';
 
 	private static string $admin;
@@ -31,7 +30,7 @@ final class ModelDownAlertTest extends SeamTestCase {
 		// Over half an hour after its last answer: a probe goes out, and fails.
 		self::later(31);
 		self::later(35);
-		$model = self::model();
+		$model = self::health(self::$admin, 'model');
 		self::assertSame('down', $model['state']);
 		self::assertFalse($model['alerted']);
 		self::assertSame([], self::notified(self::$admin, self::ALERT));
@@ -44,7 +43,7 @@ final class ModelDownAlertTest extends SeamTestCase {
 		self::later(45);
 		// 40 minutes without a tick, as during the nightly backup.
 		self::later(85);
-		$model = self::model();
+		$model = self::health(self::$admin, 'model');
 		self::assertSame('down', $model['state']);
 		self::assertEqualsWithDelta($since + 40 * 60, $model['since'], 30, 'the time it went down moved on by the stop');
 		self::assertFalse($model['alerted'], '50 minutes since the first failed check, 10 of them with the server running');
@@ -54,28 +53,12 @@ final class ModelDownAlertTest extends SeamTestCase {
 	#[Depends('testTheTimeAServerIsStoppedDoesNotCount')]
 	public function testDownHalfAnHourTheAdminsAreToldOnceAndTheSetupCheckWarns(): void {
 		self::later(95);
-		self::assertFalse(self::model()['alerted'], '20 minutes counted');
+		self::assertFalse(self::health(self::$admin, 'model')['alerted'], '20 minutes counted');
 		self::later(106);
-		self::assertTrue(self::model()['alerted']);
+		self::assertTrue(self::health(self::$admin, 'model')['alerted']);
 		self::assertCount(1, self::notified(self::$admin, self::ALERT));
 		self::assertSame('warning', self::setupCheck());
 		self::later(111);
 		self::assertCount(1, self::notified(self::$admin, self::ALERT), 'told once, however many ticks');
-	}
-
-	/** @return array<string, mixed> the Model's part of «Estado» */
-	private static function model(): array {
-		// The web server keeps app config, where Health's state is, in APCu for 3 s (AppConfig::LOCAL_CACHE_TTL).
-		sleep(4);
-		$answer = self::ocs(self::$admin, 'GET', self::ESTADO);
-		self::assertSame(200, $answer['status']);
-		return $answer['data']['model'];
-	}
-
-	/** A tick at minute $minutes of the moved clock, then TaskProcessing's worker: the probe it sends fails. */
-	private static function later(int $minutes): void {
-		self::tick($minutes);
-		self::work($minutes);
-		self::assertSame([], array_intersect(array_column(self::probes(), 'status'), ['STATUS_SCHEDULED', 'STATUS_RUNNING']), 'the probe ended');
 	}
 }

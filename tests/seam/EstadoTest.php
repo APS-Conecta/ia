@@ -9,7 +9,8 @@ namespace OCA\Ia\Tests\Seam;
 use PHPUnit\Framework\Attributes\Depends;
 
 /**
- * «Estado» (APS-Conecta/ia#8), with the Model up: it answers and the setup check says so, and a
+ * «Estado» (APS-Conecta/ia#8, #65), with the Model and the Speech model up: both answer, never
+ * named by their engine, and the setup check says so for the Model, and a
  * probe still waiting in the queue is no failed check however long it waits; a Run with nobody to
  * act as fails into «Estado» and nobody is told; «Reintentar» puts it back in line. Its Bulletin
  * reads an empty folder, so its Edition is published without the Model.
@@ -18,7 +19,7 @@ final class EstadoTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
 	private const ESTADO = self::API . '/admin/estado';
 	private const DELEGATED = 'OCA\Ia\Settings\Admin';
-	/** Seconds the Model may take for the probe on the CPU, behind other Runs. */
+	/** Seconds the Model and the Speech model may take for their probes on the CPU, behind other Runs. */
 	private const PROBE = 600;
 	/** Seconds for an Edition without the Model, behind the other Runs in line. */
 	private const EDITION = 900;
@@ -53,25 +54,30 @@ final class EstadoTest extends SeamTestCase {
 		self::occ('user:disable', self::$ana);
 	}
 
-	public function testTheModelAnswersAndTheSetupCheckSaysSo(): void {
+	public function testTheModelAndTheSpeechModelAnswerAndTheSetupCheckSaysSo(): void {
 		$until = time() + self::PROBE;
 		do {
 			self::tick();
-			$model = self::estado(self::$admin)['model'];
-			if ($model['state'] === 'up') {
+			$estado = self::estado(self::$admin);
+			if ($estado['model']['state'] === 'up' && $estado['speech']['state'] === 'up') {
 				break;
 			}
 			sleep(10);
 		} while (time() < $until);
-		self::assertSame('up', $model['state'], 'the probe was answered');
-		self::assertTrue($model['provider']);
-		self::assertFalse($model['alerted']);
-		self::assertNotNull($model['answered']);
+		foreach (['model', 'speech'] as $part) {
+			self::assertSame('up', $estado[$part]['state'], "the $part probe was answered");
+			self::assertTrue($estado[$part]['provider']);
+			self::assertFalse($estado[$part]['alerted']);
+			self::assertNotNull($estado[$part]['answered']);
+		}
 		self::assertSame('success', self::setupCheck());
 		self::assertSame([], self::probes(), 'a probe taken is gone from TaskProcessing');
+		self::assertSame([], self::speechProbes(), 'a probe taken is gone from TaskProcessing');
+		// The connector's speech model id, as the Makefile's SETTINGS give it: «Estado» never names the engine.
+		self::assertStringNotContainsStringIgnoringCase('parakeet', (string)json_encode($estado));
 	}
 
-	#[Depends('testTheModelAnswersAndTheSetupCheckSaysSo')]
+	#[Depends('testTheModelAndTheSpeechModelAnswerAndTheSetupCheckSaysSo')]
 	public function testAProbeStillWaitingInTheQueueIsNoFailedCheck(): void {
 		// Half an hour on, a probe goes out; on the real clock the instance's worker leaves it waiting.
 		self::tick(31);

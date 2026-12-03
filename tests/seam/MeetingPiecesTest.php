@@ -82,6 +82,12 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame([], self::tablesHolding(self::$piece['text']), 'the text reached the database');
 	}
 
+	public function testEstadoHoldsNothingOfTheMeeting(): void {
+		$estado = (string)json_encode(self::estado(self::admin()), JSON_UNESCAPED_UNICODE);
+		self::assertStringNotContainsString(self::$piece['text'], $estado, 'the text reached «Estado»');
+		self::assertStringNotContainsString(self::$sentinel, $estado, 'the audio reached «Estado»');
+	}
+
 	public function testNoLogHoldsTheAudioOrTheText(): void {
 		self::assertSame([], self::logsHolding(self::$sentinel), 'the audio reached a log');
 		self::assertSame([], self::logsHolding(self::$piece['text']), 'the text reached a log');
@@ -115,7 +121,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame([], self::tasks());
 	}
 
-	public function testAnUploadWhoseAudioCannotBeStoredOrTaskScheduledLeavesNoPieceAndTheSameSequenceIsTakenAgain(): void {
+	public function testAnUploadWhoseAudioCannotBeStoredOrThatNoProviderTakesLeavesNoPieceAndTheSameSequenceIsTakenAgain(): void {
 		$meeting = self::freshMeeting();
 		self::occ('user:setting', self::ACCOUNT, 'files', 'quota', '1 B');
 		try {
@@ -126,10 +132,12 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame([], self::meeting(self::$secretary, $meeting)['pieces']);
 		self::speechTasks(false);
 		try {
-			self::assertSame(500, self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+			$refused = self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio);
 		} finally {
 			self::speechTasks(true);
 		}
+		self::assertSame(503, $refused['status'], 'with no provider the browser keeps the Piece and sends it again');
+		self::assertSame('El modelo de voz no está disponible. La pieza se enviará de nuevo en unos segundos.', $refused['data']['message']);
 		self::assertSame([], self::meeting(self::$secretary, $meeting)['pieces']);
 		self::assertFileDoesNotExist(self::recordings() . "/$meeting/0.wav");
 		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);

@@ -106,11 +106,12 @@ speech-check:
 	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/speech-check.php custom_apps/ia/tests/seam/fixtures/pregunta-chilena.wav
 
 # The seam suite, then the groups that need the instance changed between two phases: Ollama
-# stopped mid-task and started again, Nextcloud restarted mid-Run, and the Model down.
+# stopped mid-task and started again, Nextcloud restarted mid-Run, the Speech model paused (its
+# requests hang) and stopped, and the Model down.
 PHPUNIT := $(COMPOSE) exec --user www-data -w /var/www/html/custom_apps/ia nextcloud \
 	php vendor/bin/phpunit --configuration phpunit.seam.xml --testdox
 test-seam: model-check speech-check
-	$(PHPUNIT) --exclude-group ollama-stop-a,ollama-stop-b,restart-a,restart-b,model-down
+	$(PHPUNIT) --exclude-group ollama-stop-a,ollama-stop-b,restart-a,restart-b,speech-stuck,speech-down,model-down
 	$(PHPUNIT) --group ollama-stop-a
 	$(COMPOSE) stop ollama
 	$(COMPOSE) up -d --wait ollama
@@ -120,6 +121,10 @@ test-seam: model-check speech-check
 	$(COMPOSE) up -d --wait
 	$(COMPOSE) exec -d --user www-data nextcloud sh -c "$(WORKER)"
 	$(PHPUNIT) --group restart-b
+	$(COMPOSE) pause speech
+	$(PHPUNIT) --group speech-stuck; status=$$?; $(COMPOSE) unpause speech; exit $$status
+	$(COMPOSE) stop speech
+	$(PHPUNIT) --group speech-down; status=$$?; $(COMPOSE) up -d --wait speech; exit $$status
 	$(COMPOSE) stop ollama
 	$(PHPUNIT) --group model-down; status=$$?; $(COMPOSE) up -d --wait ollama; exit $$status
 
