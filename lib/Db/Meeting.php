@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Ia\Db;
+
+use OCP\AppFramework\Db\Entity;
+
+/**
+ * A Meeting (CONTEXT.md) its Secretario de actas records: its title, the folder its Acta goes to
+ * (by file id), its state and when it started. Its Recording and Transcript are files in the
+ * Recordings account's home (ADR 0005), never columns here.
+ *
+ * @method string getSecretary()
+ * @method void setSecretary(string $secretary)
+ * @method string getTitle()
+ * @method void setTitle(string $title)
+ * @method int getFolder()
+ * @method void setFolder(int $folder)
+ * @method string getState()
+ * @method void setState(string $state)
+ * @method int getStartedAt()
+ * @method void setStartedAt(int $startedAt)
+ */
+class Meeting extends Entity {
+	public const RECORDING = 'recording';
+
+	// Null until set: Entity writes only the fields a setter changed.
+	protected ?string $secretary = null;
+	protected ?string $title = null;
+	protected ?int $folder = null;
+	protected ?string $state = null;
+	protected ?int $startedAt = null;
+
+	public function __construct() {
+		$this->addType('folder', 'integer');
+		$this->addType('startedAt', 'integer');
+	}
+}

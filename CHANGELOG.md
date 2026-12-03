@@ -98,6 +98,15 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   anything in it, whoever can open it, a share included: choosing it or what it holds as a Bulletin's Source, an
   Automatic action's folder or a document to review is refused with the reason, and a folder above it never brings
   its documents into an Edition, a Reading, an automatic Review or «Documentos».
+- «Escriba Virtual»'s first step (#55): API v1 starts a Meeting (a title, a folder its Secretario de actas can open
+  and their consent), takes its Pieces as WAV uploads (one per sequence number, up to 30 seconds and 2 MiB each) and
+  gives the Meeting back with each Piece's text, written by the Speech model through TaskProcessing; anyone but its
+  Secretario gets 404. A Piece's audio and text are files in the home of the Recordings account, which «IA» creates
+  disabled for login, never in the database (ADR 0005); its task carries that account and is deleted once the text is
+  stored. An upload whose task cannot be scheduled leaves no Piece, so the same sequence number is taken again, and an
+  answer a Piece could not take is taken at the run engine's next tick. A folder in the «Recursos Humanos» folder is
+  refused for a Meeting too. The dev instance runs the Speech
+  model pinned beside the Model, and `make speech-check` proves it answers through TaskProcessing.
 
 ### Fixed
 

@@ -387,11 +387,21 @@ abstract class SeamTestCase extends TestCase {
 	 * @return array{status: int, data: mixed}
 	 */
 	protected static function ocs(?string $person, string $method, string $path, ?array $body = null): array {
+		return $body === null ? self::ocsBody($person, $method, $path, null, null) : self::ocsBody($person, $method, $path, json_encode($body), 'application/json');
+	}
+
+	/**
+	 * An OCS call as the person (null: no credentials) with $body of the media type $type as it is,
+	 * as a browser sends a file, answered as {status, data}.
+	 *
+	 * @return array{status: int, data: mixed}
+	 */
+	protected static function ocsBody(?string $person, string $method, string $path, ?string $body, ?string $type): array {
 		$headers = ['OCS-APIRequest: true', 'Accept: application/json'];
-		if ($body !== null) {
-			$headers[] = 'Content-Type: application/json';
+		if ($type !== null) {
+			$headers[] = 'Content-Type: ' . $type;
 		}
-		[$status, $text] = self::http($person, $method, self::BASE . $path, $headers, $body === null ? null : json_encode($body));
+		[$status, $text] = self::http($person, $method, self::BASE . $path, $headers, $body);
 		$json = json_decode($text, true);
 		return ['status' => $status, 'data' => is_array($json) ? ($json['ocs']['data'] ?? null) : null];
 	}

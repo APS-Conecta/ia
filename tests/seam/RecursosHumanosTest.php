@@ -9,7 +9,7 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * «IA» never reads the «Recursos Humanos» folder (APS-Conecta/ia#32, recursos-humanos ADR 0004):
  * the team folder Unidades/Recursos Humanos and anything in it is refused, with the reason, as a
- * Bulletin's Source, an Automatic action's folder or a Review's document, even for its members and
+ * Bulletin's Source, an Automatic action's folder, a Meeting's folder or a Review's document, even for its members and
  * through a share; and a folder above it never brings its documents in.
  */
 final class RecursosHumanosTest extends SeamTestCase {
@@ -57,6 +57,7 @@ final class RecursosHumanosTest extends SeamTestCase {
 			self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/bulletins/preview', ['sources' => [['type' => $type, 'id' => (string)$id]], 'readers' => [self::$readers]]), "$path in the preview");
 			if ($type === 'folder') {
 				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/actions', ['name' => 'Revisar', 'editorGroup' => self::$anaEditors, 'folder' => (string)$id, 'instructions' => '']), "$path as an action's folder");
+				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/meetings', ['title' => 'Reunión de personal', 'folder' => $id, 'consent' => true]), "$path as a Meeting's folder");
 			} else {
 				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/reviews', ['fileId' => $id]), "$path reviewed");
 			}
