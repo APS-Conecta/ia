@@ -7,6 +7,9 @@
 const { login } = require('./instance')
 const { LOOK, end, expect, microphone, silence, start, test, tone, transcript, uploads } = require('./escriba')
 
+/** Seconds between EscribaMeeting's looks at the Meeting's Pieces. */
+const POLL = 3
+
 // About 98 s: the test says where each cut falls.
 test.use(microphone('tone', [
 	tone(11), silence(1),
@@ -48,8 +51,26 @@ test('Pieces are cut on a pause from 10 s and at 30 s, and the page says when th
 	})
 
 	await expect.poll(() => sent.length, { timeout: 150_000 }).toBe(5)
-	await end(page)
-	await page.waitForURL(/#escriba$/)
+
+	await test.step('a look answered after the Meeting ends starts no other', async () => {
+		let caught
+		const caughtLook = new Promise((resolve) => { caught = resolve })
+		let release
+		const released = new Promise((resolve) => { release = resolve })
+		await page.route(LOOK, async (route) => {
+			caught()
+			await released
+			await route.continue()
+		}, { times: 1 })
+		await caughtLook
+		await end(page)
+		await page.waitForURL(/#escriba$/)
+		const looks = []
+		page.on('request', (request) => LOOK.test(request.url()) && looks.push(request.url()))
+		release()
+		await page.waitForTimeout(2 * POLL * 1000)
+		expect(looks).toEqual([])
+	})
 
 	// The tone ends at 11 s: the pause that follows cuts the Piece 0 at about 11.5 s. The Piece 1
 	// meets a silence of 0.46 s, under a pause, then a tone of loudness 0.011, loud, and is cut
