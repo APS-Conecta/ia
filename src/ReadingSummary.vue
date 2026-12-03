@@ -7,9 +7,6 @@
 			</div>
 			<p>{{ document.summary ?? GONE }}</p>
 			<p>{{ document.expires === null ? 'No encontró fecha de vigencia.' : `Vence el ${fullDate(document.expires)}.` }}</p>
-			<p v-if="document.cargos.length > 0">
-				Para: {{ document.cargos.join(', ') }}.
-			</p>
 		</template>
 		<NcNoteCard v-else :type="document.status === 'unread' ? 'info' : 'warning'">
 			{{ NO_SUMMARY[document.status] }}
@@ -32,7 +29,7 @@ export default {
 	name: 'ReadingSummary',
 	components: { NcChip, NcNoteCard },
 	props: {
-		/** A document with its Reading: status, summary, readAt, expires and Cargos by name. */
+		/** A document with its Reading: status, summary, readAt and expires. */
 		document: { type: Object, required: true },
 	},
 	setup: () => ({ GONE, NO_SUMMARY, fullDate, mdiCreation, when }),

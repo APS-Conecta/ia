@@ -15,7 +15,7 @@ use OCA\Ia\ResponseDefinitions;
 
 /**
  * A Reader's Personal list (CONTEXT.md; gestion-aio#162, Bulletins): their own part of an Edition,
- * from their calendars and Cargo groups, without the Model. It is computed when they open it and
+ * from their calendars, without the Model. It is computed when they open it and
  * never stored.
  *
  * @psalm-import-type IaMeeting from ResponseDefinitions
@@ -51,14 +51,6 @@ class PersonalList {
 		}
 		usort($meetings, static fn (array $a, array $b): int => [$a['start'], $a['title']] <=> [$b['start'], $b['title']]);
 		return $meetings;
-	}
-
-	/**
-	 * @param array<string, string> $cargos the Cargo list (Settings::cargos)
-	 * @return list<string> the ids of the Cargo groups $userId is in
-	 */
-	public function cargosOf(string $userId, array $cargos): array {
-		return array_values(array_intersect(array_map(strval(...), array_keys($cargos)), $this->access->groupsOf($userId)));
 	}
 
 	/** When an event written with a DURATION instead of a DTEND ends; null without one or with an invalid one. */

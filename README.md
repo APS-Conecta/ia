@@ -10,7 +10,7 @@ boletines a partir de las fuentes que elige un grupo editor. No es un chat: para
 modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que la persona para la que trabaja puede
 abrir. La interfaz está en español; todo lo demás, en inglés. Licencia AGPL-3.0-or-later.
 
-**Estado:** en construcción. Hoy abre en «Para ti», con las reuniones, los documentos para el cargo y las últimas
+**Estado:** en construcción. Hoy abre en «Para ti», con las reuniones, los protocolos por vencer y las últimas
 ediciones de los boletines que la persona lee, y revisa documentos PDF, DOCX, ODT, TXT y MD (los largos, fuera de
 horario) y, con acciones automáticas, los que llegan o cambian en una carpeta; los grupos editores preparan
 boletines, cuya edición se escribe fuera de horario y llega a sus lectores; en su página de administración se eligen
@@ -58,3 +58,7 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
   ([#17](https://github.com/APS-Conecta/ia/issues/17)). `generate.php` escribe los protocolos que le faltan a la suite y
   la clave de respuestas con la fecha de vencimiento y los cargos de cada protocolo; `compare.php` compara con esa clave
   las lecturas que muestra «Documentos» y decide la compuerta del 90 %. La cabecera de cada script dice cómo se usa.
+  «IA» no muestra los cargos que nombra una lectura ([#51](https://github.com/APS-Conecta/ia/issues/51)): con
+  `gemma4:e2b`, la compuerta 2 acertó los cargos de 5 de 20 protocolos ([#71](https://github.com/APS-Conecta/ia/issues/71),
+  [#75](https://github.com/APS-Conecta/ia/issues/75)). La lectura los sigue pidiendo y guardando; `compare.php` rechaza
+  un listado sin cargos, así que la compuerta se corre en una versión de «IA» que los muestre.

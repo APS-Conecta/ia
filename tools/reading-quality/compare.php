@@ -10,7 +10,8 @@ declare(strict_types=1);
  * Reading is right when it is read and both its expiry date and its set of Cargos equal the key's;
  * a protocol «Documentos» doesn't list, or whose Reading isn't read, is wrong in both. It prints
  * counts and the rate only, never a document's name or Reading, and exits 0 when the rate reaches
- * 90 %, 1 below it and 2 on input it can't use.
+ * 90 %, 1 below it and 2 on input it can't use, such as a listing whose documents show no Cargos:
+ * «IA» hides them (APS-Conecta/ia#51), so the gate runs on a build that shows them.
  *
  * Usage: php compare.php <answer-key.json> <documents.json>
  *   documents.json: the OCS body of GET /ocs/v2.php/apps/ia/api/v1/documents?format=json, as the
@@ -54,6 +55,9 @@ foreach ($listed as $document) {
 	$name = (string)($document['name'] ?? '');
 	if (isset($documents[$name])) {
 		refuse("$documentsFile lists two documents of one name: the key can't tell them apart");
+	}
+	if (!is_array($document['cargos'] ?? null)) {
+		refuse("$documentsFile lists a document with no Cargos: run the gate on a build of «IA» that shows them (APS-Conecta/ia#51)");
 	}
 	$documents[$name] = $document;
 }

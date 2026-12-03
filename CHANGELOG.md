@@ -47,10 +47,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   automatic report, which «Revisiones» lists with their own; each file keeps only its latest one. Deleting an action
   asks for no new Reviews and keeps the reports.
 - The Personal list, «Para ti» and the «Boletines» widget (#12): opening an Edition, each Reader sees their own part,
-  computed then and never stored: the timed events in their calendars during the Edition's period and its documents
-  whose Reading names one of their Cargo groups. «Para ti» merges what is ahead in these lists (#28: the meetings not
-  yet ended and the documents new or changed) from the latest Edition of each Bulletin the person reads, with the
-  protocols about to expire and those Editions, and says they come from their calendar and Cargo, not from the Model.
+  computed then and never stored: the timed events in their calendars during the Edition's period. «Para ti» merges
+  what is ahead in these lists (#28: the meetings not yet ended) from the latest Edition of each Bulletin the person
+  reads, with the protocols about to expire and those Editions, and says they come from their calendar, not from the
+  Model.
   The Dashboard shows the latest Editions each person can see. «IA» reads the Cargo list from its app config as the
   Cargo groups' ids; a Reading keeps the ids it names.
 - Missed dates, late Editions and «cuando cambien sus fuentes» (#13): after missed dates the next Off hours write one
@@ -85,15 +85,20 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   action would, acting as whoever set the event off; with no session it fails into «Estado» and nobody is told.
   Editors see the rules, read-only, in «Acciones automáticas».
 - «Documentos» for Editors (#15), under «Para editores»: the documents their Editor group watches (its Bulletins'
-  Sources and its Automatic actions' folders) that the Editor can open now, each with its Reading's status, expiry
-  date and Cargos and its latest Review's findings. Filters: Todos, Nuevos y cambiados (in the last 7 days), Por
-  vencer (within 30 days, or read without a date), Con hallazgos and Para mi cargo. A document's sidebar shows its
-  Reading, its latest Review or «Revisar ahora», and the Bulletins it appears in.
+  Sources and its Automatic actions' folders) that the Editor can open now, each with its Reading's status and expiry
+  date and its latest Review's findings. Filters: Todos, Nuevos y cambiados (in the last 7 days), Por vencer (within
+  30 days, or read without a date) and Con hallazgos. A document's sidebar shows its Reading, its latest Review or
+  «Revisar ahora», and the Bulletins it appears in.
 - Readings of the documents only an Automatic action watches (#42): once a night, at the start of Off hours, «IA»
   sweeps every action's folder and reads, in Off hours, each document with no Reading of its current version, as
   an active member of the action's Editor group who can open it; a scan or a file it can't read is marked without
   the Model. «Documentos» shows their Reading, and «Estado» counts the Readings in line and names a failed one by
   its action.
+- What «IA» builds from a Reading's Cargos ships hidden (#51): no Edition, «Para ti» or «Documentos» shows the Cargos
+  a Reading names, the Personal list and «Para ti» list no documents for the reader's Cargo, and «Documentos» has no
+  Cargo filter or count (its API refuses `filter=cargo`). Release gate 2 on `gemma4:e2b` names Cargos right in 5 of
+  20 protocols, against 20 of 20 expiry dates (#71, #75). The Reading still asks for the Cargos and stores them, and
+  the gate's `compare.php` refuses a «Documentos» listing that shows none.
 - «IA» never reads the «Recursos Humanos» folder (#32), the suite's team folder Unidades/Recursos Humanos, or
   anything in it, whoever can open it, a share included: choosing it or what it holds as a Bulletin's Source, an
   Automatic action's folder or a document to review is refused with the reason, and a folder above it never brings

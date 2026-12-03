@@ -103,7 +103,9 @@ final class EditionsTest extends SeamTestCase {
 		self::assertSame(['curaciones.txt', 'escaneado.pdf', 'reservado.txt', 'turnos.xlsx', 'visitas.md'], self::names($edition['changed']), 'the first Edition lists every document as new');
 		foreach ($edition['changed'] as $document) {
 			self::assertSame($document['status'] === 'read', $document['summary'] !== null && trim($document['summary']) !== '', $document['name']);
-			self::assertSame([], array_diff($document['cargos'], self::CARGOS), "{$document['name']} names only Cargos of the list");
+		}
+		foreach ([...$edition['changed'], ...$edition['expiring'], ...$edition['undated'], ...$edition['unreadable']] as $document) {
+			self::assertArrayNotHasKey('cargos', $document, "{$document['name']} shows no Cargos (#51)");
 		}
 		self::assertSame([['curaciones.txt', self::$expires]], array_map(static fn (array $document): array => [$document['name'], $document['expires']], $edition['expiring']));
 		self::assertSame(['reservado.txt', 'visitas.md'], self::names($edition['undated']), 'a date the text does not say is never kept');
@@ -122,7 +124,7 @@ final class EditionsTest extends SeamTestCase {
 	}
 
 	/** @depends testItIsPublishedWholeAndItsReadersAreTold */
-	public function testAReaderSeesTheirOwnMeetingsAndTheDocumentsForTheirCargo(int $id): void {
+	public function testAReaderSeesTheirOwnMeetingsAndNoDocumentsForTheirCargo(int $id): void {
 		$date = self::edition(self::$carla, $id)['date'];
 		self::occ('dav:create-calendar', self::$carla, 'reuniones');
 		$day = new \DateTimeImmutable($date, new \DateTimeZone(self::TIMEZONE));
@@ -133,9 +135,8 @@ final class EditionsTest extends SeamTestCase {
 
 		$edition = self::edition(self::$carla, $id);
 		self::assertSame(['Reunión de sector'], array_column($edition['personal']['meetings'], 'title'), "her timed events in the Edition's period only");
-		$forNurses = array_filter([...$edition['expiring'], ...$edition['undated']], static fn (array $document): bool => in_array(self::CARGOS[0], $document['cargos'], true));
-		self::assertSame(self::names(array_values($forNurses)), self::names($edition['personal']['documents']), 'the documents whose Reading names her Cargo group');
-		self::assertSame(['meetings' => [], 'documents' => []], self::edition(self::$ana, $id)['personal'], 'someone with no meetings and no Cargo has an empty list');
+		self::assertSame(['meetings'], array_keys($edition['personal']), 'no documents for her Cargo group, a nurse: what «IA» builds from Cargos ships hidden (#51)');
+		self::assertSame(['meetings' => []], self::edition(self::$ana, $id)['personal'], 'someone with no meetings has an empty list');
 	}
 
 	/** @depends testItIsPublishedWholeAndItsReadersAreTold */
@@ -159,10 +160,12 @@ final class EditionsTest extends SeamTestCase {
 		self::assertContains('Reunión próxima', array_column($paraTi['meetings'], 'title'));
 		self::assertContains('Reunión en curso', array_column($paraTi['meetings'], 'title'), 'one in progress stays');
 		self::assertSame(array_column(array_values($ahead), 'title'), array_column($paraTi['meetings'], 'title'), 'only the meetings not yet ended (#28)');
-		$new = array_filter($edition['personal']['documents'], static fn (array $document): bool => $document['new']);
-		self::assertSame(self::names(array_values($new)), self::names($paraTi['documents']), 'only the documents new or changed in their Edition (#28)');
+		self::assertArrayNotHasKey('documents', $paraTi, 'no documents for her Cargo (#51)');
 		self::assertSame(['curaciones.txt'], array_column($paraTi['expiring'], 'name'));
-		self::assertSame(['bulletins' => [], 'editions' => [], 'meetings' => [], 'documents' => [], 'expiring' => []],
+		foreach ($paraTi['expiring'] as $document) {
+			self::assertArrayNotHasKey('cargos', $document, "{$document['name']} shows no Cargos (#51)");
+		}
+		self::assertSame(['bulletins' => [], 'editions' => [], 'meetings' => [], 'expiring' => []],
 			self::ocs(self::$ana, 'GET', self::API . '/para-ti')['data'], 'editing a Bulletin is not reading it');
 	}
 
@@ -214,11 +217,6 @@ final class EditionsTest extends SeamTestCase {
 		self::assertSame($readAt($before, 'curaciones.txt'), $readAt($next, 'curaciones.txt'), 'an unchanged version keeps its Reading');
 		self::assertGreaterThan($readAt($before, 'visitas.md'), $readAt($next, 'visitas.md'));
 		self::assertNull($readAt(self::edition(self::$carla, $first), 'visitas.md'), 'a newer version replaces the Reading');
-
-		$forHer = self::names($next['personal']['documents']);
-		$paraTi = self::names(self::ocs(self::$carla, 'GET', self::API . '/para-ti')['data']['documents']);
-		self::assertSame(array_values(array_intersect($forHer, ['visitas.md'])), $paraTi, '«Para ti» keeps, of her documents, only the one that changed (#28)');
-		self::assertNotContains('curaciones.txt', $paraTi);
 	}
 
 	private function utc(\DateTimeImmutable $time): string {

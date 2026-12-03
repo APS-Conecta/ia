@@ -129,6 +129,7 @@ final class ReadingQualityTest extends TestCase {
 			'an empty listing' => [$key, ''],
 			'a listing that is no OCS body' => [$key, '{"documents": []}'],
 			'a listing that names a document twice' => [$key, json_encode(['ocs' => ['data' => ['documents' => [self::read('a.md', null, []), self::read('a.md', null, [])]]]])],
+			'a listing whose documents show no Cargos (#51)' => [$key, json_encode(['ocs' => ['data' => ['documents' => [array_diff_key(self::read('a.md', null, []), ['cargos' => true])]]]])],
 			'an empty answer key' => ['', $listing],
 			'an answer key with no protocols' => [json_encode(['sentinel' => 's', 'protocols' => []]), $listing],
 			'an answer key whose date is no date' => [json_encode(['sentinel' => 's', 'protocols' => ['a.md' => ['expires' => '31/01/2028', 'cargos' => []]]]), $listing],
