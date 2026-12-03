@@ -28,6 +28,8 @@ use Throwable;
  *    back in line; a task still waiting in TaskProcessing's queue is never touched. An answer
  *    whose event was lost is taken. A Piece being transcribed is triaged the same way, except
  *    that a Piece whose task is missing, failed, cancelled or stuck fails (Meetings::recover).
+ *    A Meeting whose recording page has been silent for 2 minutes becomes Interrumpida
+ *    (Meetings::interruptSilent).
  * 2. **Schedule.** Every waiting short Run is asked at once; an Edition past its date is marked
  *    late (EditionRun::overdue). In Off hours, the Editions due open their Runs; when no Off-hours
  *    Run is working, the next waiting one is asked: Reviews asked for by hand first, the Readings
@@ -64,6 +66,11 @@ class Runs {
 		}
 		foreach ($this->pieces->transcribing() as $piece) {
 			$this->move($piece, $this->meetings->recover(...));
+		}
+		try {
+			$this->meetings->interruptSilent();
+		} catch (Throwable $e) {
+			$this->logger->error('The run engine could not mark the Interrumpida Meetings: {error}', ['error' => $e::class]);
 		}
 		try {
 			$this->editions->overdue($this->time->getDateTime());

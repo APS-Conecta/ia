@@ -8,7 +8,10 @@ import { ocsPost, refusal } from './api.js'
 // through an AudioWorklet (escriba-worklet.js) at 16 kHz mono, cut into Pieces on pauses, each
 // uploaded as a WAV in order. It lives in this module, not in a view, so the recording goes on
 // while the person moves around «IA». A pause stops the capture; a Meeting ends by itself at
-// LONGEST_MEETING of recording; the screen is kept awake while this page records.
+// LONGEST_MEETING of recording; the screen is kept awake while this page records. Each Piece also
+// waits in the browser (IndexedDB) until the server takes or refuses it, so a dropped connection or
+// a closed tab loses none; and the page sends a heartbeat, without which the server makes the
+// Meeting Interrumpida.
 
 /** The Speech model's rate: every Piece is a 16 kHz mono 16-bit WAV. */
 const RATE = 16_000
@@ -26,9 +29,14 @@ const FRAME = RATE / 50
 const QUIET = 0.01
 /** Seconds between two tries of a Piece's upload that failed for a reason that can pass. */
 const RETRY = 3
+/** Seconds between two heartbeats: the server makes Interrumpida a Meeting whose page sends none for 2 minutes (Meetings::SILENT). */
+const HEARTBEAT = 30
+
+/** What the page says when the browser refuses the microphone or the capture. */
+export const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
 
 /** A Meeting's state, as the page says it. */
-export const STATES = { recording: 'Grabando', paused: 'En pausa', transcribing: 'Transcribiendo', writing: 'Redactando el acta', ready: 'Acta lista' }
+export const STATES = { recording: 'Grabando', paused: 'En pausa', interrupted: 'Interrumpida', transcribing: 'Transcribiendo', writing: 'Redactando el acta', ready: 'Acta lista' }
 
 /** $seconds as the page shows a time in a recording: 04:05, or 1:02:03 past an hour. */
 export function clock(seconds) {
@@ -63,17 +71,18 @@ function wav(samples) {
 /**
  * Cuts the 16 kHz samples it is given into Pieces: on the first pause once a Piece lasts SHORTEST,
  * and at LONGEST, pause or not. Each Piece goes to $onPiece with its sequence number, where it
- * starts and how long it lasts, in milliseconds, and its WAV. At LONGEST_MEETING it cuts the last
- * Piece, takes no more samples and calls $onFull once.
+ * starts and how long it lasts, in milliseconds, and its WAV; the first one has the number $sequence
+ * and starts at $offset milliseconds. At LONGEST_MEETING it cuts the last Piece, takes no more
+ * samples and calls $onFull once.
  */
 class Cutter {
-	constructor(onPiece, onFull) {
+	constructor(onPiece, onFull, { sequence, offset }) {
 		this.onPiece = onPiece
 		this.onFull = onFull
 		this.samples = new Float32Array(LONGEST)
 		this.length = 0
-		this.offset = 0
-		this.sequence = 0
+		this.offset = offset * RATE / 1000
+		this.sequence = sequence
 		this.energy = 0
 		this.inFrame = 0
 		this.quiet = 0
@@ -128,9 +137,10 @@ class Cutter {
 
 /**
  * The recording this page holds, for the views: which Meeting, its title, whether it is paused, the
- * seconds heard, the microphone's level (0 to 1), the Pieces cut so far and those the server refused.
+ * seconds heard, the microphone's level (0 to 1), the Pieces cut so far and those the server refused,
+ * and whether Pieces wait in this browser because their upload failed.
  */
-export const recording = reactive({ meeting: null, title: '', paused: false, seconds: 0, level: 0, cut: 0, refused: 0 })
+export const recording = reactive({ meeting: null, title: '', paused: false, seconds: 0, level: 0, cut: 0, refused: 0, held: false })
 
 let capture = null
 let cutter = null
@@ -138,6 +148,54 @@ const queue = []
 let pumping = null
 /** The screen's wake lock while this page records, or null. */
 let awake = null
+/** The heartbeat's interval while this page records, or null. */
+let heart = null
+/** This browser's store of the Pieces not yet taken or refused, opened once. */
+let store = null
+
+/** Whether a failed request was refused outright: a 4xx other than 429, which trying again cannot pass. */
+const refusedOutright = (error) => {
+	const status = error?.response?.status ?? 0
+	return status >= 400 && status < 500 && status !== 429
+}
+
+/**
+ * This browser's store of the person's Pieces not yet taken or refused (IndexedDB), by Meeting and
+ * sequence number; one per account, so another person's on a shared computer stay theirs.
+ */
+function pieces() {
+	store ??= new Promise((resolve, reject) => {
+		const opening = window.indexedDB.open(`ia-escriba-${document.head.dataset.user ?? ''}`, 1)
+		opening.onupgradeneeded = () => opening.result.createObjectStore('pieces', { keyPath: ['meeting', 'sequence'] })
+		opening.onsuccess = () => resolve(opening.result)
+		opening.onerror = () => reject(opening.error)
+	})
+	return store
+}
+
+/**
+ * Runs $change on the store's Pieces and resolves with what it asks for. A browser that keeps no
+ * site data refuses the store: the Pieces then wait in this page alone.
+ */
+async function stored(change) {
+	try {
+		const db = await pieces()
+		return await new Promise((resolve, reject) => {
+			const asked = change(db.transaction('pieces', 'readwrite').objectStore('pieces'))
+			asked.onsuccess = () => resolve(asked.result)
+			asked.onerror = () => reject(asked.error)
+		})
+	} catch (error) {
+		console.error('ia: this browser keeps no Pieces', error)
+		return null
+	}
+}
+
+/** The Pieces an earlier page of this browser kept and did not send, before it closed: sent first. */
+const kept = stored((all) => all.getAll()).then((left) => {
+	queue.unshift(...(left ?? []))
+	send()
+})
 
 /** The browser's default microphone, as microphones() offers it. */
 export const DEFAULT_MICROPHONE = { id: '', label: 'Micrófono del equipo (predeterminado)' }
@@ -191,17 +249,21 @@ export function release() {
 }
 
 /**
- * Records what listen() hears into the Meeting $meeting, titled $title, and keeps the screen
- * awake. At LONGEST_MEETING the Meeting ends as «Terminar reunión» ends it.
+ * Records what listen() hears into the Meeting $meeting, titled $title, from the start or, after
+ * «Continuar grabación», on from its last Piece: the last of $pieces, the Pieces the server holds,
+ * and of those this browser still holds for it. It sends the heartbeat and keeps the screen awake.
+ * At LONGEST_MEETING the Meeting ends as «Terminar reunión» ends it.
  */
-export function record(meeting, title) {
+export async function record(meeting, title, pieces = []) {
+	await kept
+	const last = [...pieces, ...queue.filter((piece) => piece.meeting === meeting)].reduce((latest, piece) => piece.sequence > latest.sequence ? piece : latest, { sequence: -1, offset: 0, duration: 0 })
 	Object.assign(recording, { meeting, title, paused: false, seconds: 0, level: 0, cut: 0, refused: 0 })
 	cutter = new Cutter((piece) => {
 		recording.cut++
-		queue.push({ meeting, ...piece })
-		pumping ??= pump().finally(() => {
-			pumping = null
-		})
+		const held = { meeting, ...piece }
+		queue.push(held)
+		stored((all) => all.put(held))
+		send()
 	}, async () => {
 		try {
 			await endMeeting(meeting)
@@ -219,7 +281,33 @@ export function record(meeting, title) {
 		recording.seconds = Math.floor((cutter.offset + cutter.length) / RATE)
 		recording.level = Math.min(1, Math.max(0, (20 * Math.log10(cutter.loudness) + 60) / 60))
 	}
+	recording.seconds = Math.floor(cutter.offset / RATE)
+	heart = window.setInterval(() => beat(meeting), HEARTBEAT * 1000)
 	keepAwake()
+}
+
+/**
+ * Sends the heartbeat of the Meeting $meeting. One the server refuses outright is for a Meeting it
+ * no longer takes as recording: one it made Interrumpida while this page still records it (the
+ * heartbeats did not reach it for 2 minutes) goes on as by «Continuar grabación»; when the server
+ * refuses that too, this page stops recording and says why.
+ */
+async function beat(meeting) {
+	try {
+		await ocsPost(`meetings/${meeting}/heartbeat`)
+	} catch (error) {
+		if (!refusedOutright(error)) {
+			return
+		}
+		try {
+			await ocsPost(`meetings/${meeting}/continue`)
+		} catch (stop) {
+			if (refusedOutright(stop) && recording.meeting === meeting) {
+				await finish()
+				showError(refusal(stop) ?? 'La grabación se detuvo. Vuelve a la reunión para continuarla o terminarla.')
+			}
+		}
+	}
 }
 
 /**
@@ -273,13 +361,15 @@ export async function endMeeting(meeting) {
 	await ocsPost(`meetings/${meeting}/end`)
 }
 
-/** Stops listening, sends the last Piece, and resolves once every Piece cut is uploaded or refused. */
+/** Stops listening and the heartbeat, sends the last Piece, and resolves once every Piece cut is uploaded or refused. */
 async function finish() {
+	window.clearInterval(heart)
+	heart = null
 	capture.node.port.onmessage = null
 	release()
 	cutter.finish()
 	await pumping
-	Object.assign(recording, { meeting: null, title: '', paused: false, seconds: 0, level: 0 })
+	Object.assign(recording, { meeting: null, title: '', paused: false, seconds: 0, level: 0, held: false })
 	// Once the recording is over: a page that shows again asks for no other lock.
 	awake?.release().catch(() => {})
 	awake = null
@@ -304,10 +394,18 @@ document.addEventListener('visibilitychange', () => {
 	}
 })
 
+/** Starts uploading the waiting Pieces, unless that is under way. */
+function send() {
+	pumping ??= pump().finally(() => {
+		pumping = null
+	})
+}
+
 /**
- * Uploads the waiting Pieces one at a time, in order. A refusal (a 4xx other than 429) cannot
- * pass by trying again: that Piece is dropped and counted; any other failure is tried again after
- * RETRY seconds.
+ * Uploads the waiting Pieces one at a time, in order, each one leaving this browser's store once
+ * the server takes it. A refusal (a 4xx other than 429) cannot pass by trying again: that Piece is
+ * dropped and counted; any other failure holds the Pieces here (recording.held) and is tried again
+ * after RETRY seconds.
  */
 async function pump() {
 	while (queue.length > 0) {
@@ -317,16 +415,17 @@ async function pump() {
 				params: { offset: piece.offset, duration: piece.duration },
 				headers: { 'Content-Type': 'audio/wav' },
 			})
-			queue.shift()
+			recording.held = false
 		} catch (error) {
-			const status = error?.response?.status ?? 0
-			if (status >= 400 && status < 500 && status !== 429) {
-				console.error(`ia: the server refused the Piece ${piece.sequence} (${status})`)
-				recording.refused++
-				queue.shift()
-			} else {
+			if (!refusedOutright(error)) {
+				recording.held = true
 				await new Promise((resolve) => setTimeout(resolve, RETRY * 1000))
+				continue
 			}
+			console.error(`ia: the server refused the Piece ${piece.sequence} (${error.response.status})`)
+			recording.refused++
 		}
+		queue.shift()
+		await stored((all) => all.delete([piece.meeting, piece.sequence]))
 	}
 }

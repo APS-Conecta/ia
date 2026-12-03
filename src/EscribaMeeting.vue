@@ -11,7 +11,7 @@
 			<p class="ia-lead">
 				Comenzó el {{ when(meeting.startedAt) }} · {{ STATES[meeting.state] }}
 			</p>
-			<div v-if="meeting.state === 'recording' || meeting.state === 'paused'" class="ia-form">
+			<div v-if="here || meeting.state === 'recording' || meeting.state === 'paused'" class="ia-form">
 				<template v-if="here">
 					<p class="ia-chips">
 						<strong>{{ recording.paused ? 'En pausa' : 'Grabando' }}</strong>
@@ -27,6 +27,9 @@
 					</div>
 					<NcNoteCard v-if="recording.paused" type="info" heading="En pausa">
 						Lo que se diga mientras está en pausa no se graba ni queda en el acta.
+					</NcNoteCard>
+					<NcNoteCard v-if="recording.held" type="warning" heading="Sin conexión: guardando en este equipo">
+						La grabación sigue. Las partes esperan en este equipo y se envían solas cuando vuelva la conexión. No cierres esta pestaña.
 					</NcNoteCard>
 					<p v-if="isMobile" class="ia-hint">
 						En un teléfono, deja la pantalla encendida: si se bloquea, la grabación se detiene. Escriba Virtual la mantiene encendida mientras graba.
@@ -52,6 +55,28 @@
 							<NcIconSvgWrapper :path="mdiStop" />
 						</template>
 						Terminar reunión
+					</NcButton>
+				</div>
+			</div>
+			<div v-else-if="meeting.state === 'interrupted'" class="ia-form">
+				<NcNoteCard type="warning" heading="La grabación se interrumpió">
+					Lo que alcanzó a enviarse está guardado. Continúa la grabación en esta misma reunión, o termínala y se escribe el acta con lo grabado.
+				</NcNoteCard>
+				<p v-if="recording.meeting !== null" class="ia-hint">
+					Termina la grabación en curso para continuar esta.
+				</p>
+				<div class="ia-chips">
+					<NcButton variant="primary" :disabled="recording.meeting !== null || switching" @click="goOn">
+						<template #icon>
+							<NcIconSvgWrapper :path="mdiMicrophone" />
+						</template>
+						Continuar grabación
+					</NcButton>
+					<NcButton variant="secondary" @click="confirming = true">
+						<template #icon>
+							<NcIconSvgWrapper :path="mdiStop" />
+						</template>
+						Terminar y escribir el acta
 					</NcButton>
 				</div>
 			</div>
@@ -86,7 +111,12 @@
 				</ol>
 			</section>
 		</template>
-		<NcDialog v-if="confirming"
+		<NcDialog v-if="confirming && meeting.state === 'interrupted' && !here"
+			name="¿Terminar la reunión?"
+			message="Se escribe el acta con lo que alcanzó a grabarse."
+			:buttons="[{ label: 'Seguir después' }, { label: 'Terminar y escribir el acta', variant: 'error', callback: end }]"
+			@closing="confirming = false" />
+		<NcDialog v-else-if="confirming"
 			name="¿Terminar la reunión?"
 			message="Se detiene la grabación y se transcriben las últimas partes."
 			:buttons="[{ label: 'Seguir grabando' }, { label: 'Terminar reunión', variant: 'error', callback: end }]"
@@ -102,10 +132,10 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { ocsGet, refusal } from './api.js'
+import { ocsGet, ocsPost, refusal } from './api.js'
 import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
-import { clock, endMeeting, pause, recording, resume, STATES } from './escriba.js'
-import { mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop } from './icons.js'
+import { clock, endMeeting, listen, MICROPHONE_REFUSED, pause, record, recording, release, resume, STATES } from './escriba.js'
+import { mdiMicrophone, mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop } from './icons.js'
 import { when } from './reviews.js'
 
 /** Seconds between two looks at the Meeting's Pieces. */
@@ -117,9 +147,11 @@ const STEPS = ['transcribing', 'writing', 'ready']
 
 /**
  * One Meeting: while this page records it, the time heard, the microphone's level, «Pausar» or
- * «Reanudar», and on a phone's width the warning that a locked screen stops recording; while it
- * records or is paused, «Terminar reunión»; once it has ended, the steps to its Acta, the one it is at marked; and its Pieces'
- * texts as they arrive, the Pieces still waiting shown as «procesando…».
+ * «Reanudar», on a phone's width the warning that a locked screen stops recording, and while
+ * Pieces wait in this browser for the connection, that they do; while it records or is paused,
+ * «Terminar reunión»; while it is Interrumpida and this page does not record it, «Continuar
+ * grabación» (unless this page records another) and «Terminar y escribir el acta»; once it has ended, the steps to its Acta, the one it
+ * is at marked; and its Pieces' texts as they arrive, the Pieces still waiting shown as «procesando…».
  */
 export default {
 	name: 'EscribaMeeting',
@@ -127,7 +159,7 @@ export default {
 	props: {
 		id: { type: Number, required: true },
 	},
-	setup: () => ({ BEHIND, clock, isMobile: useIsMobile(), mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop, pause, recording, resume, STATES, when }),
+	setup: () => ({ BEHIND, clock, isMobile: useIsMobile(), mdiMicrophone, mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop, pause, recording, resume, STATES, when }),
 	data: () => ({ state: 'loading', meeting: null, pieces: [], confirming: false, switching: false, timer: null, stopped: false }),
 	computed: {
 		/** Whether this page records the Meeting. */
@@ -189,6 +221,28 @@ export default {
 				this.meeting.state = (await change()).state
 			} catch (error) {
 				showError(refusal(error) ?? 'No se pudo cambiar la grabación. Vuelve a intentarlo en un momento.')
+			} finally {
+				this.switching = false
+			}
+		},
+		/** «Continuar grabación»: with the browser's default microphone, records on into this Meeting. */
+		async goOn() {
+			this.switching = true
+			try {
+				await listen()
+			} catch (error) {
+				console.error('ia: the microphone could not be used', error)
+				showError(MICROPHONE_REFUSED)
+				this.switching = false
+				return
+			}
+			try {
+				const { meeting } = await ocsPost(`meetings/${this.id}/continue`)
+				await record(meeting.id, meeting.title, meeting.pieces)
+				this.meeting = meeting
+			} catch (error) {
+				release()
+				showError(refusal(error) ?? 'No se pudo continuar la grabación. Vuelve a intentarlo en un momento.')
 			} finally {
 				this.switching = false
 			}
