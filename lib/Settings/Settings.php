@@ -16,8 +16,9 @@ use OCP\IConfig;
 use OCP\IGroupManager;
 
 /**
- * What the admin sets on the «IA» page (gestion-aio#162, Limits): the Editor groups and Off
- * hours, read from the app config on every call, so a change counts at once.
+ * What the admin sets on the «IA» page (gestion-aio#162, Limits): the Editor groups, Off hours,
+ * and whether «Escriba Virtual» is on and for which groups (spec ia#53), read from the app config
+ * on every call, so a change counts at once.
  */
 class Settings {
 	/** Off hours until an admin changes them: 22:00 to 06:00, in the server's timezone. */
@@ -27,6 +28,8 @@ class Settings {
 	/** The establishment's Cargo list: an array-typed key of the Cargo groups' ids, written by «IA local» (gestion-aio#167). */
 	private const CARGOS = 'cargos';
 	private const HOURS = 'off_hours';
+	private const ESCRIBA_ENABLED = 'escriba_enabled';
+	private const ESCRIBA_GROUPS = 'escriba_groups';
 	private const HH_MM = '/^([01]\d|2[0-3]):[0-5]\d$/';
 
 	public function __construct(
@@ -39,6 +42,16 @@ class Settings {
 	/** @return list<string> the Editor groups' ids, of groups that still exist */
 	public function editorGroups(): array {
 		return array_values(array_filter($this->appConfig->getValueArray(Application::APP_ID, self::GROUPS), $this->groups->groupExists(...)));
+	}
+
+	/** Whether «Escriba Virtual» is on: it is until an admin turns it off. */
+	public function escribaEnabled(): bool {
+		return $this->appConfig->getValueBool(Application::APP_ID, self::ESCRIBA_ENABLED, true);
+	}
+
+	/** @return list<string> the ids of the groups «Escriba Virtual» is limited to, as the admin saved them; none is all staff */
+	public function escribaGroups(): array {
+		return array_values($this->appConfig->getValueArray(Application::APP_ID, self::ESCRIBA_GROUPS));
 	}
 
 	/** @return array{start: string, end: string} */
@@ -104,11 +117,7 @@ class Settings {
 	 * @throws Refused when a group doesn't exist or an hour isn't one
 	 */
 	public function save(array $editorGroups, array $offHours): void {
-		foreach ($editorGroups as $group) {
-			if (!is_string($group) || !$this->groups->groupExists($group)) {
-				throw new Refused('No existe el grupo «' . (is_string($group) ? $group : json_encode($group)) . '».');
-			}
-		}
+		$this->existing($editorGroups);
 		$start = $offHours['start'] ?? null;
 		$end = $offHours['end'] ?? null;
 		if (!is_string($start) || !is_string($end) || preg_match(self::HH_MM, $start) !== 1 || preg_match(self::HH_MM, $end) !== 1) {
@@ -119,5 +128,29 @@ class Settings {
 		}
 		$this->appConfig->setValueArray(Application::APP_ID, self::GROUPS, array_values(array_unique($editorGroups)));
 		$this->appConfig->setValueArray(Application::APP_ID, self::HOURS, ['start' => $start, 'end' => $end]);
+	}
+
+	/**
+	 * Saves «Escriba Virtual»'s section: on or off, and the groups it is limited to (none: all staff).
+	 *
+	 * @param array<mixed> $groups
+	 * @throws Refused when a group doesn't exist
+	 */
+	public function saveEscriba(bool $enabled, array $groups): void {
+		$this->existing($groups);
+		$this->appConfig->setValueBool(Application::APP_ID, self::ESCRIBA_ENABLED, $enabled);
+		$this->appConfig->setValueArray(Application::APP_ID, self::ESCRIBA_GROUPS, array_values(array_unique($groups)));
+	}
+
+	/**
+	 * @param array<mixed> $groups
+	 * @throws Refused naming the first of $groups that isn't a group that exists
+	 */
+	private function existing(array $groups): void {
+		foreach ($groups as $group) {
+			if (!is_string($group) || !$this->groups->groupExists($group)) {
+				throw new Refused('No existe el grupo «' . (is_string($group) ? $group : json_encode($group)) . '».');
+			}
+		}
 	}
 }

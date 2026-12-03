@@ -139,6 +139,10 @@ _Avoid_: acta, texto en bruto
 
 ### Inside an Acta
 
+**Letterhead** (membrete):
+The top of every Acta: the establishment's name and logo, taken from Nextcloud's theming.
+_Avoid_: header, encabezado, plantilla
+
 **Tabla** (tabla):
 The numbered list of a Meeting's topics.
 _Avoid_: agenda, orden del día

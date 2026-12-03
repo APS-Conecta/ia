@@ -12,9 +12,9 @@ use OCP\Settings\IDelegatedSettings;
 use OCP\Util;
 
 /**
- * The «IA» admin page: «Estado», the Editor groups and Off hours. An admin can delegate it to a
- * group (for example a head of unit) under Administration privileges; the routes it calls carry
- * #[AuthorizedAdminSetting] for this class.
+ * The «IA» admin page: «Estado», the Editor groups, Off hours and «Escriba Virtual». An admin can
+ * delegate it to a group (for example a head of unit) under Administration privileges; the routes
+ * it calls carry #[AuthorizedAdminSetting] for this class.
  */
 class Admin implements IDelegatedSettings {
 	public function getForm(): TemplateResponse {
@@ -31,7 +31,7 @@ class Admin implements IDelegatedSettings {
 	}
 
 	public function getName(): ?string {
-		return 'Estado, grupos editores y fuera de horario';
+		return 'Estado, grupos editores, fuera de horario y «Escriba Virtual»';
 	}
 
 	public function getAuthorizedAppConfig(): array {
