@@ -330,6 +330,11 @@ abstract class SeamTestCase extends TestCase {
 			static fn (array $notification): bool => $notification['app'] === 'ia' && str_starts_with($notification['subject'], $subject)));
 	}
 
+	/** @return list<array<string, mixed>> the person's «IA» notifications about the object $id whose subject starts with $subject */
+	protected static function notifiedOf(string $person, string $subject, int $id): array {
+		return array_values(array_filter(self::notified($person, $subject), static fn (array $notification): bool => $notification['object_id'] === (string)$id));
+	}
+
 	/** The severity of «IA»'s setup check, as `occ setupchecks` reports it (it exits 1 when any check errors). */
 	protected static function setupCheck(): string {
 		return json_decode(self::occExit([], 'setupchecks', '--output=json')[1], true)['ai']['OCA\\Ia\\SetupCheck\\ModelCheck']['severity'];

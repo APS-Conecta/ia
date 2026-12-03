@@ -15,7 +15,8 @@ use ZipArchive;
 /**
  * The Acta lands in the folder (APS-Conecta/ia#57): once a Meeting has ended and every Piece is
  * settled, the real Model writes its Acta from the Transcript, a pass per chunk and a merge, and
- * the Acta is saved as an ODT in the Meeting's folder, as its Secretario de actas, who is told.
+ * the Acta is saved as an ODT, as its Secretario de actas, who is told, in its Destination's
+ * «Actas» folder, or in the Destination itself when it is named «Actas» (APS-Conecta/ia#59).
  * Only what doesn't depend on the Model's wording is asserted: states, order, headings, typed
  * fields, files and times.
  */
@@ -48,6 +49,7 @@ final class ActaTest extends SeamTestCase {
 	/** @var list<array{0: bool, 1: string}> */
 	private static array $lines;
 	private static string $pictures;
+	private static ?int $teamFolder = null;
 
 	public static function setUpBeforeClass(): void {
 		// A zone whose date differs from UTC's during the run: an Acta dated in UTC fails.
@@ -71,6 +73,9 @@ final class ActaTest extends SeamTestCase {
 	public static function tearDownAfterClass(): void {
 		self::occ('theming:config', 'name', '--reset');
 		self::occ('theming:config', 'logo', '--reset');
+		if (self::$teamFolder !== null) {
+			self::occ('groupfolders:delete', '--force', (string)self::$teamFolder);
+		}
 		parent::tearDownAfterClass();
 	}
 
@@ -130,11 +135,11 @@ final class ActaTest extends SeamTestCase {
 	}
 
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
-	public function testTheActaIsSavedInTheMeetingsFolderNamedByItsTitleAndLocalDate(): void {
+	public function testTheActaIsSavedInItsDestinationsActasFolderNamedByItsTitleAndLocalDate(): void {
 		$date = self::local(self::$ready['startedAt'])->format('Y-m-d');
 		self::assertSame("Acta Consejo técnico $date.odt", self::$ready['acta']['name']);
-		self::assertSame('Consejo técnico', self::$ready['acta']['folder']);
-		self::assertSame(self::$ready['acta']['fileId'], self::file(self::$secretary, "Consejo técnico/Acta Consejo técnico $date.odt")['fileId']);
+		self::assertSame('Consejo técnico/Actas', self::$ready['acta']['folder']);
+		self::assertSame(self::$ready['acta']['fileId'], self::file(self::$secretary, "Consejo técnico/Actas/Acta Consejo técnico $date.odt")['fileId']);
 	}
 
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
@@ -187,7 +192,7 @@ final class ActaTest extends SeamTestCase {
 
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
 	public function testTheSecretarioIsToldWithALinkToTheFile(): void {
-		$told = array_values(array_filter(self::notified(self::$secretary, 'El acta está lista'), static fn (array $told): bool => $told['object_id'] === (string)self::$meeting));
+		$told = self::notifiedOf(self::$secretary, 'El acta está lista', self::$meeting);
 		self::assertCount(1, $told);
 		self::assertSame('El acta está lista: Consejo técnico', $told[0]['subject']);
 		self::assertStringEndsWith('/f/' . self::$ready['acta']['fileId'], $told[0]['link']);
@@ -214,12 +219,12 @@ final class ActaTest extends SeamTestCase {
 			$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 			$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 			self::assertSame('ready', $ended['state']);
-			self::assertSame('Sin texto', $ended['acta']['folder']);
+			self::assertSame('Sin texto/Actas', $ended['acta']['folder']);
 			$names[] = $ended['acta']['name'];
 			$date = self::local($ended['startedAt'])->format('Y-m-d');
 		}
 		self::assertSame(["Acta Reunión de sector $date.odt", "Acta Reunión de sector $date (2).odt", "Acta Reunión de sector $date (3).odt"], $names);
-		[$lines] = self::odt(self::$secretary, 'Sin texto', $names[0]);
+		[$lines] = self::odt(self::$secretary, 'Sin texto/Actas', $names[0]);
 		self::assertSame(self::HEADINGS, array_values(array_column(array_filter($lines, static fn (array $line): bool => $line[0]), 1)));
 		self::assertSame([], self::sectionOf($lines, 'TABLA'));
 		self::assertSame(['N°', 'Acuerdo', 'Responsable', 'Plazo'], self::sectionOf($lines, 'ACUERDOS Y COMPROMISOS'));
@@ -240,29 +245,79 @@ final class ActaTest extends SeamTestCase {
 		$id = self::startMeeting(self::$secretary, ['title' => 'Consejo 1/2', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 		self::assertSame('Acta Consejo 1-2 ' . self::local($ended['startedAt'])->format('Y-m-d') . '.odt', $ended['acta']['name']);
-		self::assertSame('Con barra', $ended['acta']['folder']);
+		self::assertSame('Con barra/Actas', $ended['acta']['folder']);
 		// The longest title a Meeting takes, 200 characters, still makes a file name.
 		$id = self::startMeeting(self::$secretary, ['title' => str_repeat('a', 200), 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 		self::assertSame('Acta ' . str_repeat('a', 200) . ' ' . self::local($ended['startedAt'])->format('Y-m-d') . '.odt', $ended['acta']['name']);
 	}
 
-	public function testAFolderThatIsGoneFailsTheActaIntoEstadoAndReintentarTriesAgain(): void {
+	public function testADestinationThatIsGoneFailsTheActaIntoEstadoTellsTheSecretarioAndReintentarTriesAgain(): void {
 		$folder = self::folder(self::$secretary, 'Se borra');
 		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 		self::remove(self::$secretary, 'Se borra');
+		$before = self::failedActas();
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 		self::assertSame(['writing', null, null], [$ended['state'], $ended['acta'], $ended['readyAt']]);
-		$failed = array_values(array_filter(self::estado(self::$admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta'));
+		$failed = array_values(array_diff_key(self::failedActas(), $before));
 		self::assertCount(1, $failed);
 		self::assertSame([null, null, 'No se pudo guardar el acta en su carpeta.'], [$failed[0]['name'], $failed[0]['date'], $failed[0]['error']]);
-		self::assertSame([], array_filter(self::notified(self::$secretary, 'El acta está lista'), static fn (array $told): bool => $told['object_id'] === (string)$id), 'the Secretario was told of an Acta not saved');
+		self::assertSame([], self::notifiedOf(self::$secretary, 'El acta está lista', $id), 'the Secretario was told of an Acta not saved');
+		self::assertToldItFailed($id, 'Reunión de sector');
 
 		self::assertSame(200, self::ocs(self::$admin, 'POST', '/apps/ia/api/v1/admin/runs/' . $failed[0]['id'] . '/retry')['status']);
-		self::assertSame(0, count(array_filter(self::estado(self::$admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta')), 'back in line');
+		self::assertArrayNotHasKey($failed[0]['id'], self::failedActas(), 'back in line');
 		self::tick();
-		self::assertSame([$failed[0]['id']], array_column(array_filter(self::estado(self::$admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta'), 'id'));
+		self::assertArrayHasKey($failed[0]['id'], self::failedActas());
 		self::assertSame('writing', self::meeting(self::$secretary, $id)['state']);
+	}
+
+	public function testWriteAccessLostBeforeWritingFailsTheActaIntoEstadoAndTellsTheSecretario(): void {
+		// A team folder the Secretario can create files in when the Meeting starts, and only read when its Acta is saved.
+		$team = self::group(self::$secretary);
+		$name = 'Sector ' . bin2hex(random_bytes(3));
+		self::$teamFolder = (int)self::occ('groupfolders:create', $name);
+		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read', 'write', 'delete');
+		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => self::file(self::$secretary, $name)['fileId'], 'consent' => true])['data']['meeting']['id'];
+		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read');
+		$before = self::failedActas();
+
+		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
+
+		self::assertSame(['writing', null, null], [$ended['state'], $ended['acta'], $ended['readyAt']]);
+		$failed = array_values(array_diff_key(self::failedActas(), $before));
+		self::assertSame(['Ya no puedes crear archivos en la carpeta del acta.'], array_column($failed, 'error'));
+		self::assertSame([], self::notifiedOf(self::$secretary, 'El acta está lista', $id), 'the Secretario was told of an Acta not saved');
+		self::assertToldItFailed($id, 'Reunión de sector');
+		self::assertSame(404, self::dav(self::$secretary, 'PROPFIND', '/remote.php/dav/files/' . self::$secretary . '/' . rawurlencode($name) . '/Actas', ''), 'no «Actas» folder was made');
+	}
+
+	public function testADestinationNamedActasTakesTheActaItselfAndAnActasFolderAlreadyThereIsUsed(): void {
+		self::folder(self::$secretary, 'Programa');
+		$actas = self::folder(self::$secretary, 'Programa/Actas');
+		$named = self::startMeeting(self::$secretary, ['title' => 'Comité', 'folder' => $actas, 'consent' => true])['data']['meeting']['id'];
+		$first = self::endMeeting(self::$secretary, $named)['data']['meeting']['acta'];
+		self::assertSame('Programa/Actas', $first['folder']);
+		self::assertSame(404, self::dav(self::$secretary, 'PROPFIND', '/remote.php/dav/files/' . self::$secretary . '/Programa/Actas/Actas', ''), 'no «Actas» folder inside «Actas»');
+
+		$above = self::startMeeting(self::$secretary, ['title' => 'Comité', 'folder' => self::file(self::$secretary, 'Programa')['fileId'], 'consent' => true])['data']['meeting']['id'];
+		$second = self::endMeeting(self::$secretary, $above)['data']['meeting']['acta'];
+
+		self::assertSame('Programa/Actas', $second['folder']);
+		self::assertSame(preg_replace('/\.odt$/', ' (2).odt', $first['name']), $second['name'], 'both Actas are in the one «Actas» folder');
+		self::assertSame($second['fileId'], self::file(self::$secretary, 'Programa/Actas/' . $second['name'])['fileId']);
+	}
+
+	public function testAnActasThatIsAFileFailsTheActaIntoEstado(): void {
+		$folder = self::folder(self::$secretary, 'Con archivo');
+		self::upload(self::$secretary, 'Con archivo/Actas', "No es una carpeta\n");
+		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
+		$before = self::failedActas();
+
+		self::assertSame('writing', self::endMeeting(self::$secretary, $id)['data']['meeting']['state']);
+
+		self::assertSame(['No se pudo guardar el acta en su carpeta.'], array_column(array_values(array_diff_key(self::failedActas(), $before)), 'error'));
+		self::assertToldItFailed($id, 'Reunión de sector');
 	}
 
 	public function testAnActaFileThatIsGoneIsNoLongerShown(): void {
@@ -271,6 +326,20 @@ final class ActaTest extends SeamTestCase {
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 		self::remove(self::$secretary, 'Se borra el acta/' . $ended['acta']['name']);
 		self::assertSame(['ready', null], [self::meeting(self::$secretary, $id)['state'], self::meeting(self::$secretary, $id)['acta']]);
+	}
+
+	/** @return array<int, array<string, mixed>> the failed Actas' Runs «Estado» lists, by id */
+	private static function failedActas(): array {
+		$failed = array_filter(self::estado(self::$admin)['failed'], static fn (array $run): bool => $run['kind'] === 'acta');
+		return array_combine(array_column($failed, 'id'), $failed);
+	}
+
+	/** The Secretario was told once that the Acta of the Meeting $id, titled $title, could not be saved, with a link to the Meeting. */
+	private static function assertToldItFailed(int $id, string $title): void {
+		$told = self::notifiedOf(self::$secretary, 'No se pudo guardar el acta', $id);
+		self::assertCount(1, $told);
+		self::assertSame("No se pudo guardar el acta: $title", $told[0]['subject']);
+		self::assertStringEndsWith("#escriba/$id", $told[0]['link']);
 	}
 
 	/** $time in the zone this class set for the server. */

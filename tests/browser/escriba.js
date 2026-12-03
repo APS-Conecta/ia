@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// What «Escriba Virtual»'s browser tests share: a Secretario de actas with a fresh Destination,
+// What «Escriba Virtual»'s browser tests share: a Secretario de actas with a fresh default Destination,
 // synthetic meeting WAVs for Chromium's fake microphone, and the steps a person takes on the page.
 // Chromium takes its microphone at launch, so each meeting WAV has its own spec file.
 
@@ -8,11 +8,11 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { expect, test: base } = require('@playwright/test')
-const { folder, person, remove } = require('./instance')
+const { destination, folder, person, remove } = require('./instance')
 
 /** The rate of the WAVs the fake microphone plays: the spoken fixture's. */
 const RATE = 48_000
-/** Where a Secretario's Actas go, made fresh in each account. */
+/** The folder of a Secretario's default Destination, made fresh in each account. */
 const DESTINATION = 'Actas del equipo'
 /** A look at the Meeting's Pieces (EscribaMeeting's poll). */
 const LOOK = /\/api\/v1\/meetings\/\d+\?since=/
@@ -21,11 +21,11 @@ const PIECE = /\/api\/v1\/meetings\/\d+\/pieces\/(\d+)\?/
 /** The end of a Meeting. */
 const END = /\/api\/v1\/meetings\/\d+\/end$/
 
-/** Each test's Secretario de actas: a fresh account with the folder DESTINATION, removed afterwards. */
+/** Each test's Secretario de actas: a fresh account whose one Destination is the folder DESTINATION, removed afterwards. */
 const test = base.extend({
 	who: async ({}, use) => {
 		const who = person()
-		await folder(who, DESTINATION)
+		await destination(who, await folder(who, DESTINATION))
 		await use(who)
 		remove(who.uid)
 	},
@@ -81,6 +81,13 @@ function microphone(name, parts) {
 	}
 }
 
+/** Sees the toast that says $text, and waits until it goes. */
+async function shows(page, text) {
+	const toast = page.getByText(text, { exact: true })
+	await expect(toast).toBeVisible()
+	await expect(toast).toBeHidden({ timeout: 15_000 })
+}
+
 /** A refusal as «IA»'s OCS API answers one. */
 const refused = (message) => ({ ocs: { meta: { status: 'failure', statuscode: 422, message: '' }, data: { message } } })
 
@@ -97,21 +104,20 @@ function uploads(page) {
 	return sent
 }
 
-/** Picks the folder $name in Nextcloud's folder picker opened from «Nueva acta». */
+/** Picks the folder $name in Nextcloud's folder picker opened from «Destinos»' «Agregar destino». */
 async function pick(page, name) {
-	await page.getByRole('button', { name: /^(Elegir|Cambiar) destino$/ }).click()
+	await page.getByRole('button', { name: 'Agregar destino' }).click()
 	const picker = page.getByRole('dialog', { name: 'Elegir el destino' })
 	await picker.getByText(name, { exact: true }).first().click()
 	await picker.getByRole('button', { name: 'Elegir', exact: true }).click()
 	await expect(picker).toBeHidden()
-	await expect(page.getByText(name, { exact: true })).toBeVisible()
 }
 
-/** From «Escriba Virtual»'s home, fills «Nueva acta» titled $title and starts recording. */
+/** From «Escriba Virtual»'s home, fills «Nueva acta» titled $title, with the default Destination, and starts recording. */
 async function start(page, title) {
 	await page.getByRole('link', { name: 'Nueva acta' }).or(page.getByRole('button', { name: 'Nueva acta' })).click()
 	await page.getByLabel('Título o tipo de reunión').fill(title)
-	await pick(page, DESTINATION)
+	await expect(page.getByText(`/${DESTINATION} (predeterminado)`)).toBeVisible()
 	await page.getByText('Informé a los asistentes que la reunión será grabada.').click()
 	await page.getByRole('button', { name: 'Comenzar grabación' }).click()
 	await page.waitForURL(/#escriba\/\d+$/)
@@ -132,4 +138,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, silence, start, test, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick, refused, shows, silence, start, test, tone, transcript, uploads }
