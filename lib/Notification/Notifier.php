@@ -15,7 +15,8 @@ use OCP\Notification\UnknownNotificationException;
 
 /**
  * «IA»'s notifications, in Spanish: «Revisión lista» to whoever asked for it, «Nueva edición» to a
- * Bulletin's Readers, «Edición atrasada» and a Source that can't be read or is gone to its Editors.
+ * Bulletin's Readers, «Edición atrasada» and a Source that can't be read or is gone to its Editors,
+ * «El acta está lista» to a Meeting's Secretario de actas, with a link to the Acta's file.
  */
 class Notifier implements INotifier {
 	public function __construct(
@@ -42,6 +43,7 @@ class Notifier implements INotifier {
 			'edition_late' => ['Edición atrasada: {name}', $bulletin],
 			'source_unreadable' => ['No se pudo leer {source}, fuente de {name}', $bulletin],
 			'source_gone' => ['Una fuente de {name} ya no está', $bulletin],
+			'acta_ready' => ['El acta está lista: {name}', $this->url->linkToRouteAbsolute('files.viewcontroller.showFile', ['fileid' => (int)($parameters['file'] ?? 0)])],
 			'model_down' => ['El modelo de «IA» no responde desde hace ' . intdiv(Health::ALERT, 60) . ' minutos', $this->url->linkToRouteAbsolute('settings.AdminSettings.index', ['section' => Application::APP_ID])],
 			default => throw new UnknownNotificationException(),
 		};

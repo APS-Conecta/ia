@@ -17,18 +17,21 @@ use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Files\IRootFolder;
 use OCP\TaskProcessing\Task;
 use Throwable;
 
 /**
  * «Escriba Virtual»'s Meetings and their Pieces (spec ia#53): a Secretario de actas starts a
  * Meeting and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
- * Piece's text comes back through TaskListener. A Meeting is its Secretario's alone: to anyone else
- * it does not exist.
+ * Piece's text comes back through TaskListener. Once the Meeting has ended and every Piece is
+ * settled, its Acta is written (ActaRun). A Meeting is its Secretario's alone: to anyone else it
+ * does not exist.
  *
  * @psalm-import-type IaEscribaMeeting from ResponseDefinitions
  * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
  * @psalm-import-type IaPiece from ResponseDefinitions
+ * @psalm-import-type IaActaFile from ResponseDefinitions
  */
 class Meetings {
 	/** The longest Piece, in milliseconds: the browser cuts one on a pause, at 30 s at the latest. */
@@ -41,7 +44,9 @@ class Meetings {
 		private PieceMapper $pieces,
 		private Recordings $recordings,
 		private ModelGateway $model,
+		private ActaRun $actas,
 		private Access $access,
+		private IRootFolder $root,
 		private ITimeFactory $time,
 	) {
 	}
@@ -95,7 +100,8 @@ class Meetings {
 	}
 
 	/**
-	 * Ends $userId's Meeting $id: it stops recording, and its Pieces are transcribed.
+	 * Ends $userId's Meeting $id: it stops recording, its Pieces are transcribed, and its Acta is
+	 * written once they all are.
 	 *
 	 * @return IaEscribaMeeting
 	 * @throws DoesNotExistException when it is not theirs
@@ -109,6 +115,7 @@ class Meetings {
 		$meeting->setState(Meeting::TRANSCRIBING);
 		$meeting->setEndedAt($this->time->getTime());
 		$this->meetings->update($meeting);
+		$this->writeWhenSettled($meeting);
 		return $this->view($meeting, -1);
 	}
 
@@ -192,11 +199,27 @@ class Meetings {
 		$this->take($piece->getId(), $task, false);
 	}
 
-	/** Ends the Piece $piece as $state, with no task. */
+	/** Ends the Piece $piece as $state, with no task; the last one of an ended Meeting has its Acta written. */
 	private function settle(Piece $piece, string $state): void {
 		$piece->setState($state);
 		$piece->setTaskId(null);
 		$this->pieces->update($piece);
+		$this->writeWhenSettled($this->meetings->byId($piece->getMeetingId()));
+	}
+
+	/**
+	 * Opens the Run of the Meeting's Acta once it has ended and no Piece of it is being transcribed.
+	 * Ending a Meeting and settling its last Piece each store their change before they look at the
+	 * other's, so at least one of them opens it.
+	 */
+	private function writeWhenSettled(?Meeting $meeting): void {
+		if ($meeting?->getState() !== Meeting::TRANSCRIBING) {
+			return;
+		}
+		$transcribing = array_filter($this->pieces->after($meeting->getId(), -1), static fn (Piece $piece): bool => $piece->getState() === Piece::TRANSCRIBING);
+		if ($transcribing === []) {
+			$this->actas->open($meeting);
+		}
 	}
 
 	/** @return IaEscribaMeeting */
@@ -215,6 +238,18 @@ class Meetings {
 			'state' => $meeting->getState(),
 			'startedAt' => $meeting->getStartedAt(),
 			'endedAt' => $meeting->getEndedAt(),
+			'readyAt' => $meeting->getReadyAt(),
+			'acta' => $this->acta($meeting),
+		];
+	}
+
+	/** @return ?IaActaFile the Meeting's Acta file, as its Secretario finds it now; null before it is saved or once it is gone */
+	private function acta(Meeting $meeting): ?array {
+		$file = $meeting->getActaFile() === null ? null : $this->access->file($meeting->getSecretary(), $meeting->getActaFile());
+		return $file === null ? null : [
+			'fileId' => $file->getId(),
+			'name' => $file->getName(),
+			'folder' => ltrim((string)$this->root->getUserFolder($meeting->getSecretary())->getRelativePath($file->getParent()->getPath()), '/'),
 		];
 	}
 

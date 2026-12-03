@@ -230,12 +230,16 @@ final class ActaTest extends SeamTestCase {
 		self::assertSame('ready', self::endMeeting(self::$secretary, $id)['data']['meeting']['state']);
 	}
 
-	public function testATitleWithASlashGetsAFileNameWithADash(): void {
+	public function testATitleWithASlashGetsAFileNameWithADashAndTheLongestTitleOneToo(): void {
 		$folder = self::folder(self::$secretary, 'Con barra');
 		$id = self::startMeeting(self::$secretary, ['title' => 'Consejo 1/2', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 		self::assertSame('Acta Consejo 1-2 ' . self::local($ended['startedAt'])->format('Y-m-d') . '.odt', $ended['acta']['name']);
 		self::assertSame('Con barra', $ended['acta']['folder']);
+		// The longest title a Meeting takes, 200 characters, still makes a file name.
+		$id = self::startMeeting(self::$secretary, ['title' => str_repeat('a', 200), 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
+		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
+		self::assertSame('Acta ' . str_repeat('a', 200) . ' ' . self::local($ended['startedAt'])->format('Y-m-d') . '.odt', $ended['acta']['name']);
 	}
 
 	public function testAFolderThatIsGoneFailsTheActaIntoEstadoAndReintentarTriesAgain(): void {

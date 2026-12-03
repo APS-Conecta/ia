@@ -66,7 +66,8 @@ import { when } from './reviews.js'
 /** The home list's blocks, in order, and the states each one shows. */
 const BLOCKS = [
 	{ name: 'Ahora', states: ['recording'] },
-	{ name: 'En curso', states: ['transcribing'] },
+	{ name: 'En curso', states: ['transcribing', 'writing'] },
+	{ name: 'Listas para revisar', states: ['ready'] },
 ]
 
 /** «Escriba Virtual»'s home: «Nueva acta» and the person's Meetings, by state, newest first. */

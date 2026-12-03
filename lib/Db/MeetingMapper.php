@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Db;
 
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -16,10 +17,21 @@ class MeetingMapper extends QBMapper {
 		parent::__construct($db, 'ia_meetings', Meeting::class);
 	}
 
+	public function byId(int $id): ?Meeting {
+		$query = $this->db->getQueryBuilder();
+		$query->select('*')->from($this->getTableName())
+			->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		try {
+			return $this->findEntity($query);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
 	/**
 	 * The Meeting $id of the Secretario de actas $secretary.
 	 *
-	 * @throws \OCP\AppFramework\Db\DoesNotExistException when there is none: another person's is none of theirs
+	 * @throws DoesNotExistException when there is none: another person's is none of theirs
 	 */
 	public function ofSecretary(string $secretary, int $id): Meeting {
 		$query = $this->db->getQueryBuilder();

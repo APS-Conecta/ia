@@ -23,7 +23,7 @@ const QUIET = 0.01
 const RETRY = 3
 
 /** A Meeting's state, as the page says it. */
-export const STATES = { recording: 'Grabando', transcribing: 'Transcribiendo' }
+export const STATES = { recording: 'Grabando', transcribing: 'Transcribiendo', writing: 'Redactando el acta', ready: 'Acta lista' }
 
 /** $seconds as the page shows a time in a recording: 04:05, or 1:02:03 past an hour. */
 export function clock(seconds) {
