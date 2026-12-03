@@ -38,8 +38,9 @@ use Throwable;
  *   context; each chunk's notes are asked for in the answer protocol (TEMA with its DESARROLLO,
  *   ACUERDO with its RESPONSABLE and PLAZO, PENDIENTE, OBSERVACION, PROXIMA REUNION), then the notes
  *   are merged in context-sized rounds until one answer is left: the Acta's sections, its topics
- *   the Tabla. A Transcript with no text is written without the Model. An answer without a TEMA
- *   is a failed attempt.
+ *   the Tabla. When the Secretario typed a Tabla, every ask names its items and wants a TEMA for
+ *   each, in its order (format). No other typed field reaches the Model. A Transcript with no
+ *   text is written without the Model. An answer without a TEMA is a failed attempt.
  * - **Saved.** As the Secretario, in the Destination itself when it is named «Actas», otherwise in
  *   its «Actas» folder, made when missing; «Acta <Título> <AAAA-MM-DD>.odt», with « (2)», « (3)»
  *   when the name is taken; the Meeting is ready, and its Secretario is told. A Destination that is
@@ -52,19 +53,25 @@ use Throwable;
  * @psalm-type IaActaProgress = array{round: int, notes: list<string>, partials: list<string>}
  */
 class ActaRun implements Kind {
-	private const FORMAT = "Responde solo con líneas como estas, sin títulos ni explicaciones. Por cada tema que se trató, dos líneas:\n"
-		. "TEMA: el nombre del tema, en pocas palabras\n"
-		. "DESARROLLO: lo que se dijo sobre ese tema, en una a tres oraciones\n"
+	/** How the Model answers, after the topics it writes (SAID or TYPED). */
+	private const FORMAT = "DESARROLLO: lo que se dijo sobre ese tema, en una a tres oraciones\n"
 		. "Después, una línea por cada cosa:\n"
 		. "ACUERDO: algo que se decidió | RESPONSABLE: quién se encarga, o - si no se dijo | PLAZO: para cuándo, o - si no se dijo\n"
 		. "PENDIENTE: un tema que quedó abierto para la próxima reunión\n"
 		. "OBSERVACION: un problema o una alerta de cumplimiento que se mencionó\n"
 		. "PROXIMA REUNION: cuándo o dónde será la próxima reunión, si se dijo\n"
 		. 'Escribe al menos un TEMA. No agregues nada que no se haya dicho. ' . ModelGateway::CLOSE;
-	private const WHOLE = 'Lee la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ' . self::FORMAT;
-	private const PART = 'Lee la parte %d de %d de la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ' . self::FORMAT;
+	private const ANSWER = 'Responde solo con líneas como estas, sin títulos ni explicaciones. ';
+	/** The topics when no Tabla was typed: the Model writes the Tabla. */
+	private const SAID = "Por cada tema que se trató, dos líneas:\nTEMA: el nombre del tema, en pocas palabras\n";
+	/** The topics when a Tabla was typed, its items following: one TEMA per item, in its order. */
+	private const TYPED = "La reunión siguió esta tabla:\n";
+	private const TYPED_TOPICS = "Por cada tema de la tabla, en el mismo orden y sin saltarte ninguno, dos líneas; lo que se trató fuera de la tabla va en el tema más cercano:\n"
+		. "TEMA: el tema, como está en la tabla\n";
+	private const WHOLE = 'Lee la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ';
+	private const PART = 'Lee la parte %d de %d de la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ';
 	private const MERGE = 'Estas son las notas de las partes de una reunión de un centro de salud, entre las marcas <<< y >>>. '
-		. 'Únelas: junta en un solo TEMA los temas iguales, con un DESARROLLO que reúna lo que dicen sus notas, y deja cada acuerdo, pendiente y observación una sola vez. ' . self::FORMAT;
+		. 'Únelas: junta en un solo TEMA los temas iguales, con un DESARROLLO que reúna lo que dicen sus notas, y deja cada acuerdo, pendiente y observación una sola vez. ';
 	/** The folder name an Acta goes to inside its Destination. */
 	private const ACTAS = 'Actas';
 	/** The keys that tell more of an item: a topic's DESARROLLO, an Acuerdo's RESPONSABLE and PLAZO. */
@@ -185,7 +192,7 @@ class ActaRun implements Kind {
 			count($batches) > 1 => sprintf(self::PART, $done + 1, count($batches)),
 			default => self::WHOLE,
 		};
-		$this->steps->ask($run, "$prompt\n\n<<<\n{$batches[$done]}\n>>>");
+		$this->steps->ask($run, $prompt . self::format($meeting) . "\n\n<<<\n{$batches[$done]}\n>>>");
 	}
 
 	/**
@@ -197,7 +204,18 @@ class ActaRun implements Kind {
 	 */
 	private function batches(Meeting $meeting, array $state): array {
 		$text = $state['round'] === 0 ? $this->transcript($meeting) : implode("\n", $state['notes']);
-		return trim($text) === '' ? [] : ModelGateway::chunks($text, self::MERGE);
+		return trim($text) === '' ? [] : ModelGateway::chunks($text, self::MERGE . self::format($meeting));
+	}
+
+	/**
+	 * How the Model answers: its topics are the Tabla the Secretario de actas typed, numbered, when
+	 * they typed one, else the topics it finds. The Tabla's items are only named to the Model: the
+	 * Acta copies them as typed (ActaFile).
+	 */
+	private static function format(Meeting $meeting): string {
+		$typed = ActaFile::lines($meeting->getTabla());
+		$numbered = implode('', array_map(static fn (int $i, string $item): string => ($i + 1) . ". $item\n", array_keys($typed), $typed));
+		return self::ANSWER . ($typed === [] ? self::SAID : self::TYPED . $numbered . self::TYPED_TOPICS) . self::FORMAT;
 	}
 
 	/** The Meeting's Transcript: its Pieces' texts, in order; a Piece that failed has none. */

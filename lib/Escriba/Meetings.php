@@ -37,6 +37,10 @@ class Meetings {
 	public const MAX_DURATION = 30_000;
 	/** The largest Piece, in bytes: 30 s of 16 kHz mono 16-bit WAV is under 1 MB. */
 	public const MAX_BYTES = 2 * 1024 * 1024;
+	/** The most characters a typed Lugar or Preside takes. */
+	public const MAX_LINE = 200;
+	/** The most characters typed Asistentes, «Se excusan» or a Tabla take, their line breaks included. */
+	public const MAX_LIST = 4000;
 
 	public function __construct(
 		private MeetingMapper $meetings,
@@ -64,22 +68,35 @@ class Meetings {
 	}
 
 	/**
-	 * Starts recording a Meeting of $userId's, titled $title, whose Acta goes to the Destination $folder.
+	 * Starts recording a Meeting of $userId's, titled $title, whose Acta goes to the Destination $folder,
+	 * with the rest of the header they typed: the place, who presides, the Asistentes, those who
+	 * sent apologies («Se excusan») and the Tabla, each optional, a list one item per line. Each
+	 * field is kept as typed, its lines trimmed and the blank ones left out.
 	 *
 	 * @return IaEscribaMeeting
-	 * @throws Refused without consent, a title or a folder they can open, or a folder in the «Recursos Humanos» folder
+	 * @throws Refused without consent, a title or a folder they can open, with a folder in the «Recursos Humanos» folder, or with a typed field over its limit
 	 */
-	public function start(string $userId, string $title, int $folder, bool $consent): array {
+	public function start(string $userId, string $title, int $folder, bool $consent, string $place, string $presides, string $attendees, string $excused, string $tabla): array {
 		if (!$consent) {
 			throw new Refused('Confirma que avisaste a los presentes que la reunión se graba.');
 		}
 		$title = Actions::name($title, 'la reunión');
+		$place = self::typed($place, self::MAX_LINE, 'Lugar');
+		$presides = self::typed($presides, self::MAX_LINE, 'Preside');
+		$attendees = self::typed($attendees, self::MAX_LIST, 'Asistentes');
+		$excused = self::typed($excused, self::MAX_LIST, 'Se excusan');
+		$tabla = self::typed($tabla, self::MAX_LIST, 'Tabla');
 		if ($this->access->chosen($userId, $folder, 'folder') === null) {
 			throw new Refused(Actions::NO_FOLDER);
 		}
 		$meeting = new Meeting();
 		$meeting->setSecretary($userId);
 		$meeting->setTitle($title);
+		$meeting->setPlace($place);
+		$meeting->setPresides($presides);
+		$meeting->setAttendees($attendees);
+		$meeting->setExcused($excused);
+		$meeting->setTabla($tabla);
 		$meeting->setFolder($folder);
 		$meeting->setState(Meeting::RECORDING);
 		$meeting->setStartedAt($this->time->getTime());
@@ -218,6 +235,19 @@ class Meetings {
 		if ($transcribing === []) {
 			$this->actas->open($meeting);
 		}
+	}
+
+	/**
+	 * A typed field of the header, its lines trimmed and the blank ones left out.
+	 *
+	 * @throws Refused when it is longer than $max characters, naming the field $label
+	 */
+	private static function typed(string $text, int $max, string $label): string {
+		$text = implode("\n", ActaFile::lines($text));
+		if (mb_strlen($text) > $max) {
+			throw new Refused("«{$label}» puede tener hasta $max caracteres.");
+		}
+		return $text;
 	}
 
 	/** @return IaEscribaMeeting */

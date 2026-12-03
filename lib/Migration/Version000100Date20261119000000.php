@@ -124,6 +124,12 @@ class Version000100Date20261119000000 extends SimpleMigrationStep {
 			$meetings->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
 			$meetings->addColumn('secretary', Types::STRING, ['notnull' => true, 'length' => 64]);
 			$meetings->addColumn('title', Types::STRING, ['notnull' => true, 'length' => 200]);
+			// The header its Secretario de actas typed, each field possibly empty; a list's lines one per line.
+			$meetings->addColumn('place', Types::STRING, ['notnull' => false, 'length' => 200]);
+			$meetings->addColumn('presides', Types::STRING, ['notnull' => false, 'length' => 200]);
+			$meetings->addColumn('attendees', Types::TEXT, ['notnull' => false]);
+			$meetings->addColumn('excused', Types::TEXT, ['notnull' => false]);
+			$meetings->addColumn('tabla', Types::TEXT, ['notnull' => false]);
 			$meetings->addColumn('folder', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
 			$meetings->addColumn('state', Types::STRING, ['notnull' => true, 'length' => 16]);
 			$meetings->addColumn('started_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
