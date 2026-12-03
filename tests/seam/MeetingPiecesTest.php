@@ -84,6 +84,12 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame([], self::tablesHolding(self::$piece['text']), 'the text reached the database');
 	}
 
+	public function testEstadoHoldsNothingOfTheMeeting(): void {
+		$estado = (string)json_encode(self::estado(self::admin()), JSON_UNESCAPED_UNICODE);
+		self::assertStringNotContainsString(self::$piece['text'], $estado, 'the text reached «Estado»');
+		self::assertStringNotContainsString(self::$sentinel, $estado, 'the audio reached «Estado»');
+	}
+
 	public function testNoLogHoldsTheAudioOrTheText(): void {
 		self::assertSame([], self::logsHolding(self::$sentinel), 'the audio reached a log');
 		self::assertSame([], self::logsHolding(self::$piece['text']), 'the text reached a log');
@@ -116,7 +122,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame([], self::tasks());
 	}
 
-	public function testAnUploadWhoseAudioCannotBeStoredOrTaskScheduledLeavesNoPieceAndTheSameSequenceIsTakenAgain(): void {
+	public function testAnUploadWhoseAudioCannotBeStoredOrThatNoProviderTakesLeavesNoPieceAndTheSameSequenceIsTakenAgain(): void {
 		[$secretary, $meeting] = self::freshMeeting();
 		self::occ('user:setting', self::ACCOUNT, 'files', 'quota', '1 B');
 		try {
@@ -125,12 +131,23 @@ final class MeetingPiecesTest extends SeamTestCase {
 			self::occ('user:setting', self::ACCOUNT, 'files', 'quota', 'none');
 		}
 		self::assertSame([], self::meeting($secretary, $meeting)['pieces']);
+		$admin = self::admin();
 		self::speechTasks(false);
 		try {
-			self::assertSame(500, self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+			$refused = self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio);
+			// Ticks less than Health::GAP (15 minutes) apart, past Health::ALERT (30 minutes).
+			foreach ([1, 15, 29, 32] as $minutes) {
+				self::later($minutes);
+			}
+			$speech = self::health($admin, 'speech');
 		} finally {
 			self::speechTasks(true);
 		}
+		self::assertSame(503, $refused['status'], 'with no provider the browser keeps the Piece and sends it again');
+		self::assertSame('El modelo de voz no está disponible. La pieza se enviará de nuevo en unos segundos.', $refused['data']['message']);
+		self::assertFalse($speech['provider'], '«Estado» says no provider takes the Speech model\'s tasks');
+		self::assertNotSame('down', $speech['state'], 'with no provider the Speech model is not probed');
+		self::assertSame([], self::notified($admin, 'El modelo de voz de «IA» no responde'), 'nor are the admins told it is down');
 		self::assertSame([], self::meeting($secretary, $meeting)['pieces']);
 		self::assertFileDoesNotExist(self::recordings() . "/$meeting/0.wav");
 		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);

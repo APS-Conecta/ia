@@ -321,14 +321,41 @@ abstract class SeamTestCase extends TestCase {
 		return ['LD_PRELOAD' => self::FAKETIME, 'FAKETIME' => '@' . gmdate('Y-m-d H:i:s', $time), 'FAKETIME_DONT_FAKE_MONOTONIC' => '1', 'TZ' => 'UTC'];
 	}
 
-	/** @return list<array<string, mixed>> the tasks of «IA»'s Runs in TaskProcessing now: not the Model's health probe */
+	/** @return list<array<string, mixed>> the tasks of «IA»'s Runs and Pieces in TaskProcessing now: not the health probes of the Model or the Speech model */
 	protected static function tasks(): array {
-		return array_values(array_filter(self::appTasks(), static fn (array $task): bool => $task['customId'] !== 'health'));
+		return array_values(array_filter(self::appTasks(), static fn (array $task): bool => !in_array($task['customId'], ['health', 'health:speech'], true)));
+	}
+
+	/** @return list<string> the statuses of the Pieces' tasks in TaskProcessing now */
+	protected static function pieceTasks(): array {
+		return array_column(array_filter(self::tasks(), static fn (array $task): bool => str_starts_with((string)$task['customId'], 'piece:')), 'status');
 	}
 
 	/** @return list<array<string, mixed>> the Model's health probes in TaskProcessing now */
 	protected static function probes(): array {
 		return array_values(array_filter(self::appTasks(), static fn (array $task): bool => $task['customId'] === 'health'));
+	}
+
+	/** @return list<array<string, mixed>> the Speech model's health probes in TaskProcessing now */
+	protected static function speechProbes(): array {
+		return array_values(array_filter(self::appTasks(), static fn (array $task): bool => $task['customId'] === 'health:speech'));
+	}
+
+	/** A tick at minute $minutes of the moved clock, then TaskProcessing's worker: each health probe the tick sends ends. */
+	protected static function later(int $minutes): void {
+		self::tick($minutes);
+		self::work($minutes);
+		self::assertSame([], array_intersect(array_column([...self::probes(), ...self::speechProbes()], 'status'), ['STATUS_SCHEDULED', 'STATUS_RUNNING']), 'the probes ended');
+	}
+
+	/**
+	 * @param 'model'|'speech' $part the Model's or the Speech model's
+	 * @return array<string, mixed> that part of «Estado», as the admin $admin reads it once Health's last state is served
+	 */
+	protected static function health(string $admin, string $part): array {
+		// The web server keeps app config, where Health's state is, in APCu for 3 s (AppConfig::LOCAL_CACHE_TTL).
+		sleep(4);
+		return self::estado($admin)[$part];
 	}
 
 	/** @return list<array<string, mixed>> */
@@ -722,12 +749,11 @@ abstract class SeamTestCase extends TestCase {
 	 * after PIECE_WAIT; then waits out the worker's hand-over of those answers.
 	 */
 	protected static function untakenAnswers(int $count): void {
-		$statuses = static fn (): array => array_column(array_filter(self::tasks(), static fn (array $task): bool => str_starts_with((string)$task['customId'], 'piece:')), 'status');
 		$until = time() + self::PIECE_WAIT;
-		while ($statuses() !== array_fill(0, $count, 'STATUS_SUCCESSFUL') && time() < $until) {
+		while (self::pieceTasks() !== array_fill(0, $count, 'STATUS_SUCCESSFUL') && time() < $until) {
 			sleep(2);
 		}
-		self::assertSame(array_fill(0, $count, 'STATUS_SUCCESSFUL'), $statuses(), 'the Speech model did not answer');
+		self::assertSame(array_fill(0, $count, 'STATUS_SUCCESSFUL'), self::pieceTasks(), 'the Speech model did not answer');
 		// The worker hands an answer to «IA» right after it marks the task successful.
 		sleep(5);
 	}

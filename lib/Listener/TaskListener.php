@@ -43,8 +43,8 @@ class TaskListener implements IEventListener {
 			return;
 		}
 		$task = $event->getTask();
-		// Health takes its probe's outcome on its own tick.
-		if ($task->getAppId() !== Application::APP_ID || $task->getCustomId() === ModelGateway::PROBE) {
+		// Health takes its probes' outcomes on its own tick.
+		if ($task->getAppId() !== Application::APP_ID || in_array($task->getCustomId(), [ModelGateway::PROBE, ModelGateway::SPEECH_PROBE], true)) {
 			return;
 		}
 		try {

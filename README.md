@@ -14,7 +14,8 @@ abrir. La interfaz está en español; todo lo demás, en inglés. Licencia AGPL-
 ediciones de los boletines que la persona lee, y revisa documentos PDF, DOCX, ODT, TXT y MD (los largos, fuera de
 horario) y, con acciones automáticas, los que llegan o cambian en una carpeta; los grupos editores preparan
 boletines, cuya edición se escribe fuera de horario y llega a sus lectores; en su página de administración se eligen
-los grupos editores, el fuera de horario y si «Escriba Virtual» está encendido y para qué grupos. «Escriba Virtual», si hay un proveedor para el modelo de voz, graba una
+los grupos editores, el fuera de horario y si «Escriba Virtual» está encendido y para qué grupos, y «Estado» muestra si
+el modelo y el modelo de voz responden, el trabajo en fila y el espacio de las grabaciones. «Escriba Virtual», si hay un proveedor para el modelo de voz, graba una
 reunión en el navegador, con pausa y hasta 3 horas, una a la vez por persona, muestra su texto por partes, escrito
 por el modelo de voz, y la termina; el modelo escribe su acta, con el encabezado que se escribió al comenzar copiado
 tal cual, que queda como ODT en la carpeta «Actas» del destino elegido; cada persona guarda sus destinos, uno
@@ -48,7 +49,8 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
   sobrevive a `make instance-clean`.
 - `make test-seam`: primero prueba que el modelo y el modelo de voz responden por TaskProcessing; luego la batería que
   ve «IA» como la ve una persona o un operador: su API OCS y occ; después detiene Ollama a mitad de una revisión,
-  reinicia Nextcloud a mitad de otra y prueba una revisión con el modelo caído.
+  reinicia Nextcloud a mitad de otra, pausa el modelo de voz a mitad de una pieza, lo detiene y prueba una revisión
+  con el modelo caído.
 - `make test-browser`: la segunda costura, Chromium sin interfaz (Playwright) en la página de «IA» de esa instancia,
   con una reunión sintética como micrófono. Necesita el Chromium de Playwright (ver el objetivo en el `Makefile`).
 - `make openapi`: regenera `openapi.json`.

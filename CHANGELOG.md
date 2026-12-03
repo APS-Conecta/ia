@@ -159,6 +159,14 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   «Administrar destinos». An Acta is saved in the Destination itself when it is named «Actas», otherwise in its
   «Actas» folder, made when missing; a Destination that is gone, or that its Secretario can no longer create files
   in, fails the Run with the reason in «Estado», and the Secretario is told «No se pudo guardar el acta».
+- «Estado» for «Escriba Virtual» (#65): Health probes the Speech model with a second of silence through TaskProcessing
+  (every 30 minutes while it answers, every tick while it is down), and the admins are notified once after 30 minutes
+  down; «Estado» shows it as «Modelo de voz», never naming the engine. «Trabajo pendiente» counts the Pieces being
+  transcribed, and «Grabaciones» shows the space the Recordings take and what is free on their disk, outside the
+  backups. A Meeting can't start under 1 GB free, and the admins are notified once each time it falls under 5 GB. A
+  Piece uploaded while no provider takes `core:audio2text` is answered 503 in Spanish, so the browser sends it again.
+  While no provider takes `core:audio2text` or «Escriba Virtual» is off, Health neither probes the Speech model nor
+  marks it down.
 - Listen, «Rehacer acta» and «Finalizar» (#63): a ready or Finalizada Acta opens in a sidebar from «Escriba Virtual»'s
   home, with «Abrir en Euro-Office», its file's folder and name, and the Meeting's date and times. While it is ready,
   the sidebar says how many hours are left before its Recording and Transcript go, its Transcript tab plays each
@@ -182,3 +190,4 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   page header gets that date, and the page header's text counts toward the document's pages.
 - A Reading names a document's Cargos by the establishment's list, for whom its scope («Alcance») says it applies to
   (#71): a scope written in plural common nouns maps to the list's names, and the document's signers are not counted.
+- A model whose last answer is later than now, as after a clock gone back, is probed at once (#65).

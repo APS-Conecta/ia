@@ -7,7 +7,7 @@
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const { login } = require('./instance')
-const { DESTINATION, END, LOOK, MEETINGS, PIECE, SPOKEN, end, expect, go, microphone, refused, shows, silence, start, test, timer, transcript, uploads } = require('./escriba')
+const { DESTINATION, END, LOOK, MEETINGS, PIECE, SPOKEN, changeAnswer, end, expect, go, microphone, refused, shows, silence, start, test, timer, transcript, uploads } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -97,12 +97,7 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 	})
 
 	await test.step('an Acta file the server no longer finds is said to be in the person\'s folder', async () => {
-		await page.route(LOOK, async (route) => {
-			const response = await route.fetch()
-			const json = await response.json()
-			json.ocs.data.meeting.acta = null
-			await route.fulfill({ response, json })
-		})
+		await changeAnswer(page, LOOK, (data) => ({ ...data, meeting: { ...data.meeting, acta: null } }))
 		await expect(page.getByRole('list', { name: 'Avance del acta' }).getByRole('listitem').nth(2)).toHaveText('Guardada en tu carpeta')
 		await page.unroute(LOOK)
 	})
@@ -175,12 +170,7 @@ test('a refused Piece is dropped, a failed or throttled upload is sent again in 
 
 test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts', async ({ page, who }) => {
 	await test.step('with no provider for the Speech model, the navigation has no «Escriba Virtual»', async () => {
-		await page.route(/\/api\/v1\/me$/, async (route) => {
-			const response = await route.fetch()
-			const json = await response.json()
-			json.ocs.data.escriba = false
-			await route.fulfill({ response, json })
-		})
+		await changeAnswer(page, /\/api\/v1\/me$/, (data) => ({ ...data, escriba: false }))
 		const me = page.waitForResponse(/\/api\/v1\/me$/)
 		await login(page, who)
 		await me

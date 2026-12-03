@@ -17,7 +17,9 @@ use OCP\Notification\UnknownNotificationException;
  * «IA»'s notifications, in Spanish: «Revisión lista» to whoever asked for it, «Nueva edición» to a
  * Bulletin's Readers, «Edición atrasada» and a Source that can't be read or is gone to its Editors,
  * «El acta está lista» to a Meeting's Secretario de actas, with a link to the Acta's file, or that it
- * could not be saved, with a link to the Meeting.
+ * could not be saved, with a link to the Meeting; and to the admins, with a link to «Estado», that
+ * the Model or the Speech model has been down for Health::ALERT or that the Recordings' disk has
+ * less than Health::LOW_FREE free.
  */
 class Notifier implements INotifier {
 	public function __construct(
@@ -38,6 +40,7 @@ class Notifier implements INotifier {
 		$parameters = $notification->getSubjectParameters();
 		$app = $this->url->linkToRouteAbsolute('ia.page.index');
 		$bulletin = $app . '#boletines/' . (int)($parameters['bulletin'] ?? 0);
+		$admin = $this->url->linkToRouteAbsolute('settings.AdminSettings.index', ['section' => Application::APP_ID]);
 		[$subject, $link] = match ($notification->getApp() === Application::APP_ID ? $notification->getSubject() : null) {
 			'review_ready' => ['Revisión lista: {name}', "$app#revisiones/$id"],
 			'edition_published' => ['Nueva edición: {name}', "$bulletin/$id"],
@@ -46,7 +49,9 @@ class Notifier implements INotifier {
 			'source_gone' => ['Una fuente de {name} ya no está', $bulletin],
 			'acta_ready' => ['El acta está lista: {name}', $this->url->linkToRouteAbsolute('files.viewcontroller.showFile', ['fileid' => (int)($parameters['file'] ?? 0)])],
 			'acta_failed' => ['No se pudo guardar el acta: {name}', "$app#escriba/$id"],
-			'model_down' => ['El modelo de «IA» no responde desde hace ' . intdiv(Health::ALERT, 60) . ' minutos', $this->url->linkToRouteAbsolute('settings.AdminSettings.index', ['section' => Application::APP_ID])],
+			'model_down' => ['El modelo de «IA» no responde desde hace ' . intdiv(Health::ALERT, 60) . ' minutos', $admin],
+			'speech_down' => ['El modelo de voz de «IA» no responde desde hace ' . intdiv(Health::ALERT, 60) . ' minutos', $admin],
+			'disk_low' => ['Quedan menos de ' . intdiv(Health::LOW_FREE, 1024 ** 3) . ' GB libres para las grabaciones de «Escriba Virtual»', $admin],
 			default => throw new UnknownNotificationException(),
 		};
 		$rich = [];
