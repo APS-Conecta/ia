@@ -17,6 +17,8 @@ final class MeetingPiecesTest extends SeamTestCase {
 	/** The longest Piece, in milliseconds, and the largest body, in bytes, an upload takes. */
 	private const MAX_DURATION = 30_000;
 	private const MAX_BYTES = 2 * 1024 * 1024;
+	/** The longest Recording, in milliseconds of recording time: 3 hours. */
+	private const MAX_RECORDING = 3 * 3600 * 1000;
 	/** The most characters a typed Lugar or Preside takes, and Asistentes, «Se excusan» or a Tabla. */
 	private const MAX_LINE = 200;
 	private const MAX_LIST = 4000;
@@ -96,61 +98,60 @@ final class MeetingPiecesTest extends SeamTestCase {
 	}
 
 	public function testSinceListsOnlyThePiecesAfterIt(): void {
-		$meeting = self::freshMeeting();
-		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
-		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 1, 7_080, 7_080, self::$audio)['status']);
-		self::transcribed(self::$secretary, $meeting, 1);
-		self::assertSame([0, 1], array_column(self::meeting(self::$secretary, $meeting)['pieces'], 'sequence'));
-		self::assertSame([1], array_column(self::meeting(self::$secretary, $meeting, 0)['pieces'], 'sequence'));
-		self::assertSame([], self::meeting(self::$secretary, $meeting, 1)['pieces']);
+		[$secretary, $meeting] = self::freshMeeting();
+		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+		self::assertSame(201, self::putPiece($secretary, $meeting, 1, 7_080, 7_080, self::$audio)['status']);
+		self::transcribed($secretary, $meeting, 1);
+		self::assertSame([0, 1], array_column(self::meeting($secretary, $meeting)['pieces'], 'sequence'));
+		self::assertSame([1], array_column(self::meeting($secretary, $meeting, 0)['pieces'], 'sequence'));
+		self::assertSame([], self::meeting($secretary, $meeting, 1)['pieces']);
 	}
 
 	public function testAPieceTheSpeechModelCannotReadFails(): void {
-		$meeting = self::freshMeeting();
-		$noAudio = 'RIFF' . pack('V', 4 + 110) . 'WAVE' . str_repeat('no es audio', 10);
-		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 0, 0, 1_000, $noAudio)['status']);
-		$piece = self::transcribed(self::$secretary, $meeting, 0);
+		[$secretary, $meeting] = self::freshMeeting();
+		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
+		$piece = self::transcribed($secretary, $meeting, 0);
 		self::assertSame('failed', $piece['state']);
 		self::assertNull($piece['text']);
 		self::assertSame([], self::tasks());
 	}
 
 	public function testAnUploadWhoseAudioCannotBeStoredOrTaskScheduledLeavesNoPieceAndTheSameSequenceIsTakenAgain(): void {
-		$meeting = self::freshMeeting();
+		[$secretary, $meeting] = self::freshMeeting();
 		self::occ('user:setting', self::ACCOUNT, 'files', 'quota', '1 B');
 		try {
-			self::assertSame(500, self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+			self::assertSame(500, self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
 		} finally {
 			self::occ('user:setting', self::ACCOUNT, 'files', 'quota', 'none');
 		}
-		self::assertSame([], self::meeting(self::$secretary, $meeting)['pieces']);
+		self::assertSame([], self::meeting($secretary, $meeting)['pieces']);
 		self::speechTasks(false);
 		try {
-			self::assertSame(500, self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+			self::assertSame(500, self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
 		} finally {
 			self::speechTasks(true);
 		}
-		self::assertSame([], self::meeting(self::$secretary, $meeting)['pieces']);
+		self::assertSame([], self::meeting($secretary, $meeting)['pieces']);
 		self::assertFileDoesNotExist(self::recordings() . "/$meeting/0.wav");
-		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
-		$piece = self::transcribed(self::$secretary, $meeting, 0);
+		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+		$piece = self::transcribed($secretary, $meeting, 0);
 		self::assertSame('done', $piece['state']);
 		self::assertNotSame('', trim((string)$piece['text']), 'spoken Spanish came back without text');
 	}
 
 	public function testAnAnswerThePieceCouldNotTakeOutlivesRetentionAndIsTakenAtTheNextTick(): void {
-		$meeting = self::freshMeeting();
+		[$secretary, $meeting] = self::freshMeeting();
 		self::textInTheWay($meeting, 0, true);
-		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
+		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio)['status']);
 		self::untakenAnswers(1);
-		self::assertSame('transcribing', self::meeting(self::$secretary, $meeting)['pieces'][0]['state'], 'the answer was taken with the folder in the way');
+		self::assertSame('transcribing', self::meeting($secretary, $meeting)['pieces'][0]['state'], 'the answer was taken with the folder in the way');
 		self::tick();
-		self::assertSame('transcribing', self::meeting(self::$secretary, $meeting)['pieces'][0]['state'], 'a tick that could not take the answer changed the Piece');
+		self::assertSame('transcribing', self::meeting($secretary, $meeting)['pieces'][0]['state'], 'a tick that could not take the answer changed the Piece');
 		self::textInTheWay($meeting, 0, false);
 
 		self::retention(0);
 		self::tick();
-		$piece = self::meeting(self::$secretary, $meeting)['pieces'][0];
+		$piece = self::meeting($secretary, $meeting)['pieces'][0];
 		self::assertSame('done', $piece['state']);
 		self::assertNotSame('', trim((string)$piece['text']), 'spoken Spanish came back without text');
 		self::assertSame($piece['text'], file_get_contents(self::recordings() . "/$meeting/0.txt"));
@@ -161,8 +162,8 @@ final class MeetingPiecesTest extends SeamTestCase {
 		$secretary = self::person();
 		$folder = self::folder($secretary, 'Actas');
 		$first = self::startMeeting($secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
-		$second = self::startMeeting($secretary, ['title' => 'Consejo técnico', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 		self::assertSame(200, self::endMeeting($secretary, $first)['status']);
+		$second = self::startMeeting($secretary, ['title' => 'Consejo técnico', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 
 		$listed = self::ocs($secretary, 'GET', self::API . '/meetings');
 		self::assertSame(200, $listed['status'], json_encode($listed['data']));
@@ -175,24 +176,24 @@ final class MeetingPiecesTest extends SeamTestCase {
 	}
 
 	public function testEndingStopsTheRecordingOnceAndOnlyForItsSecretario(): void {
-		$meeting = self::freshMeeting();
+		[$secretary, $meeting] = self::freshMeeting();
 		self::assertSame(404, self::endMeeting(self::person(), $meeting)['status']);
-		self::assertSame(404, self::endMeeting(self::$secretary, $meeting + 1000)['status']);
-		self::assertSame('recording', self::meeting(self::$secretary, $meeting)['state'], 'another person ended the Meeting');
+		self::assertSame(404, self::endMeeting($secretary, $meeting + 1000)['status']);
+		self::assertSame('recording', self::meeting($secretary, $meeting)['state'], 'another person ended the Meeting');
 
 		$before = time();
-		$ended = self::endMeeting(self::$secretary, $meeting);
+		$ended = self::endMeeting($secretary, $meeting);
 		self::assertSame(200, $ended['status'], json_encode($ended['data']));
 		// With no Piece to wait for, its Acta is saved at once (ActaTest).
 		self::assertSame('ready', $ended['data']['meeting']['state']);
 		self::assertGreaterThanOrEqual($before, $ended['data']['meeting']['endedAt']);
 		self::assertLessThanOrEqual(time(), $ended['data']['meeting']['endedAt']);
-		self::assertSame($ended['data']['meeting'], self::meeting(self::$secretary, $meeting));
+		self::assertSame($ended['data']['meeting'], self::meeting($secretary, $meeting));
 
-		$again = self::endMeeting(self::$secretary, $meeting);
+		$again = self::endMeeting($secretary, $meeting);
 		self::assertSame(422, $again['status']);
 		self::assertNotSame('', trim($again['data']['message']));
-		self::assertSame($ended['data']['meeting']['endedAt'], self::meeting(self::$secretary, $meeting)['endedAt'], 'a second end moved the end time');
+		self::assertSame($ended['data']['meeting']['endedAt'], self::meeting($secretary, $meeting)['endedAt'], 'a second end moved the end time');
 	}
 
 	public function testAnyoneButItsSecretarioGetsNotFound(): void {
@@ -204,14 +205,15 @@ final class MeetingPiecesTest extends SeamTestCase {
 	}
 
 	public function testAStartIsRefusedWithoutConsentATitleOrAFolderTheSecretarioCanOpenOrWithATypedFieldOverItsLimit(): void {
+		$secretary = self::person();
 		$other = self::person();
-		$fields = ['title' => 'Consejo técnico', 'folder' => self::$folder, 'consent' => true];
+		$fields = ['title' => 'Consejo técnico', 'folder' => self::folder($secretary, 'Actas'), 'consent' => true];
 		$refused = [
 			'no consent' => ['consent' => false] + $fields,
 			'an empty title' => ['title' => '  '] + $fields,
 			'a title over 200 characters' => ['title' => str_repeat('a', 201)] + $fields,
 			"someone else's folder" => ['folder' => self::folder($other, 'Ajena')] + $fields,
-			'a file for a folder' => ['folder' => self::upload(self::$secretary, 'nota.txt', "Nota\n")] + $fields,
+			'a file for a folder' => ['folder' => self::upload($secretary, 'nota.txt', "Nota\n")] + $fields,
 			'a Lugar over its limit' => ['place' => str_repeat('á', self::MAX_LINE + 1)] + $fields,
 			'a Preside over its limit' => ['presides' => str_repeat('á', self::MAX_LINE + 1)] + $fields,
 			'Asistentes over their limit' => ['attendees' => str_repeat('á', self::MAX_LIST + 1)] + $fields,
@@ -219,26 +221,76 @@ final class MeetingPiecesTest extends SeamTestCase {
 			'a Tabla over its limit' => ['tabla' => str_repeat('á', self::MAX_LIST + 1)] + $fields,
 		];
 		foreach ($refused as $case => $body) {
-			$answer = self::startMeeting(self::$secretary, $body);
+			$answer = self::startMeeting($secretary, $body);
 			self::assertSame(422, $answer['status'], $case);
 			self::assertNotSame('', $answer['data']['message'], $case);
 		}
-		self::assertSame(201, self::startMeeting(self::$secretary, ['title' => str_repeat('a', 200)] + $fields)['status'], 'a title of 200 characters');
-		// Characters, not bytes: «á» takes two.
+		self::assertSame(201, self::startMeeting($secretary, ['title' => str_repeat('a', 200)] + $fields)['status'], 'a title of 200 characters');
+		// Characters, not bytes: «á» takes two. Each start is another person's: a person records one Meeting at a time.
 		foreach ([0, 1] as $under) {
+			$person = self::person();
 			$typed = [
 				'place' => str_repeat('á', self::MAX_LINE - $under),
 				'presides' => str_repeat('á', self::MAX_LINE - $under),
 				'attendees' => str_repeat('á', self::MAX_LIST - $under),
 				'excused' => str_repeat('á', self::MAX_LIST - $under),
 				'tabla' => str_repeat('á', self::MAX_LIST - $under),
+				'folder' => self::folder($person, 'Actas'),
 			];
-			self::assertSame(201, self::startMeeting(self::$secretary, $typed + $fields)['status'], "typed fields $under under their limits");
+			self::assertSame(201, self::startMeeting($person, $typed + $fields)['status'], "typed fields $under under their limits");
 		}
 	}
 
+	public function testAPersonRecordsOneMeetingAtATimeAndASecondStartLinksToTheRunningOne(): void {
+		[$secretary, $running] = self::freshMeeting();
+		$fields = ['title' => 'Consejo técnico', 'folder' => self::folder($secretary, 'Consejo'), 'consent' => true];
+		$second = self::startMeeting($secretary, $fields);
+		self::assertSame(409, $second['status'], json_encode($second['data']));
+		self::assertSame($running, $second['data']['meeting']);
+		self::assertStringContainsString('«Reunión de sector»', $second['data']['message']);
+
+		self::assertSame(200, self::pauseMeeting($secretary, $running)['status']);
+		$paused = self::startMeeting($secretary, $fields);
+		self::assertSame([409, $running], [$paused['status'], $paused['data']['meeting'] ?? null], 'a second start while paused');
+		self::assertSame([$running], array_column(self::ocs($secretary, 'GET', self::API . '/meetings')['data']['meetings'], 'id'), 'a refused start left a Meeting');
+
+		[$other] = self::freshMeeting();
+		self::assertNotSame($secretary, $other, 'another person records at the same time');
+		self::assertSame(200, self::endMeeting($secretary, $running)['status']);
+		self::assertSame(201, self::startMeeting($secretary, $fields)['status'], 'a start once the Meeting has ended');
+	}
+
+	public function testPauseAndResumeMoveTheMeetingOnlyForItsSecretarioAndAPausedMeetingEnds(): void {
+		[$secretary, $meeting] = self::freshMeeting();
+		$startedAt = self::meeting($secretary, $meeting)['startedAt'];
+		self::assertSame(404, self::pauseMeeting(self::person(), $meeting)['status']);
+		self::assertSame(404, self::pauseMeeting($secretary, $meeting + 1000)['status']);
+		self::assertSame(422, self::resumeMeeting($secretary, $meeting)['status'], 'a resume while recording');
+
+		$paused = self::pauseMeeting($secretary, $meeting);
+		self::assertSame(200, $paused['status'], json_encode($paused['data']));
+		self::assertSame('paused', $paused['data']['meeting']['state']);
+		self::assertSame(['paused'], array_column(self::ocs($secretary, 'GET', self::API . '/meetings')['data']['meetings'], 'state'));
+		self::assertSame(422, self::pauseMeeting($secretary, $meeting)['status'], 'a second pause');
+		self::assertSame(404, self::resumeMeeting(self::person(), $meeting)['status']);
+		// The Piece the browser cut when it paused arrives after the pause.
+		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
+		self::transcribed($secretary, $meeting, 0);
+
+		$resumed = self::resumeMeeting($secretary, $meeting);
+		self::assertSame(200, $resumed['status'], json_encode($resumed['data']));
+		self::assertSame('recording', $resumed['data']['meeting']['state']);
+		self::assertSame(200, self::pauseMeeting($secretary, $meeting)['status']);
+		$ended = self::endMeeting($secretary, $meeting);
+		self::assertSame(200, $ended['status'], json_encode($ended['data']));
+		self::assertNotContains($ended['data']['meeting']['state'], ['recording', 'paused']);
+		self::assertSame($startedAt, $ended['data']['meeting']['startedAt'], 'a pause moved the start');
+		self::assertSame(422, self::pauseMeeting($secretary, $meeting)['status'], 'a pause once ended');
+		self::assertSame(422, self::resumeMeeting($secretary, $meeting)['status'], 'a resume once ended');
+	}
+
 	public function testAnUploadIsRefusedOutsideItsLimits(): void {
-		$meeting = self::freshMeeting();
+		[$secretary, $meeting] = self::freshMeeting();
 		$refused = [
 			'a negative sequence' => [-1, 0, 7_080, self::$audio],
 			'a negative offset' => [0, -1, 7_080, self::$audio],
@@ -247,17 +299,19 @@ final class MeetingPiecesTest extends SeamTestCase {
 			'no body' => [0, 0, 7_080, ''],
 			'a body that is no WAV' => [0, 0, 7_080, 'ID3' . str_repeat("\0", 100)],
 			'a body over the limit' => [0, 0, 7_080, self::wav(self::MAX_BYTES - 44 + 1)],
+			'a Piece that ends past 3 hours' => [2, self::MAX_RECORDING - self::MAX_DURATION + 1, self::MAX_DURATION, self::wav(32_000)],
 		];
 		foreach ($refused as $case => [$sequence, $offset, $duration, $body]) {
-			$answer = self::putPiece(self::$secretary, $meeting, $sequence, $offset, $duration, $body);
+			$answer = self::putPiece($secretary, $meeting, $sequence, $offset, $duration, $body);
 			self::assertSame(422, $answer['status'], $case);
 			self::assertNotSame('', $answer['data']['message'], $case);
 		}
-		self::assertSame([], self::meeting(self::$secretary, $meeting)['pieces']);
-		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 0, 0, self::MAX_DURATION, self::$audio)['status'], 'a Piece of 30 s');
-		self::assertSame(201, self::putPiece(self::$secretary, $meeting, 1, 0, 7_080, self::wav(self::MAX_BYTES - 44))['status'], 'a body at the limit');
-		self::assertSame('done', self::transcribed(self::$secretary, $meeting, 0)['state']);
-		self::assertSame('done', self::transcribed(self::$secretary, $meeting, 1)['state']);
+		self::assertSame([], self::meeting($secretary, $meeting)['pieces']);
+		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, self::MAX_DURATION, self::$audio)['status'], 'a Piece of 30 s');
+		self::assertSame(201, self::putPiece($secretary, $meeting, 1, 0, 7_080, self::wav(self::MAX_BYTES - 44))['status'], 'a body at the limit');
+		self::assertSame(201, self::putPiece($secretary, $meeting, 2, self::MAX_RECORDING - self::MAX_DURATION, self::MAX_DURATION, self::wav(32_000))['status'], 'a Piece that ends at 3 hours');
+		self::assertSame('done', self::transcribed($secretary, $meeting, 0)['state']);
+		self::assertSame('done', self::transcribed($secretary, $meeting, 1)['state']);
 	}
 
 	public function testTheRecordingsAccountOutlivesARepair(): void {
@@ -267,11 +321,17 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame(self::$audio, file_get_contents(self::recordings() . '/' . self::$meeting . '/0.wav'));
 	}
 
-	/** A fresh Meeting of the Secretario's, and its id. */
-	private static function freshMeeting(): int {
-		$answer = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => self::$folder, 'consent' => true]);
+	/**
+	 * A fresh Secretario de actas and the Meeting they are recording: a person records one Meeting
+	 * at a time.
+	 *
+	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
+	 */
+	private static function freshMeeting(): array {
+		$secretary = self::person();
+		$answer = self::startMeeting($secretary, ['title' => 'Reunión de sector', 'folder' => self::folder($secretary, 'Actas'), 'consent' => true]);
 		self::assertSame(201, $answer['status'], json_encode($answer['data']));
-		return $answer['data']['meeting']['id'];
+		return [$secretary, $answer['data']['meeting']['id']];
 	}
 
 	/** A WAV of $bytes of silence (48 kHz, 16-bit, mono). */

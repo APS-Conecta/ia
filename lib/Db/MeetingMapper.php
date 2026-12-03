@@ -41,6 +41,20 @@ class MeetingMapper extends QBMapper {
 		return $this->findEntity($query);
 	}
 
+	/** The Meeting the Secretario de actas $secretary is recording or has paused, if any: one at most. */
+	public function running(string $secretary): ?Meeting {
+		$query = $this->db->getQueryBuilder();
+		$query->select('*')->from($this->getTableName())
+			->where($query->expr()->eq('secretary', $query->createNamedParameter($secretary)))
+			->andWhere($query->expr()->in('state', $query->createNamedParameter([Meeting::RECORDING, Meeting::PAUSED], IQueryBuilder::PARAM_STR_ARRAY)))
+			->setMaxResults(1);
+		try {
+			return $this->findEntity($query);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
 	/**
 	 * The Meetings of the Secretario de actas $secretary, newest first.
 	 *

@@ -141,6 +141,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   « — » (a line without it is all name), the «Se excusan» line, and a typed Tabla numbered, each item heading the
   Desarrollo of the Model's topic in its place; the Model is told the typed Tabla's items and never the other fields.
   An empty field leaves its line out.
+- Pause, limits and phones (#61): «Pausar» sends the Piece heard so far and stops the capture until «Reanudar»; the
+  paused time is neither recorded nor counted, and the Acta's Horario still runs from start to end. A person records
+  one Meeting at a time: API v1 refuses a second start with 409 and the running Meeting's id, and «Nueva acta» links
+  to it. The page ends a Meeting at 3 hours of recording as «Terminar reunión» does, and API v1 refuses a Piece that
+  ends past 3 hours. While the page records, a link above every view of «IA» leads back to the recording. «Nueva
+  acta» offers the browser's microphones; the page keeps the screen on through the Wake Lock API where the browser
+  offers it, and at a phone's width says that a locked screen stops recording. API v1 pauses and resumes a Meeting.
 - «Escriba Virtual» in the «IA» admin page (#64): a switch, on by default, and the groups it is limited to (none: all
   staff), saved through API v1; a read-only preview of the Letterhead from theming with «Cambiar en Diseño», and the
   fixed keep time and language. While it is off for a person, «IA»'s navigation leaves it out and its Meeting routes

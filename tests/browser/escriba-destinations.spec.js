@@ -28,7 +28,7 @@ async function act(page, path, action) {
 
 /** The Destinations «Nueva acta» offers, as its select lists them. */
 async function offered(page) {
-	await page.getByRole('combobox').click()
+	await page.getByRole('combobox', { name: 'Destino' }).click()
 	const options = await page.getByRole('option').allTextContents()
 	await page.keyboard.press('Escape')
 	return options.map((option) => option.trim())
