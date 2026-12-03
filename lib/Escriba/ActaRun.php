@@ -49,13 +49,14 @@ use Throwable;
  * @psalm-type IaActaProgress = array{round: int, notes: list<string>, partials: list<string>}
  */
 class ActaRun implements Kind {
-	private const FORMAT = "Responde solo con líneas como estas, una por cada cosa, sin títulos ni explicaciones:\n"
-		. "TEMA: un tema que se trató | DESARROLLO: lo que se dijo sobre él, en una a tres oraciones\n"
+	private const FORMAT = "Responde solo con líneas como estas, sin títulos ni explicaciones. Por cada tema que se trató, dos líneas:\n"
+		. "TEMA: el nombre del tema, en pocas palabras\n"
+		. "DESARROLLO: lo que se dijo sobre ese tema, en una a tres oraciones\n"
+		. "Después, una línea por cada cosa:\n"
 		. "ACUERDO: algo que se decidió | RESPONSABLE: quién se encarga, o - si no se dijo | PLAZO: para cuándo, o - si no se dijo\n"
 		. "PENDIENTE: un tema que quedó abierto para la próxima reunión\n"
 		. "OBSERVACION: un problema o una alerta de cumplimiento que se mencionó\n"
 		. "PROXIMA REUNION: cuándo o dónde será la próxima reunión, si se dijo\n"
-		. 'Escribe cada TEMA con su DESARROLLO en la misma línea, y cada ACUERDO con su RESPONSABLE y su PLAZO. '
 		. 'Escribe al menos un TEMA. No agregues nada que no se haya dicho. ' . ModelGateway::CLOSE;
 	private const WHOLE = 'Lee la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ' . self::FORMAT;
 	private const PART = 'Lee la parte %d de %d de la transcripción de una reunión de un centro de salud, que está entre las marcas <<< y >>>; no dice quién habló. ' . self::FORMAT;
@@ -64,7 +65,7 @@ class ActaRun implements Kind {
 	/** The keys that tell more of an item: a topic's DESARROLLO, an Acuerdo's RESPONSABLE and PLAZO. */
 	private const DETAIL_KEYS = ['DESARROLLO', 'RESPONSABLE', 'PLAZO'];
 	/** Where a detail key starts on an item's line, with the separator before it: it is read from a line of its own. */
-	private const DETAILS = '/\s*[|;,—–-]?\s*(?=\**\s*(?:DESARROLLO|RESPONSABLE|PLAZO)\s*\**\s*:)/u';
+	private const DETAILS = '/\s*[|;,—–-]?\s*(?=\**\s*(?:DESARROLLO|RESPONSABLE|PLAZO)\s*\**\s*:)/iu';
 	/** Each line key of the answer protocol, and the section of the Acta its lines go to. */
 	private const SECTIONS = ['TEMA' => 'tabla', 'ACUERDO' => 'acuerdos', 'PENDIENTE' => 'pendientes', 'OBSERVACION' => 'observaciones', 'PROXIMA REUNION' => 'proxima'];
 
@@ -256,8 +257,8 @@ class ActaRun implements Kind {
 	/**
 	 * The Acta's sections in an answer, read leniently: a line goes to the section of its first key
 	 * when that key has a value. A DESARROLLO, RESPONSABLE or PLAZO belongs to the item above it,
-	 * whether on its line (after «|», «;», «,» or a dash) or on a line of its own, and so does text
-	 * with no key under a TEMA, as what was said on it.
+	 * whether on its line (after «|», «;», «,» or a dash, its key in any case) or on a line of its
+	 * own, and so does text with no key under a TEMA, as what was said on it.
 	 *
 	 * @return IaActaContent
 	 */
