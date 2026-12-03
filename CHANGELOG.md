@@ -129,6 +129,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   « (2)», « (3)» on a clash; the Meeting is ready with its ready time, and the notification «El acta está lista»
   links the file. A folder that is gone fails the Run into «Estado», which counts Actas in line. The Meeting's page
   shows Transcribiendo → Redactando el acta → Guardada en <carpeta>, and the home lists ready Actas apart.
+- The typed header in the Acta (#58): «Nueva acta» takes Lugar, Preside, Asistentes and «Se excusan» (one person per
+  line, «Nombre — Cargo») and an optional Tabla (one topic per line); API v1's start takes them as `place`,
+  `presides`, `attendees`, `excused` and `tabla`, refusing Lugar or Preside over 200 characters and the others over
+  4000. The Acta copies them as typed: «Lugar» and «Preside» lines, the Asistentes as a Nombre / Cargo table split on
+  « — » (a line without it is all name), the «Se excusan» line, and a typed Tabla numbered, each item heading the
+  Desarrollo of the Model's topic in its place; the Model is told the typed Tabla's items and never the other fields.
+  An empty field leaves its line out.
 - Pause, limits and phones (#61): «Pausar» sends the Piece heard so far and stops the capture until «Reanudar»; the
   paused time is neither recorded nor counted, and the Acta's Horario still runs from start to end. A person records
   one Meeting at a time: API v1 refuses a second start with 409 and the running Meeting's id, and «Nueva acta» links

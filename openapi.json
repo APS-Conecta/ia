@@ -6579,6 +6579,31 @@
                                     "consent": {
                                         "type": "boolean",
                                         "description": "Whether the caller told the people present that the Meeting is recorded: it must be true"
+                                    },
+                                    "place": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Where the Meeting is held, up to 200 characters; the Acta copies it as «Lugar»"
+                                    },
+                                    "presides": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Who presides, as «Nombre — Cargo», up to 200 characters"
+                                    },
+                                    "attendees": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "The Asistentes, one per line as «Nombre — Cargo», up to 4000 characters"
+                                    },
+                                    "excused": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Those who sent apologies («Se excusan»), one per line, up to 4000 characters"
+                                    },
+                                    "tabla": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "The Tabla, one topic per line, up to 4000 characters; empty, the Model writes it from what was said"
                                     }
                                 }
                             }
@@ -6680,7 +6705,7 @@
                         }
                     },
                     "422": {
-                        "description": "No consent, no title or one over 200 characters, or a folder the caller can't open or in the «Recursos Humanos» folder",
+                        "description": "No consent, no title or one over 200 characters, a folder the caller can't open or in the «Recursos Humanos» folder, or a typed field over its limit",
                         "content": {
                             "application/json": {
                                 "schema": {

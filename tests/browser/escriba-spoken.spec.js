@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Escriba Virtual» in the browser (APS-Conecta/ia#56, #57), with a spoken meeting as the microphone:
+// «Escriba Virtual» in the browser (APS-Conecta/ia#56, #57, #58), with a spoken meeting as the microphone:
 // a Secretario de actas fills «Nueva acta», records, watches the text appear piece by piece, ends
 // the Meeting and follows the steps to its Acta; and what the page does when the server, the
 // microphone or the worklet refuse.
@@ -12,6 +12,16 @@ const { DESTINATION, END, LOOK, PIECE, SPOKEN, end, expect, go, microphone, pick
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
 const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
+/** What a Secretario de actas types in «Nueva acta»'s header, by field. */
+const HEADER = {
+	Lugar: 'Sala de reuniones, segundo piso',
+	Preside: 'Carolina Fuentes — Directora',
+	Asistentes: 'Ana Pérez — Enfermera coordinadora\nLuis Soto',
+	'Se excusan': 'Pedro Soto — Kinesiólogo (feriado legal)',
+	'Tabla (opcional)': 'Campaña de invierno\n\nVarios',
+}
+/** The most characters the server takes in each field of the header (Meetings::start). */
+const HEADER_LIMITS = { Lugar: 200, Preside: 200, Asistentes: 4000, 'Se excusan': 4000, 'Tabla (opcional)': 4000 }
 
 // Four spoken sentences with a pause after each: about 37 s.
 test.use(microphone('spoken', [silence(1), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(3)]))
@@ -220,10 +230,25 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 		await expect(button).toBeEnabled()
 	})
 
-	await test.step('a start the server refuses shows its reason', async () => {
-		await page.route(/\/api\/v1\/meetings$/, (route) => route.fulfill({ status: 422, json: refused('Esta carpeta no sirve de destino.') }))
+	await test.step('the typed header takes its fields as the server limits them', async () => {
+		for (const [field, limit] of Object.entries(HEADER_LIMITS)) {
+			await expect(page.getByRole('textbox', { name: field, exact: true })).toHaveAttribute('maxlength', String(limit))
+		}
+		for (const [field, text] of Object.entries(HEADER)) {
+			await page.getByRole('textbox', { name: field, exact: true }).fill(text)
+		}
+		await expect(button).toBeEnabled()
+	})
+
+	await test.step('a start the server refuses shows its reason, and the typed header went with it as written', async () => {
+		let sent = null
+		await page.route(/\/api\/v1\/meetings$/, (route) => {
+			sent = route.request().postDataJSON()
+			return route.fulfill({ status: 422, json: refused('Esta carpeta no sirve de destino.') })
+		})
 		await button.click()
 		await shows(page, 'Esta carpeta no sirve de destino.')
+		expect(sent).toMatchObject({ place: HEADER.Lugar, presides: HEADER.Preside, attendees: HEADER.Asistentes, excused: HEADER['Se excusan'], tabla: HEADER['Tabla (opcional)'] })
 		await expect(page).toHaveURL(/#escriba\/nueva$/)
 		await expect(button).toBeEnabled()
 		await page.unroute(/\/api\/v1\/meetings$/)
