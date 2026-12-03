@@ -413,7 +413,7 @@ final class ActaTest extends SeamTestCase {
 	 */
 	private static function odt(string $person, string $folder, string $name): array {
 		$zip = new ZipArchive();
-		self::assertTrue($zip->open(trim(self::occ('config:system:get', 'datadirectory')) . "/$person/files/$folder/$name", ZipArchive::RDONLY), "$name is no ODT");
+		self::assertTrue($zip->open(self::home($person) . "/$folder/$name", ZipArchive::RDONLY), "$name is no ODT");
 		self::assertSame('application/vnd.oasis.opendocument.text', $zip->getFromIndex(0), 'an ODT starts with its mimetype');
 		$content = new DOMDocument();
 		$content->loadXML((string)$zip->getFromName('content.xml'));

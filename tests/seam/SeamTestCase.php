@@ -709,7 +709,12 @@ abstract class SeamTestCase extends TestCase {
 
 	/** The Recordings account's Files on disk, as the operator's backup sees them. */
 	protected static function recordings(): string {
-		return trim(self::occ('config:system:get', 'datadirectory')) . '/' . self::ACCOUNT . '/files';
+		return self::home(self::ACCOUNT);
+	}
+
+	/** The account's Files on disk. */
+	protected static function home(string $account): string {
+		return trim(self::occ('config:system:get', 'datadirectory')) . "/$account/files";
 	}
 
 	/** @return list<string> the tables of «IA»'s Meetings and Runs and of TaskProcessing with a row that holds $needle */

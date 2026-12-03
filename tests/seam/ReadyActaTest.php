@@ -179,9 +179,4 @@ final class ReadyActaTest extends SeamTestCase {
 	private static function trashed(string $account, string $name): array {
 		return glob("$account/files_trashbin/files/$name.d*") ?: [];
 	}
-
-	/** The person's Files on disk. */
-	private static function home(string $person): string {
-		return trim(self::occ('config:system:get', 'datadirectory')) . "/$person/files";
-	}
 }
