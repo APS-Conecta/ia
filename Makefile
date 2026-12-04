@@ -110,14 +110,15 @@ speech-check:
 # Speech model paused, so that its requests hang, first: no task of «IA» is waiting yet, so
 # TaskProcessing's one worker hangs on the group's own Piece. Then the groups that need the
 # instance changed between two phases: Ollama stopped mid-task and started again, Nextcloud
-# restarted mid-Run, the Speech model stopped, and the Model down. test-seam runs both, on one
-# instance.
+# restarted mid-Run, the Speech model stopped, and the Model down. Last, the group whose run
+# engine ticks a week ahead, when every Meeting still open on the instance ends. test-seam runs
+# both, on one instance.
 PHPUNIT := $(COMPOSE) exec --user www-data -w /var/www/html/custom_apps/ia nextcloud \
 	php vendor/bin/phpunit --configuration phpunit.seam.xml --testdox
 test-seam: test-seam-suite test-seam-phases
 
 test-seam-suite: model-check speech-check
-	$(PHPUNIT) --exclude-group ollama-stop-a,ollama-stop-b,restart-a,restart-b,speech-stuck,speech-down,model-down
+	$(PHPUNIT) --exclude-group ollama-stop-a,ollama-stop-b,restart-a,restart-b,speech-stuck,speech-down,model-down,forgotten
 
 test-seam-phases: model-check speech-check
 	$(COMPOSE) pause speech
@@ -135,6 +136,7 @@ test-seam-phases: model-check speech-check
 	$(PHPUNIT) --group speech-down; status=$$?; $(COMPOSE) up -d --wait speech; exit $$status
 	$(COMPOSE) stop ollama
 	$(PHPUNIT) --group model-down; status=$$?; $(COMPOSE) up -d --wait ollama; exit $$status
+	$(PHPUNIT) --group forgotten
 
 # Seam 2, after the Speech model answers: Playwright's Chromium (npx playwright install chromium)
 # records through its fake microphone on the instance's page.

@@ -3,12 +3,13 @@
 // «Escriba Virtual»'s section of the «IA» admin page (APS-Conecta/ia#64): an admin turns it off and
 // on and limits it to groups, and «IA»'s navigation follows; the Letterhead preview comes from
 // theming, and a refused save says why. «Estado», at the top of the same page (#65), shows the
-// Speech model, the Pieces waiting and the Recordings' disk.
+// Speech model, the Pieces waiting and the Recordings' disk, and the Interrumpida Meetings, which an
+// admin ends or deletes (#66).
 
 const { randomBytes } = require('node:crypto')
 const { expect, test: base } = require('@playwright/test')
-const { login, occ, person, remove } = require('./instance')
-const { changeAnswer, refused } = require('./escriba')
+const { folder, login, ocs, occ, person, remove, tick } = require('./instance')
+const { SPOKEN_WAV, changeAnswer, endsAlone, refused, shownAt } = require('./escriba')
 
 /** The «IA» admin page. */
 const SETTINGS = '/index.php/settings/admin/ia'
@@ -173,4 +174,117 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 		await expect(page.getByText('No se pudo cargar «Estado». Recarga la página.', { exact: true })).toBeVisible()
 		await page.unroute(ESTADO)
 	})
+})
+
+/** An admin's «Terminar y escribir el acta» and «Borrar grabación» from «Estado». */
+const MEETING_END = /\/api\/v1\/admin\/meetings\/\d+\/end$/
+const MEETING_ERASE = /\/api\/v1\/admin\/meetings\/\d+$/
+/** Seconds after its cut at which an Interrumpida Meeting ends by itself (Meetings::FORGOTTEN), and a day. */
+const FORGOTTEN = 7 * 24 * 60 * 60
+const DAY = 24 * 60 * 60
+/** The flag «Estado» puts on an Interrumpida Meeting cut over a day ago. */
+const LATE = 'Lleva más de un día interrumpida'
+
+/**
+ * A fresh Secretario de actas with a run-unique display name, and their Meeting titled $title, its
+ * page silent from the start: Interrumpida at the run engine's next tick. Its Pieces are $pieces,
+ * each [offset, duration] in milliseconds.
+ */
+async function silentMeeting(title, pieces) {
+	const who = person()
+	who.name = `Secretaria Quillota ${randomBytes(3).toString('hex')}`
+	occ(['user:modify', who.uid, 'displayname', who.name])
+	const started = await ocs(who, 'POST', 'meetings', { title, folder: await folder(who, 'Actas'), consent: true })
+	expect(started.status, JSON.stringify(started.data)).toBe(201)
+	who.meeting = started.data.meeting
+	for (const [sequence, [offset, duration]] of pieces.entries()) {
+		expect((await ocs(who, 'PUT', `meetings/${who.meeting.id}/pieces/${sequence}?offset=${offset}&duration=${duration}`, SPOKEN_WAV)).status).toBe(201)
+	}
+	return who
+}
+
+test('«Estado» lists the Interrumpida Meetings with when each ends by itself, flags the ones cut over a day ago, and an admin ends one or deletes its Recording, confirmed', async ({ page, admin }) => {
+	const run = randomBytes(3).toString('hex')
+	const kept = await silentMeeting(`Comité de calidad ${run}`, [[0, 7_080], [60_000, 7_080]])
+	const ended = await silentMeeting(`Consejo técnico ${run}`, [])
+	tick(3)
+	const rows = page.getByRole('list', { name: 'Reuniones interrumpidas' }).getByRole('listitem')
+	const row = (who) => rows.filter({ hasText: who.meeting.title })
+	const cut = kept.meeting.startedAt
+	try {
+		await login(page, admin)
+
+		await test.step('each row says who, what, when it was cut and how long ago, how much was recorded and when it ends by itself; over a day old, it is flagged', async () => {
+			for (const [after, ago, late] of [[3_599, 'hace menos de una hora', false], [3_600, 'hace 1 hora', false], [7_200, 'hace 2 horas', false],
+				[DAY - 1, 'hace 23 horas', false], [DAY, 'hace 1 día', false], [DAY + 1, 'hace 1 día', true], [2 * DAY, 'hace 2 días', true]]) {
+				await page.clock.setFixedTime((cut + after) * 1000)
+				const answered = page.waitForResponse(ESTADO)
+				await page.goto(SETTINGS)
+				const listed = (await (await answered).json()).ocs.data.interrupted.find((meeting) => meeting.id === kept.meeting.id)
+				expect([listed.cutAt, listed.endsBy]).toEqual([cut, cut + FORGOTTEN])
+				await expect(row(kept)).toContainText(kept.name)
+				await expect(row(kept)).toContainText('Grabado: 01:07')
+				await expect(row(kept)).toContainText(`Interrumpida el ${await shownAt(page, cut)}, ${ago} · ${await endsAlone(page, cut + FORGOTTEN)}`)
+				await (late ? expect(row(kept)).toContainText(LATE) : expect(row(kept)).not.toContainText(LATE))
+			}
+		})
+
+		await test.step('a refused action says why and the row stays', async () => {
+			for (const [pattern, name, answer, says] of [
+				[MEETING_END, 'Terminar y escribir el acta', { status: 422, json: refused('Esta reunión no está interrumpida.') }, 'Esta reunión no está interrumpida.'],
+				[MEETING_ERASE, 'Borrar grabación', { status: 500, body: '' }, 'No se pudo hacer. Inténtalo de nuevo.'],
+			]) {
+				await page.route(pattern, (route) => route.fulfill(answer))
+				await row(ended).getByRole('button', { name }).click()
+				const asked = page.waitForResponse(pattern)
+				await page.getByRole('dialog').getByRole('button', { name }).click()
+				await asked
+				await expect(page.getByText(says, { exact: true })).toBeVisible()
+				await expect(row(ended)).toHaveCount(1)
+				await page.unroute(pattern)
+			}
+			expect((await ocs(ended, 'GET', `meetings/${ended.meeting.id}`)).data.meeting.state).toBe('interrupted')
+		})
+
+		await test.step('«Cancelar» leaves the Meeting Interrumpida', async () => {
+			await row(ended).getByRole('button', { name: 'Terminar y escribir el acta' }).click()
+			await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
+			await expect(page.getByRole('dialog')).toHaveCount(0)
+			expect((await ocs(ended, 'GET', `meetings/${ended.meeting.id}`)).data.meeting.state).toBe('interrupted')
+		})
+
+		await test.step('«Terminar y escribir el acta», confirmed: no other action starts while it waits, then the row goes and the Meeting has its Acta', async () => {
+			let release
+			const held = new Promise((resolve) => { release = resolve })
+			await page.route(MEETING_END, async (route) => {
+				await held
+				await route.continue()
+			})
+			await row(ended).getByRole('button', { name: 'Terminar y escribir el acta' }).click()
+			const asked = page.waitForResponse(MEETING_END)
+			await page.getByRole('dialog').getByRole('button', { name: 'Terminar y escribir el acta' }).click()
+			await expect(row(kept).getByRole('button', { name: 'Borrar grabación' })).toBeDisabled()
+			await expect(row(kept).getByRole('button', { name: 'Terminar y escribir el acta' })).toBeDisabled()
+			release()
+			expect((await asked).status()).toBe(200)
+			await page.unroute(MEETING_END)
+			await expect(row(kept).getByRole('button', { name: 'Borrar grabación' })).toBeEnabled()
+			await expect(row(ended)).toHaveCount(0)
+			// With no Piece, the Acta is saved at once.
+			expect((await ocs(ended, 'GET', `meetings/${ended.meeting.id}`)).data.meeting.state).toBe('ready')
+		})
+
+		await test.step('«Borrar grabación», confirmed: the row goes and the Meeting with it', async () => {
+			await row(kept).getByRole('button', { name: 'Borrar grabación' }).click()
+			await expect(page.getByRole('dialog')).toContainText('No se puede deshacer.')
+			const asked = page.waitForResponse(MEETING_ERASE)
+			await page.getByRole('dialog').getByRole('button', { name: 'Borrar grabación' }).click()
+			expect((await asked).status()).toBe(200)
+			await expect(row(kept)).toHaveCount(0)
+			expect((await ocs(kept, 'GET', `meetings/${kept.meeting.id}`)).status).toBe(404)
+		})
+	} finally {
+		remove(kept.uid)
+		remove(ended.uid)
+	}
 })

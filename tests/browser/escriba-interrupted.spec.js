@@ -5,8 +5,8 @@
 // leaves the Meeting Interrumpida and «Continuar grabación» records on into it; «Terminar y escribir
 // el acta» ends it; and a page whose Meeting turned Interrumpida while it still recorded goes on.
 
-const { IA, login, tick } = require('./instance')
-const { END, MICROPHONE_REFUSED, answered, back, end, expect, go, microphone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { IA, login, ocs, tick } = require('./instance')
+const { END, MICROPHONE_REFUSED, answered, back, end, endsAlone, expect, go, microphone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
 
 /** The page's heartbeat, and «Continuar grabación». */
 const HEARTBEAT = /\/api\/v1\/meetings\/\d+\/heartbeat$/
@@ -88,12 +88,15 @@ test('a closed tab leaves its Meeting Interrumpida, the Piece it kept is sent wh
 	const sent = uploads(again)
 	await again.goto(IA + `#escriba/${id}`)
 
-	await test.step('the Piece the closed tab kept is sent, and the Meeting is Interrumpida', async () => {
+	await test.step('the Piece the closed tab kept is sent, and the Meeting is Interrumpida; its home row says when it ends by itself', async () => {
 		await expect.poll(() => answered(sent), { timeout: 15_000 }).toEqual(['1:201'])
 		await expect(lead(again, 'Interrumpida')).toBeVisible()
 		await expect(back(again)).toHaveCount(0)
 		await go(again, '#escriba')
-		await expect(again.getByRole('list', { name: 'Ahora' }).getByRole('listitem').filter({ hasText: 'Pestaña cerrada' })).toContainText('Interrumpida')
+		const row = again.getByRole('list', { name: 'Ahora' }).getByRole('listitem').filter({ hasText: 'Pestaña cerrada' })
+		await expect(row).toContainText('Interrumpida')
+		const { endsBy } = (await ocs(who, 'GET', `meetings/${id}`)).data.meeting
+		await expect(row).toContainText(await endsAlone(again, endsBy))
 		await go(again, `#escriba/${id}`)
 	})
 

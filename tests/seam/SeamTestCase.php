@@ -31,6 +31,8 @@ abstract class SeamTestCase extends TestCase {
 	protected const ACCOUNT = 'ia-grabaciones';
 	/** Seconds a Piece may take to come back from the Speech model on a CPU runner. */
 	protected const PIECE_WAIT = 300;
+	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida. */
+	protected const SILENT = 120;
 	/** What runs an occ command with its clock moved on (Makefile, instance-up). */
 	private const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1';
 
@@ -269,6 +271,11 @@ abstract class SeamTestCase extends TestCase {
 			self::occ('config:app:delete', 'ia', 'readings_swept');
 		}
 		self::job('OCA\\Ia\\BackgroundJob\\ReadingSweepJob', []);
+	}
+
+	/** The run engine's tick, as the scheduler would run its TimedJob at the Unix time $time. */
+	protected static function tickAt(int $time): void {
+		self::job('OCA\\Ia\\BackgroundJob\\RunJob', self::at($time));
 	}
 
 	/** «IA»'s daily retention job, $days after this class first moved the clock. */
@@ -681,6 +688,22 @@ abstract class SeamTestCase extends TestCase {
 	/** @return array{status: int, data: mixed} $person's answer to the heartbeat of the Meeting $meeting, as the recording page sends it */
 	protected static function heartbeat(string $person, int $meeting): array {
 		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/heartbeat");
+	}
+
+	/**
+	 * A fresh Secretario de actas and their Meeting, Interrumpida: its page sent the Piece 0 when
+	 * $piece says so, then fell silent, and the run engine ticked over 2 minutes later.
+	 *
+	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
+	 */
+	protected static function interrupted(bool $piece): array {
+		[$secretary, $meeting] = self::freshMeeting();
+		if ($piece) {
+			self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
+		}
+		self::tickIn(intdiv(self::SILENT, 60) + 1);
+		self::assertSame('interrupted', self::meeting($secretary, $meeting)['state']);
+		return [$secretary, $meeting];
 	}
 
 	/** @return array{status: int, data: mixed} $person's answer to «Continuar grabación» on the Meeting $meeting */

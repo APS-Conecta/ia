@@ -96,6 +96,12 @@ const changeAnswer = (page, pattern, change) => page.route(pattern, async (route
 	await route.fulfill({ response, json })
 })
 
+/** The Unix time $seconds as the page writes a date and time (reviews.js when), in the browser's locale and zone. */
+const shownAt = (page, seconds) => page.evaluate((at) => new Date(at * 1000).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }), seconds)
+
+/** What an Interrumpida Meeting's home row and «Estado» row say of when it ends by itself, at $endsBy. */
+const endsAlone = async (page, endsBy) => `Se terminará sola el ${await shownAt(page, endsBy)} si nadie la continúa.`
+
 /** The Piece uploads the page sends, in the order their answers come, with each answer's status. */
 function uploads(page) {
 	const sent = []
@@ -178,4 +184,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, changeAnswer, end, expect, fill, go, microphone, pick, refused, seconds, shown, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, changeAnswer, end, endsAlone, expect, fill, go, microphone, pick, refused, seconds, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
