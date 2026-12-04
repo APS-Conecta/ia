@@ -5,7 +5,7 @@
 // at 3 hours of recording, the microphone picked in «Nueva acta», and a phone's awake screen.
 
 const { IA, login } = require('./instance')
-const { END, PIECE, end, expect, fill, go, microphone, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, PIECE, back, end, expect, fill, go, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
 
 /** The longest Recording, in milliseconds: 3 hours (Meetings::MAX_RECORDING). */
 const LONGEST_MEETING = 3 * 3600 * 1000
@@ -15,14 +15,8 @@ const LOCK_WARNING = 'En un teléfono, deja la pantalla encendida: si se bloquea
 const PHONE = { width: 390, height: 844 }
 const DESKTOP = { width: 1280, height: 800 }
 
-/** The way back to the recording, above every view while the page records. */
-const back = (page) => page.getByRole('link', { name: /^(Grabando|En pausa) · \d/ })
 /** The microphones «Nueva acta»'s open select offers, by their titles: NcSelect cuts a long name in two. */
 const offered = (page) => page.getByRole('option').evaluateAll((options) => options.map((option) => option.querySelector('[title]')?.title))
-/** The id of the Meeting the page shows. */
-const shown = (page) => Number(/#escriba\/(\d+)$/.exec(page.url())[1])
-/** The seconds in a time as clock() shows it: mm:ss, or h:mm:ss past an hour. */
-const seconds = (text) => text.split(':').reduce((total, part) => total * 60 + Number(part), 0)
 
 // A tone cut by a pause at about 11.5 s, then a minute of tone: about 72 s.
 test.use(microphone('limits', [tone(11), silence(1), tone(60)]))

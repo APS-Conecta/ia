@@ -25,7 +25,9 @@ use Throwable;
 /**
  * «Escriba Virtual»'s Meetings and their Pieces (spec ia#53): a Secretario de actas starts a
  * Meeting, one at a time, may pause and resume it, and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
- * Piece's text comes back through TaskListener. Once the Meeting has ended and every Piece is
+ * Piece's text comes back through TaskListener. The recording page sends a heartbeat; a Meeting
+ * whose page falls silent becomes Interrumpida at the run engine's tick, and its Secretario may
+ * continue it («Continuar grabación») or end it. Once the Meeting has ended and every Piece is
  * settled, its Acta is written (ActaRun). On a ready Acta its Secretario hears any Piece, has the
  * Acta written again («Rehacer acta») and finalizes it («Finalizar»); the retention job finalizes
  * it a day after it was saved (KEEP). A Meeting is its Secretario's alone: to anyone else it
@@ -45,10 +47,13 @@ class Meetings {
 	/** The longest Recording, in milliseconds of recording time (paused time left out): 3 hours. The browser ends the Meeting there; a Piece past it is refused. */
 	public const MAX_RECORDING = 3 * 3600 * 1000;
 	private const OFF = '«Escriba Virtual» no está disponible para ti. Pide a quien administra «IA» que te lo active.';
+	private const NOT_RECORDING = 'Esta reunión no se está grabando.';
 	/** The most characters a typed Lugar or Preside takes. */
 	public const MAX_LINE = 200;
 	/** The most characters typed Asistentes, «Se excusan» or a Tabla take, their line breaks included. */
 	public const MAX_LIST = 4000;
+	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida: 2 minutes. */
+	public const SILENT = 120;
 	/** Seconds a ready Acta's Recording and Transcript are kept, unless its Secretario finalizes it first: a day. */
 	public const KEEP = 24 * 60 * 60;
 	/** Bytes free on the Recordings' disk under which a Meeting can't start. */
@@ -129,6 +134,7 @@ class Meetings {
 		$meeting->setFolder($folder);
 		$meeting->setState(Meeting::RECORDING);
 		$meeting->setStartedAt($this->time->getTime());
+		$meeting->setHeartbeatAt($meeting->getStartedAt());
 		$this->meetings->insert($meeting);
 		return $this->view($meeting, -1);
 	}
@@ -153,7 +159,7 @@ class Meetings {
 	 * @throws Refused when it is not recording
 	 */
 	public function pause(string $userId, int $id): array {
-		return $this->move($userId, $id, Meeting::RECORDING, Meeting::PAUSED, 'Esta reunión no se está grabando.');
+		return $this->move($userId, $id, Meeting::RECORDING, Meeting::PAUSED, self::NOT_RECORDING);
 	}
 
 	/**
@@ -169,21 +175,76 @@ class Meetings {
 	}
 
 	/**
-	 * Ends $userId's Meeting $id: it stops recording, its Pieces are transcribed, and its Acta is
-	 * written once they all are.
+	 * The heartbeat of the page recording $userId's Meeting $id: it is alive, recording or paused.
+	 *
+	 * @return IaEscribaMeetingItem
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it is neither recording nor paused: an Interrumpida one goes on only by «Continuar grabación»
+	 */
+	public function heartbeat(string $userId, int $id): array {
+		$meeting = $this->own($userId, $id);
+		if (!in_array($meeting->getState(), [Meeting::RECORDING, Meeting::PAUSED], true)) {
+			throw new Refused(self::NOT_RECORDING);
+		}
+		$meeting->setHeartbeatAt($this->time->getTime());
+		$this->meetings->update($meeting);
+		return $this->item($meeting);
+	}
+
+	/**
+	 * Makes Interrumpida every Meeting recording or paused whose page has sent no heartbeat for
+	 * SILENT seconds: the run engine's tick. Its Pieces stay.
+	 */
+	public function interruptSilent(): void {
+		foreach ($this->meetings->silentSince($this->time->getTime() - self::SILENT) as $meeting) {
+			$meeting->setState(Meeting::INTERRUPTED);
+			$this->meetings->update($meeting);
+		}
+	}
+
+	/**
+	 * «Continuar grabación»: $userId's Interrumpida Meeting $id records again, its next Piece after
+	 * its last one.
 	 *
 	 * @return IaEscribaMeeting
 	 * @throws Forbidden while «Escriba Virtual» is off for them
 	 * @throws DoesNotExistException when it is not theirs
-	 * @throws Refused when it is neither recording nor paused
+	 * @throws Refused when it is not Interrumpida
+	 * @throws StillRecording while they are recording another Meeting or have it paused
+	 */
+	public function continueRecording(string $userId, int $id): array {
+		$meeting = $this->own($userId, $id);
+		if ($meeting->getState() !== Meeting::INTERRUPTED) {
+			throw new Refused('Esta reunión no está interrumpida.');
+		}
+		$running = $this->meetings->running($userId);
+		if ($running !== null) {
+			throw new StillRecording($running);
+		}
+		$meeting->setState(Meeting::RECORDING);
+		$meeting->setHeartbeatAt($this->time->getTime());
+		$this->meetings->update($meeting);
+		return $this->view($meeting, -1);
+	}
+
+	/**
+	 * Ends $userId's Meeting $id: it stops recording, its Pieces are transcribed, and its Acta is
+	 * written once they all are. An Interrumpida one («Terminar y escribir el acta») ended when its
+	 * page last answered.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it has already ended
 	 */
 	public function end(string $userId, int $id): array {
 		$meeting = $this->own($userId, $id);
-		if (!in_array($meeting->getState(), [Meeting::RECORDING, Meeting::PAUSED], true)) {
+		if (!in_array($meeting->getState(), [Meeting::RECORDING, Meeting::PAUSED, Meeting::INTERRUPTED], true)) {
 			throw new Refused('Esta reunión ya terminó.');
 		}
+		$meeting->setEndedAt($meeting->getState() === Meeting::INTERRUPTED ? (int)$meeting->getHeartbeatAt() : $this->time->getTime());
 		$meeting->setState(Meeting::TRANSCRIBING);
-		$meeting->setEndedAt($this->time->getTime());
 		$this->meetings->update($meeting);
 		$this->writeWhenSettled($meeting);
 		return $this->view($meeting, -1);
