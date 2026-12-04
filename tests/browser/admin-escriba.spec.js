@@ -8,7 +8,7 @@
 
 const { randomBytes } = require('node:crypto')
 const { expect, test: base } = require('@playwright/test')
-const { folder, login, ocs, occ, person, remove, tick } = require('./instance')
+const { folder, login, ocs, ocsAnswer, occ, person, remove, tick } = require('./instance')
 const { SPOKEN_WAV, changeAnswer, endsAlone, hold, meetingStarted, piecePut, refused, shownAt } = require('./escriba')
 
 /** The «IA» admin page. */
@@ -252,48 +252,52 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 			expect((await ocs(ended, 'GET', `meetings/${ended.meeting.id}`)).data.meeting.state).toBe('interrupted')
 		})
 
-		// A failed Run only «Estado»'s answers hold: its «Reintentar» answers while the end below waits.
+		// A failed Run only «Estado»'s answers hold. Its «Reintentar» is held while the dialog's end, which keeps the dialog open until it answers, goes ahead of it.
 		const failed = { id: 2 ** 31 - 1, kind: 'acta', name: null, date: null, error: `Falla de prueba ${run}`, at: cut }
+		const retried = hold()
 		await test.step('a failed Run is listed in «Fallas» with its «Reintentar»', async () => {
 			let estado = null
 			await changeAnswer(page, ESTADO, (data) => {
 				estado = { ...data, failed: [failed] }
 				return estado
 			})
-			await page.route(RETRY, (route) => route.fulfill({ json: { ocs: { meta: { status: 'ok', statuscode: 200, message: 'OK' }, data: { ...estado, failed: [] } } } }))
+			await page.route(RETRY, async (route) => {
+				await retried.until
+				await route.fulfill(ocsAnswer({ ...estado, failed: [] }))
+			})
 			await page.goto(SETTINGS)
 			await expect(page.getByText(failed.error, { exact: true })).toBeVisible()
 		})
 
-		await test.step('«Terminar y escribir el acta», confirmed: no other action starts while it waits, its answer gives way to a newer «Reintentar», then the row goes and the Meeting has its Acta', async () => {
+		await test.step('«Terminar y escribir el acta», confirmed: no other action starts while it waits, a «Reintentar» asked before it answers after it and gives way, then the row goes and the Meeting has its Acta', async () => {
+			const retry = page.getByRole('listitem').filter({ hasText: failed.error }).getByRole('button', { name: 'Reintentar' })
+			await retry.click()
+			await expect(retry).toBeDisabled()
 			const held = hold()
-			await page.route(MEETING_END, async (route) => {
-				const response = await route.fetch()
-				const json = await response.json()
-				json.ocs.data.failed.push(failed)
+			await changeAnswer(page, MEETING_END, async (data) => {
 				await held.until
-				await route.fulfill({ response, json })
+				return { ...data, failed: [...data.failed, failed] }
 			})
 			await row(ended).getByRole('button', { name: 'Terminar y escribir el acta' }).click()
 			const asked = page.waitForResponse(MEETING_END)
 			await page.getByRole('dialog').getByRole('button', { name: 'Terminar y escribir el acta' }).click()
 			await expect(row(kept).getByRole('button', { name: 'Borrar grabación' })).toBeDisabled()
 			await expect(row(kept).getByRole('button', { name: 'Terminar y escribir el acta' })).toBeDisabled()
-			await page.getByRole('listitem').filter({ hasText: failed.error }).getByRole('button', { name: 'Reintentar' }).click()
-			await expect(page.getByText('Ninguna.', { exact: true })).toBeVisible()
 			held.release()
 			expect((await asked).status()).toBe(200)
 			await page.unroute(MEETING_END)
 			await expect(row(kept).getByRole('button', { name: 'Borrar grabación' })).toBeEnabled()
-			await expect(page.getByText('Ninguna.', { exact: true })).toBeVisible()
-			await expect(page.getByText(failed.error, { exact: true })).toHaveCount(0)
-			await page.unroute(ESTADO)
-			await page.unroute(RETRY)
-			const fresh = page.waitForResponse(ESTADO)
-			await page.goto(SETTINGS)
-			await fresh
+			await expect(row(ended)).toHaveCount(0)
+			const answered = page.waitForResponse(RETRY)
+			retried.release()
+			await answered
+			// The held «Reintentar» has settled once its button is enabled again; its answer, which still lists the ended Meeting, gave way.
+			await expect(retry).toBeEnabled()
+			await expect(page.getByText(failed.error, { exact: true })).toBeVisible()
 			await expect(row(kept)).toHaveCount(1)
 			await expect(row(ended)).toHaveCount(0)
+			await page.unroute(ESTADO)
+			await page.unroute(RETRY)
 			// With no Piece, the Acta is saved at once.
 			expect((await ocs(ended, 'GET', `meetings/${ended.meeting.id}`)).data.meeting.state).toBe('ready')
 		})

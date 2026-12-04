@@ -109,11 +109,11 @@ function hold() {
 /** A refusal as «IA»'s OCS API answers one. */
 const refused = (message) => ({ ocs: { meta: { status: 'failure', statuscode: 422, message: '' }, data: { message } } })
 
-/** Routes $pattern to the server, and answers the page with the OCS data the server sent, as $change returns it. */
+/** Routes $pattern to the server, and answers the page with the OCS data the server sent, as $change returns or resolves it. */
 const changeAnswer = (page, pattern, change) => page.route(pattern, async (route) => {
 	const response = await route.fetch()
 	const json = await response.json()
-	json.ocs.data = change(json.ocs.data)
+	json.ocs.data = await change(json.ocs.data)
 	await route.fulfill({ response, json })
 })
 

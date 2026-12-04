@@ -65,6 +65,9 @@ async function folder(who, name) {
 	return Number(/<oc:fileid>(\d+)<\/oc:fileid>/.exec(await found.text())[1])
 }
 
+/** $data in the OCS envelope, as «IA»'s API answers, for a page.route stub's fulfil. */
+const ocsAnswer = (data) => ({ json: { ocs: { meta: { status: 'ok', statuscode: 200, message: 'OK' }, data } } })
+
 /**
  * Calls «IA»'s OCS API at $path as $who's client does, with $body as JSON, or as it is when it is a
  * Buffer (a Piece's WAV); answers { status, data }, data out of the OCS envelope.
@@ -94,4 +97,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, IA, destination, folder, login, occ, ocs, person, remove, tick }
+module.exports = { BASE, IA, destination, folder, login, occ, ocs, ocsAnswer, person, remove, tick }
