@@ -386,6 +386,40 @@ abstract class SeamTestCase extends TestCase {
 		sleep(self::TASK_TYPES_CACHED);
 	}
 
+	/**
+	 * Runs $step while no provider takes the Speech model's tasks (speechTasks), and turns them
+	 * back on whatever it does.
+	 *
+	 * @template T
+	 * @param callable(): T $step
+	 * @return T what $step answers
+	 */
+	protected static function withoutSpeech(callable $step): mixed {
+		self::speechTasks(false);
+		try {
+			return $step();
+		} finally {
+			self::speechTasks(true);
+		}
+	}
+
+	/**
+	 * Runs $step while «Escriba Virtual» is turned off through occ, and turns it back on whatever
+	 * it does.
+	 *
+	 * @template T
+	 * @param callable(): T $step
+	 * @return T what $step answers
+	 */
+	protected static function escribaOff(callable $step): mixed {
+		self::occ('config:app:set', 'ia', 'escriba_enabled', '--value=false', '--type=boolean');
+		try {
+			return $step();
+		} finally {
+			self::occ('config:app:delete', 'ia', 'escriba_enabled');
+		}
+	}
+
 	/** @return list<array<string, mixed>> the person's «IA» notifications whose subject starts with $subject */
 	protected static function notified(string $person, string $subject): array {
 		return array_values(array_filter(self::ocs($person, 'GET', '/apps/notifications/api/v2/notifications')['data'] ?? [],

@@ -103,19 +103,9 @@ final class ForgottenMeetingTest extends SeamTestCase {
 		self::tickAt($end - 540);
 		self::assertCount(1, self::notifiedOf($secretary, self::REMINDED, $meeting), 'in Off hours that started after the new cut');
 		// The reminder waits while «Escriba Virtual» is off, and while no provider takes the Speech model's tasks.
-		self::occ('config:app:set', 'ia', 'escriba_enabled', '--value=false', '--type=boolean');
-		try {
-			self::tickAt($end);
-		} finally {
-			self::occ('config:app:delete', 'ia', 'escriba_enabled');
-		}
+		self::escribaOff(static fn () => self::tickAt($end));
 		self::assertCount(1, self::notifiedOf($secretary, self::REMINDED, $meeting), '«Escriba Virtual» off, at their end');
-		self::speechTasks(false);
-		try {
-			self::tickAt($end + 60);
-		} finally {
-			self::speechTasks(true);
-		}
+		self::withoutSpeech(static fn () => self::tickAt($end + 60));
 		self::assertCount(1, self::notifiedOf($secretary, self::REMINDED, $meeting), 'no provider for the Speech model, after their end');
 		self::tickAt($end + 120);
 		self::assertCount(2, self::notifiedOf($secretary, self::REMINDED, $meeting), 'the first tick after their end that «Escriba Virtual» shows to its Secretario');

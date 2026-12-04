@@ -132,17 +132,14 @@ final class MeetingPiecesTest extends SeamTestCase {
 		}
 		self::assertSame([], self::meeting($secretary, $meeting)['pieces']);
 		$admin = self::admin();
-		self::speechTasks(false);
-		try {
+		[$refused, $speech] = self::withoutSpeech(static function () use ($secretary, $meeting, $admin): array {
 			$refused = self::putPiece($secretary, $meeting, 0, 0, 7_080, self::$audio);
 			// Ticks less than Health::GAP (15 minutes) apart, past Health::ALERT (30 minutes).
 			foreach ([1, 15, 29, 32] as $minutes) {
 				self::later($minutes);
 			}
-			$speech = self::health($admin, 'speech');
-		} finally {
-			self::speechTasks(true);
-		}
+			return [$refused, self::health($admin, 'speech')];
+		});
 		self::assertSame(503, $refused['status'], 'with no provider the browser keeps the Piece and sends it again');
 		self::assertSame('El modelo de voz no está disponible. La pieza se enviará de nuevo en unos segundos.', $refused['data']['message']);
 		self::assertFalse($speech['provider'], '«Estado» says no provider takes the Speech model\'s tasks');
