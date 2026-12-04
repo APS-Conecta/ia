@@ -16,8 +16,8 @@ namespace OCA\Ia\Tests\Seam;
 final class InterruptedMeetingTest extends SeamTestCase {
 	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida. */
 	private const SILENT = 120;
-	/** Seconds the Acta of an ended Meeting takes to be saved once its last Piece is settled. */
-	private const WRITTEN = 300;
+	/** Seconds the Acta of an ended Meeting takes to be written once its last Piece is settled (ActaTest). */
+	private const WAIT = 1500;
 
 	public function testAMeetingWhosePageIsSilentFor2MinutesIsInterrumpidaAtTheNextTickAndKeepsItsPieces(): void {
 		// This test moves the clock first in its class: tick($minutes) counts from the first tick below.
@@ -122,7 +122,12 @@ final class InterruptedMeetingTest extends SeamTestCase {
 		self::assertSame(422, self::continueMeeting($secretary, $meeting)['status'], '«Continuar grabación» once ended');
 
 		$before = time();
-		[$secretary, $meeting] = self::interrupted(true);
+		[$secretary, $meeting] = self::freshMeeting();
+		// The Piece 0's text can't be stored until the folder in the way goes, so it stays being transcribed.
+		self::textInTheWay($meeting, 0, true);
+		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 7_080, (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav'))['status']);
+		self::tickIn(intdiv(self::SILENT, 60) + 1);
+		self::assertSame('interrupted', self::meeting($secretary, $meeting)['state']);
 		$asked = time();
 		$ended = self::endMeeting($secretary, $meeting);
 		self::assertSame(200, $ended['status'], json_encode($ended['data']));
@@ -130,17 +135,17 @@ final class InterruptedMeetingTest extends SeamTestCase {
 		self::assertGreaterThanOrEqual($before, $ended['data']['meeting']['endedAt']);
 		self::assertLessThan($asked, $ended['data']['meeting']['endedAt']);
 		// Once its Piece is settled, its Acta is written from what was recorded.
-		self::transcribed($secretary, $meeting, 0);
-		$until = time() + self::WRITTEN;
-		do {
-			self::tick();
-			$written = self::meeting($secretary, $meeting);
-			if ($written['state'] === 'ready') {
-				break;
-			}
+		self::textInTheWay($meeting, 0, false);
+		$until = time() + self::PIECE_WAIT;
+		self::tick();
+		while (self::meeting($secretary, $meeting)['state'] === 'transcribing' && time() < $until) {
 			sleep(5);
-		} while (time() < $until);
+			self::tick();
+		}
+		[$written] = self::written($secretary, $meeting, self::WAIT);
 		self::assertSame(['ready', 'Actas', [0]], [$written['state'], $written['acta']['folder'] ?? null, array_column($written['pieces'], 'sequence')]);
+		self::assertSame('done', $written['pieces'][0]['state']);
+		self::assertNotSame('', trim($written['pieces'][0]['text'] ?? ''), 'the Piece 0 has no text');
 	}
 
 	/**

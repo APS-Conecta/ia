@@ -30,7 +30,7 @@ abstract class SeamTestCase extends TestCase {
 	/** The Recordings account, as ADR 0005 names it. */
 	protected const ACCOUNT = 'ia-grabaciones';
 	/** Seconds a Piece may take to come back from the Speech model on a CPU runner. */
-	private const PIECE_WAIT = 300;
+	protected const PIECE_WAIT = 300;
 	/** What runs an occ command with its clock moved on (Makefile, instance-up). */
 	private const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1';
 
