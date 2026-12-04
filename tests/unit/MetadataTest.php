@@ -180,31 +180,28 @@ class MetadataTest extends TestCase {
 		return $problems;
 	}
 
-	/** @return array<string, array{string, list<string>}> a wrong phpunit.seam.xml, and the seam classes it must hold */
+	/** @return array<string, array{string}> a wrong phpunit.seam.xml for the seam classes ATest and BTest */
 	public static function wrongSeamShardsProvider(): array {
-		$shards = static fn (string $suites): string => "<phpunit><testsuites>$suites</testsuites></phpunit>";
-		$classes = ['tests/seam/ATest.php', 'tests/seam/BTest.php'];
+		$shards = static fn (string ...$suites): string => '<phpunit><testsuites>' . implode('', $suites) . '</testsuites></phpunit>';
+		$suite = static fn (string $name, string ...$entries): string => "<testsuite name=\"$name\">" . implode('', $entries) . '</testsuite>';
+		$file = static fn (string $class): string => "<file>tests/seam/$class.php</file>";
 		return [
-			'a class in no shard' => [$shards('<testsuite name="suite-1"><file>tests/seam/ATest.php</file></testsuite>'), $classes],
-			'a class in two shards' => [$shards('<testsuite name="suite-1"><file>tests/seam/ATest.php</file><file>tests/seam/BTest.php</file></testsuite>'
-				. '<testsuite name="suite-2"><file>tests/seam/BTest.php</file></testsuite>'), $classes],
-			'a class twice in one shard' => [$shards('<testsuite name="suite-1"><file>tests/seam/ATest.php</file><file>tests/seam/BTest.php</file>'
-				. '<file>tests/seam/BTest.php</file></testsuite>'), $classes],
-			'a class commented out' => [$shards('<testsuite name="suite-1"><file>tests/seam/ATest.php</file>'
-				. '<!-- <file>tests/seam/BTest.php</file> --></testsuite>'), $classes],
-			'a shard that takes a directory' => [$shards('<testsuite name="suite-1"><directory>tests/seam</directory></testsuite>'), $classes],
-			'a listed file that is no seam class' => [$shards('<testsuite name="suite-1"><file>tests/seam/ATest.php</file><file>tests/seam/BTest.php</file>'
-				. '<file>tests/seam/CTest.php</file></testsuite>'), $classes],
-			'no shard at all' => [$shards(''), $classes],
-			'empty input' => ['', $classes],
-			'input that is not XML' => ['<phpunit><testsuites>', $classes],
+			'a class in no shard' => [$shards($suite('suite-1', $file('ATest')))],
+			'a class in two shards' => [$shards($suite('suite-1', $file('ATest'), $file('BTest')), $suite('suite-2', $file('BTest')))],
+			'a class twice in one shard' => [$shards($suite('suite-1', $file('ATest'), $file('BTest'), $file('BTest')))],
+			'a class commented out' => [$shards($suite('suite-1', $file('ATest'), '<!-- ' . $file('BTest') . ' -->'))],
+			'a shard that takes a directory' => [$shards($suite('suite-1', '<directory>tests/seam</directory>'))],
+			'a listed file that is no seam class' => [$shards($suite('suite-1', $file('ATest'), $file('BTest'), $file('CTest')))],
+			'no shard at all' => [$shards()],
+			'empty input' => [''],
+			'input that is not XML' => ['<phpunit><testsuites>'],
 		];
 	}
 
 	/** The check below refuses each way a seam class misses its one shard. */
 	#[DataProvider('wrongSeamShardsProvider')]
-	public function testTheSeamShardCheckRefusesAClassOutsideExactlyOneShard(string $xml, array $classes): void {
-		self::assertNotSame([], self::seamShardProblems($xml, $classes));
+	public function testTheSeamShardCheckRefusesAClassOutsideExactlyOneShard(string $xml): void {
+		self::assertNotSame([], self::seamShardProblems($xml, ['tests/seam/ATest.php', 'tests/seam/BTest.php']));
 	}
 
 	/**
