@@ -14,6 +14,7 @@ use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
@@ -126,5 +127,116 @@ class MetadataTest extends TestCase {
 		foreach (['LICENSE.txt', 'COPYING', 'NOTICE'] as $file) {
 			self::assertFileExists(self::APP_DIR . "/lib/Vendor/Smalot/PdfParser/$file");
 		}
+	}
+
+	/**
+	 * The seam shards: each testsuite of phpunit.seam.xml, with the class files it lists and the
+	 * directories it takes; null when the file does not parse.
+	 *
+	 * @return array<string, array{files: list<string>, directories: int}>|null
+	 */
+	private static function seamShards(string $xml): ?array {
+		$doc = new DOMDocument();
+		if ($xml === '' || !$doc->loadXML($xml, LIBXML_NOERROR | LIBXML_NOWARNING)) {
+			return null;
+		}
+		$shards = [];
+		foreach ($doc->getElementsByTagName('testsuite') as $suite) {
+			$files = array_map(static fn ($file): string => trim($file->textContent), iterator_to_array($suite->getElementsByTagName('file')));
+			$shards[$suite->getAttribute('name')] = ['files' => $files, 'directories' => $suite->getElementsByTagName('directory')->length];
+		}
+		return $shards;
+	}
+
+	/**
+	 * What keeps a seam class from running in exactly one seam shard.
+	 *
+	 * @param list<string> $classes the seam class files, relative to the app's directory
+	 * @return list<string> one line per class in no shard or in two, per listed file that is no
+	 *                      seam class, and per shard that takes a directory instead of files
+	 */
+	private static function seamShardProblems(string $xml, array $classes): array {
+		$shards = self::seamShards($xml);
+		if ($shards === null) {
+			return ['phpunit.seam.xml does not parse'];
+		}
+		$problems = [];
+		$in = array_fill_keys($classes, []);
+		foreach ($shards as $name => $shard) {
+			if ($shard['directories'] > 0) {
+				$problems[] = "shard $name takes a directory: list its class files one by one";
+			}
+			foreach ($shard['files'] as $file) {
+				$in[$file][] = $name;
+			}
+		}
+		foreach ($in as $class => $names) {
+			if (!in_array($class, $classes, true)) {
+				$problems[] = 'shard ' . implode(', ', $names) . " lists $class, which is no seam class";
+			} elseif (count($names) !== 1) {
+				$problems[] = "$class is in " . ($names === [] ? 'no shard' : 'shards ' . implode(', ', $names));
+			}
+		}
+		return $problems;
+	}
+
+	/**
+	 * @return array<string, array{string, list<string>}> a wrong phpunit.seam.xml for the seam classes
+	 *                                                    ATest and BTest, and the problems it has
+	 */
+	public static function wrongSeamShardsProvider(): array {
+		$shards = static fn (string ...$suites): string => '<phpunit><testsuites>' . implode('', $suites) . '</testsuites></phpunit>';
+		$suite = static fn (string $name, string ...$entries): string => "<testsuite name=\"$name\">" . implode('', $entries) . '</testsuite>';
+		$file = static fn (string $class): string => "<file>tests/seam/$class.php</file>";
+		return [
+			'a class in no shard' => [$shards($suite('suite-1', $file('ATest'))), ['tests/seam/BTest.php is in no shard']],
+			'a class in two shards' => [$shards($suite('suite-1', $file('ATest'), $file('BTest')), $suite('suite-2', $file('BTest'))), ['tests/seam/BTest.php is in shards suite-1, suite-2']],
+			'a class twice in one shard' => [$shards($suite('suite-1', $file('ATest'), $file('BTest'), $file('BTest'))), ['tests/seam/BTest.php is in shards suite-1, suite-1']],
+			'a class commented out' => [$shards($suite('suite-1', $file('ATest'), '<!-- ' . $file('BTest') . ' -->')), ['tests/seam/BTest.php is in no shard']],
+			'a shard that takes a directory' => [$shards($suite('suite-1', $file('ATest'), $file('BTest'), '<directory>tests/seam</directory>')), ['shard suite-1 takes a directory: list its class files one by one']],
+			'a listed file that is no seam class' => [$shards($suite('suite-1', $file('ATest'), $file('BTest'), $file('CTest'))), ['shard suite-1 lists tests/seam/CTest.php, which is no seam class']],
+			'no shard at all' => [$shards(), ['tests/seam/ATest.php is in no shard', 'tests/seam/BTest.php is in no shard']],
+			'empty input' => ['', ['phpunit.seam.xml does not parse']],
+			'input that is not XML' => ['<phpunit><testsuites>', ['phpunit.seam.xml does not parse']],
+		];
+	}
+
+	/**
+	 * The check below refuses each way a seam class misses its one shard.
+	 *
+	 * @param list<string> $expected
+	 */
+	#[DataProvider('wrongSeamShardsProvider')]
+	public function testTheSeamShardCheckRefusesAClassOutsideExactlyOneShard(string $xml, array $expected): void {
+		self::assertSame($expected, self::seamShardProblems($xml, ['tests/seam/ATest.php', 'tests/seam/BTest.php']));
+	}
+
+	/**
+	 * Every seam class runs exactly once per CI run: phpunit.seam.xml lists it in one shard, ci.yml's
+	 * seam job runs every shard, and the classes of the phases shard are exactly the ones in a group
+	 * the Makefile's test-seam-phases runs, while the other shards run whole (gestion-aio#162, #97).
+	 */
+	public function testEverySeamClassIsInExactlyOneShardAndCiRunsEveryShard(): void {
+		$classes = array_map(static fn (string $path): string => substr($path, strlen(self::APP_DIR) + 1), glob(self::APP_DIR . '/tests/seam/*Test.php'));
+		self::assertNotEmpty($classes);
+		$xml = (string)file_get_contents(self::APP_DIR . '/phpunit.seam.xml');
+		self::assertSame([], self::seamShardProblems($xml, $classes));
+
+		$shards = self::seamShards($xml);
+		$ci = (string)file_get_contents(self::APP_DIR . '/.github/workflows/ci.yml');
+		self::assertSame(1, preg_match('/^ +shard: \[([^\]]*)\]$/m', $ci, $matrix), "ci.yml's seam job must list its shards in one line");
+		self::assertEqualsCanonicalizing(array_keys($shards), array_map('trim', explode(',', $matrix[1])), "ci.yml's seam matrix must run every shard of phpunit.seam.xml, and no other");
+
+		$makefile = (string)file_get_contents(self::APP_DIR . '/Makefile');
+		$grouped = [];
+		foreach ($classes as $class) {
+			if (preg_match_all("/^#\[Group\('([^']+)'\)\]$/m", (string)file_get_contents(self::APP_DIR . "/$class"), $groups) > 0) {
+				$grouped[] = $class;
+				foreach ($groups[1] as $group) {
+					self::assertSame(1, preg_match('/ --group ' . preg_quote($group, '/') . '(?![\w-])/', $makefile), "$class is in group $group, which test-seam-phases must run");
+				}
+			}
+		}
+		self::assertEqualsCanonicalizing($grouped, $shards['phases']['files'] ?? [], 'the phases shard must list exactly the classes in a phase group');
 	}
 }
