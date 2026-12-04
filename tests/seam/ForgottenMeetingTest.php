@@ -23,6 +23,8 @@ final class ForgottenMeetingTest extends SeamTestCase {
 	private const FORGOTTEN = 7 * 24 * 60 * 60;
 	/** How long a Recording and its Transcript are kept once the Acta is ready (Meetings::KEEP): a day. */
 	private const KEEP = 24 * 60 * 60;
+	/** Calls a minute one admin may make to each admin write route (ApiController::WRITE_LIMIT). */
+	private const WRITES = 30;
 	private const ADMIN_MEETINGS = '/apps/ia/api/v1/admin/meetings/';
 	private const REMINDED = 'Tu reunión quedó interrumpida';
 
@@ -70,6 +72,15 @@ final class ForgottenMeetingTest extends SeamTestCase {
 		self::assertSame([], self::ocs($secretary, 'GET', '/apps/ia/api/v1/meetings')['data']['meetings']);
 		self::assertDirectoryDoesNotExist(self::recordings() . "/$toErase", 'its Recording and Transcript');
 		self::assertSame(404, self::ocs($admin, 'DELETE', self::ADMIN_MEETINGS . $toErase)['status'], 'a second «Borrar grabación»');
+	}
+
+	public function testEachAdminActionOnAnInterrumpidaMeetingTakes30CallsAMinuteFromOneAdmin(): void {
+		foreach (['POST' => '/end', 'DELETE' => ''] as $method => $action) {
+			// A fresh admin each: the limit counts each admin's calls to each route.
+			$admin = self::admin();
+			$answers = array_map(static fn (): int => self::ocs($admin, $method, self::ADMIN_MEETINGS . PHP_INT_MAX . $action)['status'], range(1, self::WRITES + 1));
+			self::assertSame([...array_fill(0, self::WRITES, 404), 429], $answers, "$method: the 30th call answered, the 31st refused");
+		}
 	}
 
 	public function testItsSecretarioIsRemindedOnceAtTheFirstTickAfterOffHoursEndFollowingTheCut(): void {
