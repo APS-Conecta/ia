@@ -69,13 +69,10 @@ final class SpeechDownAlertTest extends SeamTestCase {
 
 	#[Depends('testDownHalfAnHourTheAdminsAreToldOnce')]
 	public function testWithEscribaVirtualTurnedOffTheSpeechModelIsNotProbed(): void {
-		self::occ('config:app:set', 'ia', 'escriba_enabled', '--value=false', '--type=boolean');
-		try {
+		$speech = self::escribaOff(static function (): array {
 			self::later(72);
-			$speech = self::health(self::$admin, 'speech');
-		} finally {
-			self::occ('config:app:delete', 'ia', 'escriba_enabled');
-		}
+			return self::health(self::$admin, 'speech');
+		});
 		self::assertNotSame('down', $speech['state']);
 		self::assertFalse($speech['alerted']);
 	}

@@ -58,7 +58,7 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ocsGet } from './api.js'
-import { finalizedText, keptFor, STATES } from './escriba.js'
+import { endsAlone, finalizedText, keptFor, STATES } from './escriba.js'
 import { mdiMicrophone, mdiMicrophoneMessage, mdiPlus } from './icons.js'
 import { openHere } from './page.js'
 import { when } from './reviews.js'
@@ -119,9 +119,12 @@ export default {
 			event.preventDefault()
 			this.$emit('open', meeting.id)
 		},
-		/** When the Meeting started, and for a ready or Finalizada Acta what became of its Recording. */
+		/** When the Meeting started; for an Interrumpida one when it ends by itself, and for a ready or Finalizada Acta what became of its Recording. */
 		subname(meeting) {
 			const started = when(meeting.startedAt)
+			if (meeting.state === 'interrupted') {
+				return `${started} · ${endsAlone(meeting)}`
+			}
 			if (meeting.state === 'ready') {
 				return `${started} · La grabación se borra ${keptFor(meeting)} o al finalizar.`
 			}

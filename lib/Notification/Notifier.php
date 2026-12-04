@@ -49,6 +49,7 @@ class Notifier implements INotifier {
 			'source_gone' => ['Una fuente de {name} ya no está', $bulletin],
 			'acta_ready' => ['El acta está lista: {name}', $this->url->linkToRouteAbsolute('files.viewcontroller.showFile', ['fileid' => (int)($parameters['file'] ?? 0)])],
 			'acta_failed' => ['No se pudo guardar el acta: {name}', "$app#escriba/$id"],
+			'meeting_interrupted' => ['Tu reunión quedó interrumpida: {name}', "$app#escriba/$id"],
 			'model_down' => ['El modelo de «IA» no responde desde hace ' . intdiv(Health::ALERT, 60) . ' minutos', $admin],
 			'speech_down' => ['El modelo de voz de «IA» no responde desde hace ' . intdiv(Health::ALERT, 60) . ' minutos', $admin],
 			'disk_low' => ['Quedan menos de ' . intdiv(Health::LOW_FREE, 1024 ** 3) . ' GB libres para las grabaciones de «Escriba Virtual»', $admin],

@@ -78,13 +78,10 @@ final class AdminSettingsTest extends SeamTestCase {
 		$staff = self::person();
 		self::assertTrue(self::ocs($staff, 'GET', '/apps/ia/api/v1/me')['data']['escriba']);
 		self::assertSame('success', self::setupCheck(self::ESCRIBA_CHECK));
-		self::speechTasks(false);
-		try {
+		self::withoutSpeech(static function () use ($staff): void {
 			self::assertFalse(self::ocs($staff, 'GET', '/apps/ia/api/v1/me')['data']['escriba']);
 			self::assertSame('warning', self::setupCheck(self::ESCRIBA_CHECK));
-		} finally {
-			self::speechTasks(true);
-		}
+		});
 		self::assertTrue(self::ocs($staff, 'GET', '/apps/ia/api/v1/me')['data']['escriba']);
 		self::assertSame('success', self::setupCheck(self::ESCRIBA_CHECK));
 	}

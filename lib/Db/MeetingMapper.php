@@ -69,6 +69,20 @@ class MeetingMapper extends QBMapper {
 	}
 
 	/**
+	 * The Interrumpida Meetings, the one cut longest ago first.
+	 *
+	 * @return list<Meeting>
+	 */
+	public function interrupted(): array {
+		$query = $this->db->getQueryBuilder();
+		$query->select('*')->from($this->getTableName())
+			->where($query->expr()->eq('state', $query->createNamedParameter(Meeting::INTERRUPTED)))
+			->orderBy('heartbeat_at', 'ASC')
+			->addOrderBy('id', 'ASC');
+		return $this->findEntities($query);
+	}
+
+	/**
 	 * The Meetings whose Acta was saved at $time or before and that are not Finalizada yet.
 	 *
 	 * @return list<Meeting>

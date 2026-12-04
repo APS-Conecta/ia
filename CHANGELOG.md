@@ -184,6 +184,21 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   one, which stays as it is (one that fails leaves the Meeting ready with its last Acta), and «Finalizar», confirmed, deletes the Meeting's folder of audio and text, skipping the
   trash bin, and its Pieces: the Meeting is Finalizada. The daily retention job finalizes every Meeting whose Acta has
   been ready for a day; the home's «Finalizadas» say when, and whether by «Finalizar» or by themselves.
+- The Acta anterior carries its Pendientes and Acuerdos (#60): «Nueva acta»'s «Acta anterior» picker lists the person's
+  Actas that have a file; choosing one copies its Meeting's title, Lugar, Preside, Asistentes and Destination (when it
+  is one of the person's Destinations) into the form, and offers for the Tabla each line under «PENDIENTES» («Pendiente:
+  …») and each row of «ACUERDOS Y COMPROMISOS» («Seguimiento del acuerdo N: …»), read from the file as people corrected
+  it (ADR 0004); «Agregar a la Tabla» adds one as its last line. A heading the file no longer has offers nothing and the
+  form says why. API v1's Carry-over answers it, refusing a Meeting with no Acta file the person can open, one that
+  can't be read and one in the «Recursos Humanos» folder. An ODT's table row reads as one line, its cells apart by a
+  tab.
+- Forgotten Interrumpida Meetings (#66): the Secretario de actas is notified «Tu reunión quedó interrumpida» once per
+  cut, at the first tick after Off hours end following it. «Estado» lists every Interrumpida Meeting without its
+  content (Secretario, title, when it was cut and how long ago, how much was recorded, and when it ends by itself),
+  flags the ones cut over a day ago, and lets an admin «Terminar y escribir el acta» or, confirmed, «Borrar
+  grabación» for good (API v1 `POST admin/meetings/{id}/end`, `DELETE admin/meetings/{id}`). Seven days after the cut
+  nobody acted on, the Meeting ends at its cut and its Acta is written; the 1-day rule then finalizes it. Its home row
+  and its «Estado» row say «Se terminará sola el <fecha> si nadie la continúa».
 
 ### Fixed
 

@@ -8,17 +8,22 @@ namespace OCA\Ia\Escriba;
 
 use OCA\Ia\Access\Access;
 use OCA\Ia\Action\Actions;
+use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Db\Meeting;
 use OCA\Ia\Db\MeetingMapper;
 use OCA\Ia\Db\Piece;
 use OCA\Ia\Db\PieceMapper;
 use OCA\Ia\Forbidden;
 use OCA\Ia\Model\ModelGateway;
+use OCA\Ia\Reading\TextReader;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
+use OCA\Ia\Settings\Settings;
 use OCA\Ia\Unavailable;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Files\File;
+use OCP\Notification\IManager as INotificationManager;
 use OCP\TaskProcessing\Task;
 use Throwable;
 
@@ -27,7 +32,9 @@ use Throwable;
  * Meeting, one at a time, may pause and resume it, and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
  * Piece's text comes back through TaskListener. The recording page sends a heartbeat; a Meeting
  * whose page falls silent becomes Interrumpida at the run engine's tick, and its Secretario may
- * continue it («Continuar grabación») or end it. Once the Meeting has ended and every Piece is
+ * continue it («Continuar grabación») or end it; they are reminded of it once Off hours have ended
+ * since the cut, an admin may end it or delete it from «Estado», and FORGOTTEN after the cut it
+ * ends by itself. Once the Meeting has ended and every Piece is
  * settled, its Acta is written (ActaRun). On a ready Acta its Secretario hears any Piece, has the
  * Acta written again («Rehacer acta») and finalizes it («Finalizar»); the retention job finalizes
  * it a day after it was saved (KEEP). A Meeting is its Secretario's alone: to anyone else it
@@ -38,6 +45,7 @@ use Throwable;
  * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
  * @psalm-import-type IaPiece from ResponseDefinitions
  * @psalm-import-type IaActaFile from ResponseDefinitions
+ * @psalm-import-type IaCarryOver from ResponseDefinitions
  */
 class Meetings {
 	/** The longest Piece, in milliseconds: the browser cuts one on a pause, at 30 s at the latest. */
@@ -54,11 +62,15 @@ class Meetings {
 	public const MAX_LIST = 4000;
 	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida: 2 minutes. */
 	public const SILENT = 120;
+	/** Seconds after its cut at which an Interrumpida Meeting nobody continued or ended ends by itself: 7 days. */
+	public const FORGOTTEN = 7 * 24 * 60 * 60;
 	/** Seconds a ready Acta's Recording and Transcript are kept, unless its Secretario finalizes it first: a day. */
 	public const KEEP = 24 * 60 * 60;
 	/** Bytes free on the Recordings' disk under which a Meeting can't start. */
 	public const MIN_FREE = 1024 ** 3;
 	private const NOT_READY = 'Esta acta todavía no está lista o ya se finalizó.';
+	private const NOT_INTERRUPTED = 'Esta reunión no está interrumpida.';
+	private const NO_ACTA = 'Esa reunión ya no tiene su acta: elige otra acta anterior.';
 
 	public function __construct(
 		private MeetingMapper $meetings,
@@ -67,6 +79,9 @@ class Meetings {
 		private ModelGateway $model,
 		private ActaRun $actas,
 		private Access $access,
+		private Settings $settings,
+		private INotificationManager $notifications,
+		private TextReader $reader,
 		private ITimeFactory $time,
 	) {
 	}
@@ -151,6 +166,43 @@ class Meetings {
 	}
 
 	/**
+	 * What $userId's Meeting $id carries over as the Acta anterior of a new one (ADR 0004): its
+	 * typed title, place, who presides and Asistentes, its Destination while they can open it,
+	 * and for the Tabla the Pendientes and Acuerdos its Acta file holds now, as people corrected
+	 * it; a heading the file no longer has offers nothing and is named in a notice.
+	 *
+	 * @return IaCarryOver
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it has no Acta file they can open, the file can't be read, or it is in the «Recursos Humanos» folder
+	 */
+	public function carryOver(string $userId, int $id): array {
+		$meeting = $this->meetings->ofSecretary($userId, $id);
+		$file = $meeting->getActaFile() === null ? null : $this->access->chosen($userId, $meeting->getActaFile(), 'file');
+		if (!$file instanceof File) {
+			throw new Refused(self::NO_ACTA);
+		}
+		$acta = $this->reader->read($file);
+		$pendientes = $acta->section(ActaFile::PENDIENTES);
+		$acuerdos = $acta->section(ActaFile::ACUERDOS);
+		$destination = $this->access->node($userId, $meeting->getFolder(), 'folder');
+		return [
+			'title' => $meeting->getTitle(),
+			'place' => (string)$meeting->getPlace(),
+			'presides' => (string)$meeting->getPresides(),
+			'attendees' => (string)$meeting->getAttendees(),
+			'folder' => $destination === null ? null : ['id' => $destination->getId(), 'name' => $destination->getName()],
+			'items' => [
+				...array_map(static fn (string $pendiente): string => "Pendiente: $pendiente", ActaFile::lines($pendientes)),
+				...self::acuerdos((string)$acuerdos),
+			],
+			'notices' => array_values(array_filter([
+				$pendientes === null ? 'El acta anterior ya no tiene el título «' . ActaFile::PENDIENTES . '»: no se ofrece ningún pendiente.' : null,
+				$acuerdos === null ? 'El acta anterior ya no tiene el título «' . ActaFile::ACUERDOS . '»: no se ofrece ningún acuerdo.' : null,
+			])),
+		];
+	}
+
+	/**
 	 * Pauses $userId's Meeting $id: its browser captures nothing until it is resumed.
 	 *
 	 * @return IaEscribaMeeting
@@ -216,7 +268,7 @@ class Meetings {
 	public function continueRecording(string $userId, int $id): array {
 		$meeting = $this->own($userId, $id);
 		if ($meeting->getState() !== Meeting::INTERRUPTED) {
-			throw new Refused('Esta reunión no está interrumpida.');
+			throw new Refused(self::NOT_INTERRUPTED);
 		}
 		$running = $this->meetings->running($userId);
 		if ($running !== null) {
@@ -243,11 +295,79 @@ class Meetings {
 		if (!in_array($meeting->getState(), [Meeting::RECORDING, Meeting::PAUSED, Meeting::INTERRUPTED], true)) {
 			throw new Refused('Esta reunión ya terminó.');
 		}
-		$meeting->setEndedAt($meeting->getState() === Meeting::INTERRUPTED ? (int)$meeting->getHeartbeatAt() : $this->time->getTime());
-		$meeting->setState(Meeting::TRANSCRIBING);
-		$this->meetings->update($meeting);
-		$this->writeWhenSettled($meeting);
+		$this->close($meeting);
 		return $this->view($meeting, -1);
+	}
+
+	/**
+	 * An admin's «Terminar y escribir el acta» from «Estado» on the Interrumpida Meeting $id, whoever
+	 * its Secretario is: it ends as its Secretario's own does.
+	 *
+	 * @throws DoesNotExistException when there is no such Meeting
+	 * @throws Refused when it is not Interrumpida
+	 */
+	public function endInterrupted(int $id): void {
+		$this->close($this->interrupted($id));
+	}
+
+	/**
+	 * An admin's «Borrar grabación» from «Estado» on the Interrumpida Meeting $id: its folder in the
+	 * Recordings account's home goes first, then its Pieces, then the Meeting itself, so that a
+	 * failure leaves it Interrumpida for the next try. No Acta is written.
+	 *
+	 * @throws DoesNotExistException when there is no such Meeting
+	 * @throws Refused when it is not Interrumpida
+	 */
+	public function erase(int $id): void {
+		$meeting = $this->interrupted($id);
+		$this->recordings->remove($meeting->getId());
+		$this->pieces->forgetMeeting($meeting->getId());
+		$this->meetings->delete($meeting);
+		$this->notifications->markProcessed($this->notifications->createNotification()->setApp(Application::APP_ID)->setObject('meeting', (string)$id));
+	}
+
+	/**
+	 * The run engine's tick: every Interrumpida Meeting whose endsBy has come ends as its
+	 * Secretario's «Terminar y escribir el acta» would end it, and its Acta is written.
+	 */
+	public function endForgotten(): void {
+		$now = $this->time->getTime();
+		foreach ($this->meetings->interrupted() as $meeting) {
+			if (self::endsBy($meeting) <= $now) {
+				$this->close($meeting);
+			}
+		}
+	}
+
+	/** When the Interrumpida Meeting ends by itself if nobody continues or ends it: FORGOTTEN after its cut, its page's last heartbeat. */
+	public static function endsBy(Meeting $meeting): int {
+		return (int)$meeting->getHeartbeatAt() + self::FORGOTTEN;
+	}
+
+	/**
+	 * The run engine's tick: the Secretario de actas of each Interrumpida Meeting cut before the
+	 * last Off hours ended is notified, once per cut, while «Escriba Virtual» shows to them
+	 * (offered): a reminder waits while it is off for them or no provider takes the Speech model's
+	 * tasks.
+	 */
+	public function remind(): void {
+		$now = $this->time->getDateTime();
+		$ended = $this->settings->offHoursEnded($now);
+		foreach ($this->meetings->interrupted() as $meeting) {
+			$cut = (int)$meeting->getHeartbeatAt();
+			// A «Continuar grabación» moves the cut on, so the next cut is reminded of again.
+			if ($cut >= $ended || $meeting->getRemindedCut() === $cut || !$this->offered($meeting->getSecretary())) {
+				continue;
+			}
+			$meeting->setRemindedCut($cut);
+			$this->meetings->update($meeting);
+			$this->notifications->notify($this->notifications->createNotification()
+				->setApp(Application::APP_ID)
+				->setUser($meeting->getSecretary())
+				->setObject('meeting', (string)$meeting->getId())
+				->setDateTime($now)
+				->setSubject('meeting_interrupted', ['name' => $meeting->getTitle()]));
+		}
 	}
 
 	/**
@@ -395,6 +515,31 @@ class Meetings {
 	}
 
 	/**
+	 * Ends the Meeting: it stops recording, its Pieces are transcribed, and its Acta is written once
+	 * they all are. An Interrumpida one ended when its page last answered.
+	 */
+	private function close(Meeting $meeting): void {
+		$meeting->setEndedAt($meeting->getState() === Meeting::INTERRUPTED ? (int)$meeting->getHeartbeatAt() : $this->time->getTime());
+		$meeting->setState(Meeting::TRANSCRIBING);
+		$this->meetings->update($meeting);
+		$this->writeWhenSettled($meeting);
+	}
+
+	/**
+	 * The Interrumpida Meeting $id, whoever its Secretario is.
+	 *
+	 * @throws DoesNotExistException when there is no such Meeting
+	 * @throws Refused when it is not Interrumpida
+	 */
+	private function interrupted(int $id): Meeting {
+		$meeting = $this->meetings->byId($id) ?? throw new DoesNotExistException('No such Meeting');
+		if ($meeting->getState() !== Meeting::INTERRUPTED) {
+			throw new Refused(self::NOT_INTERRUPTED);
+		}
+		return $meeting;
+	}
+
+	/**
 	 * Moves $userId's Meeting $id from the state $from to $to.
 	 *
 	 * @return IaEscribaMeeting
@@ -469,6 +614,24 @@ class Meetings {
 	}
 
 	/**
+	 * «Seguimiento del acuerdo N: …» for each row of the Acuerdos table, N its «N°» cell, or
+	 * «Seguimiento de un acuerdo: …» when that cell is empty; the header row, a row whose Acuerdo
+	 * is empty and a line that is no row are left out.
+	 *
+	 * @return list<string>
+	 */
+	private static function acuerdos(string $section): array {
+		$items = [];
+		foreach (explode("\n", $section) as $row) {
+			[$number, $acuerdo] = explode("\t", $row) + [1 => ''];
+			if ($acuerdo !== '' && $number !== 'N°') {
+				$items[] = ($number === '' ? 'Seguimiento de un acuerdo: ' : "Seguimiento del acuerdo $number: ") . $acuerdo;
+			}
+		}
+		return $items;
+	}
+
+	/**
 	 * A typed field of the header, its lines trimmed and the blank ones left out.
 	 *
 	 * @throws Refused when it is longer than $max characters, naming the field $label
@@ -499,6 +662,7 @@ class Meetings {
 			'endedAt' => $meeting->getEndedAt(),
 			'readyAt' => $meeting->getReadyAt(),
 			'keptUntil' => $meeting->getState() === Meeting::READY ? $meeting->getReadyAt() + self::KEEP : null,
+			'endsBy' => $meeting->getState() === Meeting::INTERRUPTED ? self::endsBy($meeting) : null,
 			'finalizedAt' => $meeting->getFinalizedAt(),
 			'finalizedBy' => $meeting->getFinalizedBy(),
 			'acta' => $this->acta($meeting),

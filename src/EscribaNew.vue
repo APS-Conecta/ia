@@ -9,6 +9,26 @@
 			<a :href="`#escriba/${running.id}`">Ir a la grabación</a>
 		</NcNoteCard>
 		<div class="ia-form">
+			<NcNoteCard v-if="previousActas === null" type="warning">
+				No se pudieron cargar tus actas anteriores. Completa el encabezado a mano o recarga la página.
+			</NcNoteCard>
+			<template v-else-if="previousActas.length > 0">
+				<NcSelect :model-value="previousActa"
+					input-label="Acta anterior"
+					placeholder="Ninguna"
+					:options="previousActas"
+					:clearable="false"
+					@update:model-value="carry" />
+				<p class="ia-hint">
+					Copia su encabezado y su destino, y te ofrece sus pendientes y acuerdos para la Tabla.
+				</p>
+			</template>
+			<NcNoteCard v-if="refused !== null" type="error">
+				{{ refused }}
+			</NcNoteCard>
+			<NcNoteCard v-for="notice in notices" :key="notice" type="warning">
+				{{ notice }}
+			</NcNoteCard>
 			<NcTextField v-model="title"
 				label="Título o tipo de reunión"
 				placeholder="Por ejemplo: Consejo técnico"
@@ -39,6 +59,14 @@
 			<p class="ia-hint">
 				Si la dejas vacía, la IA arma la Tabla con los temas que se trataron.
 			</p>
+			<ul v-if="offered.length > 0" aria-label="Para agregar a la Tabla">
+				<li v-for="item in offered" :key="item" class="ia-chips">
+					<span>{{ item }}</span>
+					<NcButton variant="tertiary" @click="add(item)">
+						Agregar a la Tabla
+					</NcButton>
+				</li>
+			</ul>
 			<NcSelect v-model="destination"
 				input-label="Destino"
 				:options="destinations"
@@ -87,19 +115,27 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { ocsGet, ocsPost, refusal } from './api.js'
 import { DEFAULT_MICROPHONE, listen, microphones, MICROPHONE_REFUSED, record, recording, release } from './escriba.js'
 import { mdiMicrophone } from './icons.js'
+import { when } from './reviews.js'
 
 /**
  * «Nueva acta»: the Meeting's header (its title, then Lugar, Preside, Asistentes, «Se excusan» and
  * the Tabla, each optional and copied into the Acta as typed), one of the person's Destinations
- * (the default first), the microphone and the consent, then «Comenzar grabación». A person records
- * one Meeting at a time: while this page records one, or the server refused the start for one
- * recording elsewhere, it links to that one.
+ * (the default first), the microphone and the consent, then «Comenzar grabación». An Acta anterior,
+ * one of the person's Actas that has a file, fills in its header and Destination and offers its
+ * Pendientes and Acuerdos, each added to the Tabla on request. A person records one Meeting at a
+ * time: while this page records one, or the server refused the start for one recording elsewhere,
+ * it links to that one.
  */
 export default {
 	name: 'EscribaNew',
 	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
 	setup: () => ({ mdiMicrophone, recording }),
-	data: () => ({ title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', destinations: [], destination: null, failed: false, microphone: '', microphoneOptions: [DEFAULT_MICROPHONE], consent: false, starting: false, elsewhere: null }),
+	data: () => ({
+		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', destinations: [], destination: null, failed: false, microphone: '', microphoneOptions: [DEFAULT_MICROPHONE], consent: false, starting: false, elsewhere: null,
+		// The Meetings that can be the Acta anterior (null when they did not load), the one chosen,
+		// what it offers for the Tabla, the headings it lost and why it was refused.
+		previousActas: [], previousActa: null, offered: [], notices: [], refused: null,
+	}),
 	computed: {
 		/** The Meeting the person is recording, as { id, message }, or null. */
 		running() {
@@ -139,12 +175,45 @@ export default {
 			this.failed = true
 		}
 		try {
+			// NcSelect shows an option's `label`.
+			this.previousActas = (await ocsGet('meetings')).meetings.filter((meeting) => meeting.acta !== null)
+				.map((meeting) => ({ ...meeting, label: `${meeting.title} (${when(meeting.startedAt)})` }))
+		} catch (error) {
+			console.error('ia: the Meetings did not load', error)
+			this.previousActas = null
+		}
+		try {
 			this.microphoneOptions = await microphones()
 		} catch (error) {
 			console.error('ia: the microphones could not be listed', error)
 		}
 	},
 	methods: {
+		/** Takes the header, the Destination and the offered items of the Acta anterior $meeting. */
+		async carry(meeting) {
+			try {
+				const { carryOver } = await ocsGet(`meetings/${meeting.id}/carry-over`)
+				Object.assign(this, {
+					previousActa: meeting,
+					title: carryOver.title,
+					place: carryOver.place,
+					presides: carryOver.presides,
+					attendees: carryOver.attendees,
+					// The person's Destination whose folder is the Acta anterior's, or the one already chosen.
+					destination: this.destinations.find((destination) => destination.folder === carryOver.folder?.id) ?? this.destination,
+					offered: carryOver.items,
+					notices: carryOver.notices,
+					refused: null,
+				})
+			} catch (error) {
+				this.refused = refusal(error) ?? 'No se pudo leer el acta anterior. Vuelve a intentarlo en un momento.'
+			}
+		},
+		/** Adds the offered $item to the Tabla as its last line. */
+		add(item) {
+			this.tabla = this.tabla.trim() === '' ? item : `${this.tabla.trimEnd()}\n${item}`
+			this.offered = this.offered.filter((one) => one !== item)
+		},
 		async start() {
 			this.starting = true
 			try {

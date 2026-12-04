@@ -14,8 +14,6 @@ namespace OCA\Ia\Tests\Seam;
  * whatever its state.
  */
 final class InterruptedMeetingTest extends SeamTestCase {
-	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida. */
-	private const SILENT = 120;
 	/** Seconds the Acta of an ended Meeting takes to be written once its last Piece is settled (ActaTest). */
 	private const WAIT = 1500;
 
@@ -40,8 +38,12 @@ final class InterruptedMeetingTest extends SeamTestCase {
 		self::assertSame(['interrupted', 'interrupted', 'recording'], self::states([$silent => $quiet, $paused => $pausedMeeting, $beating => $beatingMeeting]), 'at the limit, and a heartbeat just under it');
 		$kept = self::meeting($silent, $quiet);
 		self::assertSame(['interrupted', [0], null], [$kept['state'], array_column($kept['pieces'], 'sequence'), $kept['endedAt']]);
+		// Its page never sent a heartbeat: it was cut when it started, and ends by itself 7 days later.
+		self::assertSame($kept['startedAt'] + self::FORGOTTEN, $kept['endsBy']);
+		self::assertNull(self::meeting($beating, $beatingMeeting)['endsBy'], 'a recording Meeting ends by itself never');
 		self::assertFileExists(self::recordings() . "/$quiet/0.wav");
-		self::assertSame(['interrupted'], array_column(self::ocs($silent, 'GET', '/apps/ia/api/v1/meetings')['data']['meetings'], 'state'));
+		$listed = self::ocs($silent, 'GET', '/apps/ia/api/v1/meetings')['data']['meetings'];
+		self::assertSame([['interrupted', $kept['endsBy']]], array_map(static fn (array $item): array => [$item['state'], $item['endsBy']], $listed), 'the home list');
 	}
 
 	public function testTheHeartbeatIsItsSecretariosAndRefusedOnceTheMeetingIsNeitherRecordingNorPaused(): void {
@@ -145,23 +147,6 @@ final class InterruptedMeetingTest extends SeamTestCase {
 		self::assertSame(['ready', 'Actas', [0]], [$written['state'], $written['acta']['folder'] ?? null, array_column($written['pieces'], 'sequence')]);
 		self::assertSame('done', $written['pieces'][0]['state']);
 		self::assertNotSame('', trim($written['pieces'][0]['text'] ?? ''), 'the Piece 0 has no text');
-	}
-
-	/**
-	 * A fresh Secretario de actas and their Meeting, Interrumpida: its page sent the Piece 0 when
-	 * $piece says so, then fell silent, and the run engine ticked over 2 minutes later.
-	 *
-	 * @return array{0: string, 1: int, 2: int} the Secretario, the Meeting's id and its last sign of life: its start, as its page sent no heartbeat
-	 */
-	private static function interrupted(bool $piece): array {
-		[$secretary, $id] = self::freshMeeting();
-		if ($piece) {
-			self::assertSame(201, self::putPiece($secretary, $id, 0, 0, 1_000, self::noAudio())['status']);
-		}
-		self::tickIn(intdiv(self::SILENT, 60) + 1);
-		$meeting = self::meeting($secretary, $id);
-		self::assertSame('interrupted', $meeting['state']);
-		return [$secretary, $id, $meeting['startedAt']];
 	}
 
 	/**

@@ -31,6 +31,12 @@ abstract class SeamTestCase extends TestCase {
 	protected const ACCOUNT = 'ia-grabaciones';
 	/** Seconds a Piece may take to come back from the Speech model on a CPU runner. */
 	protected const PIECE_WAIT = 300;
+	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida. */
+	protected const SILENT = 120;
+	/** Seconds after its cut at which an Interrumpida Meeting ends by itself (Meetings::FORGOTTEN): 7 days. */
+	protected const FORGOTTEN = 7 * 24 * 60 * 60;
+	/** How long a Recording and its Transcript are kept once the Acta is ready (Meetings::KEEP): a day. */
+	protected const KEEP = 24 * 60 * 60;
 	/** What runs an occ command with its clock moved on (Makefile, instance-up). */
 	private const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1';
 
@@ -77,11 +83,11 @@ abstract class SeamTestCase extends TestCase {
 		sleep(self::WORKER_RUN + 5);
 	}
 
-	/** A fresh account, unique to this run, and its login name. */
-	protected static function person(): string {
+	/** A fresh account, unique to this run, and its login name; its display name is $displayName when given. */
+	protected static function person(?string $displayName = null): string {
 		$name = 'person-' . bin2hex(random_bytes(4));
 		$password = bin2hex(random_bytes(16));
-		self::occWithEnv(['OC_PASS' => $password], 'user:add', '--password-from-env', $name);
+		self::occWithEnv(['OC_PASS' => $password], 'user:add', '--password-from-env', ...[...($displayName === null ? [] : ['--display-name=' . $displayName]), $name]);
 		self::$people[$name] = $password;
 		return $name;
 	}
@@ -271,6 +277,11 @@ abstract class SeamTestCase extends TestCase {
 		self::job('OCA\\Ia\\BackgroundJob\\ReadingSweepJob', []);
 	}
 
+	/** The run engine's tick, as the scheduler would run its TimedJob at the Unix time $time. */
+	protected static function tickAt(int $time): void {
+		self::job('OCA\\Ia\\BackgroundJob\\RunJob', self::at($time));
+	}
+
 	/** «IA»'s daily retention job, $days after this class first moved the clock. */
 	protected static function retention(int $days): void {
 		self::job('OCA\\Ia\\BackgroundJob\\RetentionJob', self::clock($days * 24 * 60));
@@ -377,6 +388,40 @@ abstract class SeamTestCase extends TestCase {
 	protected static function speechTasks(bool $enabled): void {
 		self::occ('taskprocessing:task-type:set-enabled', 'core:audio2text', $enabled ? '1' : '0');
 		sleep(self::TASK_TYPES_CACHED);
+	}
+
+	/**
+	 * Runs $step while no provider takes the Speech model's tasks (speechTasks), and turns them
+	 * back on whatever it does.
+	 *
+	 * @template T
+	 * @param callable(): T $step
+	 * @return T what $step answers
+	 */
+	protected static function withoutSpeech(callable $step): mixed {
+		self::speechTasks(false);
+		try {
+			return $step();
+		} finally {
+			self::speechTasks(true);
+		}
+	}
+
+	/**
+	 * Runs $step while «Escriba Virtual» is turned off through occ, and turns it back on whatever
+	 * it does.
+	 *
+	 * @template T
+	 * @param callable(): T $step
+	 * @return T what $step answers
+	 */
+	protected static function escribaOff(callable $step): mixed {
+		self::occ('config:app:set', 'ia', 'escriba_enabled', '--value=false', '--type=boolean');
+		try {
+			return $step();
+		} finally {
+			self::occ('config:app:delete', 'ia', 'escriba_enabled');
+		}
 	}
 
 	/** @return list<array<string, mixed>> the person's «IA» notifications whose subject starts with $subject */
@@ -646,13 +691,13 @@ abstract class SeamTestCase extends TestCase {
 	}
 
 	/**
-	 * A fresh Secretario de actas and the Meeting they are recording: a person records one Meeting
-	 * at a time.
+	 * A fresh Secretario de actas, named $displayName when given, and the Meeting they are recording:
+	 * a person records one Meeting at a time.
 	 *
 	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
 	 */
-	protected static function freshMeeting(): array {
-		$secretary = self::person();
+	protected static function freshMeeting(?string $displayName = null): array {
+		$secretary = self::person($displayName);
 		$answer = self::startMeeting($secretary, ['title' => 'Reunión de sector', 'folder' => self::folder($secretary, 'Actas'), 'consent' => true]);
 		self::assertSame(201, $answer['status'], json_encode($answer['data']));
 		return [$secretary, $answer['data']['meeting']['id']];
@@ -683,6 +728,23 @@ abstract class SeamTestCase extends TestCase {
 		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/heartbeat");
 	}
 
+	/**
+	 * A fresh Secretario de actas and their Meeting, Interrumpida: its page sent the Piece 0 when
+	 * $piece says so, then fell silent, and the run engine ticked over 2 minutes later.
+	 *
+	 * @return array{0: string, 1: int, 2: int} the Secretario, the Meeting's id and its last sign of life: its start, as its page sent no heartbeat
+	 */
+	protected static function interrupted(bool $piece): array {
+		[$secretary, $id] = self::freshMeeting();
+		if ($piece) {
+			self::assertSame(201, self::putPiece($secretary, $id, 0, 0, 1_000, self::noAudio())['status']);
+		}
+		self::tickIn(intdiv(self::SILENT, 60) + 1);
+		$meeting = self::meeting($secretary, $id);
+		self::assertSame('interrupted', $meeting['state']);
+		return [$secretary, $id, $meeting['startedAt']];
+	}
+
 	/** @return array{status: int, data: mixed} $person's answer to «Continuar grabación» on the Meeting $meeting */
 	protected static function continueMeeting(string $person, int $meeting): array {
 		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/continue");
@@ -695,6 +757,20 @@ abstract class SeamTestCase extends TestCase {
 	 */
 	protected static function putPiece(string $person, int $meeting, int $sequence, int $offset, int $duration, string $wav): array {
 		return self::ocsBody($person, 'PUT', "/apps/ia/api/v1/meetings/$meeting/pieces/$sequence?offset=$offset&duration=$duration", $wav, 'audio/wav');
+	}
+
+	/**
+	 * Starts a Meeting of $person's with $body, ends it with no Piece so that its Acta is written at
+	 * once, and answers the Meeting's id and the Acta's path in their Files.
+	 *
+	 * @param array<string, mixed> $body
+	 * @return array{0: int, 1: string}
+	 */
+	protected static function actaOf(string $person, array $body): array {
+		$id = self::startMeeting($person, $body)['data']['meeting']['id'];
+		$ended = self::endMeeting($person, $id)['data']['meeting'];
+		self::assertSame('ready', $ended['state']);
+		return [$id, $ended['acta']['folder'] . '/' . $ended['acta']['name']];
 	}
 
 	/** @return array<string, mixed> the Meeting as $person reads it, with its Pieces after $since */

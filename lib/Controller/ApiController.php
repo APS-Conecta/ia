@@ -69,6 +69,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaEscribaMeeting from ResponseDefinitions
  * @psalm-import-type IaEscribaMeetingItem from ResponseDefinitions
  * @psalm-import-type IaPiece from ResponseDefinitions
+ * @psalm-import-type IaCarryOver from ResponseDefinitions
  * @psalm-import-type IaDestination from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
@@ -294,7 +295,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Estado»: whether the Model and the Speech model answer, the work in line by kind and the Pieces being transcribed, the last Run that ended well, the failed Runs, newest first, with their last error, and the space the Recordings take and that is free on their disk
+	 * «Estado»: whether the Model and the Speech model answer, the work in line by kind and the Pieces being transcribed, the last Run that ended well, the failed Runs, newest first, with their last error, the space the Recordings take and that is free on their disk, and the Interrumpida Meetings, the one cut longest ago first, without their content
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaEstado, array{}>
 	 *
@@ -322,6 +323,40 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/v1/admin/runs/{id}/retry')]
 	public function retryRun(int $id): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse($this->estado->retry($id)), self::NO_RUN);
+	}
+
+	/**
+	 * «Terminar y escribir el acta» from «Estado»: end an Interrumpida Meeting at its page's last heartbeat and have its Acta written, whoever its Secretario is
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, IaEstado, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: Ended; «IA»'s health now
+	 * 404: No such Meeting
+	 * 422: It is not Interrumpida
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/admin/meetings/{id}/end')]
+	public function endInterruptedMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->estado->endMeeting($id)), self::NO_MEETING);
+	}
+
+	/**
+	 * «Borrar grabación» from «Estado»: delete an Interrumpida Meeting with its Recording and Transcript, for good, and write no Acta
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, IaEstado, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: Deleted; «IA»'s health now
+	 * 404: No such Meeting
+	 * 422: It is not Interrumpida
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/admin/meetings/{id}')]
+	public function eraseInterruptedMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->estado->eraseMeeting($id)), self::NO_MEETING);
 	}
 
 	/**
@@ -757,6 +792,27 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings/{id}')]
 	public function meeting(int $id, int $since = -1): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->one($this->user(), $id, $since)]), self::NO_MEETING);
+	}
+
+	/**
+	 * What one of the caller's Meetings carries over as the Acta anterior of a new one
+	 *
+	 * Its typed title, place, who presides and Asistentes, its Destination while the caller can
+	 * open it, and the items its Acta file offers for the Tabla now: each Pendiente under
+	 * «PENDIENTES» and each row of «ACUERDOS Y COMPROMISOS».
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{carryOver: IaCarryOver}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Carry-over; a heading the Acta file no longer has offers nothing and is named in a notice
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting has no Acta file the caller can open, its file can't be read, or it is in the «Recursos Humanos» folder
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/meetings/{id}/carry-over')]
+	public function carryOver(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['carryOver' => $this->meetings->carryOver($this->user(), $id)]), self::NO_MEETING);
 	}
 
 	/**

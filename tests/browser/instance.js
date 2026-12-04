@@ -31,13 +31,14 @@ function tick(minutes) {
 }
 
 /**
- * A fresh account, as { uid, password }. Nextcloud's welcome wizard covers the page of an account
- * until it has seen the wizard's version: these accounts have seen them all.
+ * A fresh account, as { uid, password }, its display name $name when given. Nextcloud's welcome
+ * wizard covers the page of an account until it has seen the wizard's version: these accounts have
+ * seen them all.
  */
-function person() {
+function person(name = undefined) {
 	const uid = `escriba-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
 	const password = `Ia-${randomBytes(12).toString('hex')}`
-	occ(['user:add', '--password-from-env', uid], { OC_PASS: password })
+	occ(['user:add', '--password-from-env', ...(name === undefined ? [] : [`--display-name=${name}`]), uid], { OC_PASS: password })
 	occ(['user:setting', uid, 'firstrunwizard', 'show', '999.0.0'])
 	return { uid, password }
 }
@@ -50,9 +51,12 @@ function remove(uid) {
 /** $who's Basic credentials, as their client sends them. */
 const credentials = (who) => ({ Authorization: 'Basic ' + Buffer.from(`${who.uid}:${who.password}`).toString('base64') })
 
+/** $who's file or folder $name in WebDAV, each part of its path encoded. */
+const dav = (who, name) => `/remote.php/dav/files/${who.uid}/${name.split('/').map(encodeURIComponent).join('/')}`
+
 /** Makes the folder $name in $who's Files, through WebDAV as their client would, and answers its file id. */
 async function folder(who, name) {
-	const url = `${BASE}/remote.php/dav/files/${who.uid}/${encodeURIComponent(name)}`
+	const url = BASE + dav(who, name)
 	const made = await fetch(url, { method: 'MKCOL', headers: credentials(who) })
 	expect(made.status, `MKCOL ${name}`).toBe(201)
 	const found = await fetch(url, {
@@ -69,6 +73,9 @@ async function download(who, path) {
 	const response = await fetch(`${BASE}/remote.php/dav/files/${who.uid}/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: credentials(who) })
 	return { status: response.status, body: Buffer.from(await response.arrayBuffer()) }
 }
+
+/** $data in the OCS envelope, as «IA»'s API answers, for a page.route stub's fulfil. */
+const ocsAnswer = (data) => ({ json: { ocs: { meta: { status: 'ok', statuscode: 200, message: 'OK' }, data } } })
 
 /**
  * Calls «IA»'s OCS API at $path as $who's client does, with $body as JSON, or as it is when it is a
@@ -99,4 +106,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, IA, destination, download, folder, login, occ, ocs, person, remove, tick }
+module.exports = { BASE, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, remove, tick }
