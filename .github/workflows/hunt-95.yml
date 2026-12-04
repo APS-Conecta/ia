@@ -1,0 +1,54 @@
+# Temporary (APS-Conecta/ia#95): the flake hunt of escriba-destinations.spec.js; dropped before the PR is ready.
+name: Hunt ia#95
+
+on:
+  push:
+    branches: ['test/95-*']
+
+permissions:
+  contents: read
+
+jobs:
+  hunt:
+    name: Hunt ia#95 (${{ matrix.row }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { row: real-1, slow: '', repeat: 20 }
+          - { row: real-2, slow: '', repeat: 20 }
+          - { row: real-3, slow: '', repeat: 20 }
+          - { row: forced-1, slow: '1500', repeat: 5 }
+          - { row: forced-2, slow: '1500', repeat: 5 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: The Model's digest, the cache key
+        id: model
+        run: echo "digest=$(make -s model-digest)" >> "$GITHUB_OUTPUT"
+      - name: The Model, cached by its digest
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ia-ollama
+          key: ollama-${{ steps.model.outputs.digest }}
+      - name: The throwaway instance
+        run: make instance-up
+      - run: make speech-check
+      - name: The hunt
+        env:
+          SLOW_DESTINATIONS: ${{ matrix.slow }}
+        run: npx playwright test -c tests/browser escriba-destinations --repeat-each=${{ matrix.repeat }}
+      - name: Tear down
+        if: always()
+        run: make instance-clean
+      - name: The Model's directory, readable for the cache
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" ~/.cache/ia-ollama

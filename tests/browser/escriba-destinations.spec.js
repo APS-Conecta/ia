@@ -38,15 +38,36 @@ async function act(page, path, action) {
 	await page.getByRole('menuitem', { name: action }).click()
 }
 
+// PROBE ia#95 (temporary hunt commit): the Destinations GETs asked and answered when offered() reads.
+const probes = new WeakMap()
+function watch(page) {
+	if (!probes.has(page)) {
+		const count = { asked: 0, answered: 0, reads: 0 }
+		page.on('request', (r) => DESTINATIONS.test(r.url()) && r.method() === 'GET' && count.asked++)
+		page.on('response', (r) => DESTINATIONS.test(r.url()) && r.request().method() === 'GET' && count.answered++)
+		probes.set(page, count)
+	}
+	return probes.get(page)
+}
+
 /** The Destinations «Nueva acta» offers, as its select lists them. */
 async function offered(page) {
+	const count = watch(page)
 	await page.getByRole('combobox', { name: 'Destino' }).click()
 	const options = await page.getByRole('option').allTextContents()
+	const at = { read: ++count.reads, asked: count.asked, answered: count.answered, options: options.length }
+	if (count.answered < count.asked) {
+		await page.waitForResponse((r) => DESTINATIONS.test(r.url()) && r.request().method() === 'GET', { timeout: 15_000 }).catch(() => null)
+		await expect.poll(() => page.getByRole('option').count(), { timeout: 5_000 }).toBeGreaterThan(0).catch(() => null)
+	}
+	at.later = await page.getByRole('option').count()
+	console.log(`PROBE95 ${JSON.stringify(at)}`)
 	await page.keyboard.press('Escape')
 	return options.map((option) => option.trim())
 }
 
 test('a Secretario de actas keeps their Destinations, one the default, and «Nueva acta» offers them', async ({ page, who }) => {
+	watch(page)
 	await folder(who, PROGRAMA)
 	await login(page, who, '#escriba')
 	await page.getByRole('link', { name: 'Destinos', exact: true }).click()
@@ -139,6 +160,10 @@ test('a Secretario de actas keeps their Destinations, one the default, and «Nue
 			const response = await route.fetch()
 			const json = await response.json()
 			json.ocs.data.destinations.push({ id: 999999999, folder: 999999999, path: null, default: false })
+			// PROBE ia#95: the forced rows answer the Destinations GET late.
+			if (process.env.SLOW_DESTINATIONS) {
+				await new Promise((resolve) => setTimeout(resolve, Number(process.env.SLOW_DESTINATIONS)))
+			}
 			await route.fulfill({ response, json })
 		})
 		await go(page, '#escriba')
