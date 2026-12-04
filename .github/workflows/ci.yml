@@ -69,9 +69,6 @@ jobs:
         run: make instance-up
       - name: The seam shard, after the Model answers through TaskProcessing
         run: make test-seam-${{ matrix.shard }}
-      - name: Each class's time (temporary, #97)
-        if: always() && matrix.shard != 'phases'
-        run: grep -E 'Test Suite (Started|Finished)' seam-events.txt | grep -v '::' || true
       - name: openapi.json regenerates without drift
         if: matrix.shard == 'phases'
         run: make openapi && git diff --exit-code openapi.json
