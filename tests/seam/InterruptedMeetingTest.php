@@ -105,9 +105,8 @@ final class InterruptedMeetingTest extends SeamTestCase {
 	}
 
 	public function testTerminarYEscribirElActaEndsAnInterrumpidaMeetingAtItsLastSignOfLifeAndWritesItsActa(): void {
-		$before = time();
-		[$secretary, $meeting] = self::interrupted(false);
-		$asked = time();
+		[$secretary, $meeting, $lastSignOfLife] = self::interrupted(false);
+		$asked = self::secondAfter($lastSignOfLife);
 		self::assertSame(404, self::endMeeting(self::person(), $meeting)['status']);
 
 		$ended = self::endMeeting($secretary, $meeting);
@@ -115,24 +114,24 @@ final class InterruptedMeetingTest extends SeamTestCase {
 		// With no Piece, the Acta is saved at once, without the Model, in the Destination named «Actas» itself (ActaTest).
 		self::assertSame(['ready', 'Actas'], [$ended['data']['meeting']['state'], $ended['data']['meeting']['acta']['folder'] ?? null]);
 		// It ended when its page last answered, before the tick that found it silent: not when it was ended.
-		self::assertGreaterThanOrEqual($before, $ended['data']['meeting']['endedAt']);
+		self::assertSame($lastSignOfLife, $ended['data']['meeting']['endedAt']);
 		self::assertLessThan($asked, $ended['data']['meeting']['endedAt']);
 
 		self::assertSame(422, self::endMeeting($secretary, $meeting)['status'], 'a second end');
 		self::assertSame(422, self::continueMeeting($secretary, $meeting)['status'], '«Continuar grabación» once ended');
 
-		$before = time();
 		[$secretary, $meeting] = self::freshMeeting();
 		// The Piece 0's text can't be stored until the folder in the way goes, so it stays being transcribed.
 		self::textInTheWay($meeting, 0, true);
 		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 7_080, (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav'))['status']);
 		self::tickIn(intdiv(self::SILENT, 60) + 1);
-		self::assertSame('interrupted', self::meeting($secretary, $meeting)['state']);
-		$asked = time();
+		$interrupted = self::meeting($secretary, $meeting);
+		self::assertSame('interrupted', $interrupted['state']);
+		$asked = self::secondAfter($interrupted['startedAt']);
 		$ended = self::endMeeting($secretary, $meeting);
 		self::assertSame(200, $ended['status'], json_encode($ended['data']));
 		self::assertSame('transcribing', $ended['data']['meeting']['state'], 'a Meeting whose Piece is being transcribed, its Pieces: ' . json_encode(array_column($ended['data']['meeting']['pieces'] ?? [], 'state')));
-		self::assertGreaterThanOrEqual($before, $ended['data']['meeting']['endedAt']);
+		self::assertSame($interrupted['startedAt'], $ended['data']['meeting']['endedAt']);
 		self::assertLessThan($asked, $ended['data']['meeting']['endedAt']);
 		// Once its Piece is settled, its Acta is written from what was recorded.
 		self::textInTheWay($meeting, 0, false);
@@ -152,16 +151,28 @@ final class InterruptedMeetingTest extends SeamTestCase {
 	 * A fresh Secretario de actas and their Meeting, Interrumpida: its page sent the Piece 0 when
 	 * $piece says so, then fell silent, and the run engine ticked over 2 minutes later.
 	 *
-	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
+	 * @return array{0: string, 1: int, 2: int} the Secretario, the Meeting's id and its last sign of life: its start, as its page sent no heartbeat
 	 */
 	private static function interrupted(bool $piece): array {
-		[$secretary, $meeting] = self::freshMeeting();
+		[$secretary, $id] = self::freshMeeting();
 		if ($piece) {
-			self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
+			self::assertSame(201, self::putPiece($secretary, $id, 0, 0, 1_000, self::noAudio())['status']);
 		}
 		self::tickIn(intdiv(self::SILENT, 60) + 1);
-		self::assertSame('interrupted', self::meeting($secretary, $meeting)['state']);
-		return [$secretary, $meeting];
+		$meeting = self::meeting($secretary, $id);
+		self::assertSame('interrupted', $meeting['state']);
+		return [$secretary, $id, $meeting['startedAt']];
+	}
+
+	/**
+	 * Polls the clock until it has left the second $time, so that an end asked from then on cannot
+	 * share its second with $time, and answers the second it is in.
+	 */
+	private static function secondAfter(int $time): int {
+		while (time() <= $time) {
+			usleep(10_000);
+		}
+		return time();
 	}
 
 	/**
