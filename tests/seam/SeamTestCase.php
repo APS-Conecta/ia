@@ -33,6 +33,10 @@ abstract class SeamTestCase extends TestCase {
 	protected const PIECE_WAIT = 300;
 	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida. */
 	protected const SILENT = 120;
+	/** Seconds after its cut at which an Interrumpida Meeting ends by itself (Meetings::FORGOTTEN): 7 days. */
+	protected const FORGOTTEN = 7 * 24 * 60 * 60;
+	/** How long a Recording and its Transcript are kept once the Acta is ready (Meetings::KEEP): a day. */
+	protected const KEEP = 24 * 60 * 60;
 	/** What runs an occ command with its clock moved on (Makefile, instance-up). */
 	private const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1';
 

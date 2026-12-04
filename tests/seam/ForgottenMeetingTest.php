@@ -19,10 +19,6 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[Group('forgotten')]
 final class ForgottenMeetingTest extends SeamTestCase {
-	/** Seconds after its cut at which an Interrumpida Meeting ends by itself (Meetings::FORGOTTEN): 7 days. */
-	private const FORGOTTEN = 7 * 24 * 60 * 60;
-	/** How long a Recording and its Transcript are kept once the Acta is ready (Meetings::KEEP): a day. */
-	private const KEEP = 24 * 60 * 60;
 	/** Calls a minute one admin may make to each admin write route (ApiController::WRITE_LIMIT). */
 	private const WRITES = 30;
 	private const ADMIN_MEETINGS = '/apps/ia/api/v1/admin/meetings/';

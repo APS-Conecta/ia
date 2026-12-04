@@ -14,8 +14,6 @@ namespace OCA\Ia\Tests\Seam;
  * whatever its state.
  */
 final class InterruptedMeetingTest extends SeamTestCase {
-	/** Seconds after its cut at which an Interrumpida Meeting ends by itself (Meetings::FORGOTTEN): 7 days. */
-	private const FORGOTTEN = 7 * 24 * 60 * 60;
 	/** Seconds the Acta of an ended Meeting takes to be written once its last Piece is settled (ActaTest). */
 	private const WAIT = 1500;
 

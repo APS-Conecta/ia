@@ -18,8 +18,6 @@ namespace OCA\Ia\Tests\Seam;
 final class ReadyActaTest extends SeamTestCase {
 	/** Seconds the Acta of a short Transcript may take: one ask on a CPU runner. */
 	private const WAIT = 900;
-	/** How long a Recording and its Transcript are kept once the Acta is ready (Meetings::KEEP): a day. */
-	private const KEEP = 24 * 60 * 60;
 	private const FOLDER = 'Consejo técnico';
 
 	private static string $secretary;
