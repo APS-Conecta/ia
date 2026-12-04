@@ -77,11 +77,19 @@ final class ActaQualityTest extends TestCase {
 
 	public function testAMeetingWithNoReadableActaFindsNothingAndTheTotalsCountIt(): void {
 		$this->acta('consejo', [['1', 'Vacunatorio', 'Herrera', '9/12']], ['Refrigerador']);
+		// Not a zip; a zip with no content.xml; a content.xml that is not XML; and no file (calidad).
 		file_put_contents("$this->dir/actas/sector.odt", 'not a zip');
-		[$code, $out] = $this->compare(['consejo' => self::KEY, 'sector' => self::KEY, 'calidad' => self::KEY]);
+		foreach (['programa' => ['mimetype' => 'application/vnd.oasis.opendocument.text'], 'caso' => ['content.xml' => '<office:document-content']] as $slug => $entries) {
+			$zip = new ZipArchive();
+			$zip->open("$this->dir/actas/$slug.odt", ZipArchive::CREATE);
+			array_walk($entries, static fn (string $content, string $name): bool => $zip->addFromString($name, $content));
+			$zip->close();
+		}
+		[$code, $out] = $this->compare(['consejo' => self::KEY, 'sector' => self::KEY, 'programa' => self::KEY, 'caso' => self::KEY, 'calidad' => self::KEY]);
 		self::assertSame(0, $code, $out);
-		self::assertSame("Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\nSector: no Acta, Acuerdos 0 of 1, Pendientes 0 of 1\n"
-			. "Calidad: no Acta, Acuerdos 0 of 1, Pendientes 0 of 1\nAcuerdos: 1 of 3 (33.3 %)\nPendientes: 1 of 3 (33.3 %)\n", $out);
+		self::assertSame("Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\n"
+			. implode('', array_map(static fn (string $title): string => "$title: no Acta, Acuerdos 0 of 1, Pendientes 0 of 1\n", ['Sector', 'Programa', 'Caso', 'Calidad']))
+			. "Acuerdos: 1 of 5 (20.0 %)\nPendientes: 1 of 5 (20.0 %)\n", $out);
 	}
 
 	public function testAKeyItCannotUseIsRefusedWithNothingOnStdout(): void {

@@ -6,3 +6,5 @@
 /tools/composer.phar
 /tools/openapi/
 /tests/browser/test-results/
+/tools/acta-quality/out/
+/tools/acta-quality/voices/
