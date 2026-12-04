@@ -227,9 +227,7 @@ export default {
 				this.estado = estado
 				showSuccess('De nuevo en la fila')
 			} catch (error) {
-				if (mine === this.asked) {
-					showError(refusal(error) ?? 'No se pudo reintentar. Inténtalo de nuevo.')
-				}
+				showError(refusal(error) ?? 'No se pudo reintentar. Inténtalo de nuevo.')
 			} finally {
 				this.retrying = null
 			}
@@ -237,18 +235,13 @@ export default {
 		/** «Terminar y escribir el acta», or «Borrar grabación» when $erase, on the Interrumpida Meeting. */
 		async act(meeting, erase) {
 			this.acting = meeting.id
-			const mine = ++this.asked
+			++this.asked
 			try {
 				const estado = erase ? await ocsDelete(`admin/meetings/${meeting.id}`) : await ocsPost(`admin/meetings/${meeting.id}/end`)
-				if (mine !== this.asked) {
-					return
-				}
 				this.estado = estado
 				showSuccess(erase ? 'Grabación borrada' : 'Reunión terminada: se escribe su acta')
 			} catch (error) {
-				if (mine === this.asked) {
-					showError(refusal(error) ?? 'No se pudo hacer. Inténtalo de nuevo.')
-				}
+				showError(refusal(error) ?? 'No se pudo hacer. Inténtalo de nuevo.')
 			} finally {
 				this.acting = null
 			}
