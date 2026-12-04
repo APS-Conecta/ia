@@ -41,8 +41,9 @@ async function act(page, path, action) {
 /** The Destinations «Nueva acta» offers, as its select lists them. */
 async function offered(page) {
 	await page.getByRole('combobox', { name: 'Destino' }).click()
-	// The options come with the Destinations' answer, which can land after the select opens.
-	await expect(page.getByRole('option').first()).toBeVisible()
+	// ia#95: the select can still be empty while «Nueva acta» waits for the Destinations list, so wait
+	// for its options before reading them.
+	await expect.poll(() => page.getByRole('option').count(), { timeout: 15_000 }).toBeGreaterThan(0)
 	const options = await page.getByRole('option').allTextContents()
 	await page.keyboard.press('Escape')
 	return options.map((option) => option.trim())
