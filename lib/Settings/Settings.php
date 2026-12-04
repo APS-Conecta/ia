@@ -72,6 +72,17 @@ class Settings {
 	}
 
 	/**
+	 * When the last Off hours that ended at $now or before ended, as a Unix time, read in the
+	 * server's timezone: today's end, or yesterday's while today's is still ahead.
+	 */
+	public function offHoursEnded(DateTimeInterface $now): int {
+		[$hour, $minute] = array_map(intval(...), explode(':', $this->offHours()['end']));
+		$local = DateTimeImmutable::createFromInterface($now)->setTimezone(new DateTimeZone($this->timezone()));
+		$ended = $local->setTime($hour, $minute);
+		return ($ended > $local ? $ended->modify('-1 day') : $ended)->getTimestamp();
+	}
+
+	/**
 	 * The date (Y-m-d) on which the Off hours that hold $now, or come next, end: the date an
 	 * Edition written in them is for.
 	 */

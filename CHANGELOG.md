@@ -184,6 +184,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   one, which stays as it is (one that fails leaves the Meeting ready with its last Acta), and «Finalizar», confirmed, deletes the Meeting's folder of audio and text, skipping the
   trash bin, and its Pieces: the Meeting is Finalizada. The daily retention job finalizes every Meeting whose Acta has
   been ready for a day; the home's «Finalizadas» say when, and whether by «Finalizar» or by themselves.
+- Forgotten Interrumpida Meetings (#66): the Secretario de actas is notified «Tu reunión quedó interrumpida» once per
+  cut, at the first tick after Off hours end following it. «Estado» lists every Interrumpida Meeting without its
+  content (Secretario, title, when it was cut and how long ago, how much was recorded, and when it ends by itself),
+  flags the ones cut over a day ago, and lets an admin «Terminar y escribir el acta» or, confirmed, «Borrar
+  grabación» for good (API v1 `POST admin/meetings/{id}/end`, `DELETE admin/meetings/{id}`). Seven days after the cut
+  nobody acted on, the Meeting ends at its cut and its Acta is written; the 1-day rule then finalizes it. Its home row
+  and its «Estado» row say «Se terminará sola el <fecha> si nadie la continúa».
 
 ### Fixed
 

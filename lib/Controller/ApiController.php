@@ -294,7 +294,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Estado»: whether the Model and the Speech model answer, the work in line by kind and the Pieces being transcribed, the last Run that ended well, the failed Runs, newest first, with their last error, and the space the Recordings take and that is free on their disk
+	 * «Estado»: whether the Model and the Speech model answer, the work in line by kind and the Pieces being transcribed, the last Run that ended well, the failed Runs, newest first, with their last error, the space the Recordings take and that is free on their disk, and the Interrumpida Meetings, the one cut longest ago first, without their content
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaEstado, array{}>
 	 *
@@ -322,6 +322,40 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/v1/admin/runs/{id}/retry')]
 	public function retryRun(int $id): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse($this->estado->retry($id)), self::NO_RUN);
+	}
+
+	/**
+	 * «Terminar y escribir el acta» from «Estado»: end an Interrumpida Meeting at its page's last heartbeat and have its Acta written, whoever its Secretario is
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, IaEstado, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: Ended; «IA»'s health now
+	 * 404: No such Meeting
+	 * 422: It is not Interrumpida
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/admin/meetings/{id}/end')]
+	public function endInterruptedMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->estado->endMeeting($id)), self::NO_MEETING);
+	}
+
+	/**
+	 * «Borrar grabación» from «Estado»: delete an Interrumpida Meeting with its Recording and Transcript, for good, and write no Acta
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, IaEstado, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: Deleted; «IA»'s health now
+	 * 404: No such Meeting
+	 * 422: It is not Interrumpida
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/admin/meetings/{id}')]
+	public function eraseInterruptedMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->estado->eraseMeeting($id)), self::NO_MEETING);
 	}
 
 	/**

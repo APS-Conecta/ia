@@ -135,6 +135,8 @@ class Version000100Date20261119000000 extends SimpleMigrationStep {
 			$meetings->addColumn('started_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
 			// When its recording page last answered: a Meeting silent for Meetings::SILENT is Interrumpida.
 			$meetings->addColumn('heartbeat_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			// The cut (its heartbeat_at) its Secretario de actas was last reminded of: one reminder per cut (Meetings::remind).
+			$meetings->addColumn('reminded_cut', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$meetings->addColumn('ended_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$meetings->addColumn('acta_file', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 			$meetings->addColumn('ready_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
