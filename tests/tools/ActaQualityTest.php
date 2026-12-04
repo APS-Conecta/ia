@@ -84,13 +84,15 @@ final class ActaQualityTest extends ToolTestCase {
 
 	public function testAKeyItCannotUseIsRefusedWithNothingOnStdout(): void {
 		$acuerdo = self::KEY['acuerdos'][0];
+		// A key of one meeting titled A, its Acuerdos and Pendientes changed by $items.
+		$one = static fn (array $items): array => ['meetings' => [['slug' => 'a', 'title' => 'A', ...self::KEY, ...$items]]];
 		foreach ([
 			'no meetings' => ['meetings' => []],
 			'no title' => ['meetings' => [['slug' => 'a', ...self::KEY]]],
-			'no Pendientes' => ['meetings' => [['slug' => 'a', 'title' => 'A', 'acuerdos' => self::KEY['acuerdos'], 'pendientes' => []]]],
-			'an Acuerdo with no deadline' => ['meetings' => [['slug' => 'a', 'title' => 'A', 'acuerdos' => [['about' => ['x'], 'responsible' => ['y']]], 'pendientes' => self::KEY['pendientes']]]],
-			'an empty responsible' => ['meetings' => [['slug' => 'a', 'title' => 'A', 'acuerdos' => [[...$acuerdo, 'responsible' => []]], 'pendientes' => self::KEY['pendientes']]]],
-			'a responsible not a string' => ['meetings' => [['slug' => 'a', 'title' => 'A', 'acuerdos' => [[...$acuerdo, 'responsible' => [3]]], 'pendientes' => self::KEY['pendientes']]]],
+			'no Pendientes' => $one(['pendientes' => []]),
+			'an Acuerdo with no deadline' => $one(['acuerdos' => [['about' => ['x'], 'responsible' => ['y']]]]),
+			'an empty responsible' => $one(['acuerdos' => [[...$acuerdo, 'responsible' => []]]]),
+			'a responsible not a string' => $one(['acuerdos' => [[...$acuerdo, 'responsible' => [3]]]]),
 		] as $case => $key) {
 			file_put_contents("$this->dir/key.json", json_encode($key));
 			[$code, $out] = self::script('compare.php', "$this->dir/key.json", "$this->dir/actas");
