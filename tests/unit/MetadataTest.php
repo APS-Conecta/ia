@@ -197,6 +197,7 @@ class MetadataTest extends TestCase {
 				. '<file>tests/seam/CTest.php</file></testsuite>'), $classes],
 			'no shard at all' => [$shards(''), $classes],
 			'empty input' => ['', $classes],
+			'input that is not XML' => ['<phpunit><testsuites>', $classes],
 		];
 	}
 

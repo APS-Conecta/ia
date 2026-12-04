@@ -6,10 +6,10 @@
 
   Each testsuite is a seam shard that CI runs on an instance of its own (ci.yml, job seam;
   Makefile, test-seam-suite-% and test-seam-phases), and lists its classes one by one:
-  MetadataTest fails on a seam class in no shard or in two. A new class goes to the suite shard
-  whose job took least on main's last CI run; a shard past half its job's timeout-minutes is
-  split into a new suite-N, here and in ci.yml's matrix. The phases shard holds exactly the
-  classes in a group test-seam-phases runs.
+  MetadataTest fails on a seam class in no shard or in two. A new class must go to the suite
+  shard whose job took least on main's last CI run, and a shard past half its job's
+  timeout-minutes must be split into a new suite-N, here and in ci.yml's matrix. The phases
+  shard must hold exactly the classes in a group test-seam-phases runs.
 -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd"

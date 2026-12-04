@@ -50,7 +50,7 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
   ve «IA» como la ve una persona o un operador: su API OCS y occ; después detiene Ollama a mitad de una revisión,
   reinicia Nextcloud a mitad de otra, pausa el modelo de voz a mitad de una pieza, lo detiene y prueba una revisión
   con el modelo caído. En CI, el trabajo `seam` de `.github/workflows/ci.yml` la corre en fragmentos por clase de
-  prueba, cada uno en su propia instancia: `suite-1`, `suite-2`, `suite-3` y `phases`, los grupos de
+  prueba, cada uno en su propia instancia: `suite-1`, `suite-2`, `suite-3` y `phases`, las `testsuite` de
   `phpunit.seam.xml`, que nombran sus clases una a una; `make test` falla si una clase no está en ninguno o está en
   dos.
 - `make test-browser`: la segunda costura, Chromium sin interfaz (Playwright) en la página de «IA» de esa instancia,
