@@ -19,7 +19,8 @@ el modelo y el modelo de voz responden, el trabajo en fila, el espacio de las gr
 reunión en el navegador, con pausa y hasta 3 horas, una a la vez por persona, muestra su texto por partes, escrito
 por el modelo de voz, y la termina; el modelo escribe su acta, con el encabezado que se escribió al comenzar copiado
 tal cual, que queda como ODT en la carpeta «Actas» del destino elegido; cada persona guarda sus destinos, uno
-predeterminado, y su página lista sus reuniones por estado.
+predeterminado, y su página lista sus reuniones por estado. Al comenzar, el acta anterior copia su encabezado y ofrece
+para la tabla sus pendientes y acuerdos, leídos del archivo corregido.
 En un acta lista se escucha cada parte, se rehace el acta en un archivo nuevo o se finaliza, lo que borra la grabación
 y la transcripción, como lo hace solo un día después de escrita el acta. Una reunión interrumpida se recuerda a quien
 la grababa al terminar el fuera de horario y, si nadie la continúa ni la termina en 7 días, termina sola y se escribe

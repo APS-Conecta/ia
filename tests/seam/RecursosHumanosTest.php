@@ -9,8 +9,9 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * «IA» never reads the «Recursos Humanos» folder (APS-Conecta/ia#32, recursos-humanos ADR 0004):
  * the team folder Unidades/Recursos Humanos and anything in it is refused, with the reason, as a
- * Bulletin's Source, an Automatic action's folder, a Meeting's folder, a Destination (APS-Conecta/ia#59) or a Review's
- * document, even for its members and through a share; and a folder above it never brings its documents in.
+ * Bulletin's Source, an Automatic action's folder, a Meeting's folder, a Destination (APS-Conecta/ia#59), an Acta
+ * anterior or a Review's document, even for its members and through a share; and a folder above it never brings its
+ * documents in.
  */
 final class RecursosHumanosTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
@@ -95,6 +96,15 @@ final class RecursosHumanosTest extends SeamTestCase {
 		$answer = self::ocs(self::$ana, 'GET', self::API . "/bulletins/$id");
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
 		self::assertStringContainsString('Recursos Humanos', $answer['data']['bulletin']['sources'][0]['name']);
+	}
+
+	public function testAnActaMovedIntoItIsRefusedAsActaAnterior(): void {
+		$folder = self::folder(self::$ana, 'Actas de Ana');
+		[$id, $acta] = self::actaOf(self::$ana, ['title' => 'Reunión de personal', 'folder' => $folder, 'consent' => true]);
+		self::assertSame(200, self::ocs(self::$ana, 'GET', self::API . "/meetings/$id/carry-over")['status'], 'the Acta outside it is carried over');
+		self::transfer(self::$ana, 'MOVE', $acta, 'Unidades/Recursos Humanos/' . basename($acta));
+		self::assertRefused(self::ocs(self::$ana, 'GET', self::API . "/meetings/$id/carry-over"), 'the Acta inside it as Acta anterior');
+		self::assertNull(self::ocs(self::$ana, 'GET', self::API . '/meetings')['data']['meetings'][0]['acta'], 'the Meeting whose Acta is inside it is listed without its file');
 	}
 
 	/** @param array{status: int, data: array<string, mixed>} $answer */

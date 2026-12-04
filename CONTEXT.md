@@ -98,6 +98,11 @@ _Avoid_: minuta, minutes, resumen de reunión
 **Acta anterior** (previous Acta):
 The Acta of the same meeting's previous session, whose Pendientes and Acuerdos the new Tabla takes up.
 
+**Carry-over** (lo que se arrastra):
+What «Nueva acta» takes from an Acta anterior: its Meeting's typed header and Destination, and the Pendientes and
+Acuerdos read from its file as people corrected it, offered for the Tabla.
+_Avoid_: import, copia
+
 **Destination** (destino):
 A folder where a person's Actas are saved, in its «Actas» folder (or in itself when it is named «Actas»); each person
 keeps a list of them, one the default.

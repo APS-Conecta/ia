@@ -31,6 +31,10 @@ use ZipArchive;
  * @psalm-import-type IaLetterhead from ResponseDefinitions
  */
 class ActaFile {
+	/** The heading the Acuerdos table sits under, which the Carry-over of an Acta anterior reads. */
+	public const ACUERDOS = 'ACUERDOS Y COMPROMISOS';
+	/** The heading the Pendientes sit under, which the Carry-over of an Acta anterior reads. */
+	public const PENDIENTES = 'PENDIENTES';
 	/** The logo's height on the letterhead, in centimetres. */
 	private const LOGO_HEIGHT = 1.5;
 	private const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
@@ -99,9 +103,9 @@ class ActaFile {
 			. implode('', array_map(static fn (int $i, string $topic): string => self::paragraph(($i + 1) . ". $topic"), array_keys($topics), $topics))
 			. self::heading('DESARROLLO')
 			. implode('', array_map(static fn (int $i, string $topic): string => self::paragraph(($i + 1) . ". $topic", 'Tema') . self::paragraph(self::said($acta['tabla'][$i] ?? [], 'DESARROLLO')), array_keys($topics), $topics))
-			. self::heading('ACUERDOS Y COMPROMISOS')
+			. self::heading(self::ACUERDOS)
 			. self::table('Acuerdos', [['N°', 'Acuerdo', 'Responsable', 'Plazo'], ...$acuerdos])
-			. self::heading('PENDIENTES')
+			. self::heading(self::PENDIENTES)
 			. implode('', array_map(static fn (array $item): string => self::paragraph($item['PENDIENTE']), $acta['pendientes']))
 			. self::heading('OBSERVACIONES Y ALERTAS')
 			. implode('', array_map(static fn (array $item): string => self::paragraph($item['OBSERVACION']), $acta['observaciones']))

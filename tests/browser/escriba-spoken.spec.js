@@ -7,7 +7,7 @@
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const { login } = require('./instance')
-const { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, answered, changeAnswer, end, expect, go, microphone, refused, shows, silence, start, test, timer, transcript, uploads } = require('./escriba')
+const { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN, answered, changeAnswer, end, expect, go, microphone, refused, shows, silence, start, test, timer, transcript, uploads } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -179,10 +179,10 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 	})
 
 	await test.step('the Meetings that cannot be listed say so', async () => {
-		await page.route(/\/api\/v1\/meetings$/, (route) => route.fulfill({ status: 500 }))
+		await page.route(MEETINGS, (route) => route.fulfill({ status: 500 }))
 		await go(page, '#escriba')
 		await expect(page.getByText('No se pudieron cargar tus reuniones.', { exact: false })).toBeVisible()
-		await page.unroute(/\/api\/v1\/meetings$/)
+		await page.unroute(MEETINGS)
 	})
 
 	await test.step('a Meeting that is not the person\'s is not found, and an address that names none is the home', async () => {
@@ -223,7 +223,7 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 
 	await test.step('a start the server refuses shows its reason, and the typed header went with it as written', async () => {
 		let sent = null
-		await page.route(/\/api\/v1\/meetings$/, (route) => {
+		await page.route(MEETINGS, (route) => {
 			sent = route.request().postDataJSON()
 			return route.fulfill({ status: 422, json: refused('Esta carpeta no sirve de destino.') })
 		})
@@ -232,7 +232,7 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 		expect(sent).toMatchObject({ place: HEADER.Lugar, presides: HEADER.Preside, attendees: HEADER.Asistentes, excused: HEADER['Se excusan'], tabla: HEADER['Tabla (opcional)'] })
 		await expect(page).toHaveURL(/#escriba\/nueva$/)
 		await expect(button).toBeEnabled()
-		await page.unroute(/\/api\/v1\/meetings$/)
+		await page.unroute(MEETINGS)
 	})
 
 	// A page.route 404 for the worklet's module did not make the capture fail in CI (run 46999883679):

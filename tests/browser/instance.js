@@ -51,9 +51,12 @@ function remove(uid) {
 /** $who's Basic credentials, as their client sends them. */
 const credentials = (who) => ({ Authorization: 'Basic ' + Buffer.from(`${who.uid}:${who.password}`).toString('base64') })
 
+/** $who's file or folder $name in WebDAV, each part of its path encoded. */
+const dav = (who, name) => `/remote.php/dav/files/${who.uid}/${name.split('/').map(encodeURIComponent).join('/')}`
+
 /** Makes the folder $name in $who's Files, through WebDAV as their client would, and answers its file id. */
 async function folder(who, name) {
-	const url = `${BASE}/remote.php/dav/files/${who.uid}/${encodeURIComponent(name)}`
+	const url = BASE + dav(who, name)
 	const made = await fetch(url, { method: 'MKCOL', headers: credentials(who) })
 	expect(made.status, `MKCOL ${name}`).toBe(201)
 	const found = await fetch(url, {
@@ -97,4 +100,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, IA, destination, folder, login, occ, ocs, ocsAnswer, person, remove, tick }
+module.exports = { BASE, IA, credentials, dav, destination, folder, login, occ, ocs, ocsAnswer, person, remove, tick }
