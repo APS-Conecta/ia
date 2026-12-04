@@ -22,12 +22,16 @@ final class ActaQualityTest extends ToolTestCase {
 		'acuerdos' => [['about' => ['vacun'], 'responsible' => ['herrera'], 'deadline' => ['9 de diciembre', 'nueve de diciembre', '9/12']]],
 		'pendientes' => [['about' => ['refrigerador']]],
 	];
+	/** A row of the «Acuerdos» table that names KEY's one Acuerdo by topic, responsible and deadline. */
+	private const FOUND = ['1', 'Vacunatorio', 'Herrera', '9/12'];
+	/** The report's lines for consejo when its Acta's one «Acuerdos» row finds KEY's one Acuerdo and a paragraph finds its one Pendiente. */
+	private const ONE_OF_ONE = "Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\n  Acuerdos rows: 1; naming the topic of 1, the responsible of 1, the deadline of 1\n";
 
 	public function testAnActaThatNamesEachItemFindsThemWhateverTheirCaseAndAccents(): void {
 		$this->acta('consejo', [['1', 'Coordinar el VACUNATORIO móvil. ' . self::SENTINEL, 'Paula HÉRRERA', 'Nueve de Diciembre']], ['Compra del Refrigerador de vacunas.']);
 		[$code, $out] = $this->compare(['consejo' => self::KEY]);
 		self::assertSame(0, $code, $out);
-		self::assertSame("Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\n  Acuerdos rows: 1; naming the topic of 1, the responsible of 1, the deadline of 1\n"
+		self::assertSame(self::ONE_OF_ONE
 			. "Acuerdos: 1 of 1 (100.0 %)\nPendientes: 1 of 1 (100.0 %)\n", $out);
 		self::assertStringNotContainsString(self::SENTINEL, $out);
 	}
@@ -51,22 +55,22 @@ final class ActaQualityTest extends ToolTestCase {
 
 	public function testOneRowOrParagraphIsFoundForOneExpectedItemOnly(): void {
 		$twice = ['acuerdos' => [self::KEY['acuerdos'][0], self::KEY['acuerdos'][0]], 'pendientes' => [self::KEY['pendientes'][0], self::KEY['pendientes'][0]]];
-		$this->acta('consejo', [['1', 'Vacunatorio', 'Herrera', '9/12']], ['Refrigerador']);
+		$this->acta('consejo', [self::FOUND], ['Refrigerador']);
 		self::assertStringStartsWith("Consejo: Acuerdos 1 of 2, Pendientes 1 of 2\n", $this->compare(['consejo' => $twice])[1]);
-		$this->acta('consejo', [['1', 'Vacunatorio', 'Herrera', '9/12'], ['2', 'Vacunación', 'Herrera', 'nueve de diciembre']], ['Refrigerador', 'Otro refrigerador']);
+		$this->acta('consejo', [self::FOUND, ['2', 'Vacunación', 'Herrera', 'nueve de diciembre']], ['Refrigerador', 'Otro refrigerador']);
 		self::assertStringStartsWith("Consejo: Acuerdos 2 of 2, Pendientes 2 of 2\n", $this->compare(['consejo' => $twice])[1]);
 	}
 
 	public function testOnlyTheAcuerdosTableAndTheParagraphsUnderPendientesCount(): void {
 		// The heading row, another table, and a Pendiente written under another heading.
-		$this->acta('consejo', [], ['Refrigerador'], 'OBSERVACIONES Y ALERTAS', ['Vacunatorio', 'Herrera', '9/12']);
+		$this->acta('consejo', [], ['Refrigerador'], 'OBSERVACIONES Y ALERTAS', array_slice(self::FOUND, 1));
 		[$code, $out] = $this->compare(['consejo' => self::KEY]);
 		self::assertSame(0, $code, $out);
 		self::assertStringStartsWith("Consejo: Acuerdos 0 of 1, Pendientes 0 of 1\n  Acuerdos rows: 0; naming the topic of 0, the responsible of 0, the deadline of 0\n", $out);
 	}
 
 	public function testAMeetingWithNoReadableActaFindsNothingAndTheTotalsCountIt(): void {
-		$this->acta('consejo', [['1', 'Vacunatorio', 'Herrera', '9/12']], ['Refrigerador']);
+		$this->acta('consejo', [self::FOUND], ['Refrigerador']);
 		// Not a zip; a zip with no content.xml; a content.xml that is not XML; and no file (calidad).
 		file_put_contents("$this->dir/actas/sector.odt", 'not a zip');
 		foreach (['programa' => ['mimetype' => 'application/vnd.oasis.opendocument.text'], 'caso' => ['content.xml' => '<office:document-content']] as $slug => $entries) {
@@ -77,7 +81,7 @@ final class ActaQualityTest extends ToolTestCase {
 		}
 		[$code, $out] = $this->compare(['consejo' => self::KEY, 'sector' => self::KEY, 'programa' => self::KEY, 'caso' => self::KEY, 'calidad' => self::KEY]);
 		self::assertSame(0, $code, $out);
-		self::assertSame("Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\n  Acuerdos rows: 1; naming the topic of 1, the responsible of 1, the deadline of 1\n"
+		self::assertSame(self::ONE_OF_ONE
 			. implode('', array_map(static fn (string $title): string => "$title: no Acta, Acuerdos 0 of 1, Pendientes 0 of 1\n", ['Sector', 'Programa', 'Caso', 'Calidad']))
 			. "Acuerdos: 1 of 5 (20.0 %)\nPendientes: 1 of 5 (20.0 %)\n", $out);
 	}

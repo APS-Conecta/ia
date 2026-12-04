@@ -12,7 +12,7 @@ const { expect, test: base } = require('@playwright/test')
 const { destination, folder, ocs, person, remove } = require('./instance')
 const { played } = require('./microphone')
 
-/** The rate of the WAVs the fake microphone plays: the spoken fixture's. */
+/** The rate of the WAVs microphone() writes from tone() and silence(). */
 const RATE = 48_000
 /** The folder of a Secretario's default Destination, made fresh in each account. */
 const DESTINATION = 'Actas del equipo'
@@ -35,22 +35,8 @@ const test = base.extend({
 	},
 })
 
-/** The 16-bit samples of $wav's data chunk. */
-function samples(wav) {
-	for (let at = 12; at < wav.length;) {
-		const size = wav.readUInt32LE(at + 4)
-		if (wav.toString('latin1', at, at + 4) === 'data') {
-			return new Int16Array(wav.buffer.slice(wav.byteOffset + at + 8, wav.byteOffset + at + 8 + size))
-		}
-		at += 8 + size + (size % 2)
-	}
-	throw new Error('the WAV has no data chunk')
-}
-
 /** Seam 1's fixture as a WAV file: one Chilean Spanish question, 7.08 s, 48 kHz mono 16-bit. */
 const SPOKEN_WAV = fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures', 'pregunta-chilena.wav'))
-/** The samples of SPOKEN_WAV. */
-const SPOKEN = samples(SPOKEN_WAV)
 const silence = (seconds) => new Int16Array(Math.round(seconds * RATE))
 /** A 440 Hz tone of $seconds whose loudness (root mean square, as the page measures it) is $loudness. */
 const tone = (seconds, loudness = 0.2) => Int16Array.from({ length: Math.round(seconds * RATE) }, (_, i) => Math.round(loudness * Math.SQRT2 * 0x7fff * Math.sin(2 * Math.PI * 440 * i / RATE)))
@@ -190,4 +176,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, begin, changeAnswer, end, expect, fill, go, microphone, pick, played, refused, seconds, settled, shown, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, answered, back, begin, changeAnswer, end, expect, fill, go, microphone, pick, played, refused, seconds, settled, shown, shows, silence, start, test, timer, tone, transcript, uploads }
