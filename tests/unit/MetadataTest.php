@@ -228,7 +228,7 @@ class MetadataTest extends TestCase {
 			if (preg_match_all("/^#\[Group\('([^']+)'\)\]$/m", (string)file_get_contents(self::APP_DIR . "/$class"), $groups) > 0) {
 				$grouped[] = $class;
 				foreach ($groups[1] as $group) {
-					self::assertStringContainsString("--group $group\n", $makefile, "$class is in group $group, which test-seam-phases must run");
+					self::assertSame(1, preg_match('/ --group ' . preg_quote($group, '/') . '(?![\w-])/', $makefile), "$class is in group $group, which test-seam-phases must run");
 				}
 			}
 		}

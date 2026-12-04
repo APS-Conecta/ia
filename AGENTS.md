@@ -17,7 +17,10 @@ with the suite's local Model. The spec is APS-Conecta/gestion-aio#162; its ticke
   meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it
   sends; a server answer or browser API it needs outside the instance's control is stubbed in the test
   (`page.route`, `page.evaluate`). Neither asserts the Model's or the Speech model's wording beyond «not empty».
-  CI runs all of both on every PR (`ci.yml`'s `seam` and `browser` jobs). `tests/unit/` holds the static gates,
+  CI runs all of both on every PR (`ci.yml`'s `seam` and `browser` jobs). `seam` runs in shards, each on an
+  instance of its own: the testsuites of `phpunit.seam.xml` (`suite-1`, `suite-2`, `suite-3`, `phases`), which list
+  their classes. A new seam class goes into one shard as that file's header says; `MetadataTest` fails on a class in
+  no shard or in two. `tests/unit/` holds the static gates,
   nothing else, and `tests/tools/` tests the scripts in `tools/` through their command line. A PR names the seam
   its test lives at; a test at any other seam is a review finding.
 - **Gate before opening a PR**, what `ci.yml` and `release.yml` run: `npm ci`; `npm run lint-js`; `make bundles`;
