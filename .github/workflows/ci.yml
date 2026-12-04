@@ -35,8 +35,8 @@ jobs:
       - run: npm run lint-js
       - run: make bundles
 
-  # Seam 1 in two shards by test class, each on an instance of its own (Makefile, test-seam-suite
-  # and test-seam-phases).
+  # Seam 1 in shards by test class, each on an instance of its own: phpunit.seam.xml lists each
+  # shard's classes, and the Makefile's test-seam-suite-% and test-seam-phases run them.
   seam:
     name: Seam ${{ matrix.shard }} (Nextcloud 34 + PostgreSQL 18 + the real Model)
     runs-on: ubuntu-latest
@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [suite, phases]
+        shard: [suite-1, suite-2, suite-3, phases]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
