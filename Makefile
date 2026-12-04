@@ -121,7 +121,7 @@ test-seam-suite: model-check speech-check
 	$(PHPUNIT) --exclude-testsuite phases
 
 test-seam-suite-%: model-check speech-check
-	$(PHPUNIT) --testsuite suite-$*
+	$(PHPUNIT) --testsuite suite-$* --log-events-verbose-text seam-events.txt
 
 test-seam-phases: model-check speech-check
 	$(COMPOSE) pause speech
