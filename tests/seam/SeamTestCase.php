@@ -732,16 +732,17 @@ abstract class SeamTestCase extends TestCase {
 	 * A fresh Secretario de actas and their Meeting, Interrumpida: its page sent the Piece 0 when
 	 * $piece says so, then fell silent, and the run engine ticked over 2 minutes later.
 	 *
-	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
+	 * @return array{0: string, 1: int, 2: int} the Secretario, the Meeting's id and its last sign of life: its start, as its page sent no heartbeat
 	 */
 	protected static function interrupted(bool $piece): array {
-		[$secretary, $meeting] = self::freshMeeting();
+		[$secretary, $id] = self::freshMeeting();
 		if ($piece) {
-			self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
+			self::assertSame(201, self::putPiece($secretary, $id, 0, 0, 1_000, self::noAudio())['status']);
 		}
 		self::tickIn(intdiv(self::SILENT, 60) + 1);
-		self::assertSame('interrupted', self::meeting($secretary, $meeting)['state']);
-		return [$secretary, $meeting];
+		$meeting = self::meeting($secretary, $id);
+		self::assertSame('interrupted', $meeting['state']);
+		return [$secretary, $id, $meeting['startedAt']];
 	}
 
 	/** @return array{status: int, data: mixed} $person's answer to «Continuar grabación» on the Meeting $meeting */
