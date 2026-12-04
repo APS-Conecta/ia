@@ -192,6 +192,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   form says why. API v1's Carry-over answers it, refusing a Meeting with no Acta file the person can open, one that
   can't be read and one in the «Recursos Humanos» folder. An ODT's table row reads as one line, its cells apart by a
   tab.
+- Forgotten Interrumpida Meetings (#66): the Secretario de actas is notified «Tu reunión quedó interrumpida» once per
+  cut, at the first tick after Off hours end following it. «Estado» lists every Interrumpida Meeting without its
+  content (Secretario, title, when it was cut and how long ago, how much was recorded, and when it ends by itself),
+  flags the ones cut over a day ago, and lets an admin «Terminar y escribir el acta» or, confirmed, «Borrar
+  grabación» for good (API v1 `POST admin/meetings/{id}/end`, `DELETE admin/meetings/{id}`). Seven days after the cut
+  nobody acted on, the Meeting ends at its cut and its Acta is written; the 1-day rule then finalizes it. Its home row
+  and its «Estado» row say «Se terminará sola el <fecha> si nadie la continúa».
 
 ### Fixed
 

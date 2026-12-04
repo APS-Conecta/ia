@@ -62,6 +62,47 @@
 			</template>
 		</NcSettingsSection>
 
+		<NcSettingsSection name="Reuniones interrumpidas"
+			description="Reuniones de «Escriba Virtual» cuya grabación se cortó y que nadie ha continuado ni terminado. Aquí no se muestra nada de lo grabado. Puedes terminarlas, y se escribe el acta con lo que alcanzó a grabarse, o borrar su grabación.">
+			<p v-if="estado && estado.interrupted.length === 0" class="muted">
+				Ninguna.
+			</p>
+			<ul v-else-if="estado" class="failures" aria-label="Reuniones interrumpidas">
+				<li v-for="meeting in estado.interrupted" :key="meeting.id">
+					<div class="failure">
+						<strong>{{ meeting.title }}</strong>
+						<span>{{ meeting.secretary }} · Grabado: {{ clock(meeting.recorded / 1000) }}</span>
+						<span class="muted">Interrumpida el {{ when(meeting.cutAt) }}, {{ ago(meeting.cutAt) }} · {{ endsAlone(meeting) }}</span>
+						<strong v-if="late(meeting)" class="late">Lleva más de un día interrumpida</strong>
+					</div>
+					<div class="actions">
+						<NcButton :disabled="acting !== null" @click="confirming = { meeting, erase: false }">
+							<template #icon>
+								<NcIconSvgWrapper :path="mdiStop" />
+							</template>
+							Terminar y escribir el acta
+						</NcButton>
+						<NcButton variant="error" :disabled="acting !== null" @click="confirming = { meeting, erase: true }">
+							<template #icon>
+								<NcIconSvgWrapper :path="mdiDelete" />
+							</template>
+							Borrar grabación
+						</NcButton>
+					</div>
+				</li>
+			</ul>
+			<NcDialog v-if="confirming && confirming.erase"
+				name="¿Borrar la grabación?"
+				:message="`Se borran para siempre la grabación y la transcripción de «${confirming.meeting.title}», y no se escribe su acta. No se puede deshacer.`"
+				:buttons="[{ label: 'Cancelar' }, { label: 'Borrar grabación', variant: 'error', callback: () => act(confirming.meeting, true) }]"
+				@closing="confirming = null" />
+			<NcDialog v-else-if="confirming"
+				name="¿Terminar la reunión?"
+				:message="`Se escribe el acta de «${confirming.meeting.title}» con lo que alcanzó a grabarse y se guarda en su carpeta de actas.`"
+				:buttons="[{ label: 'Cancelar' }, { label: 'Terminar y escribir el acta', variant: 'primary', callback: () => act(confirming.meeting, false) }]"
+				@closing="confirming = null" />
+		</NcSettingsSection>
+
 		<NcSettingsSection name="Fallas"
 			description="Trabajos que no se pudieron terminar, con su último error. «Reintentar» los pone de nuevo en la fila, desde el último paso terminado; los de fuera de horario esperan a ese horario.">
 			<p v-if="estado && estado.failed.length === 0" class="muted">
@@ -90,13 +131,15 @@
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { formatFileSize } from '@nextcloud/files'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-import { ocsGet, ocsPost, refusal } from './api.js'
+import { ocsDelete, ocsGet, ocsPost, refusal } from './api.js'
 import { longDate } from './bulletins.js'
-import { mdiRefresh } from './icons.js'
+import { clock, endsAlone } from './escriba.js'
+import { mdiDelete, mdiRefresh, mdiStop } from './icons.js'
 import { when } from './reviews.js'
 
 /** The model-down alert, in minutes (Health::ALERT). */
@@ -105,6 +148,27 @@ const ALERT_MINUTES = 30
 const MIN_FREE_GB = 1
 const LOW_FREE_GB = 5
 const MODEL = { up: 'Responde', down: 'No responde', unknown: 'Sin comprobar todavía' }
+/** Seconds after its cut past which «Estado» flags an Interrumpida Meeting: a day. */
+const DAY = 24 * 60 * 60
+
+/** Seconds since the Unix time $at, from now. */
+const since = (at) => Date.now() / 1000 - at
+
+/** How long ago the Unix time $at was: in whole hours under a day, in whole days after. */
+function ago(at) {
+	const hours = Math.floor(since(at) / 3600)
+	if (hours < 1) {
+		return 'hace menos de una hora'
+	}
+	if (hours < 24) {
+		return hours === 1 ? 'hace 1 hora' : `hace ${hours} horas`
+	}
+	const days = Math.floor(hours / 24)
+	return days === 1 ? 'hace 1 día' : `hace ${days} días`
+}
+
+/** Whether «Estado» flags the Interrumpida Meeting: it was cut over a day ago. */
+const late = (meeting) => since(meeting.cutAt) > DAY
 
 /** How «Estado» names a Run: a manual Review stays its requester's, an Acta its Secretario de actas'. */
 function runName({ kind, name, date }) {
@@ -128,13 +192,14 @@ function runName({ kind, name, date }) {
 
 /**
  * «Estado», at the top of the «IA» admin page: the Model and the Speech model, the work in line,
- * the Recordings' disk and the failures.
+ * the Recordings' disk, the Interrumpida Meetings and the failures. While an action on an
+ * Interrumpida Meeting waits for its answer, no other one starts.
  */
 export default {
 	name: 'AdminEstado',
-	components: { NcButton, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, NcSettingsSection },
-	setup: () => ({ ALERT_MINUTES, LOW_FREE_GB, MIN_FREE_GB, MODEL, formatFileSize, mdiRefresh, runName, when }),
-	data: () => ({ estado: null, retrying: null }),
+	components: { NcButton, NcDialog, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, NcSettingsSection },
+	setup: () => ({ ALERT_MINUTES, LOW_FREE_GB, MIN_FREE_GB, MODEL, ago, clock, endsAlone, formatFileSize, late, mdiDelete, mdiRefresh, mdiStop, runName, when }),
+	data: () => ({ estado: null, retrying: null, acting: null, confirming: null, asked: 0 }),
 	async mounted() {
 		try {
 			this.estado = await ocsGet('admin/estado')
@@ -153,13 +218,32 @@ export default {
 		},
 		async retry(run) {
 			this.retrying = run.id
+			const mine = ++this.asked
 			try {
-				this.estado = await ocsPost(`admin/runs/${run.id}/retry`)
+				const estado = await ocsPost(`admin/runs/${run.id}/retry`)
+				if (mine !== this.asked) {
+					return
+				}
+				this.estado = estado
 				showSuccess('De nuevo en la fila')
 			} catch (error) {
 				showError(refusal(error) ?? 'No se pudo reintentar. Inténtalo de nuevo.')
 			} finally {
 				this.retrying = null
+			}
+		},
+		/** «Terminar y escribir el acta», or «Borrar grabación» when $erase, on the Interrumpida Meeting. */
+		async act(meeting, erase) {
+			this.acting = meeting.id
+			++this.asked
+			try {
+				const estado = erase ? await ocsDelete(`admin/meetings/${meeting.id}`) : await ocsPost(`admin/meetings/${meeting.id}/end`)
+				this.estado = estado
+				showSuccess(erase ? 'Grabación borrada' : 'Reunión terminada: se escribe su acta')
+			} catch (error) {
+				showError(refusal(error) ?? 'No se pudo hacer. Inténtalo de nuevo.')
+			} finally {
+				this.acting = null
 			}
 		},
 	},
@@ -195,5 +279,15 @@ export default {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
+}
+
+.late {
+	color: var(--color-warning-text);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--default-grid-baseline) * 2);
 }
 </style>

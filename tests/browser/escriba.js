@@ -8,7 +8,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { expect, test: base } = require('@playwright/test')
-const { destination, folder, person, remove } = require('./instance')
+const { destination, folder, ocs, person, remove } = require('./instance')
 
 /** The rate of the WAVs the fake microphone plays: the spoken fixture's. */
 const RATE = 48_000
@@ -87,16 +87,43 @@ function microphone(name, parts) {
 	}
 }
 
+/** $who's Meeting titled $title, started through the API in their folder $folderId as the page starts one: answers it. */
+async function meetingStarted(who, title, folderId) {
+	const started = await ocs(who, 'POST', 'meetings', { title, folder: folderId, consent: true })
+	expect(started.status, JSON.stringify(started.data)).toBe(201)
+	return started.data.meeting
+}
+
+/** Uploads $wav as the Piece $sequence of $who's Meeting $id, at $offset for $duration milliseconds, as the page does. */
+async function piecePut(who, id, sequence, offset, duration, wav) {
+	expect((await ocs(who, 'PUT', `meetings/${id}/pieces/${sequence}?offset=${offset}&duration=${duration}`, wav)).status, `the Piece ${sequence}`).toBe(201)
+}
+
+/** A held answer: `until` settles once `release()` is called. */
+function hold() {
+	let release = null
+	const until = new Promise((resolve) => {
+		release = resolve
+	})
+	return { until, release }
+}
+
 /** A refusal as «IA»'s OCS API answers one. */
 const refused = (message) => ({ ocs: { meta: { status: 'failure', statuscode: 422, message: '' }, data: { message } } })
 
-/** Routes $pattern to the server, and answers the page with the OCS data the server sent, as $change returns it. */
+/** Routes $pattern to the server, and answers the page with the OCS data the server sent, as $change returns or resolves it. */
 const changeAnswer = (page, pattern, change) => page.route(pattern, async (route) => {
 	const response = await route.fetch()
 	const json = await response.json()
-	json.ocs.data = change(json.ocs.data)
+	json.ocs.data = await change(json.ocs.data)
 	await route.fulfill({ response, json })
 })
+
+/** The Unix time $seconds as the page writes a date and time (reviews.js when), in the browser's locale and zone. */
+const shownAt = (page, seconds) => page.evaluate((at) => new Date(at * 1000).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }), seconds)
+
+/** What an Interrumpida Meeting's home row and «Estado» row say of when it ends by itself, at $endsBy. */
+const endsAlone = async (page, endsBy) => `Se terminará sola el ${await shownAt(page, endsBy)} si nadie la continúa.`
 
 /** The Piece uploads the page sends, in the order their answers come, with each answer's status. */
 function uploads(page) {
@@ -180,4 +207,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, changeAnswer, end, expect, fill, go, microphone, pick, refused, seconds, shown, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, microphone, pick, piecePut, refused, seconds, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }

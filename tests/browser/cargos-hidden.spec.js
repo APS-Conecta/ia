@@ -6,7 +6,7 @@
 // so the page shows none whatever it is sent.
 
 const { expect, test } = require('@playwright/test')
-const { login, person, remove } = require('./instance')
+const { login, ocsAnswer, person, remove } = require('./instance')
 
 /** «Documentos»' listing, whatever its filter. */
 const DOCUMENTS = /\/api\/v1\/documents\?filter=/
@@ -14,9 +14,6 @@ const DOCUMENTS = /\/api\/v1\/documents\?filter=/
 const PARA_TI = /\/api\/v1\/para-ti(\?|$)/
 /** A Cargo, as a Reading would name it. */
 const CARGO = 'Enfermera de prueba'
-
-/** $data in the OCS envelope, as «IA»'s API answers. */
-const ocs = (data) => ({ json: { ocs: { meta: { status: 'ok', statuscode: 200, message: 'OK' }, data } } })
 
 /** A read document $name, expiring on $expires, whose Reading names CARGO. */
 const named = (fileId, name, expires) => ({ fileId, name, new: true, status: 'read', summary: 'Resumen de prueba.', readAt: 1_700_000_000, expires, cargos: [CARGO] })
@@ -30,7 +27,7 @@ test.afterEach(() => {
 })
 
 test('«Documentos» offers no Cargo filter and shows no Cargos', async ({ page }) => {
-	await page.route(DOCUMENTS, (route) => route.fulfill(ocs({
+	await page.route(DOCUMENTS, (route) => route.fulfill(ocsAnswer({
 		documents: [{ ...named(7, 'protocolo-curaciones.txt', '2031-03-01'), folder: 'Protocolos', review: null, modifiedAt: 1_700_000_000 }],
 		counts: { all: 1, changed: 0, expiring: 0, findings: 0, cargo: 1 },
 	})))
@@ -44,7 +41,7 @@ test('«Documentos» offers no Cargo filter and shows no Cargos', async ({ page 
 })
 
 test('«Para ti» lists no documents for the Cargo, and a Reading shows no Cargos', async ({ page }) => {
-	await page.route(PARA_TI, (route) => route.fulfill(ocs({
+	await page.route(PARA_TI, (route) => route.fulfill(ocsAnswer({
 		bulletins: [{ id: 1, name: 'Boletín de prueba' }],
 		editions: [],
 		meetings: [],

@@ -58,6 +58,11 @@ export function finalizedText(meeting) {
 		: `Finalizada el ${when(meeting.finalizedAt)}: la grabación y la transcripción se borraron.`
 }
 
+/** When an Interrumpida Meeting ends by itself (its endsBy), as its home row and «Estado» say it. */
+export function endsAlone(meeting) {
+	return `Se terminará sola el ${when(meeting.endsBy)} si nadie la continúa.`
+}
+
 /** $seconds as the page shows a time in a recording: 04:05, or 1:02:03 past an hour. */
 export function clock(seconds) {
 	const whole = Math.floor(seconds)

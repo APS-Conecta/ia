@@ -12,7 +12,7 @@ use OCP\AppFramework\Db\Entity;
  * A Meeting (CONTEXT.md) its Secretario de actas records: its title and the rest of the header
  * they typed (place, who presides, Asistentes, «Se excusan» and the Tabla, each possibly empty;
  * a list one item per line), its Destination's folder (by file id), its state, when it started, when its recording
- * page last answered (its heartbeat) and when it ended, its Acta's file and when that file was saved, and when and by
+ * page last answered (its heartbeat, where an Interrumpida one was cut), the last cut its Secretario was reminded of, when it ended, its Acta's file and when that file was saved, and when and by
  * whom it was Finalizada. Its Recording and Transcript are files in the Recordings account's home (ADR 0005), never
  * columns here.
  *
@@ -38,6 +38,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setStartedAt(int $startedAt)
  * @method ?int getHeartbeatAt()
  * @method void setHeartbeatAt(int $heartbeatAt)
+ * @method ?int getRemindedCut()
+ * @method void setRemindedCut(int $remindedCut)
  * @method ?int getEndedAt()
  * @method void setEndedAt(?int $endedAt)
  * @method ?int getActaFile()
@@ -79,6 +81,7 @@ class Meeting extends Entity {
 	protected ?string $state = null;
 	protected ?int $startedAt = null;
 	protected ?int $heartbeatAt = null;
+	protected ?int $remindedCut = null;
 	protected ?int $endedAt = null;
 	protected ?int $actaFile = null;
 	protected ?int $readyAt = null;
@@ -89,6 +92,7 @@ class Meeting extends Entity {
 		$this->addType('folder', 'integer');
 		$this->addType('startedAt', 'integer');
 		$this->addType('heartbeatAt', 'integer');
+		$this->addType('remindedCut', 'integer');
 		$this->addType('endedAt', 'integer');
 		$this->addType('actaFile', 'integer');
 		$this->addType('readyAt', 'integer');

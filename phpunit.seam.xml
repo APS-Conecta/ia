@@ -58,6 +58,7 @@
             <file>tests/seam/SpeechDownAlertTest.php</file>
             <file>tests/seam/ModelDownTest.php</file>
             <file>tests/seam/ModelDownAlertTest.php</file>
+            <file>tests/seam/ForgottenMeetingTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

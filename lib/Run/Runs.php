@@ -30,7 +30,9 @@ use Throwable;
  *    whose event was lost is taken. A Piece being transcribed is triaged the same way, except
  *    that a Piece whose task is missing, failed, cancelled or stuck fails (Meetings::recover).
  *    A Meeting whose recording page has been silent for 2 minutes becomes Interrumpida
- *    (Meetings::interruptSilent).
+ *    (Meetings::interruptSilent); an Interrumpida Meeting cut 7 days ago ends and has its Acta
+ *    written (Meetings::endForgotten); the Secretario de actas of one cut before the last Off
+ *    hours ended is reminded of it, once per cut (Meetings::remind).
  * 2. **Schedule.** Every waiting short Run is asked at once; an Edition past its date is marked
  *    late (EditionRun::overdue). In Off hours, the Editions due open their Runs; when no Off-hours
  *    Run is working, the next waiting one is asked: Reviews asked for by hand first, the Readings
@@ -72,6 +74,16 @@ class Runs {
 			$this->meetings->interruptSilent();
 		} catch (Throwable $e) {
 			$this->logger->error('The run engine could not mark the Interrumpida Meetings: {error}', ['error' => $e::class]);
+		}
+		try {
+			$this->meetings->endForgotten();
+		} catch (Throwable $e) {
+			$this->logger->error('The run engine could not end the forgotten Interrumpida Meetings: {error}', ['error' => $e::class]);
+		}
+		try {
+			$this->meetings->remind();
+		} catch (Throwable $e) {
+			$this->logger->error('The run engine could not remind the Secretarios of their Interrumpida Meetings: {error}', ['error' => $e::class]);
 		}
 		try {
 			$this->editions->overdue($this->time->getDateTime());

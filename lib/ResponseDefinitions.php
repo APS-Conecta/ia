@@ -234,6 +234,7 @@ namespace OCA\Ia;
  *     endedAt: ?int,
  *     readyAt: ?int,
  *     keptUntil: ?int,
+ *     endsBy: ?int,
  *     finalizedAt: ?int,
  *     finalizedBy: 'secretary'|'retention'|null,
  *     acta: ?IaActaFile,
@@ -248,6 +249,7 @@ namespace OCA\Ia;
  *     endedAt: ?int,
  *     readyAt: ?int,
  *     keptUntil: ?int,
+ *     endsBy: ?int,
  *     finalizedAt: ?int,
  *     finalizedBy: 'secretary'|'retention'|null,
  *     acta: ?IaActaFile,
@@ -281,6 +283,15 @@ namespace OCA\Ia;
  *     free: ?int,
  * }
  *
+ * @psalm-type IaInterruptedMeeting = array{
+ *     id: int,
+ *     secretary: string,
+ *     title: string,
+ *     cutAt: int,
+ *     recorded: int,
+ *     endsBy: int,
+ * }
+ *
  * @psalm-type IaEstado = array{
  *     model: IaModelHealth,
  *     speech: IaModelHealth,
@@ -288,6 +299,7 @@ namespace OCA\Ia;
  *     disk: IaRecordingsDisk,
  *     lastDone: ?IaRunItem,
  *     failed: list<IaRunItem>,
+ *     interrupted: list<IaInterruptedMeeting>,
  * }
  */
 class ResponseDefinitions {
