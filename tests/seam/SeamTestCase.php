@@ -79,11 +79,11 @@ abstract class SeamTestCase extends TestCase {
 		sleep(self::WORKER_RUN + 5);
 	}
 
-	/** A fresh account, unique to this run, and its login name. */
-	protected static function person(): string {
+	/** A fresh account, unique to this run, and its login name; its display name is $displayName when given. */
+	protected static function person(?string $displayName = null): string {
 		$name = 'person-' . bin2hex(random_bytes(4));
 		$password = bin2hex(random_bytes(16));
-		self::occWithEnv(['OC_PASS' => $password], 'user:add', '--password-from-env', $name);
+		self::occWithEnv(['OC_PASS' => $password], 'user:add', '--password-from-env', ...[...($displayName === null ? [] : ['--display-name=' . $displayName]), $name]);
 		self::$people[$name] = $password;
 		return $name;
 	}
@@ -653,13 +653,13 @@ abstract class SeamTestCase extends TestCase {
 	}
 
 	/**
-	 * A fresh Secretario de actas and the Meeting they are recording: a person records one Meeting
-	 * at a time.
+	 * A fresh Secretario de actas, named $displayName when given, and the Meeting they are recording:
+	 * a person records one Meeting at a time.
 	 *
 	 * @return array{0: string, 1: int} the Secretario and the Meeting's id
 	 */
-	protected static function freshMeeting(): array {
-		$secretary = self::person();
+	protected static function freshMeeting(?string $displayName = null): array {
+		$secretary = self::person($displayName);
 		$answer = self::startMeeting($secretary, ['title' => 'Reunión de sector', 'folder' => self::folder($secretary, 'Actas'), 'consent' => true]);
 		self::assertSame(201, $answer['status'], json_encode($answer['data']));
 		return [$secretary, $answer['data']['meeting']['id']];

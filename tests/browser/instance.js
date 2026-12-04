@@ -31,13 +31,14 @@ function tick(minutes) {
 }
 
 /**
- * A fresh account, as { uid, password }. Nextcloud's welcome wizard covers the page of an account
- * until it has seen the wizard's version: these accounts have seen them all.
+ * A fresh account, as { uid, password }, its display name $name when given. Nextcloud's welcome
+ * wizard covers the page of an account until it has seen the wizard's version: these accounts have
+ * seen them all.
  */
-function person() {
+function person(name = undefined) {
 	const uid = `escriba-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
 	const password = `Ia-${randomBytes(12).toString('hex')}`
-	occ(['user:add', '--password-from-env', uid], { OC_PASS: password })
+	occ(['user:add', '--password-from-env', ...(name === undefined ? [] : [`--display-name=${name}`]), uid], { OC_PASS: password })
 	occ(['user:setting', uid, 'firstrunwizard', 'show', '999.0.0'])
 	return { uid, password }
 }

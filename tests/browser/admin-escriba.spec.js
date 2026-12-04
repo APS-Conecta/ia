@@ -191,9 +191,8 @@ const LATE = 'Lleva más de un día interrumpida'
  * each [offset, duration] in milliseconds.
  */
 async function silentMeeting(title, pieces) {
-	const who = person()
-	who.name = `Secretaria Quillota ${randomBytes(3).toString('hex')}`
-	occ(['user:modify', who.uid, 'displayname', who.name])
+	const name = `Secretaria Quillota ${randomBytes(3).toString('hex')}`
+	const who = { ...person(name), name }
 	const started = await ocs(who, 'POST', 'meetings', { title, folder: await folder(who, 'Actas'), consent: true })
 	expect(started.status, JSON.stringify(started.data)).toBe(201)
 	who.meeting = started.data.meeting

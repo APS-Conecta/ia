@@ -29,9 +29,8 @@ final class ForgottenMeetingTest extends SeamTestCase {
 	public function testEstadoListsEachInterrumpidaMeetingWithoutItsContentAndAnAdminEndsOrDeletesIt(): void {
 		$admin = self::admin();
 		[$first, $toEnd] = self::interrupted(false);
-		[$secretary, $toErase] = self::freshMeeting();
 		$name = 'Secretaria Olmué ' . bin2hex(random_bytes(3));
-		self::occ('user:modify', $secretary, 'displayname', $name);
+		[$secretary, $toErase] = self::freshMeeting($name);
 		// A Piece the browser still holds would lie between these two: the Recording reaches 6 s.
 		self::assertSame(201, self::putPiece($secretary, $toErase, 0, 0, 1_000, self::noAudio())['status']);
 		self::assertSame(201, self::putPiece($secretary, $toErase, 1, 5_000, 1_000, self::noAudio())['status']);
