@@ -17,6 +17,18 @@ const ONE = /\/api\/v1\/destinations\/\d+(\/default)?$/
 /** Answers the page's $method calls to $url with $answer; any other call goes to the server. */
 const refuse = (page, url, method, answer) => page.route(url, (route) => (route.request().method() === method ? route.fulfill(answer) : route.fallback()))
 
+/**
+ * The ways a person closes the settled folder picker without a choice. Nextcloud's picker ignores
+ * Escape in its filter field, where it puts the focus, so Escape counts once Tab has left that field.
+ */
+const CLOSINGS = {
+	'closed with «Cerrar»': (page, picker) => picker.getByRole('button', { name: 'Cerrar' }).click(),
+	'closed with Escape after Tab': async (page) => {
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Escape')
+	},
+}
+
 /** «Destinos»' list. */
 const list = (page) => page.getByRole('list', { name: 'Mis destinos' })
 
@@ -57,11 +69,16 @@ test('a Secretario de actas keeps their Destinations, one the default, and «Nue
 	await test.step('the folder picker closed without a choice adds nothing', async () => {
 		const additions = []
 		page.on('request', (request) => DESTINATIONS.test(request.url()) && request.method() === 'POST' && additions.push(request.url()))
-		await page.getByRole('button', { name: 'Agregar destino' }).click()
-		const picker = page.getByRole('dialog', { name: 'Elegir el destino' })
-		await expect(picker).toBeVisible()
-		await page.keyboard.press('Escape')
-		await expect(picker).toBeHidden()
+		for (const [way, close] of Object.entries(CLOSINGS)) {
+			await test.step(way, async () => {
+				await page.getByRole('button', { name: 'Agregar destino' }).click()
+				const picker = page.getByRole('dialog', { name: 'Elegir el destino' })
+				// The settled picker, as a person meets it: its focus trap holds the filter field.
+				await expect(picker.getByRole('textbox', { name: 'Filtrar lista de archivos' })).toBeFocused()
+				await close(page, picker)
+				await expect(picker).toBeHidden()
+			})
+		}
 		const listed = page.waitForResponse((r) => DESTINATIONS.test(r.url()) && r.request().method() === 'GET')
 		await go(page, '#escriba/nueva')
 		await listed

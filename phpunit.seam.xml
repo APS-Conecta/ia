@@ -3,6 +3,13 @@
   The seam suite (gestion-aio#162): runs INSIDE the dev Nextcloud container and reaches «IA»
   only through its OCS API and occ, never its classes. Separate from phpunit.xml on
   purpose: the static gates must stay runnable in a bare PHP container.
+
+  Each testsuite is a seam shard that CI runs on an instance of its own (ci.yml, job seam;
+  Makefile, test-seam-suite-% and test-seam-phases), and lists its classes one by one:
+  MetadataTest fails on a seam class in no shard or in two. A new class must go to the suite
+  shard whose job took least on main's last CI run, and a shard past half its job's
+  timeout-minutes must be split into a new suite-N, here and in ci.yml's matrix. The phases
+  shard must hold exactly the classes in a group test-seam-phases runs.
 -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd"
@@ -10,8 +17,46 @@
          colors="true"
          cacheDirectory="/tmp/ia-phpunit-seam">
     <testsuites>
-        <testsuite name="seam">
-            <directory>tests/seam</directory>
+        <testsuite name="suite-1">
+            <file>tests/seam/ActaTest.php</file>
+            <file>tests/seam/ActionsTest.php</file>
+            <file>tests/seam/AdminSettingsTest.php</file>
+            <file>tests/seam/BulletinsTest.php</file>
+            <file>tests/seam/DestinationsTest.php</file>
+            <file>tests/seam/DocumentsTest.php</file>
+            <file>tests/seam/EditionCorrectOrWithdrawTest.php</file>
+        </testsuite>
+        <testsuite name="suite-2">
+            <file>tests/seam/EditionsTest.php</file>
+            <file>tests/seam/EstadoTest.php</file>
+            <file>tests/seam/FlowRuleTest.php</file>
+            <file>tests/seam/FormatsTest.php</file>
+            <file>tests/seam/InterruptedMeetingTest.php</file>
+            <file>tests/seam/LateEditionTest.php</file>
+        </testsuite>
+        <testsuite name="suite-3">
+            <file>tests/seam/LongReviewTest.php</file>
+            <file>tests/seam/MeetingPiecesTest.php</file>
+            <file>tests/seam/MenuTest.php</file>
+            <file>tests/seam/ParaTiTest.php</file>
+            <file>tests/seam/ReadingRunTest.php</file>
+            <file>tests/seam/ReadyActaTest.php</file>
+            <file>tests/seam/RecordingsDiskTest.php</file>
+            <file>tests/seam/RecursosHumanosTest.php</file>
+            <file>tests/seam/RefusalTest.php</file>
+            <file>tests/seam/RetentionTest.php</file>
+            <file>tests/seam/ShortReviewTest.php</file>
+            <file>tests/seam/SourcesChangeTest.php</file>
+        </testsuite>
+        <testsuite name="phases">
+            <file>tests/seam/SpeechStuckTest.php</file>
+            <file>tests/seam/OllamaStopBeforeTest.php</file>
+            <file>tests/seam/OllamaStopAfterTest.php</file>
+            <file>tests/seam/OffHoursBeforeRestartTest.php</file>
+            <file>tests/seam/OffHoursAfterRestartTest.php</file>
+            <file>tests/seam/SpeechDownAlertTest.php</file>
+            <file>tests/seam/ModelDownTest.php</file>
+            <file>tests/seam/ModelDownAlertTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

@@ -113,7 +113,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { DEFAULT_MICROPHONE, listen, microphones, record, recording, release } from './escriba.js'
+import { DEFAULT_MICROPHONE, listen, microphones, MICROPHONE_REFUSED, record, recording, release } from './escriba.js'
 import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
@@ -220,7 +220,7 @@ export default {
 				await listen(this.microphone)
 			} catch (error) {
 				console.error('ia: the microphone could not be used', error)
-				showError('No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.')
+				showError(MICROPHONE_REFUSED)
 				this.starting = false
 				return
 			}
@@ -235,7 +235,7 @@ export default {
 					folder: this.destination.folder,
 					consent: this.consent,
 				})
-				record(meeting.id, meeting.title)
+				await record(meeting.id, meeting.title)
 				window.location.hash = `#escriba/${meeting.id}`
 			} catch (error) {
 				release()

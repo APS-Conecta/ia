@@ -105,19 +105,23 @@ model-check:
 speech-check:
 	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/speech-check.php custom_apps/ia/tests/seam/fixtures/pregunta-chilena.wav
 
-# Seam 1 in two shards by test class, each on an instance of its own in CI (ci.yml, job seam).
-# test-seam-suite: the seam suite, every class outside the phase groups. test-seam-phases: the
+# Seam 1 in shards by test class, each on an instance of its own in CI (ci.yml, job seam): each
+# shard is a testsuite of phpunit.seam.xml, which lists its classes. test-seam-suite-N: one suite
+# shard, suite-N. test-seam-suite: every suite shard at once. test-seam-phases: the
 # Speech model paused, so that its requests hang, first: no task of «IA» is waiting yet, so
 # TaskProcessing's one worker hangs on the group's own Piece. Then the groups that need the
 # instance changed between two phases: Ollama stopped mid-task and started again, Nextcloud
-# restarted mid-Run, the Speech model stopped, and the Model down. test-seam runs both, on one
-# instance.
+# restarted mid-Run, the Speech model stopped, and the Model down. test-seam runs every shard, on
+# one instance.
 PHPUNIT := $(COMPOSE) exec --user www-data -w /var/www/html/custom_apps/ia nextcloud \
 	php vendor/bin/phpunit --configuration phpunit.seam.xml --testdox
 test-seam: test-seam-suite test-seam-phases
 
 test-seam-suite: model-check speech-check
-	$(PHPUNIT) --exclude-group ollama-stop-a,ollama-stop-b,restart-a,restart-b,speech-stuck,speech-down,model-down
+	$(PHPUNIT) --exclude-testsuite phases
+
+test-seam-suite-%: model-check speech-check
+	$(PHPUNIT) --testsuite suite-$*
 
 test-seam-phases: model-check speech-check
 	$(COMPOSE) pause speech

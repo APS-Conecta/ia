@@ -14,11 +14,20 @@ const BASE = `http://localhost:${process.env.DEV_PORT || '8093'}`
 const COMPOSE = ['compose', '-f', path.join(__dirname, '..', '..', 'compose.dev.yaml'), '-p', process.env.DEV_PROJECT || 'ia-dev']
 /** «IA»'s page. */
 const IA = '/index.php/apps/ia/'
+/** What runs occ with its clock moved on, in the instance's Nextcloud container (Makefile, instance-up). */
+const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1'
 
 /** Runs occ in the instance's Nextcloud container, with $env set for it; answers its output. */
 function occ(args, env = {}) {
 	const flags = Object.keys(env).flatMap((name) => ['-e', name])
 	return execFileSync('docker', [...COMPOSE, 'exec', '-T', ...flags, '--user', 'www-data', 'nextcloud', 'php', 'occ', ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
+}
+
+/** The run engine's tick, as the scheduler runs its TimedJob, on a clock $minutes ahead of now. */
+function tick(minutes) {
+	const [job] = JSON.parse(occ(['background-job:list', '--class=OCA\\Ia\\BackgroundJob\\RunJob', '--output=json']))
+	const at = new Date(Date.now() + minutes * 60_000).toISOString().slice(0, 19).replace('T', ' ')
+	occ(['background-job:execute', '--force-execute', String(job.id)], { LD_PRELOAD: FAKETIME, FAKETIME: `@${at}`, FAKETIME_DONT_FAKE_MONOTONIC: '1', TZ: 'UTC' })
 }
 
 /**
@@ -87,4 +96,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, IA, credentials, dav, destination, folder, login, occ, ocs, person, remove }
+module.exports = { BASE, IA, credentials, dav, destination, folder, login, occ, ocs, person, remove, tick }

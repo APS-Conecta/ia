@@ -185,7 +185,8 @@ final class AdminSettingsTest extends SeamTestCase {
 
 	/**
 	 * Every «Escriba Virtual» route $person calls answers 403 with a reason: listing, starting, reading,
-	 * pausing, resuming and ending a Meeting, uploading a Piece and hearing it, «Rehacer acta» and «Finalizar».
+	 * pausing, resuming, the heartbeat, «Continuar grabación» and ending a Meeting, uploading a Piece and hearing it,
+	 * «Rehacer acta» and «Finalizar».
 	 */
 	private static function assertRefused(string $person, int $folder, int $meeting): void {
 		$audio = (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav');
@@ -196,6 +197,8 @@ final class AdminSettingsTest extends SeamTestCase {
 			'read' => self::ocs($person, 'GET', self::MEETINGS . "/$meeting"),
 			'pause' => self::pauseMeeting($person, $meeting),
 			'resume' => self::resumeMeeting($person, $meeting),
+			'heartbeat' => self::heartbeat($person, $meeting),
+			'continue' => self::continueMeeting($person, $meeting),
 			'end' => self::endMeeting($person, $meeting),
 			'piece' => self::putPiece($person, $meeting, 0, 0, 7_080, $audio),
 			'listen' => ['status' => $listened[0], 'data' => json_decode($listened[1], true)['ocs']['data'] ?? null],

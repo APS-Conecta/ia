@@ -7,11 +7,10 @@
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const { login } = require('./instance')
-const { DESTINATION, END, LOOK, MEETINGS, PIECE, SPOKEN, changeAnswer, end, expect, go, microphone, refused, shows, silence, start, test, timer, transcript, uploads } = require('./escriba')
+const { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN, answered, changeAnswer, end, expect, go, microphone, refused, shows, silence, start, test, timer, transcript, uploads } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
-const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
 /** What a Secretario de actas types in «Nueva acta»'s header, by field. */
 const HEADER = {
 	Lugar: 'Sala de reuniones, segundo piso',
@@ -145,7 +144,7 @@ test('a refused Piece is dropped, a failed or throttled upload is sent again in 
 	})
 
 	await test.step('the next Piece is sent again after a failure and a throttle, and its text appears', async () => {
-		await expect.poll(() => sent.slice(0, 4).map((piece) => `${piece.sequence}:${piece.status}`), { timeout: 60_000 }).toEqual(['0:422', '1:503', '1:429', '1:201'])
+		await expect.poll(() => answered(sent.slice(0, 4)), { timeout: 60_000 }).toEqual(['0:422', '1:503', '1:429', '1:201'])
 		await expect(transcript(page).getByRole('listitem').first()).toHaveText(/^\s*00:\d\d\s*\S/, { timeout: 180_000 })
 	})
 
