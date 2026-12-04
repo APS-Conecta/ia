@@ -34,6 +34,9 @@ final class ForgottenMeetingTest extends SeamTestCase {
 		self::assertSame(201, self::putPiece($secretary, $toErase, 1, 5_000, 1_000, self::noAudio())['status']);
 		self::tickIn(intdiv(self::SILENT, 60) + 1);
 		$cut = self::meeting($secretary, $toErase)['startedAt'];
+		$end = self::offHoursFrom($cut - 3600, $cut + 600);
+		self::tickAt($end);
+		self::assertCount(1, self::notifiedOf($secretary, self::REMINDED, $toErase), 'reminded before «Borrar grabación»');
 		[$other, $recording] = self::freshMeeting();
 
 		$listed = self::listed($admin);
@@ -68,6 +71,7 @@ final class ForgottenMeetingTest extends SeamTestCase {
 		self::assertSame([], self::ocs($secretary, 'GET', '/apps/ia/api/v1/meetings')['data']['meetings']);
 		self::assertDirectoryDoesNotExist(self::recordings() . "/$toErase", 'its Recording and Transcript');
 		self::assertSame(404, self::ocs($admin, 'DELETE', self::ADMIN_MEETINGS . $toErase)['status'], 'a second «Borrar grabación»');
+		self::assertSame([], self::notifiedOf($secretary, self::REMINDED, $toErase), 'its reminder is dismissed');
 	}
 
 	public function testEachAdminActionOnAnInterrumpidaMeetingTakes30CallsAMinuteFromOneAdmin(): void {

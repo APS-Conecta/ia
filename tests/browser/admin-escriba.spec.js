@@ -179,6 +179,8 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 /** An admin's «Terminar y escribir el acta» and «Borrar grabación» from «Estado». */
 const MEETING_END = /\/api\/v1\/admin\/meetings\/\d+\/end$/
 const MEETING_ERASE = /\/api\/v1\/admin\/meetings\/\d+$/
+/** A failed Run's «Reintentar». */
+const RETRY = /\/api\/v1\/admin\/runs\/\d+\/retry$/
 /** Seconds after its cut at which an Interrumpida Meeting ends by itself (Meetings::FORGOTTEN), and a day. */
 const FORGOTTEN = 7 * 24 * 60 * 60
 const DAY = 24 * 60 * 60
@@ -250,21 +252,47 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 			expect((await ocs(ended, 'GET', `meetings/${ended.meeting.id}`)).data.meeting.state).toBe('interrupted')
 		})
 
-		await test.step('«Terminar y escribir el acta», confirmed: no other action starts while it waits, then the row goes and the Meeting has its Acta', async () => {
+		// A failed Run only «Estado»'s answers hold: its «Reintentar» answers while the end below waits.
+		const failed = { id: 2 ** 31 - 1, kind: 'acta', name: null, date: null, error: `Falla de prueba ${run}`, at: cut }
+		await test.step('a failed Run is listed in «Fallas» with its «Reintentar»', async () => {
+			let estado = null
+			await changeAnswer(page, ESTADO, (data) => {
+				estado = { ...data, failed: [failed] }
+				return estado
+			})
+			await page.route(RETRY, (route) => route.fulfill({ json: { ocs: { meta: { status: 'ok', statuscode: 200, message: 'OK' }, data: { ...estado, failed: [] } } } }))
+			await page.goto(SETTINGS)
+			await expect(page.getByText(failed.error, { exact: true })).toBeVisible()
+		})
+
+		await test.step('«Terminar y escribir el acta», confirmed: no other action starts while it waits, its answer gives way to a newer «Reintentar», then the row goes and the Meeting has its Acta', async () => {
 			const held = hold()
 			await page.route(MEETING_END, async (route) => {
+				const response = await route.fetch()
+				const json = await response.json()
+				json.ocs.data.failed.push(failed)
 				await held.until
-				await route.continue()
+				await route.fulfill({ response, json })
 			})
 			await row(ended).getByRole('button', { name: 'Terminar y escribir el acta' }).click()
 			const asked = page.waitForResponse(MEETING_END)
 			await page.getByRole('dialog').getByRole('button', { name: 'Terminar y escribir el acta' }).click()
 			await expect(row(kept).getByRole('button', { name: 'Borrar grabación' })).toBeDisabled()
 			await expect(row(kept).getByRole('button', { name: 'Terminar y escribir el acta' })).toBeDisabled()
+			await page.getByRole('listitem').filter({ hasText: failed.error }).getByRole('button', { name: 'Reintentar' }).click()
+			await expect(page.getByText('Ninguna.', { exact: true })).toBeVisible()
 			held.release()
 			expect((await asked).status()).toBe(200)
 			await page.unroute(MEETING_END)
 			await expect(row(kept).getByRole('button', { name: 'Borrar grabación' })).toBeEnabled()
+			await expect(page.getByText('Ninguna.', { exact: true })).toBeVisible()
+			await expect(page.getByText(failed.error, { exact: true })).toHaveCount(0)
+			await page.unroute(ESTADO)
+			await page.unroute(RETRY)
+			const fresh = page.waitForResponse(ESTADO)
+			await page.goto(SETTINGS)
+			await fresh
+			await expect(row(kept)).toHaveCount(1)
 			await expect(row(ended)).toHaveCount(0)
 			// With no Piece, the Acta is saved at once.
 			expect((await ocs(ended, 'GET', `meetings/${ended.meeting.id}`)).data.meeting.state).toBe('ready')
