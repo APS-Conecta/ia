@@ -104,7 +104,11 @@ jobs:
       - run: npm ci
       # the bundle the instance serves: js/ is built, not committed
       - run: npm run build
+      # A stalled apt mirror here once spent the job's whole 45-minute budget and cancelled it
+      # after its tests had passed (ia#103, run 47264446559; healthy runs take about a minute,
+      # run 47261251693): the step's own bound fails fast, under its own name.
       - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
       - name: The Model's digest, the cache key
         id: model
         run: echo "digest=$(make -s model-digest)" >> "$GITHUB_OUTPUT"
