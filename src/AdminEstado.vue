@@ -199,7 +199,7 @@ export default {
 	name: 'AdminEstado',
 	components: { NcButton, NcDialog, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, NcSettingsSection },
 	setup: () => ({ ALERT_MINUTES, LOW_FREE_GB, MIN_FREE_GB, MODEL, ago, clock, endsAlone, formatFileSize, late, mdiDelete, mdiRefresh, mdiStop, runName, when }),
-	data: () => ({ estado: null, retrying: null, acting: null, confirming: null }),
+	data: () => ({ estado: null, retrying: null, acting: null, confirming: null, asked: 0 }),
 	async mounted() {
 		try {
 			this.estado = await ocsGet('admin/estado')
@@ -218,11 +218,18 @@ export default {
 		},
 		async retry(run) {
 			this.retrying = run.id
+			const mine = ++this.asked
 			try {
-				this.estado = await ocsPost(`admin/runs/${run.id}/retry`)
+				const estado = await ocsPost(`admin/runs/${run.id}/retry`)
+				if (mine !== this.asked) {
+					return
+				}
+				this.estado = estado
 				showSuccess('De nuevo en la fila')
 			} catch (error) {
-				showError(refusal(error) ?? 'No se pudo reintentar. Inténtalo de nuevo.')
+				if (mine === this.asked) {
+					showError(refusal(error) ?? 'No se pudo reintentar. Inténtalo de nuevo.')
+				}
 			} finally {
 				this.retrying = null
 			}
@@ -230,11 +237,18 @@ export default {
 		/** «Terminar y escribir el acta», or «Borrar grabación» when $erase, on the Interrumpida Meeting. */
 		async act(meeting, erase) {
 			this.acting = meeting.id
+			const mine = ++this.asked
 			try {
-				this.estado = erase ? await ocsDelete(`admin/meetings/${meeting.id}`) : await ocsPost(`admin/meetings/${meeting.id}/end`)
+				const estado = erase ? await ocsDelete(`admin/meetings/${meeting.id}`) : await ocsPost(`admin/meetings/${meeting.id}/end`)
+				if (mine !== this.asked) {
+					return
+				}
+				this.estado = estado
 				showSuccess(erase ? 'Grabación borrada' : 'Reunión terminada: se escribe su acta')
 			} catch (error) {
-				showError(refusal(error) ?? 'No se pudo hacer. Inténtalo de nuevo.')
+				if (mine === this.asked) {
+					showError(refusal(error) ?? 'No se pudo hacer. Inténtalo de nuevo.')
+				}
 			} finally {
 				this.acting = null
 			}
