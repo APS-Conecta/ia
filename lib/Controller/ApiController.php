@@ -738,13 +738,7 @@ class ApiController extends OCSController {
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings')]
 	public function startMeeting(string $title, int $folder, bool $consent, string $place = '', string $presides = '', string $attendees = '', string $excused = '', string $tabla = ''): DataResponse {
-		return $this->refusable(function () use ($title, $folder, $consent, $place, $presides, $attendees, $excused, $tabla): DataResponse {
-			try {
-				return new DataResponse(['meeting' => $this->meetings->start($this->user(), $title, $folder, $consent, $place, $presides, $attendees, $excused, $tabla)], Http::STATUS_CREATED);
-			} catch (StillRecording $e) {
-				return new DataResponse(['message' => $e->getMessage(), 'meeting' => $e->meeting->getId()], Http::STATUS_CONFLICT);
-			}
-		}, self::NO_MEETING);
+		return $this->refusable(fn (): DataResponse => $this->stillRecording(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->start($this->user(), $title, $folder, $consent, $place, $presides, $attendees, $excused, $tabla)], Http::STATUS_CREATED)), self::NO_MEETING);
 	}
 
 	/**
@@ -807,16 +801,55 @@ class ApiController extends OCSController {
 	 * @param int $id The Meeting's id
 	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
+	 * An Interrumpida Meeting («Terminar y escribir el acta») ends when its recording page last answered.
+	 *
 	 * 200: The Meeting: transcribing, writing its Acta, or ready
 	 * 403: «Escriba Virtual» is off for the caller
 	 * 404: No such Meeting of the caller's
-	 * 422: The Meeting is neither recording nor paused
+	 * 422: The Meeting has already ended
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/end')]
 	public function endMeeting(int $id): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->end($this->user(), $id)]), self::NO_MEETING);
+	}
+
+	/**
+	 * The heartbeat of the page recording one of the caller's Meetings: a recording or paused Meeting whose page sends none for 2 minutes becomes Interrumpida
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeetingItem}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, without its Pieces
+	 * 403: «Escriba Virtual» is off for the caller
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting is neither recording nor paused
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/heartbeat')]
+	public function meetingHeartbeat(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->heartbeat($this->user(), $id)]), self::NO_MEETING);
+	}
+
+	/**
+	 * «Continuar grabación»: one of the caller's Interrumpida Meetings records again, its next Piece after its last one
+	 *
+	 * @param int $id The Meeting's id
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_CONFLICT, array{message: string, meeting: int}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, recording, with all its Pieces
+	 * 403: «Escriba Virtual» is off for the caller
+	 * 404: No such Meeting of the caller's
+	 * 409: The caller is recording another Meeting or has it paused: its id, to go back to it
+	 * 422: The Meeting is not Interrumpida
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/continue')]
+	public function continueMeeting(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => $this->stillRecording(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->continueRecording($this->user(), $id)])), self::NO_MEETING);
 	}
 
 	/**
@@ -994,6 +1027,19 @@ class ApiController extends OCSController {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
 		} catch (Unavailable $e) {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_SERVICE_UNAVAILABLE);
+		}
+	}
+
+	/**
+	 * $answer, or 409 with the Meeting its caller is recording or has paused, when that refuses it.
+	 *
+	 * @param callable(): DataResponse $answer
+	 */
+	private function stillRecording(callable $answer): DataResponse {
+		try {
+			return $answer();
+		} catch (StillRecording $e) {
+			return new DataResponse(['message' => $e->getMessage(), 'meeting' => $e->meeting->getId()], Http::STATUS_CONFLICT);
 		}
 	}
 

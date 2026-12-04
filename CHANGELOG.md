@@ -148,6 +148,15 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   ends past 3 hours. While the page records, a link above every view of «IA» leads back to the recording. «Nueva
   acta» offers the browser's microphones; the page keeps the screen on through the Wake Lock API where the browser
   offers it, and at a phone's width says that a locked screen stops recording. API v1 pauses and resumes a Meeting.
+- Interrumpida Meetings (#62): each Piece waits in the browser (IndexedDB) until the server takes or refuses it, and
+  goes in order once the connection is back, while the page says «Sin conexión: guardando en este equipo»; a Piece a
+  closed tab kept is sent when «IA» opens again in that browser. The recording page sends a heartbeat every 30
+  seconds, and the run engine's tick makes a recording or paused Meeting with none for 2 minutes Interrumpida, its
+  Pieces kept. «Continuar grabación» records on into the same Meeting from its last Piece, refused with 409 while its
+  Secretario de actas records or has paused another; a page whose Meeting turned Interrumpida while it still recorded
+  continues it by itself, and stops, saying why, when that is refused. «Terminar y escribir el acta» ends an
+  Interrumpida Meeting at its page's last heartbeat and writes its Acta. API v1 takes the heartbeat and «Continuar
+  grabación».
 - «Escriba Virtual» in the «IA» admin page (#64): a switch, on by default, and the groups it is limited to (none: all
   staff), saved through API v1; a read-only preview of the Letterhead from theming with «Cambiar en Diseño», and the
   fixed keep time and language. While it is off for a person, «IA»'s navigation leaves it out and its Meeting routes

@@ -11,9 +11,10 @@ use OCP\AppFramework\Db\Entity;
 /**
  * A Meeting (CONTEXT.md) its Secretario de actas records: its title and the rest of the header
  * they typed (place, who presides, Asistentes, «Se excusan» and the Tabla, each possibly empty;
- * a list one item per line), its Destination's folder (by file id), its state, when it started and when it ended, its Acta's file and when that file
- * was saved, and when and by whom it was Finalizada. Its Recording and Transcript are files in the
- * Recordings account's home (ADR 0005), never columns here.
+ * a list one item per line), its Destination's folder (by file id), its state, when it started, when its recording
+ * page last answered (its heartbeat) and when it ended, its Acta's file and when that file was saved, and when and by
+ * whom it was Finalizada. Its Recording and Transcript are files in the Recordings account's home (ADR 0005), never
+ * columns here.
  *
  * @method string getSecretary()
  * @method void setSecretary(string $secretary)
@@ -35,6 +36,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setState(string $state)
  * @method int getStartedAt()
  * @method void setStartedAt(int $startedAt)
+ * @method ?int getHeartbeatAt()
+ * @method void setHeartbeatAt(int $heartbeatAt)
  * @method ?int getEndedAt()
  * @method void setEndedAt(?int $endedAt)
  * @method ?int getActaFile()
@@ -50,6 +53,8 @@ class Meeting extends Entity {
 	public const RECORDING = 'recording';
 	/** Its Secretario paused it: nothing is captured until they resume it. */
 	public const PAUSED = 'paused';
+	/** Interrumpida (CONTEXT.md): its recording page fell silent while it was recording or paused; its Pieces stay. */
+	public const INTERRUPTED = 'interrupted';
 	public const TRANSCRIBING = 'transcribing';
 	/** Every Piece is settled: the Model writes its Acta (ActaRun). */
 	public const WRITING = 'writing';
@@ -73,6 +78,7 @@ class Meeting extends Entity {
 	protected ?int $folder = null;
 	protected ?string $state = null;
 	protected ?int $startedAt = null;
+	protected ?int $heartbeatAt = null;
 	protected ?int $endedAt = null;
 	protected ?int $actaFile = null;
 	protected ?int $readyAt = null;
@@ -82,6 +88,7 @@ class Meeting extends Entity {
 	public function __construct() {
 		$this->addType('folder', 'integer');
 		$this->addType('startedAt', 'integer');
+		$this->addType('heartbeatAt', 'integer');
 		$this->addType('endedAt', 'integer');
 		$this->addType('actaFile', 'integer');
 		$this->addType('readyAt', 'integer');
