@@ -27,6 +27,7 @@
             <file>tests/seam/EditionCorrectOrWithdrawTest.php</file>
         </testsuite>
         <testsuite name="suite-2">
+            <file>tests/seam/ActaAnteriorTest.php</file>
             <file>tests/seam/EditionsTest.php</file>
             <file>tests/seam/EstadoTest.php</file>
             <file>tests/seam/FlowRuleTest.php</file>

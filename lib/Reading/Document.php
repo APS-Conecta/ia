@@ -22,6 +22,11 @@ final class Document {
 	) {
 	}
 
+	/** The mark of a section that starts at the heading $text: «Sección «Alcance»». */
+	public static function heading(string $text): string {
+		return "Sección «{$text}»";
+	}
+
 	/** Where the text at byte $offset stands, as a person finds it: «Página 2», «Sección «Alcance»», «Línea 14». */
 	public function where(int $offset): string {
 		$name = null;
@@ -32,5 +37,19 @@ final class Document {
 			$name = $mark;
 		}
 		return $name ?? 'Línea ' . (substr_count($this->text, "\n", 0, $offset) + 1);
+	}
+
+	/**
+	 * The text under the heading that reads $heading, up to the next heading or page, without the
+	 * heading's own line; null when no heading reads $heading.
+	 */
+	public function section(string $heading): ?string {
+		$start = array_search(self::heading($heading), $this->marks, true);
+		if ($start === false) {
+			return null;
+		}
+		$next = array_filter(array_keys($this->marks), static fn (int $at): bool => $at > $start);
+		$section = substr($this->text, $start, ($next === [] ? strlen($this->text) : min($next)) - $start);
+		return (string)strstr($section, "\n");
 	}
 }

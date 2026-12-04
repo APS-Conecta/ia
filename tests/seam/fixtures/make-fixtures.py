@@ -118,6 +118,47 @@ def odt(sections=SECTIONS, pages=2, content=None):
     return zipped(files)
 
 
+def acta_corrected():
+    """The content.xml of an Acta that people corrected: words in spans, a cell left empty as an empty element, a
+    cell of two paragraphs, a tracked deletion and a comment, rows and lines added, emptied and moved."""
+    ns = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+          'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+          'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+          'xmlns:dc="http://purl.org/dc/elements/1.1/"')
+    heading = lambda text: f'<text:h text:style-name="Seccion" text:outline-level="1">{text}</text:h>'
+    p = lambda text: f'<text:p text:style-name="P1">{text}</text:p>'
+    cell = lambda *paragraphs: '<table:table-cell office:value-type="string">' + "".join(p(text) for text in paragraphs) + "</table:table-cell>"
+    row = lambda *cells: "<table:table-row>" + "".join(cells) + "</table:table-row>"
+    deleted = ('<text:tracked-changes><text:changed-region text:id="ct1"><text:deletion><office:change-info>'
+               '<dc:creator>Ana Pérez</dc:creator></office:change-info><text:p>escolar</text:p></text:deletion>'
+               "</text:changed-region></text:tracked-changes>")
+    body = (deleted
+            + p("ACTA DE REUNIÓN — CONSEJO TÉCNICO")
+            + heading("ASISTENTES")
+            + '<table:table table:name="Asistentes"><table:table-column table:number-columns-repeated="2"/>'
+            + row(cell("Nombre"), cell("Cargo")) + row(cell("Ana Pérez"), cell("Enfermera coordinadora")) + "</table:table>"
+            + heading("TABLA") + p("1. Extensión horaria de diciembre")
+            + heading("DESARROLLO") + p("1. Extensión horaria de diciembre") + p("Se revisó la dotación de diciembre.")
+            + heading('ACUERDOS <text:span text:style-name="T1">Y</text:span> COMPROMISOS')
+            + '<table:table table:name="Acuerdos"><table:table-column table:number-columns-repeated="4"/>'
+            + row(cell("N°"), cell("Acuerdo"), cell("Responsable"), cell("Plazo"))
+            + row(cell("1"), cell('Revisar el stock de <text:span text:style-name="T1">insumos</text:span> de curación'), cell("Ana Pérez"), "<table:table-cell/>")
+            + row(cell("2"), cell('Coordinar la campaña de influenza<text:change text:change-id="ct1"/>', "con los colegios del sector"), cell("Luis Soto"), cell("30 de mayo"))
+            + row(cell("3"), cell(""), cell(""), cell(""))
+            + row("<table:table-cell/>", cell("Presentar el informe de listas de espera"), cell("Marta Ruiz"), cell("junio"))
+            + "</table:table>"
+            + p("Revisado por la dirección.")
+            + heading("PENDIENTES")
+            + p("Definir el horario de extensión de diciembre")
+            + '<text:p text:style-name="P1"/>'
+            + p('Actualizar el mural <office:annotation><dc:creator>Luis Soto</dc:creator><text:p>¿Cuál mural?</text:p></office:annotation>del pasillo')
+            + heading("OBSERVACIONES Y ALERTAS") + p("Falta un desfibrilador en la sala 3.")
+            + heading("PRÓXIMA REUNIÓN") + p("15 de enero.")
+            + p("Se levanta la sesión a las 10:30 h."))
+    return (f'<?xml version="1.0" encoding="UTF-8"?><office:document-content {ns} office:version="1.3">'
+            f"<office:body><office:text>{body}</office:text></office:body></office:document-content>")
+
+
 def zipped(files):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as archive:
@@ -151,6 +192,7 @@ if __name__ == "__main__":
         "danado.pdf": protocol[: len(protocol) // 3],
         "protocolo.docx": docx(),
         "protocolo.odt": odt(),
+        "acta-anterior-corregida.odt": odt(content=acta_corrected()),
     }
     for name, content in fixtures.items():
         (HERE / name).write_bytes(content)
