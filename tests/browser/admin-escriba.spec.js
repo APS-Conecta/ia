@@ -296,6 +296,9 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 			await expect(page.getByText(failed.error, { exact: true })).toBeVisible()
 			await expect(row(kept)).toHaveCount(1)
 			await expect(row(ended)).toHaveCount(0)
+			// A «Reintentar» nothing came after: its answer, the stub's, is the one «Fallas» shows.
+			await retry.click()
+			await expect(page.getByText('Ninguna.', { exact: true })).toBeVisible()
 			await page.unroute(ESTADO)
 			await page.unroute(RETRY)
 			// With no Piece, the Acta is saved at once.
