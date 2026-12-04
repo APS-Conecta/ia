@@ -27,23 +27,25 @@ final class ActaQualityTest extends ToolTestCase {
 		$this->acta('consejo', [['1', 'Coordinar el VACUNATORIO móvil. ' . self::SENTINEL, 'Paula HÉRRERA', 'Nueve de Diciembre']], ['Compra del Refrigerador de vacunas.']);
 		[$code, $out] = $this->compare(['consejo' => self::KEY]);
 		self::assertSame(0, $code, $out);
-		self::assertSame("Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\nAcuerdos: 1 of 1 (100.0 %)\nPendientes: 1 of 1 (100.0 %)\n", $out);
+		self::assertSame("Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\n  Acuerdos rows: 1; naming the topic of 1, the responsible of 1, the deadline of 1\n"
+			. "Acuerdos: 1 of 1 (100.0 %)\nPendientes: 1 of 1 (100.0 %)\n", $out);
 		self::assertStringNotContainsString(self::SENTINEL, $out);
 	}
 
-	public function testAnAcuerdoWithAnotherTopicResponsibleOrDeadlineIsNotFound(): void {
+	public function testAnAcuerdoWithAnotherTopicResponsibleOrDeadlineIsNotFoundAndTheBreakdownSaysWhich(): void {
 		foreach ([
-			'topic' => ['1', 'Revisar las agendas', 'Paula Herrera', '9 de diciembre'],
-			'responsible' => ['1', 'Vacunatorio móvil', 'Paula Herreras', '9 de diciembre'],
-			'deadline' => ['1', 'Vacunatorio móvil', 'Paula Herrera', '19 de diciembre'],
-			'numeric deadline' => ['1', 'Vacunatorio móvil', 'Paula Herrera', '19/12'],
-			'columns swapped' => ['1', 'Vacunatorio móvil con Paula Herrera el 9 de diciembre', '', ''],
-			'a stem inside a word' => ['1', 'Desvacunar', 'Paula Herrera', '9 de diciembre'],
-		] as $case => $row) {
+			'topic' => [['1', 'Revisar las agendas', 'Paula Herrera', '9 de diciembre'], [0, 1, 1]],
+			'responsible' => [['1', 'Vacunatorio móvil', 'Paula Herreras', '9 de diciembre'], [1, 0, 1]],
+			'deadline' => [['1', 'Vacunatorio móvil', 'Paula Herrera', '19 de diciembre'], [1, 1, 0]],
+			'numeric deadline' => [['1', 'Vacunatorio móvil', 'Paula Herrera', '19/12'], [1, 1, 0]],
+			'columns swapped' => [['1', 'Vacunatorio móvil con Paula Herrera el 9 de diciembre', '', ''], [1, 0, 0]],
+			'a stem inside a word' => [['1', 'Desvacunar', 'Paula Herrera', '9 de diciembre'], [0, 1, 1]],
+		] as $case => [$row, [$topic, $responsible, $deadline]]) {
 			$this->acta('consejo', [$row], []);
 			[$code, $out] = $this->compare(['consejo' => self::KEY]);
 			self::assertSame(0, $code, $out);
-			self::assertStringStartsWith("Consejo: Acuerdos 0 of 1, Pendientes 0 of 1\n", $out, $case);
+			self::assertStringStartsWith("Consejo: Acuerdos 0 of 1, Pendientes 0 of 1\n"
+				. "  Acuerdos rows: 1; naming the topic of $topic, the responsible of $responsible, the deadline of $deadline\n", $out, $case);
 		}
 	}
 
@@ -60,7 +62,7 @@ final class ActaQualityTest extends ToolTestCase {
 		$this->acta('consejo', [], ['Refrigerador'], 'OBSERVACIONES Y ALERTAS', ['Vacunatorio', 'Herrera', '9/12']);
 		[$code, $out] = $this->compare(['consejo' => self::KEY]);
 		self::assertSame(0, $code, $out);
-		self::assertStringStartsWith("Consejo: Acuerdos 0 of 1, Pendientes 0 of 1\n", $out);
+		self::assertStringStartsWith("Consejo: Acuerdos 0 of 1, Pendientes 0 of 1\n  Acuerdos rows: 0; naming the topic of 0, the responsible of 0, the deadline of 0\n", $out);
 	}
 
 	public function testAMeetingWithNoReadableActaFindsNothingAndTheTotalsCountIt(): void {
@@ -75,7 +77,7 @@ final class ActaQualityTest extends ToolTestCase {
 		}
 		[$code, $out] = $this->compare(['consejo' => self::KEY, 'sector' => self::KEY, 'programa' => self::KEY, 'caso' => self::KEY, 'calidad' => self::KEY]);
 		self::assertSame(0, $code, $out);
-		self::assertSame("Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\n"
+		self::assertSame("Consejo: Acuerdos 1 of 1, Pendientes 1 of 1\n  Acuerdos rows: 1; naming the topic of 1, the responsible of 1, the deadline of 1\n"
 			. implode('', array_map(static fn (string $title): string => "$title: no Acta, Acuerdos 0 of 1, Pendientes 0 of 1\n", ['Sector', 'Programa', 'Caso', 'Calidad']))
 			. "Acuerdos: 1 of 5 (20.0 %)\nPendientes: 1 of 5 (20.0 %)\n", $out);
 	}

@@ -16,11 +16,16 @@ declare(strict_types=1);
  * and its deadline in the Plazo cell (one of the key's forms, as whole words); an expected
  * Pendiente when one paragraph under «PENDIENTES» names it. Case and accents don't count, and one
  * row or paragraph is found for one expected item at most. A meeting with no readable Acta finds
- * nothing.
+ * nothing. Under a readable Acta's line, the count of its «Acuerdos» rows, and of how many expected
+ * Acuerdos one row names the topic, the responsible or the deadline, each on its own: what kept
+ * the others from being found.
  *
  * Usage: php compare.php <key.json> <actas-dir>
  *   actas-dir: each meeting's Acta as <slug>.odt, as tests/browser/acta-quality.js saves it
  */
+
+/** The cell of an «Acuerdos» row each field of an expected Acuerdo is looked for in: Acuerdo, Responsable, Plazo. */
+const CELLS = ['about' => 1, 'responsible' => 2, 'deadline' => 3];
 
 /** Stops with a usage error: nothing is printed on stdout. */
 function refuse(string $why): never {
@@ -43,6 +48,16 @@ function names(string $text, array $forms, bool $prefix = false): bool {
 		}
 	}
 	return false;
+}
+
+/**
+ * Whether the «Acuerdos» row $row names the field $field of the expected Acuerdo $item.
+ *
+ * @param array<string, list<string>> $item
+ * @param list<string> $row
+ */
+function meets(array $item, array $row, string $field): bool {
+	return names($row[CELLS[$field]] ?? '', $item[$field], $field === 'about');
 }
 
 /**
@@ -129,8 +144,7 @@ $totals = ['acuerdos' => [0, 0], 'pendientes' => [0, 0]];
 foreach ($meetings as $meeting) {
 	$acta = acta("$actas/{$meeting['slug']}.odt");
 	$found = [
-		'acuerdos' => $acta === null ? 0 : matched($meeting['acuerdos'], $acta['acuerdos'], static fn (array $item, array $row): bool => names($row[1] ?? '', $item['about'], true)
-			&& names($row[2] ?? '', $item['responsible']) && names($row[3] ?? '', $item['deadline'])),
+		'acuerdos' => $acta === null ? 0 : matched($meeting['acuerdos'], $acta['acuerdos'], static fn (array $item, array $row): bool => count(array_filter(array_keys(CELLS), static fn (string $field): bool => meets($item, $row, $field))) === count(CELLS)),
 		'pendientes' => $acta === null ? 0 : matched($meeting['pendientes'], $acta['pendientes'], static fn (array $item, string $line): bool => names($line, $item['about'], true)),
 	];
 	foreach ($totals as $section => [$sum, $of]) {
@@ -138,6 +152,10 @@ foreach ($meetings as $meeting) {
 	}
 	echo "{$meeting['title']}: " . ($acta === null ? 'no Acta, ' : '')
 		. "Acuerdos {$found['acuerdos']} of " . count($meeting['acuerdos']) . ", Pendientes {$found['pendientes']} of " . count($meeting['pendientes']) . "\n";
+	if ($acta !== null) {
+		$named = array_map(static fn (string $field): int => count(array_filter($meeting['acuerdos'], static fn (array $item): bool => array_filter($acta['acuerdos'], static fn (array $row): bool => meets($item, $row, $field)) !== [])), array_keys(CELLS));
+		echo '  Acuerdos rows: ' . count($acta['acuerdos']) . "; naming the topic of {$named[0]}, the responsible of {$named[1]}, the deadline of {$named[2]}\n";
+	}
 }
 foreach ($totals as $section => [$sum, $of]) {
 	echo ucfirst($section) . ": $sum of $of (" . number_format(100 * $sum / $of, 1) . " %)\n";
