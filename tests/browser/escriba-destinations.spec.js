@@ -54,6 +54,9 @@ function watch(page) {
 async function offered(page) {
 	const count = watch(page)
 	await page.getByRole('combobox', { name: 'Destino' }).click()
+	// ia#95: the select can still be empty while «Nueva acta» waits for the Destinations list, so wait
+	// for its options before reading them.
+	await expect.poll(() => page.getByRole('option').count(), { timeout: 15_000 }).toBeGreaterThan(0)
 	const options = await page.getByRole('option').allTextContents()
 	const at = { read: ++count.reads, asked: count.asked, answered: count.answered, options: options.length }
 	if (count.answered < count.asked) {
