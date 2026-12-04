@@ -8,6 +8,7 @@
 #                     TaskProcessing and the standard connector, as on the suite.
 #   `make test-browser` seam 2 (spec ia#53): headless Chromium against that instance, a
 #                     synthetic meeting WAV as the microphone (tests/browser).
+#   `make acta-quality` the five synthetic meetings through seam 2, before a release (#67).
 
 IMG := ia-test
 DOCKER := docker run --rm -v "$(CURDIR)":/app -w /app $(IMG)
@@ -38,7 +39,7 @@ SETTINGS := {"apps": {"$(CONNECTOR)": {"url": "http://ollama:11434/v1", "default
 # (SeamTestCase::timezone).
 WORKER := while :; do php occ background-job:worker -t 30 'OC\TaskProcessing\SynchronousBackgroundJob'; done
 
-.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check test-seam test-seam-suite test-seam-phases test-browser openapi model-digest clean
+.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest clean
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -146,6 +147,25 @@ test-seam-phases: model-check speech-check
 # records through its fake microphone on the instance's page.
 test-browser: speech-check
 	npx playwright test -c tests/browser
+
+# tools/acta-quality/generate.py in a throwaway Python container with Piper, at the versions its
+# voices were checked with (#67).
+ACTA := tools/acta-quality
+VOICE := docker run --rm --memory 2g --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR)":/app -w /app python:3.12-slim \
+	sh -c 'pip install -q --user --disable-pip-version-check --no-warn-script-location --root-user-action=ignore piper-tts==1.3.0 onnxruntime==1.32.0 && python $(ACTA)/generate.py "$$@"' generate
+
+# Seam 2's short CI meeting, committed: written again only when its script in generate.py changes.
+acta-short:
+	$(VOICE) --short tests/browser/fixtures/reunion-corta.wav
+
+# The five synthetic meetings, each recorded through «IA»'s page as seam 2 records one, and each
+# Acta's Acuerdos and Pendientes found against the key: a report, never a gate (the pass mark is
+# the quality check's, spec ia#53). Needs the instance (make instance-up) and Playwright's Chromium.
+# A meeting whose Acta is not written still gets its line in the report, as «no Acta».
+acta-quality: speech-check build-test-image
+	$(VOICE) $(ACTA)/out
+	-ACTA_OUT=$(ACTA)/out npx playwright test -c tests/browser/acta-quality.config.js
+	$(DOCKER) php $(ACTA)/compare.php $(ACTA)/out/key.json $(ACTA)/out/actas
 
 # Regenerate openapi.json from ApiController's attributes and docblocks.
 openapi:

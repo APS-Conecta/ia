@@ -71,3 +71,12 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
   `gemma4:e2b`, la compuerta 2 acertó los cargos de 5 de 20 protocolos ([#71](https://github.com/APS-Conecta/ia/issues/71),
   [#75](https://github.com/APS-Conecta/ia/issues/75)). La lectura los sigue pidiendo y guardando; `compare.php` rechaza
   un listado sin cargos, así que la compuerta se corre en una versión de «IA» que los muestre.
+- `tools/acta-quality/`: las reuniones sintéticas de «Escriba Virtual» ([#67](https://github.com/APS-Conecta/ia/issues/67)).
+  `generate.py` da voz con Piper a cinco reuniones de CESFAM con guion (consejo técnico, reunión de sector, comité de
+  calidad, reunión de programa y caso clínico con pacientes ficticios) y escribe la clave con sus acuerdos y pendientes
+  esperados; también escribe la reunión corta que la segunda costura graba en cada PR
+  (`tests/browser/fixtures/reunion-corta.wav`, objetivo `acta-short`). Antes de una versión, el objetivo
+  `acta-quality` graba las cinco por la página de «IA» en la instancia, como la segunda costura, y `compare.php` informa
+  los acuerdos y pendientes encontrados frente a los esperados: es un informe, no una compuerta; la nota la pone la
+  prueba de calidad de la especificación ([#53](https://github.com/APS-Conecta/ia/issues/53)). La cabecera de cada
+  script dice cómo se usa.
