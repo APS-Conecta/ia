@@ -8,7 +8,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { expect, test: base } = require('@playwright/test')
-const { destination, folder, person, remove } = require('./instance')
+const { destination, folder, ocs, person, remove } = require('./instance')
 
 /** The rate of the WAVs the fake microphone plays: the spoken fixture's. */
 const RATE = 48_000
@@ -83,6 +83,27 @@ function microphone(name, parts) {
 	return {
 		launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}%noloop`] },
 	}
+}
+
+/** $who's Meeting titled $title, started through the API in their folder $folderId as the page starts one: answers it. */
+async function meetingStarted(who, title, folderId) {
+	const started = await ocs(who, 'POST', 'meetings', { title, folder: folderId, consent: true })
+	expect(started.status, JSON.stringify(started.data)).toBe(201)
+	return started.data.meeting
+}
+
+/** Uploads $wav as the Piece $sequence of $who's Meeting $id, at $offset for $duration milliseconds, as the page does. */
+async function piecePut(who, id, sequence, offset, duration, wav) {
+	expect((await ocs(who, 'PUT', `meetings/${id}/pieces/${sequence}?offset=${offset}&duration=${duration}`, wav)).status, `the Piece ${sequence}`).toBe(201)
+}
+
+/** A held answer: `until` settles once `release()` is called. */
+function hold() {
+	let release = null
+	const until = new Promise((resolve) => {
+		release = resolve
+	})
+	return { until, release }
 }
 
 /** A refusal as «IA»'s OCS API answers one. */
@@ -184,4 +205,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, changeAnswer, end, endsAlone, expect, fill, go, microphone, pick, refused, seconds, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, microphone, pick, piecePut, refused, seconds, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }

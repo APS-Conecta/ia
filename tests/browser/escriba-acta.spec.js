@@ -8,7 +8,7 @@
 // asserted.
 
 const { folder, login, ocs } = require('./instance')
-const { SPOKEN_WAV, expect, go, refused, shows, test } = require('./escriba')
+const { SPOKEN_WAV, expect, go, hold, meetingStarted, piecePut, refused, shows, test } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -30,11 +30,9 @@ const NOT_PLAYED = 'No se pudo reproducir esta parte.'
  * and ended. Answers its id.
  */
 async function recorded(who, title, folderId, wavs = []) {
-	const started = await ocs(who, 'POST', 'meetings', { title, folder: folderId, consent: true })
-	expect(started.status, 'starting a Meeting').toBe(201)
-	const id = started.data.meeting.id
+	const { id } = await meetingStarted(who, title, folderId)
 	for (const [sequence, wav] of wavs.entries()) {
-		expect((await ocs(who, 'PUT', `meetings/${id}/pieces/${sequence}?offset=${sequence * 7_080}&duration=7080`, wav)).status, `the Piece ${sequence}`).toBe(201)
+		await piecePut(who, id, sequence, sequence * 7_080, 7_080, wav)
 		await settled(who, id, (meeting) => meeting.pieces[sequence].state !== 'transcribing', PIECE_WAIT)
 	}
 	expect((await ocs(who, 'POST', `meetings/${id}/end`)).status, 'ending the Meeting').toBe(200)
@@ -64,15 +62,6 @@ async function open(page, name, title) {
 	await item(page, name, title).getByRole('link').click()
 	await expect(sidebar(page, title)).toBeVisible()
 	return sidebar(page, title)
-}
-
-/** A held answer: `until` settles once `release()` is called. */
-function hold() {
-	let release = null
-	const until = new Promise((resolve) => {
-		release = resolve
-	})
-	return { until, release }
 }
 
 /** Counts each audio the page plays in `window.played`, without playing it. */

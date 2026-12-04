@@ -9,7 +9,7 @@
 const { randomBytes } = require('node:crypto')
 const { expect, test: base } = require('@playwright/test')
 const { folder, login, ocs, occ, person, remove, tick } = require('./instance')
-const { SPOKEN_WAV, changeAnswer, endsAlone, refused, shownAt } = require('./escriba')
+const { SPOKEN_WAV, changeAnswer, endsAlone, hold, meetingStarted, piecePut, refused, shownAt } = require('./escriba')
 
 /** The «IA» admin page. */
 const SETTINGS = '/index.php/settings/admin/ia'
@@ -193,11 +193,9 @@ const LATE = 'Lleva más de un día interrumpida'
 async function silentMeeting(title, pieces) {
 	const name = `Secretaria Quillota ${randomBytes(3).toString('hex')}`
 	const who = { ...person(name), name }
-	const started = await ocs(who, 'POST', 'meetings', { title, folder: await folder(who, 'Actas'), consent: true })
-	expect(started.status, JSON.stringify(started.data)).toBe(201)
-	who.meeting = started.data.meeting
+	who.meeting = await meetingStarted(who, title, await folder(who, 'Actas'))
 	for (const [sequence, [offset, duration]] of pieces.entries()) {
-		expect((await ocs(who, 'PUT', `meetings/${who.meeting.id}/pieces/${sequence}?offset=${offset}&duration=${duration}`, SPOKEN_WAV)).status).toBe(201)
+		await piecePut(who, who.meeting.id, sequence, offset, duration, SPOKEN_WAV)
 	}
 	return who
 }
@@ -253,10 +251,9 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 		})
 
 		await test.step('«Terminar y escribir el acta», confirmed: no other action starts while it waits, then the row goes and the Meeting has its Acta', async () => {
-			let release
-			const held = new Promise((resolve) => { release = resolve })
+			const held = hold()
 			await page.route(MEETING_END, async (route) => {
-				await held
+				await held.until
 				await route.continue()
 			})
 			await row(ended).getByRole('button', { name: 'Terminar y escribir el acta' }).click()
@@ -264,7 +261,7 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 			await page.getByRole('dialog').getByRole('button', { name: 'Terminar y escribir el acta' }).click()
 			await expect(row(kept).getByRole('button', { name: 'Borrar grabación' })).toBeDisabled()
 			await expect(row(kept).getByRole('button', { name: 'Terminar y escribir el acta' })).toBeDisabled()
-			release()
+			held.release()
 			expect((await asked).status()).toBe(200)
 			await page.unroute(MEETING_END)
 			await expect(row(kept).getByRole('button', { name: 'Borrar grabación' })).toBeEnabled()
