@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Tests\Tools;
 
-use PHPUnit\Framework\TestCase;
 use ZipArchive;
 
 /**
@@ -14,8 +13,8 @@ use ZipArchive;
  * each synthetic meeting's expected Acuerdos and Pendientes in its Acta, an ODT laid out as «IA»
  * writes one (an «Acuerdos» table under «ACUERDOS Y COMPROMISOS», paragraphs under «PENDIENTES»).
  */
-final class ActaQualityTest extends TestCase {
-	private const COMPARE = __DIR__ . '/../../tools/acta-quality/compare.php';
+final class ActaQualityTest extends ToolTestCase {
+	protected const TOOL = __DIR__ . '/../../tools/acta-quality';
 	/** What an Acta may say that the report must never print. */
 	private const SENTINEL = 'centinela-7f3a';
 	/** The key's one Acuerdo and one Pendiente, as generate.py writes them. */
@@ -23,17 +22,6 @@ final class ActaQualityTest extends TestCase {
 		'acuerdos' => [['about' => ['vacun'], 'responsible' => ['herrera'], 'deadline' => ['9 de diciembre', 'nueve de diciembre', '9/12']]],
 		'pendientes' => [['about' => ['refrigerador']]],
 	];
-
-	private string $dir;
-
-	protected function setUp(): void {
-		$this->dir = sys_get_temp_dir() . '/acta-quality-' . bin2hex(random_bytes(4));
-		mkdir($this->dir);
-	}
-
-	protected function tearDown(): void {
-		exec('rm -rf ' . escapeshellarg($this->dir));
-	}
 
 	public function testAnActaThatNamesEachItemFindsThemWhateverTheirCaseAndAccents(): void {
 		$this->acta('consejo', [['1', 'Coordinar el VACUNATORIO móvil. ' . self::SENTINEL, 'Paula HÉRRERA', 'Nueve de Diciembre']], ['Compra del Refrigerador de vacunas.']);
@@ -103,10 +91,10 @@ final class ActaQualityTest extends TestCase {
 			'a responsible not a string' => ['meetings' => [['slug' => 'a', 'title' => 'A', 'acuerdos' => [[...$acuerdo, 'responsible' => [3]]], 'pendientes' => self::KEY['pendientes']]]],
 		] as $case => $key) {
 			file_put_contents("$this->dir/key.json", json_encode($key));
-			[$code, $out] = $this->command(["$this->dir/key.json", "$this->dir/actas"]);
+			[$code, $out] = self::script('compare.php', "$this->dir/key.json", "$this->dir/actas");
 			self::assertSame([2, ''], [$code, $out], $case);
 		}
-		self::assertSame([2, ''], $this->command([]), 'no arguments');
+		self::assertSame([2, ''], array_slice(self::script('compare.php'), 0, 2), 'no arguments');
 	}
 
 	/**
@@ -139,23 +127,12 @@ final class ActaQualityTest extends TestCase {
 	 * Runs compare.php on a key of $meetings, each slug's title its own, capitalized.
 	 *
 	 * @param array<string, array<string, mixed>> $meetings
-	 * @return array{int, string}
+	 * @return array{int, string, string}
 	 */
 	private function compare(array $meetings): array {
 		$key = ['meetings' => array_map(static fn (string $slug, array $items): array => ['slug' => $slug, 'title' => ucfirst($slug), ...$items], array_keys($meetings), $meetings)];
 		file_put_contents("$this->dir/key.json", json_encode($key));
 		@mkdir("$this->dir/actas");
-		return $this->command(["$this->dir/key.json", "$this->dir/actas"]);
-	}
-
-	/**
-	 * compare.php's exit code and stdout with $args.
-	 *
-	 * @param list<string> $args
-	 * @return array{int, string}
-	 */
-	private function command(array $args): array {
-		exec(implode(' ', array_map('escapeshellarg', [PHP_BINARY, self::COMPARE, ...$args])) . ' 2>/dev/null', $lines, $code);
-		return [$code, $lines === [] ? '' : implode("\n", $lines) . "\n"];
+		return self::script('compare.php', "$this->dir/key.json", "$this->dir/actas");
 	}
 }

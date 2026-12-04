@@ -7,27 +7,15 @@ declare(strict_types=1);
 namespace OCA\Ia\Tests\Tools;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 
 /**
  * The Reading quality test's scripts (APS-Conecta/ia#17), through their command line: the
  * generator writes the protocols and the answer key, and the comparison scores «Documentos»'
  * Readings against that key and decides the gate.
  */
-final class ReadingQualityTest extends TestCase {
-	private const TOOL = __DIR__ . '/../../tools/reading-quality';
+final class ReadingQualityTest extends ToolTestCase {
+	protected const TOOL = __DIR__ . '/../../tools/reading-quality';
 	private const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-
-	private string $dir;
-
-	protected function setUp(): void {
-		$this->dir = sys_get_temp_dir() . '/reading-quality-' . bin2hex(random_bytes(4));
-		mkdir($this->dir);
-	}
-
-	protected function tearDown(): void {
-		exec('rm -rf ' . escapeshellarg($this->dir));
-	}
 
 	public function testARightReadingCountsWhateverTheOrderOfItsCargos(): void {
 		[$code, $out] = $this->compare(
@@ -253,14 +241,5 @@ final class ReadingQualityTest extends TestCase {
 			'role-terapeuta-ocupacional' => 'Terapeuta Ocupacional',
 			'role-trabajador-social' => 'Trabajador/a Social',
 		];
-	}
-
-	/** @return array{int, string, string} the exit code, stdout and stderr of a script of the tool */
-	private static function script(string $script, string ...$args): array {
-		$process = proc_open([PHP_BINARY, self::TOOL . '/' . $script, ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-		self::assertIsResource($process);
-		$out = (string)stream_get_contents($pipes[1]);
-		$err = (string)stream_get_contents($pipes[2]);
-		return [proc_close($process), $out, $err];
 	}
 }

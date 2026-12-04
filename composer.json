@@ -19,6 +19,7 @@
         "psr-4": {
             "OCA\\Ia\\Tests\\Unit\\": "tests/unit/",
             "OCA\\Ia\\Tests\\Seam\\": "tests/seam/",
+            "OCA\\Ia\\Tests\\Tools\\": "tests/tools/",
             "OCP\\": "vendor/nextcloud/ocp/OCP/",
             "NCU\\": "vendor/nextcloud/ocp/NCU/"
         }
