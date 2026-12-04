@@ -8,7 +8,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { BASE, credentials, dav, destination, folder, login } = require('./instance')
+const { BASE, credentials, dav, destination, folder, login, ocs } = require('./instance')
 const { DESTINATION, MEETINGS, expect, refused, test } = require('./escriba')
 
 /** An Acta anterior's Carry-over. */
@@ -19,42 +19,31 @@ const CORRECTED = fs.readFileSync(path.join(__dirname, '..', 'seam', 'fixtures',
 /** The option $title of an open NcSelect: it ellipsises a long one's name in the middle, its text holds it whole. */
 const option = (page, title) => page.getByRole('option').filter({ hasText: title })
 
-/** A request of $who's to the instance, as their client would make it. */
-async function as(who, method, url, body, headers = {}) {
-	const response = await fetch(BASE + url, {
-		method,
-		body,
-		headers: { ...credentials(who), ...headers },
-	})
-	expect(response.ok, `${method} ${url} answered ${response.status}`).toBe(true)
-	return response
-}
-
-/** An OCS call of $who's to «IA»'s API, answered with its data. */
-async function ocs(who, method, url, body) {
-	const response = await as(who, method, `/ocs/v2.php/apps/ia/api/v1/${url}`, body === undefined ? undefined : JSON.stringify(body), {
-		'OCS-APIRequest': 'true', Accept: 'application/json', 'Content-Type': 'application/json',
-	})
-	return (await response.json()).ocs.data
-}
-
 /** Starts and ends a Meeting of $who's with $header, its Acta going to the folder $folder, and answers its Acta's path in their Files. */
 async function acta(who, folder, header) {
-	const { meeting } = await ocs(who, 'POST', 'meetings', { ...header, folder, consent: true })
-	const ended = (await ocs(who, 'POST', `meetings/${meeting.id}/end`)).meeting
-	expect(ended.state).toBe('ready')
-	return `${ended.acta.folder}/${ended.acta.name}`
+	const answer = await ocs(who, 'POST', 'meetings', { ...header, folder, consent: true })
+	expect(answer.status, 'starting the Meeting').toBe(201)
+	const { meeting } = answer.data
+	const ended = await ocs(who, 'POST', `meetings/${meeting.id}/end`)
+	expect(ended.status, 'ending the Meeting').toBe(200)
+	expect(ended.data.meeting.state).toBe('ready')
+	return `${ended.data.meeting.acta.folder}/${ended.data.meeting.acta.name}`
 }
 
 /** Puts $content at $who's file $name, as their client would. */
-const put = (who, name, content) => as(who, 'PUT', dav(who, name), content)
+const put = async (who, name, content) => {
+	const response = await fetch(BASE + dav(who, name), { method: 'PUT', body: content, headers: credentials(who) })
+	expect(response.ok, `PUT ${name} answered ${response.status}`).toBe(true)
+}
 
 test('choosing an Acta anterior copies its header and offers its corrected Pendientes and Acuerdos for the Tabla', async ({ page, who }) => {
 	const tag = Date.now().toString(36)
 	const council = `Consejo ${tag}`
 	const councilFolder = await folder(who, council)
 	await destination(who, councilFolder)
-	const home = (await ocs(who, 'GET', 'destinations')).destinations.find((one) => one.default).folder
+	const answer = await ocs(who, 'GET', 'destinations')
+	expect(answer.status, 'reading the Destinations').toBe(200)
+	const home = answer.data.destinations.find((one) => one.default).folder
 	const corrected = await acta(who, councilFolder, {
 		title: `Consejo técnico ${tag}`,
 		place: `Sala de reuniones ${tag}`,
@@ -65,7 +54,8 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 	await put(who, corrected, CORRECTED)
 	await acta(who, home, { title: `Reunión de sector ${tag}` })
 	const gone = await acta(who, home, { title: `Reunión sin acta ${tag}` })
-	await as(who, 'DELETE', dav(who, gone))
+	const deleted = await fetch(BASE + dav(who, gone), { method: 'DELETE', headers: credentials(who) })
+	expect(deleted.ok, `DELETE ${gone} answered ${deleted.status}`).toBe(true)
 
 	await login(page, who, '#escriba/nueva')
 	const picker = page.getByLabel('Acta anterior', { exact: true })
