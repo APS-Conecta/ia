@@ -8,7 +8,7 @@
 // asserted.
 
 const { folder, login, ocs } = require('./instance')
-const { SPOKEN_WAV, expect, go, refused, shows, test } = require('./escriba')
+const { SPOKEN_WAV, expect, go, refused, settled, shows, test } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -39,16 +39,6 @@ async function recorded(who, title, folderId, wavs = []) {
 	}
 	expect((await ocs(who, 'POST', `meetings/${id}/end`)).status, 'ending the Meeting').toBe(200)
 	return id
-}
-
-/** Asks $who's Meeting $id until $done holds for it, or fails after $timeout milliseconds; answers the Meeting. */
-async function settled(who, id, done, timeout) {
-	let meeting = null
-	await expect.poll(async () => {
-		meeting = (await ocs(who, 'GET', `meetings/${id}`)).data.meeting
-		return done(meeting)
-	}, { timeout, intervals: [2_000] }).toBe(true)
-	return meeting
 }
 
 const ready = (meeting) => meeting.state === 'ready'

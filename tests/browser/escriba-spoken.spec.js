@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Escriba Virtual» in the browser (APS-Conecta/ia#56, #57, #58), with a spoken meeting as the microphone:
-// a Secretario de actas fills «Nueva acta», records, watches the text appear piece by piece, ends
-// the Meeting and follows the steps to its Acta; and what the page does when the server, the
-// microphone or the worklet refuse.
+// «Escriba Virtual» in the browser (APS-Conecta/ia#56, #57, #58), with the short CI meeting as the
+// microphone (#67): a Secretario de actas fills «Nueva acta», records, watches the text appear
+// piece by piece, ends the Meeting and follows the steps to its Acta, an ODT file in the
+// Destination; and what the page does when the server, the microphone or the worklet refuse.
 // Only what doesn't depend on the Speech model's wording is asserted.
 
-const { login } = require('./instance')
-const { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, answered, changeAnswer, end, expect, go, microphone, refused, shows, silence, start, test, timer, transcript, uploads } = require('./escriba')
+const path = require('node:path')
+const { download, login, ocs } = require('./instance')
+const { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, answered, changeAnswer, end, expect, go, played, refused, shown, shows, start, test, timer, transcript, uploads } = require('./escriba')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -22,8 +23,9 @@ const HEADER = {
 /** The most characters the server takes in each field of the header (Meetings::start). */
 const HEADER_LIMITS = { Lugar: 200, Preside: 200, Asistentes: 4000, 'Se excusan': 4000, 'Tabla (opcional)': 4000 }
 
-// Four spoken sentences with a pause after each: about 37 s.
-test.use(microphone('spoken', [silence(1), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(1.2), SPOKEN, silence(3)]))
+// The short CI meeting tools/acta-quality/generate.py voices: two people, four lines with a pause
+// after each, one Acuerdo and one Pendiente, about 32 s.
+test.use(played(path.join(__dirname, 'fixtures', 'reunion-corta.wav')))
 
 test('a Meeting records, its text appears piece by piece, «Terminar reunión» ends it, and its Acta lands in the folder', async ({ page, who }) => {
 	// The config's 5 minutes, and the Model's ACTA_WAIT.
@@ -93,6 +95,16 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 		await expect(steps.nth(2)).toHaveText(`Guardada en ${DESTINATION}/Actas`, { timeout: ACTA_WAIT })
 		await expect(steps.nth(2)).toHaveAttribute('aria-current', 'step')
 		await expect(page.getByText(/Comenzó el .* · Acta lista/)).toBeVisible()
+	})
+
+	await test.step('the Acta is an ODT file in the Destination\'s «Actas» folder, named after the Meeting', async () => {
+		const { acta } = (await ocs(who, 'GET', `meetings/${shown(page)}`)).data.meeting
+		expect(acta.name).toMatch(/^Acta Consejo técnico \d{4}-\d{2}-\d{2}\.odt$/)
+		const file = await download(who, `${DESTINATION}/Actas/${acta.name}`)
+		expect(file.status).toBe(200)
+		// An ODF package is a zip whose first entry is its mimetype, stored uncompressed (ODF 1.3, part 2, 3.3).
+		const head = file.body.toString('latin1', 0, 120)
+		expect([head.slice(0, 2), head.includes('mimetype'), head.includes('application/vnd.oasis.opendocument.text')]).toEqual(['PK', true, true])
 	})
 
 	await test.step('an Acta file the server no longer finds is said to be in the person\'s folder', async () => {

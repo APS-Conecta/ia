@@ -2,13 +2,15 @@
 //
 // What «Escriba Virtual»'s browser tests share: a Secretario de actas with a fresh default Destination,
 // synthetic meeting WAVs for Chromium's fake microphone, and the steps a person takes on the page.
-// Chromium takes its microphone at launch, so each meeting WAV has its own spec file.
+// Chromium takes its microphone at launch, so each meeting WAV has its own spec file (or, in the
+// Acta quality check, its own project).
 
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { expect, test: base } = require('@playwright/test')
-const { destination, folder, person, remove } = require('./instance')
+const { destination, folder, ocs, person, remove } = require('./instance')
+const { played } = require('./microphone')
 
 /** The rate of the WAVs the fake microphone plays: the spoken fixture's. */
 const RATE = 48_000
@@ -53,10 +55,7 @@ const silence = (seconds) => new Int16Array(Math.round(seconds * RATE))
 /** A 440 Hz tone of $seconds whose loudness (root mean square, as the page measures it) is $loudness. */
 const tone = (seconds, loudness = 0.2) => Int16Array.from({ length: Math.round(seconds * RATE) }, (_, i) => Math.round(loudness * Math.SQRT2 * 0x7fff * Math.sin(2 * Math.PI * 440 * i / RATE)))
 
-/**
- * Writes $parts one after another as a 48 kHz mono 16-bit WAV named $name, and answers Chromium's
- * launch options with it as the microphone, played once, and no prompt to allow it.
- */
+/** Writes $parts one after another as a 48 kHz mono 16-bit WAV named $name, and answers played() with it. */
 function microphone(name, parts) {
 	const length = parts.reduce((sum, part) => sum + part.length, 0)
 	const wav = Buffer.alloc(44 + length * 2)
@@ -80,9 +79,7 @@ function microphone(name, parts) {
 	}
 	const file = path.join(os.tmpdir(), `ia-escriba-${name}.wav`)
 	fs.writeFileSync(file, wav)
-	return {
-		launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}%noloop`] },
-	}
+	return played(file)
 }
 
 /** A refusal as «IA»'s OCS API answers one. */
@@ -137,9 +134,24 @@ async function fill(page, title, microphone = null) {
 /** From «Escriba Virtual»'s home, fills «Nueva acta» as fill() does and starts recording. */
 async function start(page, title, microphone = null) {
 	await fill(page, title, microphone)
+	await begin(page)
+}
+
+/** Presses «Comenzar grabación» on a filled «Nueva acta» and waits until the page records. */
+async function begin(page) {
 	await page.getByRole('button', { name: 'Comenzar grabación' }).click()
 	await page.waitForURL(/#escriba\/\d+$/)
 	await expect(timer(page)).toBeVisible()
+}
+
+/** Asks $who's Meeting $id until $done holds for it, or fails after $timeout milliseconds; answers the Meeting. */
+async function settled(who, id, done, timeout) {
+	let meeting = null
+	await expect.poll(async () => {
+		meeting = (await ocs(who, 'GET', `meetings/${id}`)).data.meeting
+		return done(meeting)
+	}, { timeout, intervals: [2_000] }).toBe(true)
+	return meeting
 }
 
 /** Sees the toast that says $text, within $timeout milliseconds, and waits until it goes. */
@@ -178,4 +190,4 @@ const go = (page, hash) => page.evaluate((to) => {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, changeAnswer, end, expect, fill, go, microphone, pick, refused, seconds, shown, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MICROPHONE_REFUSED, PIECE, SPOKEN, SPOKEN_WAV, answered, back, begin, changeAnswer, end, expect, fill, go, microphone, pick, played, refused, seconds, settled, shown, shows, silence, start, test, timer, tone, transcript, uploads }

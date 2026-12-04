@@ -64,6 +64,12 @@ async function folder(who, name) {
 	return Number(/<oc:fileid>(\d+)<\/oc:fileid>/.exec(await found.text())[1])
 }
 
+/** The file at $path in $who's Files, through WebDAV as their client would: { status, body }. */
+async function download(who, path) {
+	const response = await fetch(`${BASE}/remote.php/dav/files/${who.uid}/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: credentials(who) })
+	return { status: response.status, body: Buffer.from(await response.arrayBuffer()) }
+}
+
 /**
  * Calls «IA»'s OCS API at $path as $who's client does, with $body as JSON, or as it is when it is a
  * Buffer (a Piece's WAV); answers { status, data }, data out of the OCS envelope.
@@ -93,4 +99,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, IA, destination, folder, login, occ, ocs, person, remove, tick }
+module.exports = { BASE, IA, destination, download, folder, login, occ, ocs, person, remove, tick }
