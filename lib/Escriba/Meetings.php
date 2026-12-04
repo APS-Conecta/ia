@@ -281,6 +281,7 @@ class Meetings {
 		$this->recordings->remove($meeting->getId());
 		$this->pieces->forgetMeeting($meeting->getId());
 		$this->meetings->delete($meeting);
+		$this->notifications->markProcessed($this->notifications->createNotification()->setApp(Application::APP_ID)->setObject('meeting', (string)$id));
 	}
 
 	/**
