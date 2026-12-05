@@ -24,11 +24,7 @@ if ($model === null || $digest === null) {
 
 const WAIT = 15 * 60; // seconds: a cold CPU load of the Model plus one short answer
 
-[, $tags] = call('GET', 'http://ollama:11434/api/tags');
-$held = [];
-foreach (json_decode($tags, true)['models'] ?? [] as $entry) {
-	$held[$entry['name']] = 'sha256:' . $entry['digest'];
-}
+$held = held();
 if (($held[$model] ?? null) !== $digest) {
 	fail(CHECK, "Ollama holds $model at " . ($held[$model] ?? 'no digest') . ", not the pinned $digest");
 }

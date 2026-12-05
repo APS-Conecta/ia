@@ -5,10 +5,10 @@ declare(strict_types=1);
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /*
- * What the harness's checks (model-check.php, speech-check.php) share, run inside the instance's
- * Nextcloud container: an HTTP call, TaskProcessing's OCS API as the dev instance's admin, and one
- * task scheduled through it and polled until it settles. A check defines CHECK, its name, before it
- * requires this file.
+ * What the harness's checks (model-check.php, model-held.php, speech-check.php) share, run inside
+ * the instance's Nextcloud container: an HTTP call, TaskProcessing's OCS API as the dev instance's
+ * admin, and one task scheduled through it and polled until it settles. A check defines CHECK, its
+ * name, before it requires this file.
  */
 
 /** @return array{int, string} the status and the body; the instance's admin signs only calls to the instance */
@@ -31,6 +31,20 @@ function call(string $method, string $url, array $headers = [], ?string $body = 
 		fail(CHECK, "$method $url: " . curl_error($curl));
 	}
 	return [(int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE), (string)$text];
+}
+
+/**
+ * The models Ollama holds, each tag's digest as its registry names it: what "Ollama holds the
+ * Model at the pinned digest" means, asked by model-check's gate and by instance-up's pull
+ * decision (model-held) alike.
+ */
+function held(): array {
+	[, $tags] = call('GET', 'http://ollama:11434/api/tags');
+	$held = [];
+	foreach (json_decode($tags, true)['models'] ?? [] as $entry) {
+		$held[$entry['name']] = 'sha256:' . $entry['digest'];
+	}
+	return $held;
 }
 
 /** @return array{int, mixed} the status and the OCS data */
