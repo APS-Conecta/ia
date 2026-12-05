@@ -1,0 +1,76 @@
+# The #88 hunt (temporary, dropped before the PR, as #95's was): EditionsTest once per row, some
+# with the instance's whole clock moved on by libfaketime (the Makefile installs it) into the last
+# minutes before local midnight in Pacific/Pago_Pago, where the failing CI run placed «Reunión
+# próxima». The offset form (+seconds) keeps the web server, the test process, occ and the worker
+# on one shared clock, as the real run's were. The probe line in the test prints the Edition's
+# date, the event's start and the server's time for every row.
+name: hunt-88
+
+on:
+  push:
+    branches: [fix/88-para-ti-midnight]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  editionstest:
+    name: EditionsTest ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: real-1, fake: '' }
+          - { label: real-2, fake: '' }
+          - { label: f-2315, fake: '23:15' }
+          - { label: f-2320, fake: '23:20' }
+          - { label: f-2325, fake: '23:25' }
+          - { label: f-2330, fake: '23:30' }
+          - { label: f-2335, fake: '23:35' }
+          - { label: f-2340, fake: '23:40' }
+          - { label: f-2345, fake: '23:45' }
+          - { label: f-2350, fake: '23:50' }
+          - { label: f-2355, fake: '23:55' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Model's digest, the cache key
+        id: model
+        run: echo "digest=$(make -s model-digest)" >> "$GITHUB_OUTPUT"
+      - name: The Model, cached by its digest
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ia-ollama
+          key: ollama-${{ steps.model.outputs.digest }}
+      - run: make deps
+      - name: The instance's clock moved to ${{ matrix.fake }} Pago Pago
+        if: matrix.fake != ''
+        run: |
+          target=$(TZ=Pacific/Pago_Pago date -d "2027-06-15 ${{ matrix.fake }}" +%s)
+          offset=$(( target - $(date +%s) ))
+          printf 'services:\n  nextcloud:\n    environment:\n      LD_PRELOAD: /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1\n      FAKETIME: "+%s"\n      FAKETIME_DONT_FAKE_MONOTONIC: "1"\n' "$offset" > hunt-88-compose.yaml
+          sed -i 's|COMPOSE := docker compose -f compose.dev.yaml -p|COMPOSE := docker compose -f compose.dev.yaml -f hunt-88-compose.yaml -p|' Makefile
+          cat hunt-88-compose.yaml
+      - name: The throwaway instance (Nextcloud 34, PostgreSQL 18, Ollama, the standard connector)
+        run: make instance-up
+      - name: The Model and the Speech model answer through TaskProcessing
+        run: make model-check speech-check
+      - name: EditionsTest, once
+        run: |
+          flags=""
+          if [ -n "${{ matrix.fake }}" ]; then flags="-f hunt-88-compose.yaml"; fi
+          status=0
+          docker compose -f compose.dev.yaml $flags -p ia-dev exec --user www-data -w /var/www/html/custom_apps/ia nextcloud \
+            php vendor/bin/phpunit --configuration phpunit.seam.xml --testdox tests/seam/EditionsTest.php 2>&1 | tee editionstest.log || status=$?
+          echo "EditionsTest exited $status"
+          grep -a "measure-88" editionstest.log || true
+          docker compose -f compose.dev.yaml $flags -p ia-dev exec nextcloud date -u || true
+          exit $status
+      - name: Tear down
+        if: always()
+        run: make instance-clean
+      - name: The Model's directory, readable for the cache
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" ~/.cache/ia-ollama

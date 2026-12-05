@@ -145,6 +145,9 @@ final class EditionsTest extends SeamTestCase {
 		$timezone = new \DateTimeZone(self::TIMEZONE);
 		$date = self::edition(self::$carla, $id)['date'];
 		$start = max(new \DateTimeImmutable('+10 minutes', $timezone), new \DateTimeImmutable("$date 00:01", $timezone));
+		// The #88 probe (temporary, dropped with the hunt workflow): the Edition's date, this event's
+		// start, and the server's time — this process's clock, the one the web server shares.
+		fwrite(STDERR, "measure-88 edition=$date start={$this->utc($start)} server=" . gmdate('Ymd\\THis\\Z', time()) . "\n");
 		self::event('ahead', "DTSTART:{$this->utc($start)}\r\nDTEND:{$this->utc($start->modify('+20 minutes'))}", 'Reunión próxima');
 		// One under way, written with a DURATION, that reaches into the Edition's period.
 		$began = new \DateTimeImmutable('-5 minutes', $timezone);
