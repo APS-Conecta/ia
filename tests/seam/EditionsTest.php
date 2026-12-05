@@ -141,13 +141,19 @@ final class EditionsTest extends SeamTestCase {
 
 	/** @depends testItIsPublishedWholeAndItsReadersAreTold */
 	public function testParaTiMergesWhatIsAheadInTheLatestEditionsOfTheBulletinsSheReads(int $id): void {
-		// A meeting still ahead within the Edition's period, whatever the time of day the test runs.
+		// A meeting still ahead within the Edition's period, whatever the time of day the test runs:
+		// in the last minutes before local midnight a start at now + 10 minutes would fall on the
+		// next day, outside the period, so the start is kept inside it (which ends at its date's
+		// next day, a daily Bulletin's next Edition) and the end pushed past now (#88).
 		$timezone = new \DateTimeZone(self::TIMEZONE);
 		$date = self::edition(self::$carla, $id)['date'];
-		$start = max(new \DateTimeImmutable('+10 minutes', $timezone), new \DateTimeImmutable("$date 00:01", $timezone));
-		self::event('ahead', "DTSTART:{$this->utc($start)}\r\nDTEND:{$this->utc($start->modify('+20 minutes'))}", 'Reunión próxima');
-		// One under way, written with a DURATION, that reaches into the Edition's period.
-		$began = new \DateTimeImmutable('-5 minutes', $timezone);
+		$until = new \DateTimeImmutable("$date +1 day", $timezone);
+		$start = min(max(new \DateTimeImmutable('+10 minutes', $timezone), new \DateTimeImmutable("$date 00:01", $timezone)), $until->modify('-30 seconds'));
+		$end = max($start->modify('+20 minutes'), new \DateTimeImmutable('+1 minute', $timezone));
+		self::event('ahead', "DTSTART:{$this->utc($start)}\r\nDTEND:{$this->utc($end)}", 'Reunión próxima');
+		// One under way, written with a DURATION, that reaches into the Edition's period: once that
+		// has ended, it began inside it (#88).
+		$began = min(new \DateTimeImmutable('-5 minutes', $timezone), $until->modify('-2 minutes'));
 		$ends = max(new \DateTimeImmutable('now', $timezone), new \DateTimeImmutable("$date 00:00", $timezone))->modify('+30 minutes');
 		self::event('under-way', "DTSTART:{$this->utc($began)}\r\nDURATION:PT" . ($ends->getTimestamp() - $began->getTimestamp()) . 'S', 'Reunión en curso');
 
