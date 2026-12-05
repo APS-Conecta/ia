@@ -320,7 +320,6 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		} else {
 			$results['findings'] = [...$results['findings'], ...Findings::from($lines, $document, [Findings::MISSING])];
 		}
-		self::hunt86($run, (string)($task->getOutput()['output'] ?? ''), $lines, $results['findings']);
 		$this->model->forget($task);
 		$run->setResults(json_encode($results, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
 		$run->setAttempts(0);
@@ -618,37 +617,5 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 			'instructions' => $report->getInstructions(),
 		];
 		return $findings ? $item + ['findings' => $report->getFindings() === null ? null : json_decode($report->getFindings(), true)] : $item;
-	}
-
-	/**
-	 * Temporary hunt probe of #86: the answer's shape alone — counts and lengths, never its text —
-	 * appended to /tmp, one line per finished step. Dropped before the PR.
-	 *
-	 * @param list<array<string, string>> $lines
-	 * @param list<IaFinding> $findings
-	 */
-	private static function hunt86(Run $run, string $answer, array $lines, array $findings): void {
-		$raw = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r", '', $answer))), static fn (string $line): bool => $line !== ''));
-		$shape = [
-			'steps' => $run->getSteps(),
-			'run' => $run->getId(),
-			'rawLen' => mb_strlen($answer),
-			'rawLines' => count($raw),
-			'hadEnd' => in_array(ModelGateway::END, array_map(static fn (string $line): string => strtoupper(trim($line, " *.#")), $raw), true),
-			'maps' => count($lines),
-			'mapShapes' => array_map(static function (array $fields): array {
-				$kind = ModelGateway::fold($fields['TIPO'] ?? '');
-				return [
-					'kind' => in_array($kind, ['ERROR', 'POCO CLARO', 'FALTA'], true) ? $kind : 'other',
-					'cita' => mb_strlen($fields['CITA'] ?? ''),
-					'problema' => mb_strlen(trim($fields['PROBLEMA'] ?? '')),
-					'arreglo' => mb_strlen(trim($fields['ARREGLO'] ?? '')),
-					'donde' => mb_strlen(trim($fields['DONDE'] ?? '')),
-					'keys' => count($fields),
-				];
-			}, $lines),
-			'kept' => count($findings),
-		];
-		@file_put_contents('/tmp/ia86-hunt.jsonl', json_encode($shape) . "\n", FILE_APPEND);
 	}
 }
