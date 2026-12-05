@@ -2,8 +2,11 @@
 # with the instance's whole clock moved on by libfaketime (the Makefile installs it) into the last
 # minutes before local midnight in Pacific/Pago_Pago, where the failing CI run placed «Reunión
 # próxima». The offset form (+seconds) keeps the web server, the test process, occ and the worker
-# on one shared clock, as the real run's were. The probe line in the test prints the Edition's
-# date, the event's start and the server's time for every row.
+# on one shared clock, as the real run's were; the faked date is tomorrow's (a day ahead, close
+# enough for the app store's certificates, which the first hunt's half-year-ahead date expired).
+# The probe line in the test prints the Edition's date, the event's start and the server's time
+# for every row. Real rows in the first run: the class runs in about 3 minutes and «Para ti» about
+# 4 minutes after the clock step, so the rows stagger around that.
 name: hunt-88
 
 on:
@@ -25,15 +28,16 @@ jobs:
         include:
           - { label: real-1, fake: '' }
           - { label: real-2, fake: '' }
-          - { label: f-2315, fake: '23:15' }
-          - { label: f-2320, fake: '23:20' }
           - { label: f-2325, fake: '23:25' }
-          - { label: f-2330, fake: '23:30' }
-          - { label: f-2335, fake: '23:35' }
-          - { label: f-2340, fake: '23:40' }
+          - { label: f-2333, fake: '23:33' }
+          - { label: f-2338, fake: '23:38' }
+          - { label: f-2341, fake: '23:41' }
+          - { label: f-2343, fake: '23:43' }
           - { label: f-2345, fake: '23:45' }
-          - { label: f-2350, fake: '23:50' }
-          - { label: f-2355, fake: '23:55' }
+          - { label: f-2347, fake: '23:47' }
+          - { label: f-2349, fake: '23:49' }
+          - { label: f-2351, fake: '23:51' }
+          - { label: f-2353, fake: '23:53' }
     steps:
       - uses: actions/checkout@v4
       - name: The Model's digest, the cache key
@@ -48,7 +52,8 @@ jobs:
       - name: The instance's clock moved to ${{ matrix.fake }} Pago Pago
         if: matrix.fake != ''
         run: |
-          target=$(TZ=Pacific/Pago_Pago date -d "2027-06-15 ${{ matrix.fake }}" +%s)
+          day=$(TZ=Pacific/Pago_Pago date -d '+1 day' +%F)
+          target=$(TZ=Pacific/Pago_Pago date -d "$day ${{ matrix.fake }}" +%s)
           offset=$(( target - $(date +%s) ))
           printf 'services:\n  nextcloud:\n    environment:\n      LD_PRELOAD: /usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1\n      FAKETIME: "+%s"\n      FAKETIME_DONT_FAKE_MONOTONIC: "1"\n' "$offset" > hunt-88-compose.yaml
           sed -i 's|COMPOSE := docker compose -f compose.dev.yaml -p|COMPOSE := docker compose -f compose.dev.yaml -f hunt-88-compose.yaml -p|' Makefile
