@@ -43,6 +43,7 @@ jobs:
       - run: make model-check speech-check
       - name: The hunt
         run: |
+          set +e
           : > hunt.log
           seen=0
           for i in $(seq 1 ${{ matrix.repeat }}); do
