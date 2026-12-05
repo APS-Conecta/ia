@@ -67,7 +67,20 @@ bundles:
 # runs the app's migrations as a clinic's occ app:enable does.
 instance-up:
 	$(COMPOSE) up -d --wait
-	$(COMPOSE) exec ollama ollama pull $(MODEL)
+	# The Model, pulled only when Ollama does not hold it at the pinned digest, asked from the
+	# instance's Nextcloud container (model-held, as model-check asks it at the gate): ollama pull
+	# asks registry.ollama.ai for its manifest even when every blob is already present, and a
+	# registry outage there fails the job with the Model cached (#83). CI restores the Model's
+	# directory by that digest and instance-clean keeps it, so the blobs usually are present; the
+	# suite's provisionador asks Ollama the same question before the suite pulls (local_ai.py). The
+	# pull is retried before the job fails, as an outage can also meet a cold cache's pull, which
+	# ollama pull resumes (gestion-aio's suite.py).
+	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/model-held.php $(MODEL) $(MODEL_DIGEST) \
+		|| for attempt in 1 2 3; do \
+			$(COMPOSE) exec ollama ollama pull $(MODEL) && exit 0; \
+			if [ $$attempt = 3 ]; then echo "::error::The Model's pull failed on attempt 3"; exit 1; fi; \
+			echo "The Model's pull failed (attempt $$attempt of 3); retrying in 60 s."; sleep 60; \
+		done
 	# Docker creates custom_apps/ root-owned for this repo's bind mount, and the App Store
 	# installs the connector there.
 	$(COMPOSE) exec nextcloud chown www-data:www-data /var/www/html/custom_apps
