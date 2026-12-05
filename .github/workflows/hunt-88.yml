@@ -66,6 +66,7 @@ jobs:
         run: |
           flags=""
           if [ -n "${{ matrix.fake }}" ]; then flags="-f hunt-88-compose.yaml"; fi
+          set -o pipefail
           status=0
           docker compose -f compose.dev.yaml $flags -p ia-dev exec --user www-data -w /var/www/html/custom_apps/ia nextcloud \
             php vendor/bin/phpunit --configuration phpunit.seam.xml --testdox tests/seam/EditionsTest.php 2>&1 | tee editionstest.log || status=$?
