@@ -46,7 +46,9 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
 
 - `npm ci && npm run build`: el paquete de `js/`, que no se versiona.
 - `make test`: las compuertas estáticas y las pruebas de los scripts de `tools/`, en un contenedor PHP con Python y sin
-  Nextcloud.
+  Nextcloud, después de `make style`, que revisa el estilo de cada lenguaje con su herramienta estándar (regla 13 de
+  «Estándares de código»); `make format` escribe lo que esas herramientas corrigen. En CI, el trabajo `style` de
+  `.github/workflows/ci.yml` llama a la revisión de estilo compartida de la organización, la del tema.
 - `make deps && make instance-up`: una instancia desechable de Nextcloud 34 con PostgreSQL 18, Ollama y el modelo de
   voz en http://localhost:8093 (admin / admin), con el conector estándar apuntando al modelo y, por su dirección de
   voz, al modelo de voz, cada uno fijado por su digest. El modelo (4,6 GB) se guarda en `~/.cache/ia-ollama` y

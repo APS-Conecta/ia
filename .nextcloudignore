@@ -23,6 +23,7 @@
 - /phpunit.xml
 - /phpunit.seam.xml
 - /eslint.config.mjs
+- /ruff.toml
 - /webpack.config.js
 - /Dockerfile.test
 - /compose.dev.yaml

@@ -1,6 +1,8 @@
 # Local dev and test for «IA»: Estadística's harness, cloned (README, «Desarrollo»).
 #
-#   `make test`       the static gates in a bare PHP container, no Nextcloud.
+#   `make test`       the static gates in a bare PHP container, no Nextcloud, after `make style`.
+#   `make style`      rule 13 of «Estándares de código»: each language's standard tool, as shipped.
+#   `make format`     writes what those tools fix.
 #   `make instance-*` a throwaway Nextcloud 34 + PostgreSQL 18 + Ollama + the Speech model
 #                     (compose.dev.yaml), on DEV_PORT (8093 by default).
 #   `make test-seam`  seam 1 (gestion-aio#162): «IA»'s OCS API and occ against that
@@ -41,7 +43,7 @@ SETTINGS := {"apps": {"$(CONNECTOR)": {"url": "http://ollama:11434/v1", "default
 # (SeamTestCase::timezone).
 WORKER := while :; do php occ background-job:worker -t 30 'OC\TaskProcessing\SynchronousBackgroundJob'; done
 
-.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest clean
+.PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest clean
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -50,8 +52,29 @@ build-test-image:
 deps: build-test-image
 	$(DOCKER) composer install --no-interaction --no-progress
 
-test: build-test-image
+test: style
 	$(DOCKER) sh -c "composer install --no-interaction --no-progress -q && vendor/bin/phpunit --configuration phpunit.xml --testdox"
+
+# One code style per language (rule 13): JS and Vue with Nextcloud's ESLint config (eslint.config.mjs, on the host:
+# npm ci first), PHP with Nextcloud's coding standard through php-cs-fixer (.php-cs-fixer.dist.php), Python with ruff
+# (ruff.toml) and shell with shellcheck, the last three in the test image. Every check runs before the target fails,
+# so one run names every line to change.
+STYLE := status=0; \
+	vendor/bin/php-cs-fixer check --diff || status=1; \
+	ruff format --check --diff || status=1; \
+	ruff check || status=1; \
+	shellcheck scripts/*.sh || status=1; \
+	exit $$status
+
+style: build-test-image
+	npm run lint-js; status=$$?; \
+	$(DOCKER) sh -c 'composer install --no-interaction --no-progress -q && { $(STYLE); }' || status=1; \
+	exit $$status
+
+# shellcheck fixes nothing: what it finds is changed by hand.
+format: build-test-image
+	-npm run lint-js -- --fix
+	$(DOCKER) sh -c 'composer install --no-interaction --no-progress -q && vendor/bin/php-cs-fixer fix && ruff format && ruff check --fix'
 
 # js/ is built, not committed: the release builds it before packing. This asserts the bundle
 # and its licence file exist, the failure pack-app itself cannot see. The capture worklet bundles

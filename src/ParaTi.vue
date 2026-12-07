@@ -86,7 +86,7 @@ export default {
 	async mounted() {
 		try {
 			this.paraTi = await ocsGet('para-ti')
-			this.state = 'ready'
+			this.state = 'ready';
 		} catch (error) {
 			console.error('ia: «Para ti» did not load', error)
 			this.state = 'failed'
