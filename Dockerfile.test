@@ -1,4 +1,4 @@
-# Local test image: PHP 8.2 CLI + composer, nothing else (Estadística's).
+# Local test image: PHP 8.2 CLI + composer (Estadística's), and Python for the tools' tests.
 #
 # The static gates run here against nextcloud/ocp; everything that touches a live server
 # runs against compose.dev.yaml instead.
@@ -6,5 +6,7 @@ FROM php:8.2-cli
 # zip is composer's: it cannot unpack a dist archive without it.
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/bin/
 RUN install-php-extensions zip
+# tests/tools runs tools/acta-quality/generate.py's pages, which need no library outside Python's.
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 >/dev/null && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /app

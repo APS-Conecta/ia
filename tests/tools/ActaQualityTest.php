@@ -6,12 +6,16 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Tests\Tools;
 
+use DOMDocument;
+use DOMXPath;
 use ZipArchive;
 
 /**
  * The Acta quality check's report (APS-Conecta/ia#67), through its command line: compare.php finds
  * each synthetic meeting's expected Acuerdos and Pendientes in its Acta, an ODT laid out as «IA»
  * writes one (an «Acuerdos» table under «ACUERDOS Y COMPROMISOS», paragraphs under «PENDIENTES»).
+ * The quality check with staff (APS-Conecta/ia#69): compare.php's pass mark, and the script page
+ * and the checker sheet generate.py writes for each meeting.
  */
 final class ActaQualityTest extends ToolTestCase {
 	protected const TOOL = __DIR__ . '/../../tools/acta-quality';
@@ -103,6 +107,79 @@ final class ActaQualityTest extends ToolTestCase {
 			self::assertSame([2, ''], [$code, $out], $case);
 		}
 		self::assertSame([2, ''], array_slice(self::script('compare.php'), 0, 2), 'no arguments');
+		self::assertSame([2, ''], array_slice(self::script('compare.php', '--pass-mark'), 0, 2), 'the pass mark with no key');
+	}
+
+	public function testThePassLineCountsAcuerdosAndPendientesTogetherAndPassesAt90PercentButNotJustUnder(): void {
+		foreach ([
+			'at 90 %' => [9, 10, 0, "Pendientes 8 of 9\n", "Pendientes: 8 of 9 (88.9 %)\nAcuerdos and Pendientes: 9 of 10 (90.0 %), pass mark 90 %: passes\n"],
+			// The share just under 90 % that a whole percent rounds up to it.
+			'just under 90 %' => [26, 29, 1, "Pendientes 25 of 28\n", "Pendientes: 25 of 28 (89.3 %)\nAcuerdos and Pendientes: 26 of 29 (89.7 %), pass mark 90 %: fails\n"],
+		] as $case => [$found, $of, $exit, $meetingLine, $totals]) {
+			// KEY's one Acuerdo, found, and $of - 1 Pendientes, of which the Acta names the first $found - 1.
+			$pendientes = array_map(static fn (int $n): string => sprintf('tema%03d', $n), range(1, $of - 1));
+			$this->acta('consejo', [self::FOUND], array_slice($pendientes, 0, $found - 1));
+			[$code, $out] = $this->compare(['consejo' => [...self::KEY, 'pendientes' => array_map(static fn (string $about): array => ['about' => [$about]], $pendientes)]], '--pass-mark');
+			self::assertSame($exit, $code, $case);
+			self::assertSame("Consejo: Acuerdos 1 of 1, $meetingLine  Acuerdos rows: 1; naming the topic of 1, the responsible of 1, the deadline of 1\n"
+				. "Acuerdos: 1 of 1 (100.0 %)\n$totals", $out, $case);
+		}
+	}
+
+	public function testAMeetingWithNoActaCountsAgainstThePassMark(): void {
+		$this->acta('consejo', [self::FOUND], ['Refrigerador']);
+		[$code, $out] = $this->compare(['consejo' => self::KEY, 'sector' => self::KEY], '--pass-mark');
+		self::assertSame(1, $code, $out);
+		self::assertSame(self::ONE_OF_ONE . "Sector: no Acta, Acuerdos 0 of 1, Pendientes 0 of 1\n"
+			. "Acuerdos: 1 of 2 (50.0 %)\nPendientes: 1 of 2 (50.0 %)\nAcuerdos and Pendientes: 2 of 4 (50.0 %), pass mark 90 %: fails\n", $out);
+	}
+
+	public function testEachScriptPageHoldsItsCastAndItsLinesInOrderAndNoExpectedItemOutsideThem(): void {
+		$meetings = $this->pages();
+		foreach ($meetings as $slug => $meeting) {
+			$page = self::page("$this->dir/guion-$slug.html")->query('//body')->item(0)->textContent;
+			self::assertStringContainsString($meeting['title'], $page);
+			foreach ($meeting['people'] as $name => [, $role]) {
+				self::assertStringContainsString("$name — $role", $page);
+			}
+			$at = 0;
+			foreach ($meeting['lines'] as $n => [$speaker, $line]) {
+				$found = strpos($page, "$speaker: $line", $at);
+				self::assertNotFalse($found, "$slug: line $n, by $speaker, in order");
+				$at = $found + 1;
+			}
+			// The page without its lines, as the one «Acuerdos» row and the one Pendiente of an Acta.
+			$rest = str_replace(array_column($meeting['lines'], 1), '', $page);
+			$this->acta($slug, [['1', $rest, $rest, $rest]], [$rest]);
+		}
+		// Outside its lines, no page names a topic or a deadline of its key's Acuerdos, nor a Pendiente, as compare.php finds them.
+		$out = $this->compare($meetings)[1];
+		foreach ($meetings as $meeting) {
+			self::assertMatchesRegularExpression('/^' . preg_quote(self::found($meeting, 0), '/')
+				. '\n  Acuerdos rows: 1; naming the topic of 0, the responsible of \d+, the deadline of 0$/m', $out);
+		}
+	}
+
+	public function testEachCheckerSheetHoldsEveryExpectedItemInARowOfItsOwnWithABoxToTick(): void {
+		$meetings = $this->pages();
+		foreach ($meetings as $slug => $meeting) {
+			$path = self::page("$this->dir/revision-$slug.html");
+			$rows = array_map(static fn ($row): array => array_map(static fn ($cell): string => trim($cell->textContent), iterator_to_array($path->query('td', $row))), iterator_to_array($path->query('//tr[td]')));
+			self::assertCount(count($meeting['acuerdos']) + count($meeting['pendientes']), $rows, $slug);
+			self::assertSame(array_fill(0, count($rows), '☐'), array_column($rows, 0), "$slug: a box to tick on each row");
+			self::assertStringContainsString('Marcados: ____ de ' . count($rows), $path->query('//body')->item(0)->textContent);
+			$acuerdos = array_slice($rows, 0, count($meeting['acuerdos']));
+			foreach ($acuerdos as [, , $responsible]) {
+				self::assertArrayHasKey($responsible, $meeting['people'], "$slug: each responsible by their name in the cast");
+			}
+			// The sheet typed into an Acta: its Acuerdos as the «Acuerdos» table, its Pendientes under «PENDIENTES».
+			$this->acta($slug, $acuerdos, array_column(array_slice($rows, count($acuerdos)), 1));
+		}
+		// compare.php finds every expected item of each key in the Acta typed from its sheet.
+		$out = $this->compare($meetings)[1];
+		foreach ($meetings as $meeting) {
+			self::assertStringContainsString(self::found($meeting, 1) . "\n", $out);
+		}
 	}
 
 	/**
@@ -132,15 +209,48 @@ final class ActaQualityTest extends ToolTestCase {
 	}
 
 	/**
-	 * Runs compare.php on a key of $meetings, each slug's title its own, capitalized.
+	 * Runs compare.php, with $flags, on a key of $meetings, each slug's title its own, capitalized.
 	 *
 	 * @param array<string, array<string, mixed>> $meetings
 	 * @return array{int, string, string}
 	 */
-	private function compare(array $meetings): array {
+	private function compare(array $meetings, string ...$flags): array {
 		$key = ['meetings' => array_map(static fn (string $slug, array $items): array => ['slug' => $slug, 'title' => ucfirst($slug), ...$items], array_keys($meetings), $meetings)];
 		file_put_contents("$this->dir/key.json", json_encode($key));
 		@mkdir("$this->dir/actas");
-		return self::script('compare.php', "$this->dir/key.json", "$this->dir/actas");
+		return self::script('compare.php', ...[...$flags, "$this->dir/key.json", "$this->dir/actas"]);
+	}
+
+	/**
+	 * Writes each synthetic meeting's pages in the test's directory, as generate.py --pages does.
+	 *
+	 * @return array<string, array<string, mixed>> generate.py's MEETINGS by slug, each meeting's
+	 *   script and its key, read without leaving bytecode in tools/
+	 */
+	private function pages(): array {
+		[$code, , $err] = self::script('generate.py', '--pages', $this->dir);
+		self::assertSame(0, $code, $err);
+		exec('python3 -B -c ' . escapeshellarg('import json, sys; sys.path.insert(0, sys.argv[1]); from generate import MEETINGS; print(json.dumps(MEETINGS))') . ' ' . escapeshellarg(self::TOOL), $json, $code);
+		self::assertSame(0, $code, 'generate.py\'s MEETINGS');
+		return array_column(json_decode(implode('', $json), true, flags: JSON_THROW_ON_ERROR), null, 'slug');
+	}
+
+	/**
+	 * The report's line for $meeting when its Acta finds all ($share 1) or none ($share 0) of its
+	 * expected Acuerdos and Pendientes.
+	 *
+	 * @param array<string, mixed> $meeting
+	 */
+	private static function found(array $meeting, int $share): string {
+		[$acuerdos, $pendientes] = [count($meeting['acuerdos']), count($meeting['pendientes'])];
+		return "{$meeting['title']}: Acuerdos " . $share * $acuerdos . " of $acuerdos, Pendientes " . $share * $pendientes . " of $pendientes";
+	}
+
+	/** The HTML page $file, to query. */
+	private static function page(string $file): DOMXPath {
+		self::assertFileExists($file);
+		$dom = new DOMDocument();
+		self::assertTrue(@$dom->loadHTML((string)file_get_contents($file)), $file);
+		return new DOMXPath($dom);
 	}
 }
