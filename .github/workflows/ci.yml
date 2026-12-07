@@ -1,8 +1,8 @@
-# «IA»'s CI, Estadística's shape: the static gates in a bare PHP container after the code style
-# check, the frontend's lint and bundle, the org's shared style check, seam 1 (gestion-aio#162)
-# against a real throwaway instance with the real Model, and seam 2 (spec ia#53), headless
-# Chromium against another. The release workflow packs the tarball on every pull request
-# (release.yml).
+# «IA»'s CI, Estadística's shape: the static gates in a bare PHP container, the frontend's lint
+# and bundle, seam 1 (gestion-aio#162) against a real throwaway instance with the real Model, and
+# seam 2 (spec ia#53), headless Chromium against another. The release workflow packs the tarball
+# on every pull request (release.yml). The static gates start with the code style (make style),
+# and the job style runs the org's shared style check.
 name: CI
 
 on:
@@ -42,8 +42,8 @@ jobs:
       - run: npm run lint-js
       - run: make bundles
 
-  # The org's shared style check, the only theme check (spec ia#110): its header says what it flags.
-  # Pinned by commit SHA, as that header asks.
+  # The org's shared style check, the only theme check (spec ia#110): style-check.yml's opening
+  # comment says what it flags. Pinned by commit SHA, as that comment asks.
   style:
     uses: APS-Conecta/.github/.github/workflows/style-check.yml@56370c5112d29bff0127b8edd7c718c6b4aa4daf # 2026-12-07
     permissions:
