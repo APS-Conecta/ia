@@ -1,0 +1,48 @@
+<!--
+  - SPDX-FileCopyrightText: 2026 APS Conecta
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+# 6. «IA» is the suite's AI home
+
+Accepted, 2026-12-07 (owner's grill, spec [APS-Conecta/ia#110](https://github.com/APS-Conecta/ia/issues/110)).
+
+«IA» holds Reviews, Bulletins and «Escriba Virtual» (ADR 0003). Four rules say where the suite's AI work lives:
+
+- **A new AI feature is a section of «IA».** It adds only the feature and reuses «IA»'s plumbing: Model access
+  (`ModelGateway`, the only caller of TaskProcessing), the run engine (`Runs::tick`, which moves each kind of Run
+  through its `Kind`) with its retries (`Run::retry`), Off hours (`Settings::isOffHours`), «Estado»'s entries
+  (`Kind::about`, listed by `Estado::view`) and the retention job (`RetentionJob`).
+- **An app that needs only a short AI answer asks Nextcloud's AI layer itself**, as Estadística's nota does, without
+  depending on «IA». It then works with any provider the admin sets.
+- **The installer holds the machinery underneath.** Apps hold what staff use. gestion-aio holds the model server
+  («IA local»'s Ollama) and the Model pin
+  ([gestion-aio ADR 0001](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0001-the-suite-ai-runs-ollama-in-the-suite-with-one-pinned-model.md),
+  [0002](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0002-the-suite-ai-s-model-is-gemma4-e2b.md))
+  and the Speech model container
+  ([0004](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0004-speech-to-text-runs-parakeet-in-its-own-container.md)),
+  and a suite app must reach them only through Nextcloud's AI layer
+  ([0005](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0005-our-apps-reach-the-model-only-through-nextclouds-ai-layer.md)).
+- **Buscador Documental stays a standalone product** in its own repo, outside the suite, with its own privacy gate.
+  «IA»'s privacy review covers «IA» alone and is its release gate 1 (APS-Conecta/gestion-aio#164).
+
+Every «IA» section follows the org's
+[«Estándares de código»](https://aps-conecta.github.io/documentation/desarrollo/estandares-de-codigo.html), rules 1
+(language), 2 (KISS), 3 (YAGNI), 4 (DRY) and 5 (SOLID) among them.
+
+## Considered Options
+
+- One repo for Buscador Documental and «IA»: rejected. They share no code and run two stacks: Buscador reads scans and
+  computes meaning vectors in Python and calls a model server directly, while «IA» asks the Model in PHP through
+  Nextcloud's AI layer. And Buscador stays outside the suite.
+- Separate AI apps sharing a library: rejected. Each app would repeat its menu entry, its settings and its privacy
+  review.
+- Moving the AI services (the model server, the Model pin and the Speech model container) into this repo: rejected.
+  An app cannot run containers, and the installer pins them in its signed release.
+
+## Consequences
+
+- The admin changes the Model, or points it at another machine, in Nextcloud's AI settings, with no app release
+  (gestion-aio ADR 0005).
+- Only a Suite release moves the model server, the Model pin or the Speech model container (gestion-aio ADR 0001,
+  0004); «IA»'s own pins follow the suite's (`AGENTS.md`).

@@ -53,4 +53,12 @@ five exist on the repo. See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Single-context: [`CONTEXT.md`](CONTEXT.md) for the vocabulary, [`docs/adr/`](docs/adr/) for the decisions. See
-`docs/agents/domain.md`.
+`docs/agents/domain.md`. The decision records:
+
+- [0001](docs/adr/0001-the-ai-reads-what-the-person-can-open-without-read-records.md): the AI reads what the person
+  can open, without read records.
+- [0002](docs/adr/0002-editions-publish-without-approval.md): Editions publish without approval.
+- [0003](docs/adr/0003-actas-live-inside-ia.md): Actas live inside «IA», not in an app of their own.
+- [0004](docs/adr/0004-actas-are-corrected-in-the-file.md): Actas are written once into the file and corrected there.
+- [0005](docs/adr/0005-recordings-stay-out-of-backups.md): Recordings and Transcripts stay out of backups.
+- [0006](docs/adr/0006-ia-is-the-suite-s-ai-home.md): «IA» is the suite's AI home.
