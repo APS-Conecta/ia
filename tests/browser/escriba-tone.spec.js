@@ -52,9 +52,13 @@ test('Pieces are cut on a pause from 10 s and at 30 s, and the page says when th
 
 	await test.step('a look answered after the Meeting ends starts no other', async () => {
 		let caught
-		const caughtLook = new Promise((resolve) => { caught = resolve })
+		const caughtLook = new Promise((resolve) => {
+			caught = resolve
+		})
 		let release
-		const released = new Promise((resolve) => { release = resolve })
+		const released = new Promise((resolve) => {
+			release = resolve
+		})
 		await page.route(LOOK, async (route) => {
 			caught()
 			await released

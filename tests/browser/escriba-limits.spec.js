@@ -290,7 +290,13 @@ const LOCKS = {
 		Object.defineProperty(navigator, 'wakeLock', {
 			value: {
 				request: async (type) => {
-					const lock = { type, released: false, release: async () => { lock.released = true } }
+					const lock = {
+						type,
+						released: false,
+						release: async () => {
+							lock.released = true
+						},
+					}
 					window.iaLocks.push(lock)
 					return lock
 				},

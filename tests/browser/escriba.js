@@ -152,6 +152,9 @@ async function start(page, title, microphone = null) {
 	await begin(page)
 }
 
+/** The time the page has recorded, shown while it records. */
+const timer = (page) => page.getByRole('timer', { name: 'Tiempo grabado' })
+
 /** Presses «Comenzar grabación» on a filled «Nueva acta» and waits until the page records. */
 async function begin(page) {
 	await page.getByRole('button', { name: 'Comenzar grabación' }).click()
@@ -187,9 +190,6 @@ const answered = (sent) => sent.map((piece) => `${piece.sequence}:${piece.status
 
 /** The way back to the recording, above every view while the page records. */
 const back = (page) => page.getByRole('link', { name: /^(Grabando|En pausa) · \d/ })
-
-/** The time the page has recorded, shown while it records. */
-const timer = (page) => page.getByRole('timer', { name: 'Tiempo grabado' })
 
 /** Asks «Terminar reunión» and confirms it. */
 async function end(page) {

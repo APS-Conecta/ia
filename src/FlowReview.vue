@@ -44,6 +44,8 @@ export default {
 	},
 	methods: {
 		change(field) {
+			// Flow's settings listen for this DOM event on the custom element (flow.js), by this exact name.
+			// eslint-disable-next-line vue/custom-event-name-casing
 			this.$emit('update:model-value', JSON.stringify({ ...this.rule, ...field }))
 		},
 	},

@@ -57,7 +57,7 @@ export function progress(review) {
 		: 'Leyendo el documento y escribiendo la revisión…'
 }
 
+export const when = (seconds) => new Date(seconds * 1000).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })
+
 /** When a Review was asked for, or, for an automatic one, when its file last arrived or changed. */
 export const askedText = (review) => review.origin === 'manual' ? `Pedida el ${when(review.requestedAt)}` : `Automática, del ${when(review.requestedAt)}`
-
-export const when = (seconds) => new Date(seconds * 1000).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })
