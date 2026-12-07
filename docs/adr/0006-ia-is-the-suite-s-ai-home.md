@@ -21,8 +21,11 @@ Accepted, 2026-12-07 (owner's grill, spec [APS-Conecta/ia#110](https://github.co
   [0002](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0002-the-suite-ai-s-model-is-gemma4-e2b.md))
   and the Speech model container
   ([0004](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0004-speech-to-text-runs-parakeet-in-its-own-container.md)),
-  and a suite app must reach them only through Nextcloud's AI layer
-  ([0005](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0005-our-apps-reach-the-model-only-through-nextclouds-ai-layer.md)).
+  and a suite app must reach the Model and the Speech model only through Nextcloud's AI layer
+  ([0005](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0005-our-apps-reach-the-model-only-through-nextclouds-ai-layer.md)
+  for the Model,
+  [0004](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0004-speech-to-text-runs-parakeet-in-its-own-container.md)
+  for the Speech model).
 - **Buscador Documental stays a standalone product** in its own repo, outside the suite, with its own privacy gate.
   «IA»'s privacy review covers «IA» alone and is its release gate 1 (APS-Conecta/gestion-aio#164).
 
