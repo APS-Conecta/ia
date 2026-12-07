@@ -36,7 +36,7 @@ import wave
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-VOICES=HERE/"voices"
+VOICES = HERE / "voices"
 REVISION = "9642c3d66c983be64ac78d7c95eaa30aee17f638"
 # Each voice: its path in rhasspy/piper-voices, and the SHA-256 of its model and its config. The
 # licence each model card gives its dataset: daniela CC-BY-SA-4.0, claude Apache-2.0, davefx CC0,

@@ -9,7 +9,7 @@
 # supplements the GPL-3.0: both texts ship beside it (LICENSE.txt, COPYING), with a NOTICE of the
 # change made to it.
 set -euo pipefail
-cd $(dirname "$0")/..
+cd "$(dirname "$0")/.."
 
 VERSION=2.13.1
 SHA256=12612ca0b6bb16fa75ef20d97d369d75e495998aba35d338f31ea3e05a2f7b25

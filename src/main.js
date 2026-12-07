@@ -6,4 +6,4 @@ import { createApp } from 'vue'
 // suite install), not the build's default /apps/ia/js/.
 __webpack_public_path__ = generateFilePath('ia', '', 'js/')
 
-createApp(App).mount('#ia');
+createApp(App).mount('#ia')
