@@ -262,16 +262,21 @@ def cast(meeting, words):
     return ", ".join(name for name in meeting["people"] if set(words) & set(plain(name).split()))
 
 
+def attendees(meeting):
+    """$meeting's Asistentes as the Secretario de actas types them, «Nombre — Cargo»."""
+    return [f"{name} — {cargo}" for name, (_, cargo) in meeting["people"].items()]
+
+
 def pages(meetings, out):
     """Writes each of $meetings' script and checker sheet in $out."""
     out.mkdir(parents=True, exist_ok=True)
     e = html.escape
     for meeting in meetings:
         title = e(meeting["title"])
-        people = "\n".join(f"<li>{e(name)} — {e(role)}</li>" for name, (_, role) in meeting["people"].items())
+        people = "\n".join(f"<li>{e(person)}</li>" for person in attendees(meeting))
         lines = "\n".join(f"<li><strong>{e(speaker)}:</strong> {e(text)}</li>" for speaker, text in meeting["lines"])
         (out / f"guion-{meeting['slug']}.html").write_text(PAGE.format(title=f"Guion: {title}", body=f"""<h1>{title}</h1>
-<p>Guion de una reunión ficticia para la prueba de calidad de «Escriba Virtual». Cada persona lee sus líneas en orden, con naturalidad. Quien graba escribe el título en «Título o tipo de reunión» y el reparto en «Asistentes», una persona por línea.</p>
+<p>Guion de una reunión ficticia para la prueba de calidad de «Escriba Virtual». Cada persona lee sus líneas en orden, con naturalidad. El Secretario de actas escribe el título en «Título o tipo de reunión» y el reparto en «Asistentes», una persona por línea.</p>
 <h2>Reparto</h2>
 <ul>
 {people}
@@ -320,7 +325,7 @@ def main(args):
         seconds = write(out / f"{meeting['slug']}.wav", voiced(meeting, voices))
         print(f"{meeting['slug']}.wav: {seconds} s")
         key.append({"slug": meeting["slug"], "title": meeting["title"], "seconds": seconds,
-                    "asistentes": [f"{name} — {cargo}" for name, (_, cargo) in meeting["people"].items()],
+                    "asistentes": attendees(meeting),
                     "acuerdos": meeting["acuerdos"], "pendientes": meeting["pendientes"]})
     (out / "key.json").write_text(json.dumps({"meetings": key}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     pages(meetings, out)
