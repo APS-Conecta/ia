@@ -19,7 +19,7 @@ use Throwable;
 /**
  * Whether the Model and the Speech model answer (gestion-aio#162 and spec ia#53, «Estado» and the
  * model-down alert), found out through TaskProcessing like everything else «IA» asks (gestion-aio
- * ADR 0003), and whether the disk that holds the Recordings runs low.
+ * ADR 0005), and whether the disk that holds the Recordings runs low.
  *
  * Each tick takes the outcome of each model's probe once it has one: that is a check. The Model's
  * probe is a one-word ask, the Speech model's a second of silence (Recordings::probeAudio). A probe
