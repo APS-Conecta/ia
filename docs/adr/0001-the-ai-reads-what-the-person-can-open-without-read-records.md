@@ -25,5 +25,5 @@ The Model runs on the suite server, so no data leaves the establishment.
 
 - Patient data may appear in Reviews and Editions, under the same live checks.
 - «IA» can't answer "who looked at this data".
-- Chile's Ley 21.719 treats health data as sensitive from 2026-12-01. So «IA» ships only after the privacy review it
-  shares with Buscador Documental.
+- Chile's Ley 21.719 treats health data as sensitive from 2026-12-01. So «IA» ships only after its own privacy review
+  (ADR 0006).

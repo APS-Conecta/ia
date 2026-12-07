@@ -16,7 +16,7 @@ use OCP\TaskProcessing\TaskTypes\AudioToText;
 use OCP\TaskProcessing\TaskTypes\TextToText;
 
 /**
- * The only caller of TaskProcessing (gestion-aio#162, ModelGateway; gestion-aio ADR 0003). Every
+ * The only caller of TaskProcessing (gestion-aio#162, ModelGateway; gestion-aio ADR 0005). Every
  * call is a scheduled task whose result comes back to TaskListener: a `core:text2text` task for the
  * Model, with no user and the Run's id as its custom id, as Estadística's nota asks; or a
  * `core:audio2text` task for the Speech model, which carries the Recordings account, as only the
