@@ -1,5 +1,6 @@
 <template>
-	<NcAppSidebar v-model:active="tab"
+	<NcAppSidebar
+		v-model:active="tab"
 		:name="document?.name ?? ''"
 		:subname="document === null ? '' : `${document.folder} · modificado el ${when(document.modifiedAt)}`"
 		:loading="document === null && !failure"
@@ -17,7 +18,11 @@
 				</NcButton>
 			</div>
 		</template>
-		<NcAppSidebarTab v-if="document" id="lectura" name="Lectura" :order="1">
+		<NcAppSidebarTab
+			v-if="document"
+			id="lectura"
+			name="Lectura"
+			:order="1">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiCreation" />
 			</template>
@@ -26,7 +31,11 @@
 			</p>
 			<ReadingSummary :document="document" />
 		</NcAppSidebarTab>
-		<NcAppSidebarTab v-if="document" id="revision" name="Revisión" :order="2">
+		<NcAppSidebarTab
+			v-if="document"
+			id="revision"
+			name="Revisión"
+			:order="2">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiFileDocumentCheckOutline" />
 			</template>
@@ -39,7 +48,7 @@
 				</p>
 				<div v-for="(finding, index) in document.latestReview.findings" :key="index" class="ia-finding">
 					<div class="ia-chips">
-						<NcChip :text="KINDS[finding.kind].label" :variant="KINDS[finding.kind].variant" no-close />
+						<NcChip :text="KINDS[finding.kind].label" :variant="KINDS[finding.kind].variant" noClose />
 						<span class="ia-hint">{{ finding.where }}</span>
 					</div>
 					<p>{{ finding.text }}</p>
@@ -62,17 +71,22 @@
 				</NcButton>
 			</template>
 		</NcAppSidebarTab>
-		<NcAppSidebarTab v-if="document" id="aparece" name="Aparece en" :order="3">
+		<NcAppSidebarTab
+			v-if="document"
+			id="aparece"
+			name="Aparece en"
+			:order="3">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiNewspaperVariantOutline" />
 			</template>
 			<ul v-if="document.appearsIn.length > 0">
-				<NcListItem v-for="{ bulletin, edition } in document.appearsIn"
+				<NcListItem
+					v-for="{ bulletin, edition } in document.appearsIn"
 					:key="edition.id"
 					:name="bulletin.name"
 					:details="longDate(edition.date)"
 					:href="`#boletines/${bulletin.id}/${edition.id}`"
-					one-line>
+					oneLine>
 					<template #icon>
 						<NcIconSvgWrapper :path="mdiNewspaperVariantOutline" />
 					</template>
@@ -109,6 +123,7 @@ export default {
 		/** The document's file id. */
 		id: { type: Number, required: true },
 	},
+
 	emits: ['close', 'review'],
 	setup: () => ({ KINDS, askedText, longDate, mdiCreation, mdiFileDocumentCheckOutline, mdiNewspaperVariantOutline, mdiOpenInNew, when }),
 	data: () => ({ tab: 'lectura', document: null, failure: null }),
@@ -117,6 +132,7 @@ export default {
 			return generateUrl(`/f/${this.id}`)
 		},
 	},
+
 	async mounted() {
 		try {
 			this.document = (await ocsGet(`documents/${this.id}`)).document

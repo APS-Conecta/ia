@@ -13,12 +13,13 @@
 				No se pudieron cargar tus actas anteriores. Completa el encabezado a mano o recarga la página.
 			</NcNoteCard>
 			<template v-else-if="previousActas.length > 0">
-				<NcSelect :model-value="previousActa"
-					input-label="Acta anterior"
+				<NcSelect
+					:modelValue="previousActa"
+					inputLabel="Acta anterior"
 					placeholder="Ninguna"
 					:options="previousActas"
 					:clearable="false"
-					@update:model-value="carry" />
+					@update:modelValue="carry" />
 				<p class="ia-hint">
 					Copia su encabezado y su destino, y te ofrece sus pendientes y acuerdos para la Tabla.
 				</p>
@@ -29,29 +30,35 @@
 			<NcNoteCard v-for="notice in notices" :key="notice" type="warning">
 				{{ notice }}
 			</NcNoteCard>
-			<NcTextField v-model="title"
+			<NcTextField
+				v-model="title"
 				label="Título o tipo de reunión"
 				placeholder="Por ejemplo: Consejo técnico"
 				:maxlength="200" />
-			<NcTextField v-model="place"
+			<NcTextField
+				v-model="place"
 				label="Lugar"
 				placeholder="Por ejemplo: Sala de reuniones, segundo piso"
 				:maxlength="200" />
-			<NcTextField v-model="presides"
+			<NcTextField
+				v-model="presides"
 				label="Preside"
 				placeholder="Nombre — Cargo"
 				:maxlength="200" />
-			<NcTextArea v-model="attendees"
+			<NcTextArea
+				v-model="attendees"
 				label="Asistentes"
 				placeholder="Una persona por línea: Nombre — Cargo"
 				:maxlength="4000"
 				resize="vertical" />
-			<NcTextArea v-model="excused"
+			<NcTextArea
+				v-model="excused"
 				label="Se excusan"
 				placeholder="Una persona por línea: Nombre — Cargo (motivo)"
 				:maxlength="4000"
 				resize="vertical" />
-			<NcTextArea v-model="tabla"
+			<NcTextArea
+				v-model="tabla"
 				label="Tabla (opcional)"
 				placeholder="Un tema por línea"
 				:maxlength="4000"
@@ -67,8 +74,9 @@
 					</NcButton>
 				</li>
 			</ul>
-			<NcSelect v-model="destination"
-				input-label="Destino"
+			<NcSelect
+				v-model="destination"
+				inputLabel="Destino"
 				:options="destinations"
 				:clearable="false"
 				placeholder="Ningún destino elegido" />
@@ -79,8 +87,9 @@
 			<NcNoteCard v-if="failed" type="error">
 				No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
 			</NcNoteCard>
-			<NcSelect v-model="microphone"
-				input-label="Micrófono"
+			<NcSelect
+				v-model="microphone"
+				inputLabel="Micrófono"
 				:options="microphoneOptions"
 				:reduce="(option) => option.id"
 				:clearable="false" />
@@ -113,7 +122,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { DEFAULT_MICROPHONE, listen, microphones, MICROPHONE_REFUSED, record, recording, release } from './escriba.js'
+import { DEFAULT_MICROPHONE, listen, MICROPHONE_REFUSED, microphones, record, recording, release } from './escriba.js'
 import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
@@ -131,11 +140,29 @@ export default {
 	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
 	setup: () => ({ mdiMicrophone, recording }),
 	data: () => ({
-		title: '', place: '', presides: '', attendees: '', excused: '', tabla: '', destinations: [], destination: null, failed: false, microphone: '', microphoneOptions: [DEFAULT_MICROPHONE], consent: false, starting: false, elsewhere: null,
+		title: '',
+		place: '',
+		presides: '',
+		attendees: '',
+		excused: '',
+		tabla: '',
+		destinations: [],
+		destination: null,
+		failed: false,
+		microphone: '',
+		microphoneOptions: [DEFAULT_MICROPHONE],
+		consent: false,
+		starting: false,
+		elsewhere: null,
 		// The Meetings that can be the Acta anterior (null when they did not load), the one chosen,
 		// what it offers for the Tabla, the headings it lost and why it was refused.
-		previousActas: [], previousActa: null, offered: [], notices: [], refused: null,
+		previousActas: [],
+		previousActa: null,
+		offered: [],
+		notices: [],
+		refused: null,
 	}),
+
 	computed: {
 		/** The Meeting the person is recording, as { id, message }, or null. */
 		running() {
@@ -144,6 +171,7 @@ export default {
 			}
 			return this.elsewhere
 		},
+
 		/**
 		 * What still keeps «Comenzar grabación» disabled, or null. Only this page's own recording
 		 * does: after a refusal for a Meeting recorded elsewhere, the server decides again.
@@ -164,6 +192,7 @@ export default {
 			return null
 		},
 	},
+
 	async mounted() {
 		try {
 			// A Destination whose folder the person can no longer open is not offered; NcSelect shows each one's label.
@@ -188,8 +217,13 @@ export default {
 			console.error('ia: the microphones could not be listed', error)
 		}
 	},
+
 	methods: {
-		/** Takes the header, the Destination and the offered items of the Acta anterior $meeting. */
+		/**
+		 * Takes the header, the Destination and the offered items of the Acta anterior $meeting.
+		 *
+		 * @param meeting
+		 */
 		async carry(meeting) {
 			try {
 				const { carryOver } = await ocsGet(`meetings/${meeting.id}/carry-over`)
@@ -209,11 +243,17 @@ export default {
 				this.refused = refusal(error) ?? 'No se pudo leer el acta anterior. Vuelve a intentarlo en un momento.'
 			}
 		},
-		/** Adds the offered $item to the Tabla as its last line. */
+
+		/**
+		 * Adds the offered $item to the Tabla as its last line.
+		 *
+		 * @param item
+		 */
 		add(item) {
 			this.tabla = this.tabla.trim() === '' ? item : `${this.tabla.trimEnd()}\n${item}`
 			this.offered = this.offered.filter((one) => one !== item)
 		},
+
 		async start() {
 			this.starting = true
 			try {

@@ -11,13 +11,13 @@
 			<div class="ia-chips">
 				<h3>Edición del {{ longDate(edition.date) }}</h3>
 				<NcActions v-if="editor && !edition.withdrawn && !correcting" :aria-label="`Acciones de la edición del ${longDate(edition.date)}`">
-					<NcActionButton close-after-click @click="startCorrecting">
+					<NcActionButton closeAfterClick @click="startCorrecting">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiPencilOutline" />
 						</template>
 						Corregir el resumen
 					</NcActionButton>
-					<NcActionButton close-after-click @click="withdraw">
+					<NcActionButton closeAfterClick @click="withdraw">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiEyeOffOutline" />
 						</template>
@@ -32,11 +32,15 @@
 				</NcButton>
 			</NcNoteCard>
 			<div v-if="edition.late" class="ia-chips">
-				<NcChip text="Atrasada" variant="warning" no-close />
+				<NcChip text="Atrasada" variant="warning" noClose />
 				<span class="ia-hint">Se publicó después de su fecha.</span>
 			</div>
 			<template v-if="correcting">
-				<NcTextArea v-model="draft" label="Resumen" :rows="8" resize="vertical" />
+				<NcTextArea
+					v-model="draft"
+					label="Resumen"
+					:rows="8"
+					resize="vertical" />
 				<div class="ia-chips">
 					<NcButton variant="tertiary" :disabled="saving" @click="correcting = false">
 						Cancelar
@@ -48,8 +52,17 @@
 			</template>
 			<template v-else-if="paragraphs.length > 0">
 				<div class="ia-chips">
-					<NcChip text="Escrito por IA" variant="primary" :icon-path="mdiCreation" no-close />
-					<NcChip v-if="edition.correctedBy" :text="`Corregida por ${edition.correctedBy}`" variant="success" :icon-path="mdiCheckCircleOutline" no-close />
+					<NcChip
+						text="Escrito por IA"
+						variant="primary"
+						:iconPath="mdiCreation"
+						noClose />
+					<NcChip
+						v-if="edition.correctedBy"
+						:text="`Corregida por ${edition.correctedBy}`"
+						variant="success"
+						:iconPath="mdiCheckCircleOutline"
+						noClose />
 				</div>
 				<p v-for="(paragraph, index) in paragraphs" :key="index">
 					{{ paragraph }}
@@ -67,7 +80,8 @@
 				Ningún documento es nuevo ni cambió desde la edición anterior.
 			</p>
 			<ul v-else>
-				<NcListItem v-for="document in edition.changed"
+				<NcListItem
+					v-for="document in edition.changed"
 					:key="document.fileId"
 					:name="document.name"
 					href="#"
@@ -86,7 +100,8 @@
 				Ningún protocolo vence en los próximos 30 días.
 			</p>
 			<ul v-else>
-				<NcListItem v-for="document in edition.expiring"
+				<NcListItem
+					v-for="document in edition.expiring"
 					:key="document.fileId"
 					:name="document.name"
 					href="#"
@@ -104,7 +119,8 @@
 					En estos documentos no encontramos una fecha de vencimiento: revisa si la tienen.
 				</NcNoteCard>
 				<ul>
-					<NcListItem v-for="document in edition.undated"
+					<NcListItem
+						v-for="document in edition.undated"
 						:key="document.fileId"
 						:name="document.name"
 						href="#"
@@ -122,7 +138,8 @@
 			<template v-if="edition.unreadable.length > 0">
 				<h3>Fuentes que no se pudieron leer</h3>
 				<ul>
-					<NcListItem v-for="document in edition.unreadable"
+					<NcListItem
+						v-for="document in edition.unreadable"
 						:key="document.fileId"
 						:name="document.name"
 						href="#"
@@ -153,9 +170,9 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
-import { ocsDelete, ocsGet, ocsPost, ocsPut, refusal } from './api.js'
 import PersonalList from './PersonalList.vue'
 import ReadingDialog from './ReadingDialog.vue'
+import { ocsDelete, ocsGet, ocsPost, ocsPut, refusal } from './api.js'
 import { longDate, UNREADABLE } from './bulletins.js'
 import { mdiCalendarOutline, mdiCheckCircleOutline, mdiCreation, mdiEyeOffOutline, mdiFileDocumentOutline, mdiPencilOutline } from './icons.js'
 
@@ -172,6 +189,7 @@ export default {
 		/** Whether the caller is one of its Bulletin's Editors. */
 		editor: { type: Boolean, default: false },
 	},
+
 	emits: ['changed'],
 	setup: () => ({ longDate, mdiCalendarOutline, mdiCheckCircleOutline, mdiCreation, mdiEyeOffOutline, mdiFileDocumentOutline, mdiPencilOutline, UNREADABLE }),
 	data: () => ({ state: 'loading', edition: null, withdrawnText: '', reading: null, correcting: false, draft: '', saving: false }),
@@ -180,6 +198,7 @@ export default {
 			return this.edition.resumen.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean)
 		},
 	},
+
 	async mounted() {
 		try {
 			this.edition = (await ocsGet(`editions/${this.id}`)).edition
@@ -193,23 +212,33 @@ export default {
 			}
 		}
 	},
+
 	methods: {
 		startCorrecting() {
 			this.draft = this.edition.resumen
 			this.correcting = true
 		},
+
 		async saveCorrection() {
 			if (await this.change(() => ocsPut(`editions/${this.id}`, { resumen: this.draft }), 'Corrección guardada. Los lectores ven el texto corregido.')) {
 				this.correcting = false
 			}
 		},
+
 		withdraw() {
 			return this.change(() => ocsPost(`editions/${this.id}/withdrawal`), 'Edición retirada. Los lectores ya no la ven.')
 		},
+
 		restore() {
 			return this.change(() => ocsDelete(`editions/${this.id}/withdrawal`), 'Los lectores ven de nuevo esta edición.')
 		},
-		/** Runs an Editor's change and shows the Edition it answers with; whether it went through. */
+
+		/**
+		 * Runs an Editor's change and shows the Edition it answers with; whether it went through.
+		 *
+		 * @param request
+		 * @param done
+		 */
 		async change(request, done) {
 			this.saving = true
 			try {
@@ -224,6 +253,7 @@ export default {
 				this.saving = false
 			}
 		},
+
 		open(event, document) {
 			event.preventDefault()
 			this.reading = document

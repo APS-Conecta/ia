@@ -35,10 +35,13 @@ run sh -c 'php tools/openapi/vendor/bin/generate-spec . openapi.json'
 
 # The extractor reads a version out of composer.json, and this app has none: the version comes
 # from info.xml, so regenerating re-applies it. MetadataTest fails if the two ever disagree.
+# php -r's code is PHP, in single quotes so that the shell leaves its $ alone.
+# shellcheck disable=SC2016
 run php -r '
 	$spec = json_decode(file_get_contents("openapi.json"), true);
 	$spec["info"]["version"] = (string)simplexml_load_file("appinfo/info.xml")->version;
 	file_put_contents("openapi.json", json_encode($spec, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL);
 '
+# shellcheck disable=SC2016
 run php -r '$s = json_decode(file_get_contents("openapi.json"), true);
 	printf("  %s v%s, %d routes\n", $s["info"]["title"], $s["info"]["version"], count($s["paths"]));'

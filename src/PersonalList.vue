@@ -8,7 +8,8 @@
 			{{ ahead ? 'No tienes reuniones próximas en tus calendarios.' : 'No tienes reuniones en tus calendarios para este período.' }}
 		</p>
 		<ul v-else>
-			<NcListItem v-for="meeting in meetings"
+			<NcListItem
+				v-for="meeting in meetings"
 				:key="meeting.id"
 				:name="meeting.title || 'Reunión sin título'"
 				:details="meeting.calendar">
@@ -42,6 +43,7 @@ export default {
 		/** «Para ti»'s view: only what is ahead, the meetings not yet ended. */
 		ahead: { type: Boolean, default: false },
 	},
+
 	setup: () => ({ mdiCalendarOutline, meetingText }),
 }
 </script>

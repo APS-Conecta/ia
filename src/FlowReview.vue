@@ -1,18 +1,20 @@
 <template>
 	<div class="ia-flow-review">
-		<NcTextField :model-value="rule.name"
+		<NcTextField
+			:modelValue="rule.name"
 			label="Nombre"
 			placeholder="Por ejemplo: Protocolos nuevos de enfermería"
 			:maxlength="200"
 			required
-			@update:model-value="change({ name: $event })" />
-		<NcTextArea :model-value="rule.instructions"
+			@update:modelValue="change({ name: $event })" />
+		<NcTextArea
+			:modelValue="rule.instructions"
 			label="Instrucciones (opcional)"
 			placeholder="Por ejemplo: comprueba que tenga fecha de vigencia y responsables."
 			:maxlength="1000"
 			:rows="3"
 			resize="vertical"
-			@update:model-value="change({ instructions: $event })" />
+			@update:modelValue="change({ instructions: $event })" />
 	</div>
 </template>
 
@@ -31,6 +33,7 @@ export default {
 	props: {
 		modelValue: { type: String, default: '' },
 	},
+
 	emits: ['update:model-value'],
 	computed: {
 		rule() {
@@ -42,8 +45,11 @@ export default {
 			}
 		},
 	},
+
 	methods: {
 		change(field) {
+			// Flow's settings listen for this DOM event on the custom element (flow.js), by this exact name.
+			// eslint-disable-next-line vue/custom-event-name-casing
 			this.$emit('update:model-value', JSON.stringify({ ...this.rule, ...field }))
 		},
 	},

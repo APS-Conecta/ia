@@ -4,8 +4,8 @@
 // «Reanudar», the way back to the recording from anywhere in «IA», one Meeting at a time, the end
 // at 3 hours of recording, the microphone picked in «Nueva acta», and a phone's awake screen.
 
-const { IA, login } = require('./instance')
 const { END, PIECE, back, end, expect, fill, go, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { IA, login } = require('./instance')
 
 /** The longest Recording, in milliseconds: 3 hours (Meetings::MAX_RECORDING). */
 const LONGEST_MEETING = 3 * 3600 * 1000
@@ -91,12 +91,12 @@ test('a pause or a resume the server or the browser refuses leaves the recording
 	const refuseNext = (by, method) => (by === 'server'
 		? page.route(SWITCH, (route) => route.fulfill({ status: 500 }), { times: 1 })
 		: page.evaluate((name) => {
-			const original = AudioContext.prototype[name]
-			AudioContext.prototype[name] = function() {
-				AudioContext.prototype[name] = original
-				return Promise.reject(new DOMException('Refused', 'InvalidStateError'))
-			}
-		}, method))
+				const original = AudioContext.prototype[name]
+				AudioContext.prototype[name] = function() {
+					AudioContext.prototype[name] = original
+					return Promise.reject(new DOMException('Refused', 'InvalidStateError'))
+				}
+			}, method))
 
 	for (const by of ['server', 'browser']) {
 		await test.step(`a pause the ${by} refuses keeps recording`, async () => {
@@ -290,7 +290,13 @@ const LOCKS = {
 		Object.defineProperty(navigator, 'wakeLock', {
 			value: {
 				request: async (type) => {
-					const lock = { type, released: false, release: async () => { lock.released = true } }
+					const lock = {
+						type,
+						released: false,
+						release: async () => {
+							lock.released = true
+						},
+					}
 					window.iaLocks.push(lock)
 					return lock
 				},

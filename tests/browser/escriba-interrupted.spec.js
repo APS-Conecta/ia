@@ -5,8 +5,8 @@
 // leaves the Meeting Interrumpida and «Continuar grabación» records on into it; «Terminar y escribir
 // el acta» ends it; and a page whose Meeting turned Interrumpida while it still recorded goes on.
 
-const { IA, login, ocs, tick } = require('./instance')
 const { END, MICROPHONE_REFUSED, answered, back, end, endsAlone, expect, go, microphone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { IA, login, ocs, tick } = require('./instance')
 
 /** The page's heartbeat, and «Continuar grabación». */
 const HEARTBEAT = /\/api\/v1\/meetings\/\d+\/heartbeat$/

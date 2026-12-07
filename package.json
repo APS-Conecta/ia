@@ -1,15 +1,18 @@
 {
     "name": "ia",
     "version": "0.1.0",
+    "private": true,
     "description": "Revisa documentos y escribe boletines con el modelo local de la suite, junto al Asistente de Nextcloud.",
     "license": "AGPL-3.0-or-later",
-    "private": true,
     "scripts": {
         "build": "webpack --node-env production --progress",
         "dev": "webpack --node-env development --progress",
-        "watch": "webpack --node-env development --progress --watch",
-        "lint-js": "eslint src"
+        "lint-js": "eslint",
+        "watch": "webpack --node-env development --progress --watch"
     },
+    "browserslist": [
+        "extends @nextcloud/browserslist-config"
+    ],
     "dependencies": {
         "@nextcloud/axios": "^2.5.0",
         "@nextcloud/dialogs": "~7.5.0",
@@ -21,12 +24,12 @@
     "devDependencies": {
         "@babel/core": "^7.22.9",
         "@nextcloud/browserslist-config": "^3.0.0",
+        "@nextcloud/eslint-config": "^9.0.1",
         "@nextcloud/webpack-vue-config": "^6.3.2",
         "@playwright/test": "^1.65.1",
         "babel-loader": "^10.0.0",
         "css-loader": "^7.1.1",
         "eslint": "^10.8.0",
-        "eslint-plugin-vue": "^10.10.0",
         "node-polyfill-webpack-plugin": "4.0.0",
         "sass": "^1.64.2",
         "sass-loader": "^16.0.2",
@@ -36,9 +39,6 @@
         "webpack": "^5.88.2",
         "webpack-cli": "^6.0.1"
     },
-    "browserslist": [
-        "extends @nextcloud/browserslist-config"
-    ],
     "engines": {
         "node": "^20.0.0 || ^22.0.0 || ^24.0.0"
     }

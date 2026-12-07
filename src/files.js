@@ -2,7 +2,7 @@ import { FileType, Permission, registerFileAction } from '@nextcloud/files'
 import { generateFilePath, generateUrl } from '@nextcloud/router'
 import { ocsPost } from './api.js'
 import { mdiCreation } from './icons.js'
-import { reads, requestFailedText, requestedText } from './reviews.js'
+import { reads, requestedText, requestFailedText } from './reviews.js'
 
 // «Revisar con IA» in a file's menu in Files (APS-Conecta/ia#5): the same Review as «Revisar un
 // documento», for one file «IA» reads that the person can open. Files loads this on every page, so

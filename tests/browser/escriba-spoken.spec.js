@@ -7,8 +7,8 @@
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const path = require('node:path')
-const { download, login, ocs } = require('./instance')
 const { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, answered, changeAnswer, end, expect, go, played, refused, shown, shows, start, test, timer, transcript, uploads } = require('./escriba')
+const { download, login, ocs } = require('./instance')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000

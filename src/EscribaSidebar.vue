@@ -1,5 +1,6 @@
 <template>
-	<NcAppSidebar v-model:active="tab"
+	<NcAppSidebar
+		v-model:active="tab"
 		:name="meeting?.title ?? ''"
 		:subname="meeting === null ? '' : `${day(meeting.startedAt)} · ${times(meeting)}`"
 		:loading="meeting === null && !failure"
@@ -9,7 +10,11 @@
 				{{ failure }}
 			</NcNoteCard>
 		</template>
-		<NcAppSidebarTab v-if="meeting" id="acta" name="Acta" :order="1">
+		<NcAppSidebarTab
+			v-if="meeting"
+			id="acta"
+			name="Acta"
+			:order="1">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiFileDocumentOutline" />
 			</template>
@@ -60,19 +65,25 @@
 						Finalizar
 					</NcButton>
 				</div>
-				<NcDialog v-if="asking === 'redo'"
+				<NcDialog
+					v-if="asking === 'redo'"
 					name="¿Rehacer el acta?"
 					message="La IA escribe otra vez el acta desde la transcripción, en un archivo nuevo junto al actual. El archivo actual y sus correcciones no se tocan."
 					:buttons="[{ label: 'Cancelar' }, { label: 'Rehacer acta', variant: 'primary', callback: redo }]"
 					@closing="asking = null" />
-				<NcDialog v-if="asking === 'finalize'"
+				<NcDialog
+					v-if="asking === 'finalize'"
 					name="¿Finalizar el acta?"
 					:message="`Se borran la grabación y la transcripción de esta reunión. El acta queda en ${meeting.acta?.folder ?? 'su carpeta'} y se puede seguir corrigiendo en Euro-Office. No se puede deshacer: después ya no podrás escuchar partes ni rehacer el acta.`"
 					:buttons="[{ label: 'Cancelar' }, { label: 'Finalizar y borrar la grabación', variant: 'primary', callback: finalize }]"
 					@closing="asking = null" />
 			</template>
 		</NcAppSidebarTab>
-		<NcAppSidebarTab v-if="meeting?.state === 'ready'" id="transcripcion" name="Transcripción" :order="2">
+		<NcAppSidebarTab
+			v-if="meeting?.state === 'ready'"
+			id="transcripcion"
+			name="Transcripción"
+			:order="2">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiTextBoxOutline" />
 			</template>
@@ -81,7 +92,8 @@
 			</p>
 			<ul class="ia-pieces" aria-label="Transcripción">
 				<li v-for="piece in meeting.pieces" :key="piece.sequence">
-					<NcButton variant="tertiary"
+					<NcButton
+						variant="tertiary"
 						alignment="start"
 						wide
 						:pressed="playing === piece.sequence"
@@ -110,7 +122,11 @@ import { ocsBlob, ocsGet, ocsPost, refusal } from './api.js'
 import { clock, finalizedText, keptFor, STATES } from './escriba.js'
 import { mdiCheckCircleOutline, mdiFileDocumentOutline, mdiOpenInNew, mdiPlay, mdiRefresh, mdiTextBoxOutline } from './icons.js'
 
-/** «10:05», a time of day as the Acta's Horario says it. */
+/**
+ * «10:05», a time of day as the Acta's Horario says it.
+ *
+ * @param seconds
+ */
 const time = (seconds) => new Date(seconds * 1000).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /**
@@ -125,6 +141,7 @@ export default {
 		/** The Meeting's id. */
 		id: { type: Number, required: true },
 	},
+
 	emits: ['close', 'changed'],
 	setup: () => ({ STATES, clock, finalizedText, keptFor, mdiCheckCircleOutline, mdiFileDocumentOutline, mdiOpenInNew, mdiPlay, mdiRefresh, mdiTextBoxOutline }),
 	data: () => ({ tab: 'acta', meeting: null, failure: null, asking: null, playing: null, asked: null, audio: null, closed: false }),
@@ -133,6 +150,7 @@ export default {
 			return generateUrl(`/f/${this.meeting.acta.fileId}`)
 		},
 	},
+
 	async mounted() {
 		try {
 			this.meeting = (await ocsGet(`meetings/${this.id}`)).meeting
@@ -141,20 +159,36 @@ export default {
 			this.failure = 'No se pudo cargar esta acta. Recarga la página.'
 		}
 	},
+
 	unmounted() {
 		this.closed = true
 		this.stop()
 	},
+
 	methods: {
-		/** «viernes, 27 de noviembre de 2026». */
+		/**
+		 * «viernes, 27 de noviembre de 2026».
+		 *
+		 * @param seconds
+		 */
 		day(seconds) {
 			return new Date(seconds * 1000).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 		},
-		/** «10:05 a 11:20», when the Meeting started and ended. */
+
+		/**
+		 * «10:05 a 11:20», when the Meeting started and ended.
+		 *
+		 * @param meeting
+		 */
 		times(meeting) {
 			return `${time(meeting.startedAt)} a ${time(meeting.endedAt)}`
 		},
-		/** Plays the Piece from the Recording, and stops the one playing. */
+
+		/**
+		 * Plays the Piece from the Recording, and stops the one playing.
+		 *
+		 * @param piece
+		 */
 		async play(piece) {
 			this.stop()
 			// The Piece this click asked for: a later click on another Piece changes it.
@@ -175,6 +209,7 @@ export default {
 				showError('No se pudo reproducir esta parte.')
 			}
 		},
+
 		stop() {
 			if (this.audio !== null) {
 				this.audio.pause()
@@ -183,6 +218,7 @@ export default {
 			}
 			this.playing = null
 		},
+
 		async redo() {
 			try {
 				await ocsPost(`meetings/${this.id}/redo`)
@@ -193,6 +229,7 @@ export default {
 				showError(refusal(error) ?? 'No se pudo rehacer el acta. Vuelve a intentarlo en un momento.')
 			}
 		},
+
 		async finalize() {
 			try {
 				const { meeting } = await ocsPost(`meetings/${this.id}/finalize`)

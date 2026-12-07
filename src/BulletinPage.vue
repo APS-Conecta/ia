@@ -17,13 +17,14 @@
 					</template>
 					Editar
 				</NcButton>
-				<NcSelect v-if="editions.length > 1"
-					:model-value="editions.find((option) => option.id === shown.id) ?? null"
-					input-label="Edición"
+				<NcSelect
+					v-if="editions.length > 1"
+					:modelValue="editions.find((option) => option.id === shown.id) ?? null"
+					inputLabel="Edición"
 					:options="editions"
-					:get-option-label="(option) => longDate(option.date) + (option.late ? ' (atrasada)' : '') + (option.withdrawn ? ' (retirada)' : '')"
+					:getOptionLabel="(option) => longDate(option.date) + (option.late ? ' (atrasada)' : '') + (option.withdrawn ? ' (retirada)' : '')"
 					:clearable="false"
-					@update:model-value="show" />
+					@update:modelValue="show" />
 			</div>
 			<NcNoteCard v-if="bulletin.writing" type="info">
 				<template v-if="bulletin.writing.steps === 0">
@@ -39,7 +40,8 @@
 					<NcIconSvgWrapper :path="mdiNewspaperVariantOutline" />
 				</template>
 			</NcEmptyContent>
-			<EditionView v-else
+			<EditionView
+				v-else
 				:id="shown.id"
 				:key="shown.id"
 				:editor="bulletin.role === 'editor'"
@@ -74,6 +76,7 @@ export default {
 		/** Bumped by the app after the sidebar saves, so the page shows the saved Bulletin. */
 		version: { type: Number, default: 0 },
 	},
+
 	emits: ['edit'],
 	setup: () => ({ dueText, longDate, mdiNewspaperVariantOutline, mdiPencilOutline, scheduleText }),
 	data: () => ({ state: 'loading', bulletin: null, editions: [] }),
@@ -86,14 +89,17 @@ export default {
 			return this.editions.find((edition) => edition.id === this.edition) ?? { id: this.edition }
 		},
 	},
+
 	watch: {
 		version() {
 			this.load()
 		},
 	},
+
 	mounted() {
 		this.load()
 	},
+
 	methods: {
 		async load() {
 			try {
@@ -105,6 +111,7 @@ export default {
 				this.state = [403, 404].includes(error?.response?.status) ? 'gone' : 'failed'
 			}
 		},
+
 		show(edition) {
 			window.location.hash = `#boletines/${this.id}/${edition.id}`
 		},

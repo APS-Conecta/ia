@@ -9,7 +9,8 @@
 		<NcNoteCard v-else-if="state === 'failed'" type="error">
 			No se pudo cargar «Revisiones». Recarga la página; si vuelve a ocurrir, avisa al administrador.
 		</NcNoteCard>
-		<NcEmptyContent v-else-if="reviews.length === 0"
+		<NcEmptyContent
+			v-else-if="reviews.length === 0"
 			name="Todavía no pides ninguna revisión"
 			description="Con «Revisar un documento» eliges un archivo PDF, DOCX, ODT, TXT o MD de tus Archivos, y la IA te dice qué corregir.">
 			<template #icon>
@@ -22,7 +23,8 @@
 				Las que pides las ves solo tú; las automáticas, todos los que pueden abrir el archivo.
 			</p>
 			<ul>
-				<NcListItem v-for="review in reviews"
+				<NcListItem
+					v-for="review in reviews"
 					:key="review.id"
 					:name="review.name"
 					:href="`#revisiones/${review.id}`"
@@ -47,8 +49,8 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ocsGet } from './api.js'
-import { openHere } from './page.js'
 import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline } from './icons.js'
+import { openHere } from './page.js'
 import { askedText, moving, progress, STATES, underWay } from './reviews.js'
 
 /** Seconds between two looks at Reviews still under way. */
@@ -63,9 +65,11 @@ export default {
 	mounted() {
 		this.load()
 	},
+
 	unmounted() {
 		clearTimeout(this.timer)
 	},
+
 	methods: {
 		async load() {
 			try {

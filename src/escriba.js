@@ -42,6 +42,8 @@ export const STATES = { recording: 'Grabando', paused: 'En pausa', interrupted: 
 /**
  * When a ready Acta's Recording and Transcript go, from now: «en 5 horas», «en 1 hora», or, once
  * its day is up, «en las próximas horas», when the daily retention job runs.
+ *
+ * @param meeting
  */
 export function keptFor(meeting) {
 	const hours = Math.ceil((meeting.keptUntil * 1000 - Date.now()) / 3_600_000)
@@ -51,29 +53,49 @@ export function keptFor(meeting) {
 	return hours === 1 ? 'en 1 hora' : 'en las próximas horas'
 }
 
-/** When and how a Finalizada Acta's Recording and Transcript went: by «Finalizar», or a day after by themselves. */
+/**
+ * When and how a Finalizada Acta's Recording and Transcript went: by «Finalizar», or a day after by themselves.
+ *
+ * @param meeting
+ */
 export function finalizedText(meeting) {
 	return meeting.finalizedBy === 'retention'
 		? `La grabación y la transcripción se borraron solas el ${when(meeting.finalizedAt)}, un día después de escribirse el acta.`
 		: `Finalizada el ${when(meeting.finalizedAt)}: la grabación y la transcripción se borraron.`
 }
 
-/** When an Interrumpida Meeting ends by itself (its endsBy), as its home row and «Estado» say it. */
+/**
+ * When an Interrumpida Meeting ends by itself (its endsBy), as its home row and «Estado» say it.
+ *
+ * @param meeting
+ */
 export function endsAlone(meeting) {
 	return `Se terminará sola el ${when(meeting.endsBy)} si nadie la continúa.`
 }
 
-/** $seconds as the page shows a time in a recording: 04:05, or 1:02:03 past an hour. */
+/**
+ * $seconds as the page shows a time in a recording: 04:05, or 1:02:03 past an hour.
+ *
+ * @param seconds
+ */
 export function clock(seconds) {
 	const whole = Math.floor(seconds)
 	const parts = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60].map((part) => String(part).padStart(2, '0'))
 	return whole >= 3600 ? `${Number(parts[0])}:${parts[1]}:${parts[2]}` : `${parts[1]}:${parts[2]}`
 }
 
-/** Milliseconds in $samples, rounded up so that no Piece lasts 0. */
+/**
+ * Milliseconds in $samples, rounded up so that no Piece lasts 0.
+ *
+ * @param samples
+ */
 const ms = (samples) => Math.ceil(samples * 1000 / RATE)
 
-/** $samples as a 16-bit PCM WAV at RATE, mono. */
+/**
+ * $samples as a 16-bit PCM WAV at RATE, mono.
+ *
+ * @param samples
+ */
 function wav(samples) {
 	const view = new DataView(new ArrayBuffer(44 + samples.length * 2))
 	const text = (at, value) => [...value].forEach((char, i) => view.setUint8(at + i, char.charCodeAt(0)))
@@ -178,8 +200,12 @@ let heart = null
 /** This browser's store of the Pieces not yet taken or refused, opened once. */
 let store = null
 
-/** Whether a failed request was refused outright: a 4xx other than 429, which trying again cannot pass. */
-const refusedOutright = (error) => {
+/**
+ * Whether a failed request was refused outright: a 4xx other than 429, which trying again cannot pass.
+ *
+ * @param error
+ */
+function refusedOutright(error) {
 	const status = error?.response?.status ?? 0
 	return status >= 400 && status < 500 && status !== 429
 }
@@ -201,6 +227,8 @@ function pieces() {
 /**
  * Runs $change on the store's Pieces and resolves with what it asks for. A browser that keeps no
  * site data refuses the store: the Pieces then wait in this page alone.
+ *
+ * @param change
  */
 async function stored(change) {
 	try {
@@ -243,6 +271,7 @@ export async function microphones() {
  * the capture worklet, before the Meeting exists: a refused microphone starts no Meeting. What it
  * hears is dropped until record().
  *
+ * @param microphone
  * @throws when the microphone or the worklet cannot be used
  */
 export async function listen(microphone = '') {
@@ -278,6 +307,10 @@ export function release() {
  * «Continuar grabación», on from its last Piece: the last of $taken, the Pieces the server holds,
  * and of those this browser still holds for it. It sends the heartbeat and keeps the screen awake.
  * At LONGEST_MEETING the Meeting ends as «Terminar reunión» ends it.
+ *
+ * @param meeting
+ * @param title
+ * @param taken
  */
 export async function record(meeting, title, taken = []) {
 	await kept
@@ -316,6 +349,8 @@ export async function record(meeting, title, taken = []) {
  * no longer takes as recording: one it made Interrumpida while this page still records it (the
  * heartbeats did not reach it for 2 minutes) goes on as by «Continuar grabación»; when the server
  * refuses that too, this page stops recording and says why.
+ *
+ * @param meeting
  */
 async function beat(meeting) {
 	try {
@@ -377,6 +412,7 @@ export async function resume() {
  * Ends the Meeting $meeting, as «Terminar reunión»: when this page records it, it stops listening
  * and sends the last Piece first.
  *
+ * @param meeting
  * @throws when the server refuses the end
  */
 export async function endMeeting(meeting) {

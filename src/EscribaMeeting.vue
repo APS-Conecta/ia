@@ -17,7 +17,8 @@
 						<strong>{{ recording.paused ? 'En pausa' : 'Grabando' }}</strong>
 						<span role="timer" aria-label="Tiempo grabado">{{ clock(recording.seconds) }}</span>
 					</p>
-					<div class="ia-meter"
+					<div
+						class="ia-meter"
 						role="meter"
 						aria-label="Nivel de sonido"
 						aria-valuemin="0"
@@ -37,13 +38,21 @@
 				</template>
 				<div class="ia-chips">
 					<template v-if="here">
-						<NcButton v-if="recording.paused" variant="secondary" :disabled="switching" @click="toggle(resume)">
+						<NcButton
+							v-if="recording.paused"
+							variant="secondary"
+							:disabled="switching"
+							@click="toggle(resume)">
 							<template #icon>
 								<NcIconSvgWrapper :path="mdiPlay" />
 							</template>
 							Reanudar
 						</NcButton>
-						<NcButton v-else variant="secondary" :disabled="switching" @click="toggle(pause)">
+						<NcButton
+							v-else
+							variant="secondary"
+							:disabled="switching"
+							@click="toggle(pause)">
 							<template #icon>
 								<NcIconSvgWrapper :path="mdiPause" />
 							</template>
@@ -83,7 +92,8 @@
 			<section v-if="current >= 0">
 				<h3>El acta</h3>
 				<ol class="ia-steps" aria-label="Avance del acta">
-					<li v-for="(step, i) in steps"
+					<li
+						v-for="(step, i) in steps"
 						:key="step"
 						:aria-current="i === current ? 'step' : null"
 						:class="{ 'ia-hint': i > current }">
@@ -111,12 +121,14 @@
 				</ol>
 			</section>
 		</template>
-		<NcDialog v-if="confirming && meeting.state === 'interrupted' && !here"
+		<NcDialog
+			v-if="confirming && meeting.state === 'interrupted' && !here"
 			name="¿Terminar la reunión?"
 			message="Se escribe el acta con lo que alcanzó a grabarse."
 			:buttons="[{ label: 'Seguir después' }, { label: 'Terminar y escribir el acta', variant: 'error', callback: end }]"
 			@closing="confirming = false" />
-		<NcDialog v-else-if="confirming"
+		<NcDialog
+			v-else-if="confirming"
 			name="¿Terminar la reunión?"
 			message="Se detiene la grabación y se transcriben las últimas partes."
 			:buttons="[{ label: 'Seguir grabando' }, { label: 'Terminar reunión', variant: 'error', callback: end }]"
@@ -126,6 +138,7 @@
 
 <script>
 import { showError } from '@nextcloud/dialogs'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -133,7 +146,6 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import { clock, endMeeting, listen, MICROPHONE_REFUSED, pause, record, recording, release, resume, STATES } from './escriba.js'
 import { mdiMicrophone, mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop } from './icons.js'
 import { when } from './reviews.js'
@@ -160,6 +172,7 @@ export default {
 	props: {
 		id: { type: Number, required: true },
 	},
+
 	setup: () => ({ BEHIND, clock, isMobile: useIsMobile(), mdiMicrophone, mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop, pause, recording, resume, STATES, when }),
 	data: () => ({ state: 'loading', meeting: null, pieces: [], confirming: false, switching: false, timer: null, stopped: false }),
 	computed: {
@@ -167,20 +180,25 @@ export default {
 		here() {
 			return recording.meeting === this.id
 		},
+
 		/** Where the Meeting is among STEPS; -1 while it records. */
 		current() {
 			return STEPS.indexOf(this.meeting.state)
 		},
+
 		steps() {
 			return ['Transcribiendo', 'Redactando el acta', `Guardada en ${this.meeting.acta?.folder ?? 'tu carpeta'}`]
 		},
+
 		settled() {
 			return this.pieces.filter((piece) => piece.state !== 'transcribing')
 		},
+
 		/** The Pieces cut and not yet back as text: those this page cut, or those the server holds. */
 		waiting() {
 			return (this.here ? recording.cut - recording.refused : this.pieces.length) - this.settled.length
 		},
+
 		/** The sequence number up to which every Piece is settled: the next look asks only for those after it. */
 		since() {
 			const unsettled = this.pieces.findIndex((piece) => piece.state === 'transcribing')
@@ -188,13 +206,16 @@ export default {
 			return known.at(-1)?.sequence ?? -1
 		},
 	},
+
 	mounted() {
 		this.load()
 	},
+
 	unmounted() {
 		this.stopped = true
 		clearTimeout(this.timer)
 	},
+
 	methods: {
 		async load() {
 			const since = this.since
@@ -215,7 +236,12 @@ export default {
 			}
 			this.timer = setTimeout(this.load, POLL * 1000)
 		},
-		/** Pauses or resumes, by $change: the Meeting shows its new state. */
+
+		/**
+		 * Pauses or resumes, by $change: the Meeting shows its new state.
+		 *
+		 * @param change
+		 */
 		async toggle(change) {
 			this.switching = true
 			try {
@@ -226,6 +252,7 @@ export default {
 				this.switching = false
 			}
 		},
+
 		/** «Continuar grabación»: with the browser's default microphone, records on into this Meeting. */
 		async goOn() {
 			this.switching = true
@@ -248,6 +275,7 @@ export default {
 				this.switching = false
 			}
 		},
+
 		async end() {
 			try {
 				await endMeeting(this.id)

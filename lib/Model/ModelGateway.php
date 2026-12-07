@@ -226,7 +226,7 @@ class ModelGateway {
 	 * @return list<string> those before the END line; all but the last when there is none, as the answer was cut
 	 */
 	private static function upToEnd(array $lines): array {
-		$end = array_search(self::END, array_map(static fn (string $line): string => strtoupper(trim($line, " *.#")), $lines), true);
+		$end = array_search(self::END, array_map(static fn (string $line): string => strtoupper(trim($line, ' *.#')), $lines), true);
 		return $end === false ? array_slice($lines, 0, -1) : array_slice($lines, 0, $end);
 	}
 

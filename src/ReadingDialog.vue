@@ -28,6 +28,7 @@ export default {
 		/** An Edition's document, with its Reading. */
 		document: { type: Object, required: true },
 	},
+
 	emits: ['close'],
 	setup: () => ({ mdiOpenInNew }),
 	computed: {

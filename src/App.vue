@@ -1,5 +1,5 @@
 <template>
-	<NcContent app-name="ia">
+	<NcContent appName="ia">
 		<!-- The navigation lists only what works; each later section adds its entry here. -->
 		<NcAppNavigation aria-label="IA">
 			<template #list>
@@ -13,15 +13,17 @@
 						<NcIconSvgWrapper :path="mdiStarOutline" />
 					</template>
 				</NcAppNavigationItem>
-				<NcAppNavigationItem name="Boletines"
+				<NcAppNavigationItem
+					name="Boletines"
 					href="#boletines"
 					:active="view.name === 'boletines'"
-					:allow-collapse="bulletins.length > 0"
+					:allowCollapse="bulletins.length > 0"
 					:open="true">
 					<template #icon>
 						<NcIconSvgWrapper :path="mdiNewspaperVariantOutline" />
 					</template>
-					<NcAppNavigationItem v-for="bulletin in bulletins"
+					<NcAppNavigationItem
+						v-for="bulletin in bulletins"
 						:key="bulletin.id"
 						:name="bulletin.name"
 						:href="`#boletines/${bulletin.id}`"
@@ -33,7 +35,8 @@
 					</template>
 				</NcAppNavigationItem>
 				<!-- Only while it is on for the caller and a provider takes the Speech model's tasks. -->
-				<NcAppNavigationItem v-if="escriba"
+				<NcAppNavigationItem
+					v-if="escriba"
 					name="Escriba Virtual"
 					href="#escriba"
 					:active="view.name.startsWith('escriba') && view.name !== 'escriba-destinos'"
@@ -70,7 +73,7 @@
 			</template>
 		</NcAppNavigation>
 
-		<NcAppContent :page-heading="HEADINGS[view.name]">
+		<NcAppContent :pageHeading="HEADINGS[view.name]">
 			<!-- While this page records a Meeting, anywhere in «IA»: back to the recording. -->
 			<div v-if="recording.meeting !== null" class="ia-recording">
 				<NcButton :href="`#escriba/${recording.meeting}`" variant="tertiary" title="Volver a la grabación">
@@ -81,21 +84,25 @@
 				</NcButton>
 			</div>
 			<ParaTi v-if="view.name === 'para-ti'" />
-			<BulletinList v-else-if="view.name === 'boletines'"
+			<BulletinList
+				v-else-if="view.name === 'boletines'"
 				:bulletins="bulletins"
 				:editor="editorGroups.length > 0"
 				@create="sidebar = { kind: 'bulletin', id: null }" />
-			<BulletinPage v-else-if="view.name === 'boletin'"
+			<BulletinPage
+				v-else-if="view.name === 'boletin'"
 				:id="view.id"
 				:key="view.id"
 				:edition="view.edition"
 				:version="version"
 				@edit="sidebar = { kind: 'bulletin', id: $event }" />
-			<ActionList v-else-if="view.name === 'acciones'"
+			<ActionList
+				v-else-if="view.name === 'acciones'"
 				:version="version"
 				@create="sidebar = { kind: 'action', id: null }"
 				@edit="sidebar = { kind: 'action', id: $event }" />
-			<DocumentList v-else-if="view.name === 'documentos'"
+			<DocumentList
+				v-else-if="view.name === 'documentos'"
 				:selected="sidebar?.kind === 'document' ? sidebar.id : null"
 				@open="sidebar = { kind: 'document', id: $event }" />
 			<ReviewList v-else-if="view.name === 'revisiones'" />
@@ -105,26 +112,30 @@
 			<EscribaMeeting v-else-if="view.name === 'escriba-reunion'" :id="view.id" :key="view.id" />
 			<ReviewReport v-else :id="view.id" :key="view.id" />
 		</NcAppContent>
-		<BulletinSidebar v-if="sidebar?.kind === 'bulletin'"
+		<BulletinSidebar
+			v-if="sidebar?.kind === 'bulletin'"
 			:id="sidebar.id"
 			:key="sidebar.id ?? 'new'"
-			:editor-groups="editorGroups"
+			:editorGroups="editorGroups"
 			@close="sidebar = null"
 			@saved="saved"
 			@deleted="deleted" />
-		<ActionSidebar v-else-if="sidebar?.kind === 'action'"
+		<ActionSidebar
+			v-else-if="sidebar?.kind === 'action'"
 			:id="sidebar.id"
 			:key="'action' + (sidebar.id ?? 'new')"
-			:editor-groups="editorGroups"
+			:editorGroups="editorGroups"
 			@close="sidebar = null"
 			@saved="actionsChanged"
 			@deleted="actionsChanged" />
-		<DocumentSidebar v-else-if="sidebar?.kind === 'document'"
+		<DocumentSidebar
+			v-else-if="sidebar?.kind === 'document'"
 			:id="sidebar.id"
 			:key="'document' + sidebar.id"
 			@close="sidebar = null"
 			@review="review" />
-		<EscribaSidebar v-else-if="sidebar?.kind === 'meeting'"
+		<EscribaSidebar
+			v-else-if="sidebar?.kind === 'meeting'"
 			:id="sidebar.id"
 			:key="'meeting' + sidebar.id"
 			@close="sidebar = null"
@@ -135,7 +146,6 @@
 <script>
 import { getFilePickerBuilder, showError, showSuccess } from '@nextcloud/dialogs'
 import { FileType } from '@nextcloud/files'
-import '@nextcloud/dialogs/style.css'
 import { generateUrl } from '@nextcloud/router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
@@ -163,7 +173,9 @@ import ReviewReport from './ReviewReport.vue'
 import { ocsGet, ocsPost } from './api.js'
 import { clock, recording } from './escriba.js'
 import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiPulse, mdiRecordRec, mdiRobotOutline, mdiStarOutline } from './icons.js'
-import { reads, requestFailedText, requestedText } from './reviews.js'
+import { reads, requestedText, requestFailedText } from './reviews.js'
+
+import '@nextcloud/dialogs/style.css'
 
 /** Each place's page heading, for screen readers. */
 const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-destinos': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual' }
@@ -171,6 +183,8 @@ const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Bolet
 /**
  * The page's place, from the URL's hash: a section, one Bulletin or one Review in it, one of a
  * Bulletin's Editions, or «Escriba Virtual»'s «Nueva acta», «Destinos» or one Meeting.
+ *
+ * @param hash
  */
 function viewOf(hash) {
 	const [section, id, edition] = hash.replace(/^#\/?/, '').split('/')
@@ -210,9 +224,11 @@ export default {
 		}
 		this.loadBulletins()
 	},
+
 	unmounted() {
 		window.removeEventListener('hashchange', this.follow)
 	},
+
 	methods: {
 		follow() {
 			this.view = viewOf(window.location.hash)
@@ -221,6 +237,7 @@ export default {
 				this.sidebar = null
 			}
 		},
+
 		async loadBulletins() {
 			try {
 				this.bulletins = (await ocsGet('bulletins')).bulletins
@@ -228,21 +245,25 @@ export default {
 				console.error('ia: «Boletines» did not load', error)
 			}
 		},
+
 		async saved(id) {
 			this.sidebar = null
 			this.version++
 			await this.loadBulletins()
 			window.location.hash = `#boletines/${id}`
 		},
+
 		actionsChanged() {
 			this.sidebar = null
 			this.version++
 		},
+
 		async deleted() {
 			this.sidebar = null
 			await this.loadBulletins()
 			window.location.hash = '#boletines'
 		},
+
 		async pick() {
 			const picker = getFilePickerBuilder('Revisar un documento')
 				.setMultiSelect(false)
@@ -256,6 +277,7 @@ export default {
 				// Closed without a choice.
 			}
 		},
+
 		async review(fileId) {
 			try {
 				const requested = await ocsPost('reviews', { fileId })

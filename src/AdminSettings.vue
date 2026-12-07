@@ -2,31 +2,36 @@
 	<div>
 		<AdminEstado />
 
-		<NcSettingsSection name="Fuera de horario"
+		<NcSettingsSection
+			name="Fuera de horario"
 			description="Los boletines y las acciones automáticas corren solo en este horario, para no hacer esperar a quienes usan el Asistente de día. Si el servidor se apaga de noche, muévelo, por ejemplo a 13:00–14:00.">
 			<NcLoadingIcon v-if="!settings" :size="32" />
 			<div v-else class="hours">
-				<NcDateTimePickerNative id="ia-off-start"
-					:model-value="asDate(settings.offHours.start)"
+				<NcDateTimePickerNative
+					id="ia-off-start"
+					:modelValue="asDate(settings.offHours.start)"
 					type="time"
 					label="Desde"
-					@update:model-value="settings.offHours.start = asTime($event)"
+					@update:modelValue="settings.offHours.start = asTime($event)"
 					@change="save" />
-				<NcDateTimePickerNative id="ia-off-end"
-					:model-value="asDate(settings.offHours.end)"
+				<NcDateTimePickerNative
+					id="ia-off-end"
+					:modelValue="asDate(settings.offHours.end)"
 					type="time"
 					label="Hasta"
-					@update:model-value="settings.offHours.end = asTime($event)"
+					@update:modelValue="settings.offHours.end = asTime($event)"
 					@change="save" />
 				<span class="zone">{{ zone }}</span>
 			</div>
 		</NcSettingsSection>
 
-		<NcSettingsSection name="Grupos editores"
+		<NcSettingsSection
+			name="Grupos editores"
 			description="Sus miembros crean boletines y acciones automáticas. Esta página se puede delegar a un grupo que no sea administrador.">
-			<NcSelect v-if="settings"
+			<NcSelect
+				v-if="settings"
 				v-model="settings.editorGroups"
-				input-label="Grupos editores"
+				inputLabel="Grupos editores"
 				placeholder="Agregar un grupo…"
 				label="name"
 				:options="found"
@@ -34,19 +39,22 @@
 				:filterable="false"
 				multiple
 				@search="search"
-				@update:model-value="save" />
+				@update:modelValue="save" />
 		</NcSettingsSection>
 
-		<NcSettingsSection name="Escriba Virtual"
+		<NcSettingsSection
+			name="Escriba Virtual"
 			description="Graba las reuniones en la sala y escribe su acta con el modelo del servidor. Si eliges grupos, solo sus miembros lo ven en «IA».">
 			<template v-if="settings">
-				<NcCheckboxRadioSwitch v-model="settings.escriba.enabled"
+				<NcCheckboxRadioSwitch
+					v-model="settings.escriba.enabled"
 					type="switch"
-					@update:model-value="saveEscriba">
+					@update:modelValue="saveEscriba">
 					«Escriba Virtual» encendido
 				</NcCheckboxRadioSwitch>
-				<NcSelect v-model="settings.escriba.groups"
-					input-label="Grupos que lo usan"
+				<NcSelect
+					v-model="settings.escriba.groups"
+					inputLabel="Grupos que lo usan"
 					placeholder="Agregar un grupo…"
 					label="name"
 					:options="found"
@@ -54,7 +62,7 @@
 					:filterable="false"
 					multiple
 					@search="search"
-					@update:model-value="saveEscriba" />
+					@update:modelValue="saveEscriba" />
 				<p class="hint">
 					{{ settings.escriba.groups.length === 0 ? 'Lo usa todo el personal.' : 'Lo usan solo los miembros de estos grupos.' }}
 				</p>
@@ -74,7 +82,6 @@
 
 <script>
 import { showError, showSuccess } from '@nextcloud/dialogs'
-import '@nextcloud/dialogs/style.css'
 import { generateUrl } from '@nextcloud/router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -85,10 +92,16 @@ import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import AdminEstado from './AdminEstado.vue'
 import { ocsGet, ocsPut, refusal } from './api.js'
 
+import '@nextcloud/dialogs/style.css'
+
 /** The timezones of Chile, where Off hours read as «hora de Chile». */
 const CHILE = ['America/Santiago', 'America/Punta_Arenas', 'Pacific/Easter']
 
-/** HH:MM as the Date NcDateTimePickerNative reads, and back; an emptied field is ''. */
+/**
+ * HH:MM as the Date NcDateTimePickerNative reads, and back; an emptied field is ''.
+ *
+ * @param time
+ */
 const asDate = (time) => (time ? new Date(`1970-01-01T${time}`) : null)
 const asTime = (date) => date?.toTimeString().slice(0, 5) ?? ''
 
@@ -106,6 +119,7 @@ export default {
 			return CHILE.includes(this.settings.timezone) ? 'hora de Chile' : `hora del servidor (${this.settings.timezone})`
 		},
 	},
+
 	async mounted() {
 		try {
 			this.settings = await ocsGet('admin/settings')
@@ -115,6 +129,7 @@ export default {
 		}
 		this.search('')
 	},
+
 	methods: {
 		async search(text) {
 			this.searching = true
@@ -126,6 +141,7 @@ export default {
 				this.searching = false
 			}
 		},
+
 		async save() {
 			try {
 				this.settings = await ocsPut('admin/settings', {
@@ -137,6 +153,7 @@ export default {
 				showError(refusal(error) ?? 'No se pudo guardar. Inténtalo de nuevo.')
 			}
 		},
+
 		/** Saves «Escriba Virtual»'s section; a refused save puts the section back as the server keeps it. */
 		async saveEscriba() {
 			try {

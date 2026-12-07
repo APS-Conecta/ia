@@ -1,6 +1,7 @@
 <template>
 	<div>
-		<NcSettingsSection name="Modelo"
+		<NcSettingsSection
+			name="Modelo"
 			:description="`«IA» pide todo a través de la IA de Nextcloud y su conector estándar (Administración › Inteligencia artificial): el texto al modelo y el audio de las reuniones al modelo de voz. Si uno de ellos no responde durante ${ALERT_MINUTES} minutos seguidos, los administradores reciben un aviso; si es el modelo, la página de información general muestra además una advertencia. El respaldo nocturno no cuenta como caída.`">
 			<NcLoadingIcon v-if="!estado" :size="32" />
 			<template v-else>
@@ -25,7 +26,8 @@
 			</template>
 		</NcSettingsSection>
 
-		<NcSettingsSection name="Trabajo pendiente"
+		<NcSettingsSection
+			name="Trabajo pendiente"
 			description="Lo que espera al modelo o al modelo de voz, o está en curso. Los boletines y las acciones automáticas corren fuera de horario.">
 			<dl v-if="estado" class="work">
 				<dt>Revisiones pedidas a mano</dt>
@@ -47,7 +49,8 @@
 			</dl>
 		</NcSettingsSection>
 
-		<NcSettingsSection name="Grabaciones"
+		<NcSettingsSection
+			name="Grabaciones"
 			:description="`El disco donde «Escriba Virtual» guarda las grabaciones y sus transcripciones. Con menos de ${MIN_FREE_GB} GB libres no se puede comenzar una reunión; con menos de ${LOW_FREE_GB} GB, los administradores reciben un aviso.`">
 			<template v-if="estado">
 				<NcNoteCard type="warning">
@@ -62,7 +65,8 @@
 			</template>
 		</NcSettingsSection>
 
-		<NcSettingsSection name="Reuniones interrumpidas"
+		<NcSettingsSection
+			name="Reuniones interrumpidas"
 			description="Reuniones de «Escriba Virtual» cuya grabación se cortó y que nadie ha continuado ni terminado. Aquí no se muestra nada de lo grabado. Puedes terminarlas, y se escribe el acta con lo que alcanzó a grabarse, o borrar su grabación.">
 			<p v-if="estado && estado.interrupted.length === 0" class="muted">
 				Ninguna.
@@ -91,19 +95,22 @@
 					</div>
 				</li>
 			</ul>
-			<NcDialog v-if="confirming && confirming.erase"
+			<NcDialog
+				v-if="confirming && confirming.erase"
 				name="¿Borrar la grabación?"
 				:message="`Se borran para siempre la grabación y la transcripción de «${confirming.meeting.title}», y no se escribe su acta. No se puede deshacer.`"
 				:buttons="[{ label: 'Cancelar' }, { label: 'Borrar grabación', variant: 'error', callback: () => act(confirming.meeting, true) }]"
 				@closing="confirming = null" />
-			<NcDialog v-else-if="confirming"
+			<NcDialog
+				v-else-if="confirming"
 				name="¿Terminar la reunión?"
 				:message="`Se escribe el acta de «${confirming.meeting.title}» con lo que alcanzó a grabarse y se guarda en su carpeta de actas.`"
 				:buttons="[{ label: 'Cancelar' }, { label: 'Terminar y escribir el acta', variant: 'primary', callback: () => act(confirming.meeting, false) }]"
 				@closing="confirming = null" />
 		</NcSettingsSection>
 
-		<NcSettingsSection name="Fallas"
+		<NcSettingsSection
+			name="Fallas"
 			description="Trabajos que no se pudieron terminar, con su último error. «Reintentar» los pone de nuevo en la fila, desde el último paso terminado; los de fuera de horario esperan a ese horario.">
 			<p v-if="estado && estado.failed.length === 0" class="muted">
 				Ninguna.
@@ -151,10 +158,18 @@ const MODEL = { up: 'Responde', down: 'No responde', unknown: 'Sin comprobar tod
 /** Seconds after its cut past which «Estado» flags an Interrumpida Meeting: a day. */
 const DAY = 24 * 60 * 60
 
-/** Seconds since the Unix time $at, from now. */
+/**
+ * Seconds since the Unix time $at, from now.
+ *
+ * @param at
+ */
 const since = (at) => Date.now() / 1000 - at
 
-/** How long ago the Unix time $at was: in whole hours under a day, in whole days after. */
+/**
+ * How long ago the Unix time $at was: in whole hours under a day, in whole days after.
+ *
+ * @param at
+ */
 function ago(at) {
 	const hours = Math.floor(since(at) / 3600)
 	if (hours < 1) {
@@ -167,10 +182,21 @@ function ago(at) {
 	return days === 1 ? 'hace 1 día' : `hace ${days} días`
 }
 
-/** Whether «Estado» flags the Interrumpida Meeting: it was cut over a day ago. */
+/**
+ * Whether «Estado» flags the Interrumpida Meeting: it was cut over a day ago.
+ *
+ * @param meeting
+ */
 const late = (meeting) => since(meeting.cutAt) > DAY
 
-/** How «Estado» names a Run: a manual Review stays its requester's, an Acta its Secretario de actas'. */
+/**
+ * How «Estado» names a Run: a manual Review stays its requester's, an Acta its Secretario de actas'.
+ *
+ * @param root0
+ * @param root0.kind
+ * @param root0.name
+ * @param root0.date
+ */
 function runName({ kind, name, date }) {
 	if (kind === 'edition') {
 		return name === null ? 'Edición de un boletín eliminado' : `${name} · edición del ${longDate(date)}`
@@ -208,14 +234,23 @@ export default {
 			showError('No se pudo cargar «Estado». Recarga la página.')
 		}
 	},
+
 	methods: {
-		/** What follows a model's state: since when it is down, or when it last answered. */
+		/**
+		 * What follows a model's state: since when it is down, or when it last answered.
+		 *
+		 * @param root0
+		 * @param root0.state
+		 * @param root0.since
+		 * @param root0.answered
+		 */
 		detail({ state, since, answered }) {
 			if (state === 'down') {
 				return `· desde ${when(since)}`
 			}
 			return answered ? `· respondió por última vez ${when(answered)}` : '· «IA» lo comprueba en su próxima vuelta, cada 5 minutos'
 		},
+
 		async retry(run) {
 			this.retrying = run.id
 			const mine = ++this.asked
@@ -232,7 +267,13 @@ export default {
 				this.retrying = null
 			}
 		},
-		/** «Terminar y escribir el acta», or «Borrar grabación» when $erase, on the Interrumpida Meeting. */
+
+		/**
+		 * «Terminar y escribir el acta», or «Borrar grabación» when $erase, on the Interrumpida Meeting.
+		 *
+		 * @param meeting
+		 * @param erase
+		 */
 		async act(meeting, erase) {
 			this.acting = meeting.id
 			++this.asked

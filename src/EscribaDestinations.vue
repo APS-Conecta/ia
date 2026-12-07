@@ -20,7 +20,8 @@
 		<NcNoteCard v-else-if="state === 'failed'" type="error">
 			No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
 		</NcNoteCard>
-		<NcEmptyContent v-else-if="destinations.length === 0"
+		<NcEmptyContent
+			v-else-if="destinations.length === 0"
 			name="Todavía no tienes destinos"
 			description="Con «Agregar destino» eliges una carpeta donde puedas crear archivos.">
 			<template #icon>
@@ -28,15 +29,16 @@
 			</template>
 		</NcEmptyContent>
 		<ul v-else aria-label="Mis destinos">
-			<NcListItem v-for="destination in destinations"
+			<NcListItem
+				v-for="destination in destinations"
 				:key="destination.id"
 				:name="destination.path ?? 'Una carpeta que ya no puedes abrir'"
 				href="#escriba/destinos"
 				:details="destination.default ? 'Predeterminado' : ''"
 				:actions-aria-label="`Acciones de ${destination.path ?? 'este destino'}`"
 				:active="false"
-				force-display-actions
-				force-menu>
+				forceDisplayActions
+				forceMenu>
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiFolderOutline" />
 				</template>
@@ -90,6 +92,7 @@ export default {
 			this.state = 'failed'
 		}
 	},
+
 	methods: {
 		async add() {
 			const folder = await pickFolder('Elegir el destino')
@@ -101,13 +104,21 @@ export default {
 				return (await ocsGet('destinations')).destinations
 			}, 'No se pudo agregar el destino. Vuelve a intentarlo en un momento.')
 		},
+
 		async makeDefault(id) {
 			await this.change(async () => (await ocsPut(`destinations/${id}/default`, {})).destinations, 'No se pudo cambiar el destino predeterminado. Vuelve a intentarlo en un momento.')
 		},
+
 		async remove(id) {
 			await this.change(async () => (await ocsDelete(`destinations/${id}`)).destinations, 'No se pudo quitar el destino. Vuelve a intentarlo en un momento.')
 		},
-		/** Shows the Destinations $call answers, or the reason it was refused, else $failed. */
+
+		/**
+		 * Shows the Destinations $call answers, or the reason it was refused, else $failed.
+		 *
+		 * @param call
+		 * @param failed
+		 */
 		async change(call, failed) {
 			try {
 				this.destinations = await call()

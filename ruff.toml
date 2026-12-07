@@ -1,0 +1,3 @@
+# Ruff's defaults plus its isort rules, I (rule 13 of «Estándares de código»).
+[lint]
+extend-select = ["I"]

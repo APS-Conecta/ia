@@ -4,8 +4,10 @@
 // projects of the Acta quality check's configuration (acta-quality.config.js).
 
 /** Chromium's launch options with the WAV $file as the microphone, played once, and no prompt to allow it. */
-const played = (file) => ({
-	launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}%noloop`] },
-})
+function played(file) {
+	return {
+		launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${file}%noloop`] },
+	}
+}
 
 module.exports = { played }
