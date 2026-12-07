@@ -53,7 +53,7 @@ deps: build-test-image
 	$(DOCKER) composer install --no-interaction --no-progress
 
 test: style
-	$(DOCKER) sh -c "composer install --no-interaction --no-progress -q && vendor/bin/phpunit --configuration phpunit.xml --testdox"
+	$(DOCKER) vendor/bin/phpunit --configuration phpunit.xml --testdox
 
 # One code style per language (rule 13): JS and Vue with Nextcloud's ESLint config (eslint.config.mjs, on the host:
 # npm ci first), PHP with Nextcloud's coding standard through php-cs-fixer (.php-cs-fixer.dist.php), Python with ruff
@@ -66,15 +66,15 @@ STYLE := status=0; \
 	shellcheck scripts/*.sh || status=1; \
 	exit $$status
 
-style: build-test-image
+style: deps
 	npm run lint-js; status=$$?; \
-	$(DOCKER) sh -c 'composer install --no-interaction --no-progress -q && { $(STYLE); }' || status=1; \
+	$(DOCKER) sh -c '$(STYLE)' || status=1; \
 	exit $$status
 
 # shellcheck fixes nothing: what it finds is changed by hand.
-format: build-test-image
+format: deps
 	-npm run lint-js -- --fix
-	$(DOCKER) sh -c 'composer install --no-interaction --no-progress -q && vendor/bin/php-cs-fixer fix && ruff format && ruff check --fix'
+	$(DOCKER) sh -c 'vendor/bin/php-cs-fixer fix && ruff format && ruff check --fix'
 
 # js/ is built, not committed: the release builds it before packing. This asserts the bundle
 # and its licence file exist, the failure pack-app itself cannot see. The capture worklet bundles
