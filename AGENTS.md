@@ -10,7 +10,7 @@ with the suite's local Model. The spec is APS-Conecta/gestion-aio#162; its ticke
   Bulletin, Edition, Reading, «Para ti»). Never rename a table, column, route, controller action (an OpenAPI
   operation id) or API field once it ships.
 - **One path to the Model:** «IA» reaches it only through TaskProcessing and the standard connector, never by calling
-  the model server (gestion-aio ADR 0003). Never `runTask` inside a web request.
+  the model server (gestion-aio ADR 0005). Never `runTask` inside a web request.
 - **Tests at two seams** (gestion-aio#162 and spec ia#53, Testing Decisions). Seam 1, `tests/seam/`, reaches the app
   only through its OCS API and occ, against the throwaway instance with the real Model and Speech model. Seam 2,
   `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
