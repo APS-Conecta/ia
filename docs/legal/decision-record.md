@@ -8,7 +8,7 @@
 | Folders and apps with patient data: read by «IA» or kept out | _ (owner's choice: read) | counsel and the establishment | _ | _ |
 | No read or view log | _ (owner's choice: none) | counsel | _ | _ |
 | Editions published without prior approval | _ (owner's choice: no approval) | counsel and the establishment | _ | _ |
-| Retention: reports, Editions, Readings, backups | _ (proposed: 90 days, 12 months, while the document version exists, backups per the establishment's policy) | counsel | _ | _ |
+| Retention: reports, Editions, Readings, a failed Run's progress, backups | _ (proposed: 90 days after a report was last asked for; 12 months after an Edition's date; until a newer version of the document is read or the document is deleted; until «Reintentar» or until its report, Edition or document goes; backups per the establishment's policy, by default up to about six months) | counsel | _ | _ |
 | Reading each Reader's calendars for the Personal list, without storing them | _ | counsel | _ | _ |
 | A tag that keeps a file or folder out of «IA» | _ (proposed: none) | counsel and the establishment | _ | _ |
 | Connector pointed away from the suite server? conditions | _ (default: suite server only) | establishment | _ | _ |
