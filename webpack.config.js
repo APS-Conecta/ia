@@ -1,6 +1,6 @@
+const webpackConfig = require('@nextcloud/webpack-vue-config')
 const path = require('path')
 const webpack = require('webpack')
-const webpackConfig = require('@nextcloud/webpack-vue-config')
 
 // entry 'main' → js/ia-main.js, the bundle PageController adds; 'files' is added to Files
 // (FilesScriptListener), 'flow' to Flow's settings (FlowListener); 'escriba-worklet' is the

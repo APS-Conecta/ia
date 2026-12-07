@@ -6,7 +6,8 @@
 		<NcNoteCard v-else-if="state === 'failed'" type="error">
 			No se pudo cargar «Para ti». Recarga la página; si vuelve a ocurrir, avisa al administrador.
 		</NcNoteCard>
-		<NcEmptyContent v-else-if="paraTi.bulletins.length === 0"
+		<NcEmptyContent
+			v-else-if="paraTi.bulletins.length === 0"
 			name="Todavía no recibes ningún boletín"
 			description="Cuando un grupo editor te sume a los lectores de un boletín, aquí verás tus próximas reuniones, los protocolos por vencer y las últimas ediciones.">
 			<template #icon>
@@ -24,7 +25,8 @@
 				Ningún protocolo de tus boletines vence en los próximos 30 días.
 			</p>
 			<ul v-else>
-				<NcListItem v-for="document in paraTi.expiring"
+				<NcListItem
+					v-for="document in paraTi.expiring"
 					:key="document.fileId"
 					:name="document.name"
 					href="#"
@@ -43,7 +45,8 @@
 				Tus boletines todavía no tienen ediciones.
 			</p>
 			<ul v-else>
-				<NcListItem v-for="edition in paraTi.editions"
+				<NcListItem
+					v-for="edition in paraTi.editions"
 					:key="edition.id"
 					:name="edition.bulletin.name"
 					:href="`#boletines/${edition.bulletin.id}/${edition.id}`"
@@ -92,6 +95,7 @@ export default {
 			this.state = 'failed'
 		}
 	},
+
 	methods: {
 		open(event, document) {
 			event.preventDefault()

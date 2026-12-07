@@ -4,11 +4,11 @@
 // configuration, with acta-quality.js as its only test and one project per synthetic meeting in
 // $ACTA_OUT/key.json, each with that meeting's WAV as Chromium's microphone.
 
+const { defineConfig } = require('@playwright/test')
 const fs = require('node:fs')
 const path = require('node:path')
-const { defineConfig } = require('@playwright/test')
-const seam = require('./playwright.config')
 const { played } = require('./microphone')
+const seam = require('./playwright.config')
 
 /** Where tools/acta-quality/generate.py wrote the meetings and their key. */
 const OUT = path.resolve(process.env.ACTA_OUT ?? path.join(__dirname, '..', '..', 'tools', 'acta-quality', 'out'))

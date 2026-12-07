@@ -1,7 +1,8 @@
 <template>
-	<NcAppSidebar :name="draft.name"
-		name-placeholder="Nombre de la acción"
-		:name-editable="true"
+	<NcAppSidebar
+		:name="draft.name"
+		namePlaceholder="Nombre de la acción"
+		:nameEditable="true"
 		:subname="id === null ? 'Nueva acción automática' : 'Acción automática de ' + groupName"
 		@update:name="draft.name = $event"
 		@close="$emit('close')">
@@ -16,9 +17,10 @@
 			</div>
 		</template>
 		<div class="ia-form">
-			<NcSelect v-if="id === null"
+			<NcSelect
+				v-if="id === null"
 				v-model="draft.editorGroup"
-				input-label="Grupo editor"
+				inputLabel="Grupo editor"
 				:options="editorGroups"
 				:reduce="(group) => group.id"
 				label="name" />
@@ -32,14 +34,16 @@
 			<p class="ia-hint">
 				Una carpeta que todo el grupo editor puede abrir. Se revisa cada archivo que llegue o cambie en ella o en sus subcarpetas.
 			</p>
-			<NcTextArea v-model="draft.instructions"
+			<NcTextArea
+				v-model="draft.instructions"
 				label="Instrucciones (opcional)"
 				placeholder="Por ejemplo: comprueba que tenga fecha de vigencia y responsables."
 				:maxlength="1000"
 				resize="vertical" />
 		</div>
 	</NcAppSidebar>
-	<NcDialog v-if="confirming"
+	<NcDialog
+		v-if="confirming"
 		name="Eliminar la acción automática"
 		:message="`¿Eliminar «${draft.name}»? Los archivos que lleguen a la carpeta ya no se revisarán; las revisiones hechas se quedan.`"
 		:buttons="[{ label: 'Cancelar' }, { label: 'Eliminar', variant: 'error', callback: destroy }]"
@@ -68,6 +72,7 @@ export default {
 		/** The caller's Editor groups, for a new action. */
 		editorGroups: { type: Array, required: true },
 	},
+
 	emits: ['close', 'saved', 'deleted'],
 	setup: () => ({ mdiFolderOutline }),
 	data() {
@@ -78,6 +83,7 @@ export default {
 			confirming: false,
 		}
 	},
+
 	async mounted() {
 		if (this.id === null) {
 			return
@@ -94,10 +100,12 @@ export default {
 			this.$emit('close')
 		}
 	},
+
 	methods: {
 		async pickFolder() {
 			this.draft.folder = await pickFolder('Elegir la carpeta') ?? this.draft.folder
 		},
+
 		async save() {
 			if (!this.draft.folder) {
 				showError('Elige una carpeta.')
@@ -117,6 +125,7 @@ export default {
 				this.saving = false
 			}
 		},
+
 		async destroy() {
 			try {
 				await ocsDelete(`actions/${this.id}`)

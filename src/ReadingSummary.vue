@@ -2,7 +2,11 @@
 	<div class="ia-form">
 		<template v-if="document.status === 'read'">
 			<div v-if="document.summary !== null" class="ia-chips">
-				<NcChip text="Escrito por IA" variant="primary" :icon-path="mdiCreation" no-close />
+				<NcChip
+					text="Escrito por IA"
+					variant="primary"
+					:iconPath="mdiCreation"
+					noClose />
 				<span class="ia-hint">Leído el {{ when(document.readAt) }}</span>
 			</div>
 			<p>{{ document.summary ?? GONE }}</p>
@@ -32,6 +36,7 @@ export default {
 		/** A document with its Reading: status, summary, readAt and expires. */
 		document: { type: Object, required: true },
 	},
+
 	setup: () => ({ GONE, NO_SUMMARY, fullDate, mdiCreation, when }),
 }
 </script>

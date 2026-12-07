@@ -16,7 +16,8 @@
 		<NcNoteCard v-else-if="state === 'failed'" type="error">
 			No se pudieron cargar las acciones automáticas. Recarga la página.
 		</NcNoteCard>
-		<NcEmptyContent v-else-if="actions.length === 0"
+		<NcEmptyContent
+			v-else-if="actions.length === 0"
 			name="Todavía no hay acciones automáticas"
 			description="Crea una con «Nueva acción automática»: eliges una carpeta que todo tu grupo editor puede abrir y, si quieres, qué debe revisar además.">
 			<template #icon>
@@ -24,7 +25,8 @@
 			</template>
 		</NcEmptyContent>
 		<ul v-else>
-			<NcListItem v-for="action in actions"
+			<NcListItem
+				v-for="action in actions"
 				:key="action.id"
 				:name="action.name"
 				href="#acciones"
@@ -44,7 +46,8 @@
 				Las crea un administrador en Flujo, con condiciones propias, y revisan igual, fuera de horario. Aquí solo se ven.
 			</p>
 			<ul>
-				<NcListItem v-for="rule in flowRules"
+				<NcListItem
+					v-for="rule in flowRules"
 					:key="rule.id"
 					:name="rule.name"
 					:active="false">
@@ -81,6 +84,7 @@ export default {
 		/** Bumped by the app after the sidebar saves or deletes, so the list shows it. */
 		version: { type: Number, default: 0 },
 	},
+
 	emits: ['create', 'edit'],
 	setup: () => ({ mdiFolderOutline, mdiLightningBoltOutline, mdiPlus, mdiRobotOutline }),
 	data: () => ({ state: 'loading', actions: [], flowRules: [] }),
@@ -89,15 +93,23 @@ export default {
 			this.load()
 		},
 	},
+
 	mounted() {
 		this.load()
 	},
+
 	methods: {
-		/** NcListItem opens a link in a new tab: a plain click opens the action in the sidebar instead. */
+		/**
+		 * NcListItem opens a link in a new tab: a plain click opens the action in the sidebar instead.
+		 *
+		 * @param event
+		 * @param id
+		 */
 		edit(event, id) {
 			event.preventDefault()
 			this.$emit('edit', id)
 		},
+
 		async load() {
 			try {
 				const listed = await ocsGet('actions')

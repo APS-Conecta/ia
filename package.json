@@ -1,15 +1,18 @@
 {
     "name": "ia",
     "version": "0.1.0",
+    "private": true,
     "description": "Revisa documentos y escribe boletines con el modelo local de la suite, junto al Asistente de Nextcloud.",
     "license": "AGPL-3.0-or-later",
-    "private": true,
     "scripts": {
         "build": "webpack --node-env production --progress",
         "dev": "webpack --node-env development --progress",
-        "watch": "webpack --node-env development --progress --watch",
-        "lint-js": "eslint"
+        "lint-js": "eslint",
+        "watch": "webpack --node-env development --progress --watch"
     },
+    "browserslist": [
+        "extends @nextcloud/browserslist-config"
+    ],
     "dependencies": {
         "@nextcloud/axios": "^2.5.0",
         "@nextcloud/dialogs": "~7.5.0",
@@ -37,9 +40,6 @@
         "webpack": "^5.88.2",
         "webpack-cli": "^6.0.1"
     },
-    "browserslist": [
-        "extends @nextcloud/browserslist-config"
-    ],
     "engines": {
         "node": "^20.0.0 || ^22.0.0 || ^24.0.0"
     }

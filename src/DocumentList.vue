@@ -5,7 +5,8 @@
 			De las fuentes de tus boletines y de las carpetas con acciones automáticas: solo los que puedes abrir.
 		</p>
 		<div class="ia-chips" role="group" aria-label="Filtrar documentos">
-			<NcButton v-for="[key, label] in FILTERS"
+			<NcButton
+				v-for="[key, label] in FILTERS"
 				:key="key"
 				:variant="filter === key ? 'primary' : 'secondary'"
 				:aria-pressed="filter === key"
@@ -17,7 +18,8 @@
 		<NcNoteCard v-else-if="state === 'failed'" type="error">
 			{{ failure }}
 		</NcNoteCard>
-		<NcEmptyContent v-else-if="documents.length === 0"
+		<NcEmptyContent
+			v-else-if="documents.length === 0"
 			name="Ningún documento"
 			:description="filter === 'all' ? 'Tus boletines y acciones automáticas todavía no vigilan documentos que puedas abrir.' : 'Ningún documento cumple este filtro.'">
 			<template #icon>
@@ -35,7 +37,8 @@
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="document in documents"
+					<tr
+						v-for="document in documents"
 						:key="document.fileId"
 						:class="{ selected: document.fileId === selected }"
 						tabindex="0"
@@ -49,14 +52,19 @@
 						</td>
 						<td>{{ READING[document.status] }}</td>
 						<td>
-							<NcChip v-if="document.status === 'read' && !document.expires" text="Sin fecha" variant="error" no-close />
+							<NcChip
+								v-if="document.status === 'read' && !document.expires"
+								text="Sin fecha"
+								variant="error"
+								noClose />
 							<span v-else>{{ document.expires ? fullDate(document.expires) : '—' }}</span>
 						</td>
 						<td>
-							<NcChip v-if="document.review"
+							<NcChip
+								v-if="document.review"
 								:text="findingsText(document.review.findings)"
 								:variant="document.review.findings > 0 ? 'warning' : 'success'"
-								no-close />
+								noClose />
 							<span v-else>—</span>
 						</td>
 					</tr>
@@ -91,17 +99,20 @@ export default {
 		/** The document open in the sidebar, or null. */
 		selected: { type: Number, default: null },
 	},
+
 	emits: ['open'],
 	setup: () => ({ FILTERS, READING, findingsText, fullDate, mdiFileDocumentOutline }),
 	data: () => ({ state: 'loading', filter: 'all', documents: [], counts: {}, failure: '' }),
 	mounted() {
 		this.load()
 	},
+
 	methods: {
 		show(filter) {
 			this.filter = filter
 			this.load()
 		},
+
 		async load() {
 			try {
 				const answer = await ocsGet(`documents?filter=${this.filter}`)

@@ -8,8 +8,8 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { BASE, credentials, dav, destination, folder, login, ocs } = require('./instance')
 const { DESTINATION, MEETINGS, expect, refused, test } = require('./escriba')
+const { BASE, credentials, dav, destination, folder, login, ocs } = require('./instance')
 
 /** An Acta anterior's Carry-over. */
 const CARRY_OVER = /\/api\/v1\/meetings\/\d+\/carry-over$/
@@ -31,7 +31,7 @@ async function acta(who, folder, header) {
 }
 
 /** Puts $content at $who's file $name, as their client would. */
-const put = async (who, name, content) => {
+async function put(who, name, content) {
 	const response = await fetch(BASE + dav(who, name), { method: 'PUT', body: content, headers: credentials(who) })
 	expect(response.ok, `PUT ${name} answered ${response.status}`).toBe(true)
 }

@@ -6,10 +6,10 @@
 // Speech model, the Pieces waiting and the Recordings' disk, and the Interrumpida Meetings, which an
 // admin ends or deletes (#66).
 
-const { randomBytes } = require('node:crypto')
 const { expect, test: base } = require('@playwright/test')
-const { folder, login, ocs, ocsAnswer, occ, person, remove, tick } = require('./instance')
+const { randomBytes } = require('node:crypto')
 const { SPOKEN_WAV, changeAnswer, endsAlone, hold, meetingStarted, piecePut, refused, shownAt } = require('./escriba')
+const { folder, login, ocs, ocsAnswer, occ, person, remove, tick } = require('./instance')
 
 /** The «IA» admin page. */
 const SETTINGS = '/index.php/settings/admin/ia'
@@ -214,8 +214,7 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 		await login(page, admin)
 
 		await test.step('each row says who, what, when it was cut and how long ago, how much was recorded and when it ends by itself; over a day old, it is flagged', async () => {
-			for (const [after, ago, late] of [[3_599, 'hace menos de una hora', false], [3_600, 'hace 1 hora', false], [7_200, 'hace 2 horas', false],
-				[DAY - 1, 'hace 23 horas', false], [DAY, 'hace 1 día', false], [DAY + 1, 'hace 1 día', true], [2 * DAY, 'hace 2 días', true]]) {
+			for (const [after, ago, late] of [[3_599, 'hace menos de una hora', false], [3_600, 'hace 1 hora', false], [7_200, 'hace 2 horas', false], [DAY - 1, 'hace 23 horas', false], [DAY, 'hace 1 día', false], [DAY + 1, 'hace 1 día', true], [2 * DAY, 'hace 2 días', true]]) {
 				await page.clock.setFixedTime((cut + after) * 1000)
 				const answered = page.waitForResponse(ESTADO)
 				await page.goto(SETTINGS)

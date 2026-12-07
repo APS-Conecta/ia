@@ -5,10 +5,10 @@
 // Chromium takes its microphone at launch, so each meeting WAV has its own spec file (or, in the
 // Acta quality check, its own project).
 
+const { expect, test: base } = require('@playwright/test')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { expect, test: base } = require('@playwright/test')
 const { destination, folder, ocs, person, remove } = require('./instance')
 const { played } = require('./microphone')
 
@@ -95,12 +95,14 @@ function hold() {
 const refused = (message) => ({ ocs: { meta: { status: 'failure', statuscode: 422, message: '' }, data: { message } } })
 
 /** Routes $pattern to the server, and answers the page with the OCS data the server sent, as $change returns or resolves it. */
-const changeAnswer = (page, pattern, change) => page.route(pattern, async (route) => {
-	const response = await route.fetch()
-	const json = await response.json()
-	json.ocs.data = await change(json.ocs.data)
-	await route.fulfill({ response, json })
-})
+function changeAnswer(page, pattern, change) {
+	return page.route(pattern, async (route) => {
+		const response = await route.fetch()
+		const json = await response.json()
+		json.ocs.data = await change(json.ocs.data)
+		await route.fulfill({ response, json })
+	})
+}
 
 /** The Unix time $seconds as the page writes a date and time (reviews.js when), in the browser's locale and zone. */
 const shownAt = (page, seconds) => page.evaluate((at) => new Date(at * 1000).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }), seconds)
@@ -198,9 +200,11 @@ async function end(page) {
 }
 
 /** Moves the page to $hash as a link does, without reloading it: a reload ends the recording. */
-const go = (page, hash) => page.evaluate((to) => {
-	window.location.hash = to
-}, hash)
+function go(page, hash) {
+	return page.evaluate((to) => {
+		window.location.hash = to
+	}, hash)
+}
 
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })

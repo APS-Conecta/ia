@@ -1,8 +1,9 @@
 <template>
-	<NcAppSidebar v-model:active="tab"
+	<NcAppSidebar
+		v-model:active="tab"
 		:name="draft.name"
-		name-placeholder="Nombre del boletín"
-		:name-editable="true"
+		namePlaceholder="Nombre del boletín"
+		:nameEditable="true"
 		:subname="id === null ? 'Nuevo boletín' : 'Boletín de ' + groupName"
 		@update:name="draft.name = $event"
 		@close="$emit('close')">
@@ -20,9 +21,10 @@
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiFolderOutline" />
 			</template>
-			<NcSelect v-if="id === null"
+			<NcSelect
+				v-if="id === null"
 				v-model="draft.editorGroup"
-				input-label="Grupo editor"
+				inputLabel="Grupo editor"
 				:options="editorGroups"
 				:reduce="(group) => group.id"
 				label="name" />
@@ -45,30 +47,33 @@
 					Agregar carpeta o documento
 				</NcButton>
 			</div>
-			<NcSelect v-model="calendar"
-				input-label="Agregar un calendario"
+			<NcSelect
+				v-model="calendar"
+				inputLabel="Agregar un calendario"
 				placeholder="Elegir un calendario…"
 				label="name"
 				:options="calendars"
-				@update:model-value="addCalendar" />
+				@update:modelValue="addCalendar" />
 		</NcAppSidebarTab>
 
 		<NcAppSidebarTab id="horario" name="Horario" :order="2">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiCalendarOutline" />
 			</template>
-			<NcCheckboxRadioSwitch v-for="option in KINDS"
+			<NcCheckboxRadioSwitch
+				v-for="option in KINDS"
 				:key="option.kind"
-				:model-value="draft.schedule.kind"
+				:modelValue="draft.schedule.kind"
 				:value="option.kind"
 				name="ia-kind"
 				type="radio"
-				@update:model-value="setKind">
+				@update:modelValue="setKind">
 				{{ option.label }}
 			</NcCheckboxRadioSwitch>
-			<NcSelect v-if="LAST_DAY[draft.schedule.kind]"
+			<NcSelect
+				v-if="LAST_DAY[draft.schedule.kind]"
 				v-model="draft.schedule.day"
-				:input-label="draft.schedule.kind === 'weekly' ? 'Día de la semana' : 'Día del mes'"
+				:inputLabel="draft.schedule.kind === 'weekly' ? 'Día de la semana' : 'Día del mes'"
 				:options="days"
 				:reduce="(option) => option.value"
 				label="label" />
@@ -81,8 +86,9 @@
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiAccountGroupOutline" />
 			</template>
-			<NcSelect v-model="draft.readers"
-				input-label="Grupos lectores"
+			<NcSelect
+				v-model="draft.readers"
+				inputLabel="Grupos lectores"
 				placeholder="Agregar un grupo…"
 				label="name"
 				:options="found"
@@ -96,9 +102,9 @@
 				</template>
 			</p>
 		</NcAppSidebarTab>
-
 	</NcAppSidebar>
-	<NcDialog v-if="confirming"
+	<NcDialog
+		v-if="confirming"
 		name="Eliminar el boletín"
 		:message="`¿Eliminar «${draft.name}»? Sus lectores dejarán de recibirlo.`"
 		:buttons="[{ label: 'Cancelar' }, { label: 'Eliminar', variant: 'error', callback: destroy }]"
@@ -134,6 +140,7 @@ export default {
 		/** The caller's Editor groups, for a new Bulletin. */
 		editorGroups: { type: Array, required: true },
 	},
+
 	emits: ['close', 'saved', 'deleted'],
 	setup: () => ({ ICONS, KINDS, LAST_DAY, mdiAccountGroupOutline, mdiCalendarOutline, mdiClose, mdiFolderOutline }),
 	data() {
@@ -149,21 +156,25 @@ export default {
 			confirming: false,
 		}
 	},
+
 	computed: {
 		days() {
 			return this.draft.schedule.kind === 'weekly'
 				? DAYS.map((day, index) => ({ value: index + 1, label: day }))
 				: Array.from({ length: LAST_DAY.monthly }, (_, index) => ({ value: index + 1, label: String(index + 1) }))
 		},
+
 		reach() {
 			return JSON.stringify([this.draft.sources.map((source) => source.type + source.id), this.draft.readers.map((group) => group.id)])
 		},
 	},
+
 	watch: {
 		reach() {
 			this.estimate()
 		},
 	},
+
 	async mounted() {
 		try {
 			if (this.id !== null) {
@@ -179,6 +190,7 @@ export default {
 		}
 		this.search('')
 	},
+
 	methods: {
 		async pickFiles() {
 			const picker = getFilePickerBuilder('Agregar fuentes')
@@ -196,23 +208,28 @@ export default {
 				// Closed without a choice.
 			}
 		},
+
 		setKind(kind) {
 			this.draft.schedule = { kind, day: LAST_DAY[kind] ? 1 : null }
 		},
+
 		addCalendar(calendar) {
 			if (calendar) {
 				this.add({ type: 'calendar', id: calendar.id, name: calendar.name })
 			}
 			this.calendar = null
 		},
+
 		add(source) {
 			if (!this.draft.sources.some((known) => known.type === source.type && known.id === source.id)) {
 				this.draft.sources.push(source)
 			}
 		},
+
 		remove(source) {
 			this.draft.sources = this.draft.sources.filter((known) => known !== source)
 		},
+
 		async search(text) {
 			try {
 				this.found = (await ocsGet(`groups?search=${encodeURIComponent(text)}`)).groups
@@ -220,6 +237,7 @@ export default {
 				console.error('ia: the groups did not load', error)
 			}
 		},
+
 		async estimate() {
 			if (this.draft.sources.length === 0 || this.draft.readers.length === 0) {
 				this.preview = null
@@ -235,6 +253,7 @@ export default {
 				this.preview = null
 			}
 		},
+
 		request() {
 			return {
 				name: this.draft.name,
@@ -244,6 +263,7 @@ export default {
 				schedule: this.draft.schedule,
 			}
 		},
+
 		async save() {
 			this.saving = true
 			try {
@@ -258,6 +278,7 @@ export default {
 				this.saving = false
 			}
 		},
+
 		async destroy() {
 			try {
 				await ocsDelete(`bulletins/${this.id}`)

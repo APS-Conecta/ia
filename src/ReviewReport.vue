@@ -48,19 +48,25 @@
 			</NcNoteCard>
 			<template v-else>
 				<div class="ia-chips">
-					<NcChip text="Escrito por IA" variant="primary" :icon-path="mdiCreation" no-close />
-					<NcChip v-for="(count, kind) in counts"
+					<NcChip
+						text="Escrito por IA"
+						variant="primary"
+						:iconPath="mdiCreation"
+						noClose />
+					<NcChip
+						v-for="(count, kind) in counts"
 						:key="kind"
 						:text="`${count} ${count === 1 ? KINDS[kind].label.toLowerCase() : KINDS[kind].many}`"
 						:variant="KINDS[kind].variant"
-						no-close />
+						noClose />
 				</div>
 				<NcNoteCard type="info">
 					{{ review.origin === 'manual'
 						? 'Solo tú ves esta revisión, mientras puedas abrir el archivo.'
 						: 'La ven todos los que pueden abrir el archivo. Se revisa de nuevo, fuera de horario, cada vez que cambia.' }}
 				</NcNoteCard>
-				<NcEmptyContent v-if="review.findings.length === 0"
+				<NcEmptyContent
+					v-if="review.findings.length === 0"
 					name="La revisión no encontró qué corregir"
 					description="No vio errores, faltas ni partes poco claras.">
 					<template #icon>
@@ -70,7 +76,7 @@
 				<section v-else>
 					<div v-for="(finding, index) in review.findings" :key="index" class="ia-finding">
 						<div class="ia-chips">
-							<NcChip :text="KINDS[finding.kind].label" :variant="KINDS[finding.kind].variant" no-close />
+							<NcChip :text="KINDS[finding.kind].label" :variant="KINDS[finding.kind].variant" noClose />
 							<span class="ia-hint">{{ finding.where }}</span>
 						</div>
 						<blockquote v-if="finding.quote">
@@ -114,12 +120,14 @@ export default {
 	props: {
 		id: { type: Number, required: true },
 	},
+
 	setup: () => ({ KINDS, mdiCheckCircleOutline, mdiCreation, mdiOpenInNew, mdiRefresh, moving, progress, underWay, when }),
 	data: () => ({ state: 'loading', review: null, timer: null }),
 	computed: {
 		fileLink() {
 			return generateUrl(`/f/${this.review.fileId}`)
 		},
+
 		counts() {
 			const counts = {}
 			for (const finding of this.review.findings ?? []) {
@@ -128,12 +136,15 @@ export default {
 			return counts
 		},
 	},
+
 	mounted() {
 		this.load()
 	},
+
 	unmounted() {
 		clearTimeout(this.timer)
 	},
+
 	methods: {
 		async load() {
 			try {
@@ -150,6 +161,7 @@ export default {
 				this.timer = setTimeout(this.load, POLL * 1000)
 			}
 		},
+
 		async again() {
 			try {
 				this.review = (await ocsPost(`reviews/${this.id}/again`)).review

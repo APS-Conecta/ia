@@ -9,8 +9,8 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { download, login } = require('./instance')
 const { DESTINATION, begin, end, expect, fill, seconds, settled, shown, test, timer } = require('./escriba')
+const { download, login } = require('./instance')
 
 /** Milliseconds the Model may take to write the Acta of a whole meeting on the build box's CPU. */
 const ACTA_WAIT = 30 * 60_000

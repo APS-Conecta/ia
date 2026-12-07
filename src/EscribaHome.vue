@@ -17,7 +17,8 @@
 		<NcNoteCard v-else-if="state === 'failed'" type="error">
 			No se pudieron cargar tus reuniones. Recarga la página; si vuelve a ocurrir, avisa al administrador.
 		</NcNoteCard>
-		<NcEmptyContent v-else-if="meetings.length === 0"
+		<NcEmptyContent
+			v-else-if="meetings.length === 0"
 			name="Todavía no grabas ninguna reunión"
 			description="Con «Nueva acta» grabas una reunión y ves su texto aparecer por partes.">
 			<template #icon>
@@ -28,7 +29,8 @@
 			<section v-for="block in blocks" :key="block.name">
 				<h3>{{ block.name }}</h3>
 				<ul :aria-label="block.name">
-					<NcListItem v-for="meeting in block.meetings"
+					<NcListItem
+						v-for="meeting in block.meetings"
 						:key="meeting.id"
 						:name="meeting.title"
 						:href="`#escriba/${meeting.id}`"
@@ -84,6 +86,7 @@ export default {
 		/** Moves on each time a Meeting changes in the sidebar: the list loads again. */
 		version: { type: Number, default: 0 },
 	},
+
 	emits: ['open'],
 	setup: () => ({ mdiMicrophone, mdiMicrophoneMessage, mdiPlus, STATES }),
 	data: () => ({ state: 'loading', meetings: [] }),
@@ -93,14 +96,17 @@ export default {
 				.filter((block) => block.meetings.length > 0)
 		},
 	},
+
 	watch: {
 		version() {
 			this.load()
 		},
 	},
+
 	mounted() {
 		this.load()
 	},
+
 	methods: {
 		async load() {
 			try {
@@ -111,6 +117,7 @@ export default {
 				this.state = 'failed'
 			}
 		},
+
 		open(event, meeting) {
 			if (!IN_SIDEBAR.includes(meeting.state)) {
 				openHere(event, `#escriba/${meeting.id}`)
@@ -119,7 +126,12 @@ export default {
 			event.preventDefault()
 			this.$emit('open', meeting.id)
 		},
-		/** When the Meeting started; for an Interrumpida one when it ends by itself, and for a ready or Finalizada Acta what became of its Recording. */
+
+		/**
+		 * When the Meeting started; for an Interrumpida one when it ends by itself, and for a ready or Finalizada Acta what became of its Recording.
+		 *
+		 * @param meeting
+		 */
 		subname(meeting) {
 			const started = when(meeting.startedAt)
 			if (meeting.state === 'interrupted') {

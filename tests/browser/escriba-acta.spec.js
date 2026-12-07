@@ -7,8 +7,8 @@
 // the page records one. Only what doesn't depend on the Model's or the Speech model's wording is
 // asserted.
 
-const { folder, login, ocs } = require('./instance')
 const { SPOKEN_WAV, expect, go, hold, meetingStarted, piecePut, refused, settled, shows, test } = require('./escriba')
+const { folder, login, ocs } = require('./instance')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -55,13 +55,15 @@ async function open(page, name, title) {
 }
 
 /** Counts each audio the page plays in `window.played`, without playing it. */
-const countPlays = (page) => page.evaluate(() => {
-	window.played = 0
-	HTMLMediaElement.prototype.play = () => {
-		window.played++
-		return Promise.resolve()
-	}
-})
+function countPlays(page) {
+	return page.evaluate(() => {
+		window.played = 0
+		HTMLMediaElement.prototype.play = () => {
+			window.played++
+			return Promise.resolve()
+		}
+	})
+}
 
 /** Asks for $button in the sidebar $side, and confirms it in the dialog $dialog with $confirm. */
 async function confirm(page, side, button, dialog, confirmation) {

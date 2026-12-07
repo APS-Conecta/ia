@@ -12,7 +12,8 @@
 				Nuevo boletín
 			</NcButton>
 		</div>
-		<NcEmptyContent v-if="bulletins.length === 0"
+		<NcEmptyContent
+			v-if="bulletins.length === 0"
 			name="Todavía no hay boletines para ti"
 			:description="editor ? 'Crea uno para tu grupo editor con «Nuevo boletín».' : 'Cuando un grupo editor te sume a los lectores de un boletín, aparecerá aquí.'">
 			<template #icon>
@@ -20,7 +21,8 @@
 			</template>
 		</NcEmptyContent>
 		<ul v-else>
-			<NcListItem v-for="bulletin in bulletins"
+			<NcListItem
+				v-for="bulletin in bulletins"
 				:key="bulletin.id"
 				:name="bulletin.name"
 				:href="`#boletines/${bulletin.id}`"
@@ -50,6 +52,7 @@ export default {
 		bulletins: { type: Array, required: true },
 		editor: { type: Boolean, required: true },
 	},
+
 	emits: ['create'],
 	setup: () => ({ mdiNewspaperVariantOutline, mdiPlus, openHere }),
 }

@@ -5,8 +5,8 @@
 // Destinations with the default chosen and links «Administrar destinos»; and what both pages do
 // when the server refuses or fails.
 
-const { folder, login } = require('./instance')
 const { DESTINATION, expect, go, pick, refused, shows, test } = require('./escriba')
+const { folder, login } = require('./instance')
 
 /** The folder the person adds as a second Destination. */
 const PROGRAMA = 'Programa cardiovascular'

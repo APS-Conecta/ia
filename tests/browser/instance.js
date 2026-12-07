@@ -4,10 +4,10 @@
 // it. Accounts are made through occ, a person's folder through WebDAV and their Destination and Meetings through
 // «IA»'s OCS API as their own client would, and the person logs in through the login form. Every account is fresh and removed afterwards.
 
+const { expect } = require('@playwright/test')
 const { execFileSync } = require('node:child_process')
 const { randomBytes } = require('node:crypto')
 const path = require('node:path')
-const { expect } = require('@playwright/test')
 
 /** The instance's address and compose project, as the Makefile exports them. */
 const BASE = `http://localhost:${process.env.DEV_PORT || '8093'}`

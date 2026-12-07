@@ -4,19 +4,28 @@
 // timed against where the page cuts Pieces: on a pause (0.5 s under a loudness of 0.01) from 10 s,
 // at 30 s without one.
 
-const { login } = require('./instance')
 const { LOOK, changeAnswer, end, expect, microphone, silence, start, test, tone, transcript, uploads } = require('./escriba')
+const { login } = require('./instance')
 
 /** Seconds between EscribaMeeting's looks at the Meeting's Pieces. */
 const POLL = 3
 
 // About 98 s: the test says where each cut falls.
 test.use(microphone('tone', [
-	tone(11), silence(1),
-	tone(10), silence(0.46), tone(1), tone(1, 0.011), tone(0.5), tone(1, 0.009),
-	tone(8.5), silence(2),
-	tone(29.5), silence(1),
-	tone(27.9), silence(3),
+	tone(11),
+	silence(1),
+	tone(10),
+	silence(0.46),
+	tone(1),
+	tone(1, 0.011),
+	tone(0.5),
+	tone(1, 0.009),
+	tone(8.5),
+	silence(2),
+	tone(29.5),
+	silence(1),
+	tone(27.9),
+	silence(3),
 ]))
 
 test('Pieces are cut on a pause from 10 s and at 30 s, and the page says when the text runs behind', async ({ page, who }) => {

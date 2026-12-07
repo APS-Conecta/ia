@@ -225,7 +225,7 @@ final class ActaQualityTest extends ToolTestCase {
 	 * Writes each synthetic meeting's pages in the test's directory, as generate.py --pages does.
 	 *
 	 * @return array<string, array<string, mixed>> generate.py's MEETINGS by slug, each meeting's
-	 *   script and its key, read without leaving bytecode in tools/
+	 *                                             script and its key, read without leaving bytecode in tools/
 	 */
 	private function pages(): array {
 		[$code, , $err] = self::script('generate.py', '--pages', $this->dir);
