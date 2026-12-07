@@ -34,6 +34,7 @@ de este repositorio. «IA» se publica solo cuando pasen la revisión de privaci
 
 - [`CONTEXT.md`](CONTEXT.md): el vocabulario (revisión, boletín, edición, lectura, «Para ti», reunión, acta), en inglés.
 - [`docs/adr/`](docs/adr/): las decisiones.
+- [`docs/legal/`](docs/legal/): los borradores de la revisión de privacidad de «IA» y «Escriba Virtual».
 - [`openapi.json`](openapi.json): la API OCS, generada por `make openapi` desde el controlador, nunca a mano.
 - [`CHANGELOG.md`](CHANGELOG.md): qué cambió y cuándo.
 - La maqueta aprobada vive en la rama [`prototype/mockup`](https://github.com/APS-Conecta/ia/tree/prototype/mockup),
