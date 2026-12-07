@@ -7,25 +7,33 @@ patients. Each is a WAV for Chromium's fake microphone, and the key, key.json, l
 expected Acuerdos (what was decided, its responsible person and its deadline) and Pendientes, as
 compare.php reads them. Every person and patient in them is fictional.
 
+For the quality check with staff (APS-Conecta/ia#69), each meeting also gets two printable pages
+in Spanish: its script, guion-<slug>.html, for the staff who act it out (its title, its cast as the
+Secretario de actas types the Asistentes, «Nombre — Cargo», and its lines in order with their
+speaker, and none of the key), and its checker sheet, revision-<slug>.html, for the person who checks
+its Acta (its expected Acuerdos and Pendientes, each with a box to tick).
+
 The short CI meeting is the sixth: about 32 s, the microphone of seam 2's spoken test on every PR
 (tests/browser/escriba-spoken.spec.js). It is committed, so it is written again only when its script
 changes: Piper's voices are not deterministic, and each run gives slightly different audio.
 
-Usage (the Makefile runs both, with Piper installed: make acta-short, make acta-quality):
-  python3 generate.py <out-dir>        the five meetings, <out-dir>/<slug>.wav, and <out-dir>/key.json
-  python3 generate.py --short <file>   the short CI meeting, as <file>
+Usage (the Makefile runs the first two, with Piper installed: make acta-short, make acta-kit):
+  python3 generate.py <out-dir>         the five meetings, <out-dir>/<slug>.wav, <out-dir>/key.json and
+                                        their pages
+  python3 generate.py --short <file>    the short CI meeting, as <file>
+  python3 generate.py --pages <out-dir> the pages alone, which need no Piper
 
 The voices come from rhasspy/piper-voices at REVISION, checked against their SHA-256, and are kept
 in voices/ beside this script.
 """
 import hashlib
+import html
 import json
 import sys
+import unicodedata
 import urllib.request
 import wave
 from pathlib import Path
-
-from piper import PiperVoice
 
 HERE = Path(__file__).resolve().parent
 VOICES = HERE / "voices"
@@ -229,13 +237,85 @@ def write(file, samples):
     return round(len(samples) / 2 / RATE, 1)
 
 
+# A printable page: its title and its body, HTML.
+PAGE = """<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<style>body {{ max-width: 42em; margin: auto; line-height: 1.5 }} table {{ border-collapse: collapse }} th, td {{ border: 1px solid; padding: 0.3em 0.6em; text-align: left }}</style>
+</head>
+<body>
+{body}
+</body>
+</html>
+"""
+
+
+def plain(text):
+    """$text in lower case and without accents, as the key writes a responsible."""
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+
+
+def cast(meeting, words):
+    """The people of $meeting's cast one of whose names is one of $words, an Acuerdo's responsible in the key."""
+    return ", ".join(name for name in meeting["people"] if set(words) & set(plain(name).split()))
+
+
+def attendees(meeting):
+    """$meeting's Asistentes as the Secretario de actas types them, «Nombre — Cargo»."""
+    return [f"{name} — {cargo}" for name, (_, cargo) in meeting["people"].items()]
+
+
+def pages(meetings, out):
+    """Writes each of $meetings' script and checker sheet in $out."""
+    out.mkdir(parents=True, exist_ok=True)
+    e = html.escape
+    for meeting in meetings:
+        title = e(meeting["title"])
+        people = "\n".join(f"<li>{e(person)}</li>" for person in attendees(meeting))
+        lines = "\n".join(f"<li><strong>{e(speaker)}:</strong> {e(text)}</li>" for speaker, text in meeting["lines"])
+        (out / f"guion-{meeting['slug']}.html").write_text(PAGE.format(title=f"Guion: {title}", body=f"""<h1>{title}</h1>
+<p>Guion de una reunión ficticia para la prueba de calidad de «Escriba Virtual». Cada persona lee sus líneas en orden, con naturalidad. El Secretario de actas escribe el título en «Título o tipo de reunión» y el reparto en «Asistentes», una persona por línea.</p>
+<h2>Reparto</h2>
+<ul>
+{people}
+</ul>
+<h2>Diálogo</h2>
+<ol>
+{lines}
+</ol>"""), encoding="utf-8")
+        box = "<td>☐</td>"
+        acuerdos = "\n".join(f"<tr>{box}<td>{e(' / '.join(item['about']))}</td><td>{e(cast(meeting, item['responsible']))}</td><td>{e(item['deadline'][0])}</td></tr>"
+                              for item in meeting["acuerdos"])
+        pendientes = "\n".join(f"<tr>{box}<td>{e(' / '.join(item['about']))}</td></tr>" for item in meeting["pendientes"])
+        (out / f"revision-{meeting['slug']}.html").write_text(PAGE.format(title=f"Revisión: {title}", body=f"""<h1>Revisión del acta: {title}</h1>
+<p>Marca cada acuerdo que el acta trae en la tabla de «ACUERDOS Y COMPROMISOS» con el mismo responsable y el mismo plazo, y cada pendiente que trae bajo «PENDIENTES». En «Tema», cada palabra clave es el comienzo de una palabra que nombra el tema; basta una.</p>
+<h2>Acuerdos esperados</h2>
+<table>
+<tr><th></th><th>Tema (palabras clave)</th><th>Responsable</th><th>Plazo</th></tr>
+{acuerdos}
+</table>
+<h2>Pendientes esperados</h2>
+<table>
+<tr><th></th><th>Tema (palabras clave)</th></tr>
+{pendientes}
+</table>
+<p>Marcados: ____ de {len(meeting['acuerdos']) + len(meeting['pendientes'])}</p>"""), encoding="utf-8")
+
+
 def main(args):
+    if len(args) == 2 and args[0] == "--pages":
+        pages(MEETINGS, Path(args[1]))
+        return
     if len(args) == 2 and args[0] == "--short":
         meetings, out = [SHORT], None
     elif len(args) == 1 and not args[0].startswith("-"):
         meetings, out = MEETINGS, Path(args[0])
     else:
-        sys.exit("usage: generate.py <out-dir> | generate.py --short <file>")
+        sys.exit("usage: generate.py <out-dir> | generate.py --short <file> | generate.py --pages <out-dir>")
+    # Only the voices need Piper.
+    from piper import PiperVoice
     voices = {name: PiperVoice.load(str(fetched(name)[0])) for name in sorted({voice for m in meetings for voice, _ in m["people"].values()})}
     if out is None:
         print(f"{args[1]}: {write(Path(args[1]), voiced(SHORT, voices))} s")
@@ -245,9 +325,10 @@ def main(args):
         seconds = write(out / f"{meeting['slug']}.wav", voiced(meeting, voices))
         print(f"{meeting['slug']}.wav: {seconds} s")
         key.append({"slug": meeting["slug"], "title": meeting["title"], "seconds": seconds,
-                    "asistentes": [f"{name} — {cargo}" for name, (_, cargo) in meeting["people"].items()],
+                    "asistentes": attendees(meeting),
                     "acuerdos": meeting["acuerdos"], "pendientes": meeting["pendientes"]})
     (out / "key.json").write_text(json.dumps({"meetings": key}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    pages(meetings, out)
 
 
 if __name__ == "__main__":

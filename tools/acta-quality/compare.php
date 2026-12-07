@@ -7,9 +7,10 @@ declare(strict_types=1);
 /*
  * The Acta quality check's report (APS-Conecta/ia#67): each synthetic meeting's Acta against the
  * key generate.py writes, found versus expected Acuerdos and Pendientes. A report, never a gate:
- * the pass mark is the quality check's (spec ia#53, Testing Decisions), so it exits 0 whatever it
- * finds, and 2 on a key it can't use. It prints each meeting's title and counts only, never what
- * an Acta says.
+ * it exits 0 whatever it finds, and 2 on a key it can't use. With --pass-mark, the quality check's
+ * score (APS-Conecta/ia#69): one more line, the expected Acuerdos and Pendientes found over every
+ * meeting together against PASS_MARK, and exit 1 below it. It prints each meeting's title and
+ * counts only, never what an Acta says.
  *
  * An expected Acuerdo is found when one row of the Acta's «Acuerdos» table names it in its Acuerdo
  * cell (a word of the key's «about» starts a word there), its responsible in the Responsable cell
@@ -20,9 +21,17 @@ declare(strict_types=1);
  * Acuerdos one row names the topic, the responsible or the deadline, each on its own: what kept
  * the others from being found.
  *
- * Usage: php compare.php <key.json> <actas-dir>
- *   actas-dir: each meeting's Acta as <slug>.odt, as tests/browser/acta-quality.js saves it
+ * Usage: php compare.php [--pass-mark] <key.json> <actas-dir>
+ *   actas-dir: each meeting's Acta as <slug>.odt, as tests/browser/acta-quality.js saves it or a
+ *   person downloads it from the suite
  */
+
+/**
+ * The quality check's pass mark (spec ia#53, Testing Decisions: «pass when at least 90 % of
+ * Acuerdos and Pendientes appear with the right responsible and deadline»), in percent of the
+ * expected Acuerdos and Pendientes together.
+ */
+const PASS_MARK = 90;
 
 /** The cell of an «Acuerdos» row each field of an expected Acuerdo is looked for in: Acuerdo, Responsable, Plazo. */
 const CELLS = ['about' => 1, 'responsible' => 2, 'deadline' => 3];
@@ -119,9 +128,10 @@ function matched(array $expected, array $found, callable $answers): int {
 	return $count;
 }
 
-[, $keyFile, $actas] = $argv + [null, null, null];
+$passMark = ($argv[1] ?? null) === '--pass-mark';
+[$keyFile, $actas] = array_slice($argv, $passMark ? 2 : 1) + [null, null];
 if ($keyFile === null || $actas === null) {
-	refuse('usage: compare.php <key.json> <actas-dir>');
+	refuse('usage: compare.php [--pass-mark] <key.json> <actas-dir>');
 }
 $meetings = json_decode((string)@file_get_contents($keyFile), true)['meetings'] ?? null;
 if (!is_array($meetings) || $meetings === []) {
@@ -157,6 +167,13 @@ foreach ($meetings as $meeting) {
 		echo '  Acuerdos rows: ' . count($acta['acuerdos']) . "; naming the topic of {$named[0]}, the responsible of {$named[1]}, the deadline of {$named[2]}\n";
 	}
 }
+$share = static fn (string $what, int $sum, int $of): string => "$what: $sum of $of (" . number_format(100 * $sum / $of, 1) . ' %)';
 foreach ($totals as $section => [$sum, $of]) {
-	echo ucfirst($section) . ": $sum of $of (" . number_format(100 * $sum / $of, 1) . " %)\n";
+	echo $share(ucfirst($section), $sum, $of) . "\n";
+}
+if ($passMark) {
+	[$sum, $of] = [array_sum(array_column($totals, 0)), array_sum(array_column($totals, 1))];
+	$passes = $sum * 100 >= PASS_MARK * $of;
+	echo $share('Acuerdos and Pendientes', $sum, $of) . ', pass mark ' . PASS_MARK . ' %: ' . ($passes ? 'passes' : 'fails') . "\n";
+	exit($passes ? 0 : 1);
 }

@@ -44,7 +44,8 @@ de este repositorio. «IA» se publica solo cuando pasen la revisión de privaci
 El arnés es el de Estadística. Con Docker, Node 24 y `make`:
 
 - `npm ci && npm run build`: el paquete de `js/`, que no se versiona.
-- `make test`: las compuertas estáticas y las pruebas de los scripts de `tools/`, en un contenedor PHP sin Nextcloud.
+- `make test`: las compuertas estáticas y las pruebas de los scripts de `tools/`, en un contenedor PHP con Python y sin
+  Nextcloud.
 - `make deps && make instance-up`: una instancia desechable de Nextcloud 34 con PostgreSQL 18, Ollama y el modelo de
   voz en http://localhost:8093 (admin / admin), con el conector estándar apuntando al modelo y, por su dirección de
   voz, al modelo de voz, cada uno fijado por su digest. El modelo (4,6 GB) se guarda en `~/.cache/ia-ollama` y
@@ -78,5 +79,10 @@ El arnés es el de Estadística. Con Docker, Node 24 y `make`:
   (`tests/browser/fixtures/reunion-corta.wav`, objetivo `acta-short`). Antes de una versión, el objetivo
   `acta-quality` graba las cinco por la página de «IA» en la instancia, como la segunda costura, y `compare.php` informa
   los acuerdos y pendientes encontrados frente a los esperados: es un informe, no una compuerta; la nota la pone la
-  prueba de calidad de la especificación ([#53](https://github.com/APS-Conecta/ia/issues/53)). La cabecera de cada
-  script dice cómo se usa.
+  prueba de calidad de la especificación ([#53](https://github.com/APS-Conecta/ia/issues/53)). Para esa prueba con el
+  personal ([#69](https://github.com/APS-Conecta/ia/issues/69)), el objetivo `acta-kit` escribe en
+  `tools/acta-quality/out/` el WAV de cada reunión, la clave, el guion imprimible de cada una para quienes la actúan
+  (`guion-<slug>.html`) y su hoja de revisión con los acuerdos y pendientes esperados para quien revisa su acta
+  (`revision-<slug>.html`); `make acta-check ACTAS=<carpeta>` compara con la clave las actas descargadas de la suite a
+  esa carpeta, cada una como `<slug>.odt`, y dice si los acuerdos y pendientes encontrados llegan al 90 % de los
+  esperados. La cabecera de cada script dice cómo se usa.

@@ -9,6 +9,8 @@
 #   `make test-browser` seam 2 (spec ia#53): headless Chromium against that instance, a
 #                     synthetic meeting WAV as the microphone (tests/browser).
 #   `make acta-quality` the five synthetic meetings through seam 2, before a release (#67).
+#   `make acta-kit`   the quality check with staff's kit, and `make acta-check ACTAS=<dir>` its
+#                     pass mark on a folder of Actas from the suite (#69).
 
 IMG := ia-test
 DOCKER := docker run --rm -v "$(CURDIR)":/app -w /app $(IMG)
@@ -39,7 +41,7 @@ SETTINGS := {"apps": {"$(CONNECTOR)": {"url": "http://ollama:11434/v1", "default
 # (SeamTestCase::timezone).
 WORKER := while :; do php occ background-job:worker -t 30 'OC\TaskProcessing\SynchronousBackgroundJob'; done
 
-.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest clean
+.PHONY: test bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest clean
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -171,12 +173,23 @@ VOICE := docker run --rm --memory 2g --user "$$(id -u):$$(id -g)" -e HOME=/tmp -
 acta-short:
 	$(VOICE) --short tests/browser/fixtures/reunion-corta.wav
 
+# The five synthetic meetings in $(ACTA)/out: each one's WAV, the key, and its script and checker
+# sheet for the quality check with staff (#69), as generate.py's header says.
+acta-kit:
+	$(VOICE) $(ACTA)/out
+
+# The quality check's pass mark (#69, spec ia#53): the Actas in ACTAS, each <slug>.odt as the key
+# names it, against the key acta-kit wrote. Exits 1 below the pass mark. ACTAS may be any folder:
+# it is mounted read-only, and a folder that does not exist is refused.
+acta-check: build-test-image
+	docker run --rm -v "$(CURDIR)":/app --mount type=bind,src="$(abspath $(ACTAS))",dst=/actas,readonly -w /app $(IMG) \
+		php $(ACTA)/compare.php --pass-mark $(ACTA)/out/key.json /actas
+
 # The five synthetic meetings, each recorded through «IA»'s page as seam 2 records one, and each
 # Acta's Acuerdos and Pendientes found against the key: a report, never a gate (the pass mark is
-# the quality check's, spec ia#53). Needs the instance (make instance-up) and Playwright's Chromium.
-# A meeting whose Acta is not written still gets its line in the report, as «no Acta».
-acta-quality: speech-check build-test-image
-	$(VOICE) $(ACTA)/out
+# the quality check's, make acta-check). Needs the instance (make instance-up) and Playwright's
+# Chromium. A meeting whose Acta is not written still gets its line in the report, as «no Acta».
+acta-quality: speech-check build-test-image acta-kit
 	-ACTA_OUT=$(ACTA)/out npx playwright test -c tests/browser/acta-quality.config.js
 	$(DOCKER) php $(ACTA)/compare.php $(ACTA)/out/key.json $(ACTA)/out/actas
 
