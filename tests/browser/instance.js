@@ -14,6 +14,8 @@ const BASE = `http://localhost:${process.env.DEV_PORT || '8093'}`
 const COMPOSE = ['compose', '-f', path.join(__dirname, '..', '..', 'compose.dev.yaml'), '-p', process.env.DEV_PROJECT || 'ia-dev']
 /** «IA»'s page. */
 const IA = '/index.php/apps/ia/'
+/** «Documentos»' listing, whatever its filter. */
+const DOCUMENTS = /\/api\/v1\/documents\?filter=/
 /** What runs occ with its clock moved on, in the instance's Nextcloud container (Makefile, instance-up). */
 const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1'
 
@@ -115,4 +117,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, remove, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, remove, test, tick }
