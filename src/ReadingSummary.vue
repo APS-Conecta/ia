@@ -2,11 +2,7 @@
 	<div class="ia-form">
 		<template v-if="document.status === 'read'">
 			<div v-if="document.summary !== null" class="ia-chips">
-				<NcChip
-					text="Escrito por IA"
-					variant="primary"
-					:iconPath="mdiCreation"
-					noClose />
+				<WrittenByAi />
 				<span class="ia-hint">Leído el {{ when(document.readAt) }}</span>
 			</div>
 			<p>{{ document.summary ?? GONE }}</p>
@@ -19,10 +15,9 @@
 </template>
 
 <script>
-import NcChip from '@nextcloud/vue/components/NcChip'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import WrittenByAi from './WrittenByAi.vue'
 import { fullDate, GONE, UNREADABLE } from './bulletins.js'
-import { mdiCreation } from './icons.js'
 import { when } from './reviews.js'
 
 /** Why a document shows no summary, by its Reading's status; «unread» only in «Documentos». */
@@ -31,12 +26,12 @@ const NO_SUMMARY = { ...UNREADABLE, unread: 'Esta versión no tiene lectura toda
 /** A document's Reading, marked as written by AI: in an Edition's dialog and in «Documentos». */
 export default {
 	name: 'ReadingSummary',
-	components: { NcChip, NcNoteCard },
+	components: { NcNoteCard, WrittenByAi },
 	props: {
 		/** A document with its Reading: status, summary, readAt and expires. */
 		document: { type: Object, required: true },
 	},
 
-	setup: () => ({ GONE, NO_SUMMARY, fullDate, mdiCreation, when }),
+	setup: () => ({ GONE, NO_SUMMARY, fullDate, when }),
 }
 </script>

@@ -48,11 +48,7 @@
 			</NcNoteCard>
 			<template v-else>
 				<div class="ia-chips">
-					<NcChip
-						text="Escrito por IA"
-						variant="primary"
-						:iconPath="mdiCreation"
-						noClose />
+					<WrittenByAi />
 					<NcChip
 						v-for="(count, kind) in counts"
 						:key="kind"
@@ -106,8 +102,9 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import WrittenByAi from './WrittenByAi.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { mdiCheckCircleOutline, mdiCreation, mdiOpenInNew, mdiRefresh } from './icons.js'
+import { mdiCheckCircleOutline, mdiOpenInNew, mdiRefresh } from './icons.js'
 import { KINDS, moving, progress, underWay, when } from './reviews.js'
 
 /** Seconds between two looks at a Review still under way. */
@@ -116,12 +113,12 @@ const POLL = 5
 /** One Review's report: its findings, each with where it is and a fix, marked as written by AI. */
 export default {
 	name: 'ReviewReport',
-	components: { NcButton, NcChip, NcEmptyContent, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard },
+	components: { NcButton, NcChip, NcEmptyContent, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, WrittenByAi },
 	props: {
 		id: { type: Number, required: true },
 	},
 
-	setup: () => ({ KINDS, mdiCheckCircleOutline, mdiCreation, mdiOpenInNew, mdiRefresh, moving, progress, underWay, when }),
+	setup: () => ({ KINDS, mdiCheckCircleOutline, mdiOpenInNew, mdiRefresh, moving, progress, underWay, when }),
 	data: () => ({ state: 'loading', review: null, timer: null }),
 	computed: {
 		fileLink() {
