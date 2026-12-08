@@ -1,4 +1,4 @@
-# Local dev and test for «IA»: Estadística's harness, cloned (README, «Desarrollo»).
+# Local dev and test for «IA»: Estadística's harness, cloned (README, «Inicio rápido de desarrollo»).
 #
 #   `make test`       the static gates in a bare PHP container, no Nextcloud, after `make style`.
 #   `make style`      rule 13 of «Estándares de código»: each language's standard tool, as shipped.
