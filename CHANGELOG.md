@@ -208,3 +208,6 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   (#71): a scope written in plural common nouns maps to the list's names, and the document's signers are not counted.
 - A model whose last answer is later than now, as after a clock gone back, is probed at once (#65).
 - «Documentos»' «Revisión» tab marks a Review's findings «Escrito por IA», as a Review's report does (#124).
+- «Escriba Virtual» shows a Meeting «En pausa» only once the server accepts its pause (#126): until the answer comes,
+  the Meeting's view and the way back above every view read «Grabando» and «Pausar» waits, and a pause the server
+  refuses never shows «En pausa».
