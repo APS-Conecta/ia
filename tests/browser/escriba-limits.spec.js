@@ -4,19 +4,66 @@
 // «Reanudar», the way back to the recording from anywhere in «IA», one Meeting at a time, the end
 // at 3 hours of recording, the microphone picked in «Nueva acta», and a phone's awake screen.
 
-const { END, PIECE, back, end, expect, fill, go, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
-const { IA, login } = require('./instance')
+const { END, PIECE, back, changeAnswer, end, expect, fill, go, hold, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { IA, login, ocs } = require('./instance')
 
 /** The longest Recording, in milliseconds: 3 hours (Meetings::MAX_RECORDING). */
 const LONGEST_MEETING = 3 * 3600 * 1000
 /** A pause or a resume of a Meeting. */
 const SWITCH = /\/api\/v1\/meetings\/\d+\/(pause|resume)$/
+/** What the Meeting's view says while it is paused. */
+const PAUSED_NOTE = 'Lo que se diga mientras está en pausa no se graba ni queda en el acta.'
 const LOCK_WARNING = 'En un teléfono, deja la pantalla encendida: si se bloquea, la grabación se detiene. Escriba Virtual la mantiene encendida mientras graba.'
 const PHONE = { width: 390, height: 844 }
 const DESKTOP = { width: 1280, height: 800 }
 
 /** The microphones «Nueva acta»'s open select offers, by their titles: NcSelect cuts a long name in two. */
 const offered = (page) => page.getByRole('option').evaluateAll((options) => options.map((option) => option.querySelector('[title]')?.title))
+
+/** Keeps the capture worklet's node as window.iaCapture, so that the test can post it sound in place of the microphone. */
+function exposeCapture(page) {
+	return page.addInitScript(() => {
+		const Node = window.AudioWorkletNode
+		window.AudioWorkletNode = class extends Node {
+			constructor(...args) {
+				super(...args)
+				window.iaCapture = this
+			}
+		}
+	})
+}
+
+/** Posts the capture $batches of loud sound in the worklet's batches of 100 ms, as if the microphone had heard them. */
+function loud(page, batches) {
+	return page.evaluate((count) => {
+		const batch = new Float32Array(1600).fill(0.5)
+		for (let i = 0; i < count; i++) {
+			window.iaCapture.port.onmessage?.({ data: batch })
+		}
+	}, batches)
+}
+
+/**
+ * Asks «Pausar» with the server's answer held: until it comes, the page reads «Grabando», shows no
+ * pause note and «Pausar» waits. Answers the function that lets the pause through to the server,
+ * or answers it with $status.
+ */
+async function pauseHeld(page, status = null) {
+	const asked = hold()
+	const answer = hold()
+	await page.route(SWITCH, async (route) => {
+		asked.release()
+		await answer.until
+		await (status === null ? route.continue() : route.fulfill({ status }))
+	}, { times: 1 })
+	await page.getByRole('button', { name: 'Pausar' }).click()
+	await asked.until
+	await expect(back(page)).toContainText('Grabando')
+	await expect(page.getByText('Grabando', { exact: true })).toBeVisible()
+	await expect(page.getByText(PAUSED_NOTE)).toBeHidden()
+	await expect(page.getByRole('button', { name: 'Pausar' })).toBeDisabled()
+	return answer.release
+}
 
 // A tone cut by a pause at about 11.5 s, then a minute of tone: about 72 s.
 test.use(microphone('limits', [tone(11), silence(1), tone(60)]))
@@ -25,6 +72,7 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 	const sent = uploads(page)
 	const switches = []
 	page.on('response', (response) => SWITCH.test(response.url()) && switches.push([SWITCH.exec(response.url())[1], response.status()]))
+	await exposeCapture(page)
 	await login(page, who, '#escriba')
 	await start(page, 'Con pausa')
 	const begun = Date.now()
@@ -46,13 +94,17 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 	let pausedFor = 0
 	let held = ''
 	await test.step('«Pausar» sends the Piece heard so far, and nothing is captured or counted while paused', async () => {
-		await page.getByRole('button', { name: 'Pausar' }).click()
+		const answer = await pauseHeld(page)
 		const pausedAt = Date.now()
-		await expect(page.getByText('Lo que se diga mientras está en pausa no se graba ni queda en el acta.')).toBeVisible()
+		// Until the server accepts the pause, what the stopped capture still delivers is not counted either.
+		held = await timer(page).textContent()
+		await loud(page, 100)
+		await expect(timer(page)).toHaveText(held)
+		answer()
+		await expect(page.getByText(PAUSED_NOTE)).toBeVisible()
 		await expect(back(page)).toContainText('En pausa')
 		await expect.poll(() => sent.length).toBe(2)
 		await expect.poll(() => switches).toEqual([['pause', 200]])
-		held = await timer(page).textContent()
 		await page.waitForTimeout(4000)
 		await expect(timer(page)).toHaveText(held)
 		await go(page, '#escriba')
@@ -80,6 +132,32 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 	expect(sent[2].offset).toBe(sent[1].offset + sent[1].duration)
 	expect(sent[2].offset + sent[2].duration).toBeLessThanOrEqual(Date.now() - begun - pausedFor + 1000)
 	await expect(back(page)).toBeHidden()
+
+	await test.step('a pause answered after its Meeting ended leaves the next Meeting recording', async () => {
+		await start(page, 'Pausa tardía')
+		const late = shown(page)
+		const lateAnswer = `**/api/v1/meetings/${late}/pause`
+		const held = hold()
+		// The server pauses the Meeting at once; the page has its answer only once the next Meeting records.
+		await changeAnswer(page, lateAnswer, async (data) => {
+			await held.until
+			return data
+		})
+		await page.getByRole('button', { name: 'Pausar' }).click()
+		await expect.poll(async () => (await ocs(who, 'GET', `meetings/${late}`)).data.meeting.state).toBe('paused')
+		await end(page)
+		await start(page, 'Después de la pausa tardía')
+		const answered = page.waitForResponse(lateAnswer)
+		held.release()
+		await answered
+		const read = await timer(page).textContent()
+		await loud(page, 100)
+		await expect(timer(page)).not.toHaveText(read)
+		await expect(back(page)).toContainText('Grabando')
+		await expect(page.getByText('Grabando', { exact: true })).toBeVisible()
+		await end(page)
+		await page.waitForURL(/#escriba$/)
+	})
 })
 
 test('a pause or a resume the server or the browser refuses leaves the recording as it was', async ({ page, who }) => {
@@ -100,8 +178,13 @@ test('a pause or a resume the server or the browser refuses leaves the recording
 
 	for (const by of ['server', 'browser']) {
 		await test.step(`a pause the ${by} refuses keeps recording`, async () => {
-			await refuseNext(by, 'suspend')
-			await page.getByRole('button', { name: 'Pausar' }).click()
+			if (by === 'server') {
+				const refuse = await pauseHeld(page, 500)
+				refuse()
+			} else {
+				await refuseNext(by, 'suspend')
+				await page.getByRole('button', { name: 'Pausar' }).click()
+			}
 			await shows(page, failed)
 			await expect(page.getByRole('button', { name: 'Pausar' })).toBeEnabled()
 			await expect(back(page)).toContainText('Grabando')
@@ -163,15 +246,7 @@ for (const answer of ['answered', 'refused']) {
 	test(`a Meeting ends by itself at 3 hours of recording, as «Terminar reunión», its end ${answer}`, async ({ page, who }) => {
 		test.setTimeout(15 * 60_000)
 		// The capture worklet's node, so that the test can post it 3 hours of sound in minutes.
-		await page.addInitScript(() => {
-			const Node = window.AudioWorkletNode
-			window.AudioWorkletNode = class extends Node {
-				constructor(...args) {
-					super(...args)
-					window.iaCapture = this
-				}
-			}
-		})
+		await exposeCapture(page)
 		// The Pieces are answered here: 3 hours of tone would keep the Speech model busy for hours.
 		await page.route(PIECE, (route) => {
 			const query = new URL(route.request().url()).searchParams
@@ -193,14 +268,9 @@ for (const answer of ['answered', 'refused']) {
 			await page.route(END, (route) => route.fulfill({ status: 500 }), { times: 1 })
 		}
 
-		// Ten minutes of loud sound at a time, in the worklet's batches of 100 ms: 20 Pieces of 30 s.
+		// Ten minutes of loud sound at a time: 20 Pieces of 30 s.
 		for (let minutes = 10; minutes <= 180; minutes += 10) {
-			await page.evaluate(() => {
-				const batch = new Float32Array(1600).fill(0.5)
-				for (let i = 0; i < 6000; i++) {
-					window.iaCapture.port.onmessage?.({ data: batch })
-				}
-			})
+			await loud(page, 6000)
 			await expect.poll(() => sent.length, { timeout: 120_000 }).toBeGreaterThanOrEqual(minutes * 2)
 		}
 

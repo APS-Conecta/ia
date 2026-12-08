@@ -331,8 +331,9 @@ export async function record(meeting, title, taken = []) {
 		}
 	}, { sequence: last.sequence + 1, offset: last.offset + last.duration })
 	capture.node.port.onmessage = ({ data }) => {
-		// What arrives once paused was heard before the pause, after its last Piece was cut.
-		if (recording.paused) {
+		// What arrives once the capture is stopped was heard before the pause, after its last Piece was
+		// cut; once paused, nothing is taken until the server accepts the resume.
+		if (recording.paused || capture.context.state === 'suspended') {
 			return
 		}
 		cutter.push(data)
@@ -372,19 +373,25 @@ async function beat(meeting) {
 
 /**
  * Pauses the recording: the capture stops, the Piece heard so far is cut and sent, and nothing is
- * heard until resume(). The pause is undone when the server refuses it. Answers the Meeting, paused.
+ * heard until resume(). The recording reads paused once the server accepts the pause, unless its
+ * Meeting ended first; when the server refuses it, the capture starts again. Answers the Meeting,
+ * paused.
  *
  * @throws when the capture cannot stop or the server refuses the pause
  */
 export async function pause() {
+	const asked = recording.meeting
 	await capture.context.suspend()
-	recording.paused = true
 	recording.level = 0
 	cutter.finish()
 	try {
-		return (await ocsPost(`meetings/${recording.meeting}/pause`)).meeting
+		const { meeting } = await ocsPost(`meetings/${asked}/pause`)
+		// A pause answered once its Meeting ended leaves the Meeting recorded next as it is.
+		if (recording.meeting === asked) {
+			recording.paused = true
+		}
+		return meeting
 	} catch (error) {
-		recording.paused = false
 		await capture.context.resume()
 		throw error
 	}

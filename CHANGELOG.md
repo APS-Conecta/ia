@@ -7,6 +7,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- «Escriba Virtual» shows a Meeting «En pausa» only once the server accepts its pause (#126): until the answer comes,
+  the Meeting's view and the way back above every view read «Grabando» and «Pausar» waits, and a pause the server
+  refuses never shows «En pausa».
+
 ## [0.1.1] - 2026-12-08
 
 ### Added
