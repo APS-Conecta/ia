@@ -373,18 +373,23 @@ async function beat(meeting) {
 
 /**
  * Pauses the recording: the capture stops, the Piece heard so far is cut and sent, and nothing is
- * heard until resume(). The recording reads paused once the server accepts the pause; when the
- * server refuses it, the capture starts again. Answers the Meeting, paused.
+ * heard until resume(). The recording reads paused once the server accepts the pause, unless its
+ * Meeting ended first; when the server refuses it, the capture starts again. Answers the Meeting,
+ * paused.
  *
  * @throws when the capture cannot stop or the server refuses the pause
  */
 export async function pause() {
+	const asked = recording.meeting
 	await capture.context.suspend()
 	recording.level = 0
 	cutter.finish()
 	try {
-		const { meeting } = await ocsPost(`meetings/${recording.meeting}/pause`)
-		recording.paused = true
+		const { meeting } = await ocsPost(`meetings/${asked}/pause`)
+		// A pause answered once its Meeting ended leaves the Meeting recorded next as it is.
+		if (recording.meeting === asked) {
+			recording.paused = true
+		}
 		return meeting
 	} catch (error) {
 		await capture.context.resume()
