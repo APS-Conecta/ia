@@ -49,6 +49,11 @@
 			<template v-else>
 				<div class="ia-chips">
 					<NcChip
+						text="Escrito por IA"
+						variant="primary"
+						:iconPath="mdiCreation"
+						noClose />
+					<NcChip
 						v-for="(count, kind) in counts"
 						:key="kind"
 						:text="`${count} ${count === 1 ? KINDS[kind].label.toLowerCase() : KINDS[kind].many}`"

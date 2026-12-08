@@ -53,6 +53,11 @@
 			<template v-else-if="paragraphs.length > 0">
 				<div class="ia-chips">
 					<NcChip
+						text="Escrito por IA"
+						variant="primary"
+						:iconPath="mdiCreation"
+						noClose />
+					<NcChip
 						v-if="edition.correctedBy"
 						:text="`Corregida por ${edition.correctedBy}`"
 						variant="success"
