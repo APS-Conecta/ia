@@ -596,8 +596,19 @@ abstract class SeamTestCase extends TestCase {
 
 	/** Shares the person's $path with the group $group, read-only. */
 	protected static function shareWithGroup(string $person, string $path, string $group): void {
-		$answer = self::ocs($person, 'POST', '/apps/files_sharing/api/v1/shares', ['path' => $path, 'shareType' => 1, 'shareWith' => $group, 'permissions' => 1]);
-		self::assertSame(200, $answer['status'], "sharing $path with $group answered {$answer['status']}");
+		self::share($person, $path, 1, $group, 1);
+	}
+
+	/** Shares the person's $path with the person $with, read-only unless $permissions says more; the share's id. */
+	protected static function shareWithPerson(string $person, string $path, string $with, int $permissions = 1): int {
+		return self::share($person, $path, 0, $with, $permissions);
+	}
+
+	/** Shares the person's $path with a person (share type 0) or a group (1), as their client would; the share's id. */
+	private static function share(string $person, string $path, int $type, string $with, int $permissions): int {
+		$answer = self::ocs($person, 'POST', '/apps/files_sharing/api/v1/shares', ['path' => $path, 'shareType' => $type, 'shareWith' => $with, 'permissions' => $permissions]);
+		self::assertSame(200, $answer['status'], "sharing $path with $with answered {$answer['status']}");
+		return (int)$answer['data']['id'];
 	}
 
 	/** Makes $groups the Editor groups, through the admin setting; Off hours stay. */

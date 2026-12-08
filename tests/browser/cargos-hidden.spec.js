@@ -5,8 +5,8 @@
 // Cargos. Each server answer is stubbed with the Cargos a server that still sent them would give,
 // so the page shows none whatever it is sent.
 
-const { expect, test } = require('@playwright/test')
-const { login, ocsAnswer, person, remove } = require('./instance')
+const { expect } = require('@playwright/test')
+const { login, ocsAnswer, test } = require('./instance')
 
 /** «Documentos»' listing, whatever its filter. */
 const DOCUMENTS = /\/api\/v1\/documents\?filter=/
@@ -18,15 +18,7 @@ const CARGO = 'Enfermera de prueba'
 /** A read document $name, expiring on $expires, whose Reading names CARGO. */
 const named = (fileId, name, expires) => ({ fileId, name, new: true, status: 'read', summary: 'Resumen de prueba.', readAt: 1_700_000_000, expires, cargos: [CARGO] })
 
-let who
-test.beforeEach(() => {
-	who = person()
-})
-test.afterEach(() => {
-	remove(who.uid)
-})
-
-test('«Documentos» offers no Cargo filter and shows no Cargos', async ({ page }) => {
+test('«Documentos» offers no Cargo filter and shows no Cargos', async ({ page, who }) => {
 	await page.route(DOCUMENTS, (route) => route.fulfill(ocsAnswer({
 		documents: [{ ...named(7, 'protocolo-curaciones.txt', '2031-03-01'), folder: 'Protocolos', review: null, modifiedAt: 1_700_000_000 }],
 		counts: { all: 1, changed: 0, expiring: 0, findings: 0, cargo: 1 },
@@ -40,7 +32,7 @@ test('«Documentos» offers no Cargo filter and shows no Cargos', async ({ page 
 	await expect(page.getByText(CARGO)).toHaveCount(0)
 })
 
-test('«Para ti» lists no documents for the Cargo, and a Reading shows no Cargos', async ({ page }) => {
+test('«Para ti» lists no documents for the Cargo, and a Reading shows no Cargos', async ({ page, who }) => {
 	await page.route(PARA_TI, (route) => route.fulfill(ocsAnswer({
 		bulletins: [{ id: 1, name: 'Boletín de prueba' }],
 		editions: [],

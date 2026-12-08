@@ -4,7 +4,7 @@
 // it. Accounts are made through occ, a person's folder through WebDAV and their Destination and Meetings through
 // «IA»'s OCS API as their own client would, and the person logs in through the login form. Every account is fresh and removed afterwards.
 
-const { expect } = require('@playwright/test')
+const { expect, test: base } = require('@playwright/test')
 const { execFileSync } = require('node:child_process')
 const { randomBytes } = require('node:crypto')
 const path = require('node:path')
@@ -47,6 +47,15 @@ function person(name = undefined) {
 function remove(uid) {
 	occ(['user:delete', uid])
 }
+
+/** Playwright's test, with each test's person as `who`: a fresh account made by person(), removed afterwards. */
+const test = base.extend({
+	who: async ({}, use) => {
+		const who = person()
+		await use(who)
+		remove(who.uid)
+	},
+})
 
 /** $who's Basic credentials, as their client sends them. */
 const credentials = (who) => ({ Authorization: 'Basic ' + Buffer.from(`${who.uid}:${who.password}`).toString('base64') })
@@ -106,4 +115,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, remove, tick }
+module.exports = { BASE, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, remove, test, tick }
