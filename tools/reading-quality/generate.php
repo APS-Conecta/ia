@@ -20,7 +20,7 @@ declare(strict_types=1);
  *   cargo-groups.json: the suite's Cargo groups, {"<group id>": "<display name>", …}
  *
  * The run on the testing suite (see compare.php for the comparison):
- *   1. Build «IA» from main (README, «Desarrollo») and copy it into the suite's custom_apps; enable
+ *   1. Build «IA» from main (README, «Inicio rápido de desarrollo») and copy it into the suite's custom_apps; enable
  *      it with occ app:enable ia, and set occ config:app:set ia cargos --type=array to the suite's
  *      Cargo group ids (gestion-aio#167's contract).
  *   2. Make a test Editor group with one test user, set it as «IA»'s only Editor group, and Off
