@@ -6,7 +6,7 @@
     <description><![CDATA[«IA» revisa los documentos que el personal le pide, o los que llegan a una carpeta con acción automática, y escribe boletines a partir de las fuentes que elige un grupo editor. No es un chat: para conversar está el Asistente.
 
 El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que la persona para la que trabaja puede abrir.]]></description>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
     <licence>AGPL-3.0-or-later</licence>
     <author>APS Conecta</author>
     <namespace>Ia</namespace>
