@@ -98,12 +98,15 @@ final class ShortReviewTest extends SeamTestCase {
 		}
 	}
 
-	public function testSomeoneWhoCannotOpenTheDocumentGetsNotFound(): void {
+	public function testSomeoneElseGetsNotFoundEvenOnceTheDocumentIsSharedWithThem(): void {
 		$other = self::person();
 		self::assertSame(404, self::ocs($other, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::$before['fileId']])['status']);
-		self::assertSame(404, self::ocs($other, 'GET', '/apps/ia/api/v1/reviews/' . self::$review['id'])['status']);
-		self::assertSame(404, self::ocs($other, 'POST', '/apps/ia/api/v1/reviews/' . self::$review['id'] . '/again')['status']);
-		self::assertSame([], self::ocs($other, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews']);
+		self::assertNotTheirs($other);
+
+		// Shared read-only, the document opens for them, and the manual report stays its requester's alone.
+		self::shareWithPerson(self::$owner, '/' . self::NAME, $other);
+		self::assertSame(self::$before['fileId'], self::file($other, self::NAME)['fileId']);
+		self::assertNotTheirs($other);
 	}
 
 	public function testReviewAgainReviewsTheCurrentVersion(): void {
@@ -131,5 +134,12 @@ final class ShortReviewTest extends SeamTestCase {
 		self::remove(self::$owner, self::NAME);
 		self::assertSame(404, self::ocs(self::$owner, 'GET', '/apps/ia/api/v1/reviews/' . self::$review['id'])['status']);
 		self::assertSame([], self::ocs(self::$owner, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews']);
+	}
+
+	/** $person gets 404 on the manual report and on «Revisar de nuevo», and does not find it in «Revisiones». */
+	private static function assertNotTheirs(string $person): void {
+		self::assertSame(404, self::ocs($person, 'GET', '/apps/ia/api/v1/reviews/' . self::$review['id'])['status']);
+		self::assertSame(404, self::ocs($person, 'POST', '/apps/ia/api/v1/reviews/' . self::$review['id'] . '/again')['status']);
+		self::assertSame([], self::ocs($person, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews']);
 	}
 }

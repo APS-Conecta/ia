@@ -67,10 +67,9 @@ final class DocumentsTest extends SeamTestCase {
 			self::shareWithGroup(self::$ana, $path, self::$readers);
 		}
 		// The whole Editor group opens privado.txt when it becomes a Source; then Ana stops sharing it.
-		$shared = self::ocs(self::$ana, 'POST', '/apps/files_sharing/api/v1/shares', ['path' => '/privado.txt', 'shareType' => 1, 'shareWith' => $editors, 'permissions' => 1]);
-		self::assertSame(200, $shared['status']);
+		$shared = self::shareWithGroup(self::$ana, '/privado.txt', $editors);
 		self::$bulletin = self::bulletin(self::$ana, 'Boletín de protocolos', $editors, self::$readers, ['folder' => $folder, 'file' => $sheet, 'private' => self::$private]);
-		self::assertSame(200, self::ocs(self::$ana, 'DELETE', '/apps/files_sharing/api/v1/shares/' . $shared['data']['id'])['status']);
+		self::assertSame(200, self::ocs(self::$ana, 'DELETE', '/apps/files_sharing/api/v1/shares/' . $shared)['status']);
 
 		$normas = self::folder(self::$ana, 'Normas');
 		self::shareWithGroup(self::$ana, '/Normas', $editors);

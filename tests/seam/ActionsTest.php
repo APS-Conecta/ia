@@ -35,8 +35,8 @@ final class ActionsTest extends SeamTestCase {
 		self::$editors = self::group(self::$ana, self::$beto);
 		self::editorGroups(self::$editors);
 		self::$folder = self::folder(self::$ana, 'Normas');
-		self::share('/Normas', self::$carla, 1);
-		self::$dariosShare = self::share('/Normas', self::$dario, 15);
+		self::shareWithPerson(self::$ana, '/Normas', self::$carla);
+		self::$dariosShare = self::shareWithPerson(self::$ana, '/Normas', self::$dario, 15);
 	}
 
 	public function testAFolderTheWholeEditorGroupCannotOpenIsRefusedNamingWhoAndOthersAreForbidden(): void {
@@ -131,13 +131,6 @@ final class ActionsTest extends SeamTestCase {
 	private static function told(string $person, int $id): array {
 		return array_values(array_filter(self::ocs($person, 'GET', '/apps/notifications/api/v2/notifications')['data'] ?? [],
 			static fn (array $notification): bool => $notification['app'] === 'ia' && $notification['object_id'] === (string)$id));
-	}
-
-	/** Ana's /Normas shared with $person, with these permissions; the share's id. */
-	private static function share(string $path, string $person, int $permissions): int {
-		$answer = self::ocs(self::$ana, 'POST', '/apps/files_sharing/api/v1/shares', ['path' => $path, 'shareType' => 0, 'shareWith' => $person, 'permissions' => $permissions]);
-		self::assertSame(200, $answer['status']);
-		return (int)$answer['data']['id'];
 	}
 
 	/** @return array<string, string> a new action as the sidebar sends it */

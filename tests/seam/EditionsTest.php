@@ -68,8 +68,7 @@ final class EditionsTest extends SeamTestCase {
 			self::shareWithGroup(self::$ana, '/turnos.xlsx', $group);
 		}
 		self::shareWithGroup(self::$ana, '/reservado.txt', $editors);
-		$shared = self::ocs(self::$ana, 'POST', '/apps/files_sharing/api/v1/shares', ['path' => '/reservado.txt', 'shareType' => 0, 'shareWith' => self::$carla, 'permissions' => 1]);
-		self::assertSame(200, $shared['status']);
+		self::shareWithPerson(self::$ana, '/reservado.txt', self::$carla);
 
 		self::$bulletin = self::bulletin(self::$ana, 'Boletín de protocolos', $editors, $readers, ['folder' => $folder, 'file' => $reserved, 'sheet' => $sheet]);
 		self::$sheets = self::bulletin(self::$ana, 'Boletín de turnos', $editors, $readers, ['sheet' => $sheet]);

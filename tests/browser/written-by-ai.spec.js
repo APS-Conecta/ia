@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// A Review's report, an Edition's Resumen and a Reading's summary are marked «Escrito por IA»
+// (APS-Conecta/ia#117). Each server answer is stubbed, so the page shows a finished Review and a
+// published Edition without asking the Model.
+
+const { expect } = require('@playwright/test')
+const { login, ocsAnswer, test } = require('./instance')
+
+/** One Review's report. */
+const REVIEW = /\/api\/v1\/reviews\/\d+$/
+/** One Bulletin. */
+const BULLETIN = /\/api\/v1\/bulletins\/\d+$/
+/** A Bulletin's Editions. */
+const EDITIONS = /\/api\/v1\/bulletins\/\d+\/editions$/
+/** One Edition. */
+const EDITION = /\/api\/v1\/editions\/\d+$/
+/** The marking on what the Model writes. */
+const MARKING = 'Escrito por IA'
+
+/** A manual Review, done, with one finding. */
+const DONE_REVIEW = { id: 7, fileId: 70, etag: 'etag-de-prueba', name: 'protocolo-curaciones.txt', state: 'done', step: 1, steps: 1, offHours: false, offHoursWindow: null, error: null, requestedAt: 1_700_000_000, origin: 'manual', instructions: '', findings: [{ kind: 'unclear', where: 'Párrafo 2', quote: 'cada 3 a 5 días', text: 'No dice quién cambia el apósito.', fix: 'Nombra a quien lo cambia.' }] }
+/** A Bulletin, as its Reader gets it. */
+const READ_BULLETIN = { id: 5, name: 'Boletín de prueba', role: 'reader', schedule: { kind: 'daily', day: 0 }, editorGroup: { id: 'editores', name: 'Editores de prueba' }, writing: null, due: null, readers: [], sources: [] }
+/** A new document with its Reading. */
+const READ_DOCUMENT = { fileId: 80, name: 'protocolo-visitas.txt', new: true, status: 'read', summary: 'Texto de la lectura de prueba.', readAt: 1_700_000_000, expires: null }
+/** READ_BULLETIN's one Edition, published, with READ_DOCUMENT among the new and changed ones. */
+const PUBLISHED_EDITION = { id: 9, date: '2031-03-01', late: false, withdrawn: false, bulletin: { id: READ_BULLETIN.id, name: READ_BULLETIN.name }, resumen: 'Resumen de la edición de prueba.', correctedBy: null, personal: { meetings: [] }, changed: [READ_DOCUMENT], expiring: [], undated: [], unreadable: [] }
+
+/** Opens READ_BULLETIN's page as $who, which shows PUBLISHED_EDITION. */
+async function openEdition(page, who) {
+	await page.route(BULLETIN, (route) => route.fulfill(ocsAnswer({ bulletin: READ_BULLETIN })))
+	await page.route(EDITIONS, (route) => route.fulfill(ocsAnswer({ editions: [{ id: PUBLISHED_EDITION.id, date: PUBLISHED_EDITION.date, late: false, withdrawn: false }] })))
+	await page.route(EDITION, (route) => route.fulfill(ocsAnswer({ edition: PUBLISHED_EDITION })))
+	await login(page, who, `#boletines/${READ_BULLETIN.id}`)
+}
+
+test('a Review\'s report is marked «Escrito por IA»', async ({ page, who }) => {
+	await page.route(REVIEW, (route) => route.fulfill(ocsAnswer({ review: DONE_REVIEW })))
+	await login(page, who, `#revisiones/${DONE_REVIEW.id}`)
+
+	await expect(page.getByText(DONE_REVIEW.findings[0].text)).toBeVisible()
+	await expect(page.getByText(MARKING, { exact: true })).toBeVisible()
+})
+
+test('an Edition\'s Resumen is marked «Escrito por IA»', async ({ page, who }) => {
+	await openEdition(page, who)
+
+	await expect(page.getByText(PUBLISHED_EDITION.resumen)).toBeVisible()
+	await expect(page.getByText(MARKING, { exact: true })).toBeVisible()
+})
+
+test('a Reading\'s summary is marked «Escrito por IA»', async ({ page, who }) => {
+	await openEdition(page, who)
+
+	await page.getByText(READ_DOCUMENT.name).click()
+	const reading = page.getByRole('dialog', { name: READ_DOCUMENT.name })
+	await expect(reading.getByText(READ_DOCUMENT.summary)).toBeVisible()
+	await expect(reading.getByText(MARKING, { exact: true })).toBeVisible()
+})
