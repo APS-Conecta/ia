@@ -4,8 +4,8 @@
 // «Reanudar», the way back to the recording from anywhere in «IA», one Meeting at a time, the end
 // at 3 hours of recording, the microphone picked in «Nueva acta», and a phone's awake screen.
 
-const { END, PIECE, back, end, expect, fill, go, hold, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
-const { IA, login } = require('./instance')
+const { END, PIECE, back, changeAnswer, end, expect, fill, go, hold, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { IA, login, ocs } = require('./instance')
 
 /** The longest Recording, in milliseconds: 3 hours (Meetings::MAX_RECORDING). */
 const LONGEST_MEETING = 3 * 3600 * 1000
@@ -132,6 +132,32 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 	expect(sent[2].offset).toBe(sent[1].offset + sent[1].duration)
 	expect(sent[2].offset + sent[2].duration).toBeLessThanOrEqual(Date.now() - begun - pausedFor + 1000)
 	await expect(back(page)).toBeHidden()
+
+	await test.step('a pause answered after its Meeting ended leaves the next Meeting recording', async () => {
+		await start(page, 'Pausa tardía')
+		const late = shown(page)
+		const lateAnswer = `**/api/v1/meetings/${late}/pause`
+		const held = hold()
+		// The server pauses the Meeting at once; the page has its answer only once the next Meeting records.
+		await changeAnswer(page, lateAnswer, async (data) => {
+			await held.until
+			return data
+		})
+		await page.getByRole('button', { name: 'Pausar' }).click()
+		await expect.poll(async () => (await ocs(who, 'GET', `meetings/${late}`)).data.meeting.state).toBe('paused')
+		await end(page)
+		await start(page, 'Después de la pausa tardía')
+		const answered = page.waitForResponse(lateAnswer)
+		held.release()
+		await answered
+		const read = await timer(page).textContent()
+		await loud(page, 100)
+		await expect(timer(page)).not.toHaveText(read)
+		await expect(back(page)).toContainText('Grabando')
+		await expect(page.getByText('Grabando', { exact: true })).toBeVisible()
+		await end(page)
+		await page.waitForURL(/#escriba$/)
+	})
 })
 
 test('a pause or a resume the server or the browser refuses leaves the recording as it was', async ({ page, who }) => {
