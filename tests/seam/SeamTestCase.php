@@ -594,9 +594,9 @@ abstract class SeamTestCase extends TestCase {
 		return self::http($person, $method, 'http://localhost' . $path, ['Content-Type: ' . $type], $body)[0];
 	}
 
-	/** Shares the person's $path with the group $group, read-only. */
-	protected static function shareWithGroup(string $person, string $path, string $group): void {
-		self::share($person, $path, 1, $group, 1);
+	/** Shares the person's $path with the group $group, read-only; the share's id. */
+	protected static function shareWithGroup(string $person, string $path, string $group): int {
+		return self::share($person, $path, 1, $group, 1);
 	}
 
 	/** Shares the person's $path with the person $with, read-only unless $permissions says more; the share's id. */

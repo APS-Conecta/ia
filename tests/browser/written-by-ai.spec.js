@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// What the Model writes is marked «Escrito por IA» wherever a person reads it: a Review's report, an
-// Edition's Resumen and a Reading's summary (APS-Conecta/ia#117). Each server answer is stubbed, so
-// the page shows a finished Review and a published Edition without asking the Model.
+// A Review's report, an Edition's Resumen and a Reading's summary are marked «Escrito por IA»
+// (APS-Conecta/ia#117). Each server answer is stubbed, so the page shows a finished Review and a
+// published Edition without asking the Model.
 
 const { expect } = require('@playwright/test')
 const { login, ocsAnswer, test } = require('./instance')
