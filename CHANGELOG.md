@@ -7,6 +7,24 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
+### Added
+
+- The kit for the Acta quality check with staff (#69): `make acta-kit` writes, beside each synthetic meeting's WAV and
+  the key, a script to act it out (`guion-<slug>.html`) and a checker sheet with its expected Acuerdos and Pendientes
+  (`revision-<slug>.html`); `make acta-check ACTAS=<dir>` reads a folder of Actas from the suite against the key and
+  passes when the Acuerdos and Pendientes found reach 90 % of those expected.
+- One code style per language (#114): `make style`, the first step of `make test`, checks JS and Vue with Nextcloud's
+  ESLint config, PHP with php-cs-fixer, Python with ruff and shell with shellcheck; `make format` writes what they fix,
+  and `.git-blame-ignore-revs` names the one reformat for `git blame` to skip.
+
+### Fixed
+
+- «Documentos»' «Revisión» tab marks a Review's findings «Escrito por IA», as a Review's report does (#124).
+
+## [0.1.0] - 2026-12-06
+
 ### Added
 
 - «IA» in the suite menu, opening on «Para ti».
@@ -207,4 +225,3 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - A Reading names a document's Cargos by the establishment's list, for whom its scope («Alcance») says it applies to
   (#71): a scope written in plural common nouns maps to the list's names, and the document's signers are not counted.
 - A model whose last answer is later than now, as after a clock gone back, is probed at once (#65).
-- «Documentos»' «Revisión» tab marks a Review's findings «Escrito por IA», as a Review's report does (#124).
