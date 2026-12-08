@@ -6,10 +6,8 @@
 // so the page shows none whatever it is sent.
 
 const { expect } = require('@playwright/test')
-const { login, ocsAnswer, test } = require('./instance')
+const { DOCUMENTS, login, ocsAnswer, test } = require('./instance')
 
-/** «Documentos»' listing, whatever its filter. */
-const DOCUMENTS = /\/api\/v1\/documents\?filter=/
 /** «Para ti»'s answer. */
 const PARA_TI = /\/api\/v1\/para-ti(\?|$)/
 /** A Cargo, as a Reading would name it. */

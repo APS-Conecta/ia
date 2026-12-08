@@ -52,11 +52,7 @@
 			</template>
 			<template v-else-if="paragraphs.length > 0">
 				<div class="ia-chips">
-					<NcChip
-						text="Escrito por IA"
-						variant="primary"
-						:iconPath="mdiCreation"
-						noClose />
+					<WrittenByAi />
 					<NcChip
 						v-if="edition.correctedBy"
 						:text="`Corregida por ${edition.correctedBy}`"
@@ -172,9 +168,10 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import PersonalList from './PersonalList.vue'
 import ReadingDialog from './ReadingDialog.vue'
+import WrittenByAi from './WrittenByAi.vue'
 import { ocsDelete, ocsGet, ocsPost, ocsPut, refusal } from './api.js'
 import { longDate, UNREADABLE } from './bulletins.js'
-import { mdiCalendarOutline, mdiCheckCircleOutline, mdiCreation, mdiEyeOffOutline, mdiFileDocumentOutline, mdiPencilOutline } from './icons.js'
+import { mdiCalendarOutline, mdiCheckCircleOutline, mdiEyeOffOutline, mdiFileDocumentOutline, mdiPencilOutline } from './icons.js'
 
 /**
  * One Edition: the Resumen, marked as written by AI (and by whom it was corrected), and its
@@ -183,7 +180,7 @@ import { mdiCalendarOutline, mdiCheckCircleOutline, mdiCreation, mdiEyeOffOutlin
  */
 export default {
 	name: 'EditionView',
-	components: { NcActionButton, NcActions, NcButton, NcChip, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcTextArea, PersonalList, ReadingDialog },
+	components: { NcActionButton, NcActions, NcButton, NcChip, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcTextArea, PersonalList, ReadingDialog, WrittenByAi },
 	props: {
 		id: { type: Number, required: true },
 		/** Whether the caller is one of its Bulletin's Editors. */
@@ -191,7 +188,7 @@ export default {
 	},
 
 	emits: ['changed'],
-	setup: () => ({ longDate, mdiCalendarOutline, mdiCheckCircleOutline, mdiCreation, mdiEyeOffOutline, mdiFileDocumentOutline, mdiPencilOutline, UNREADABLE }),
+	setup: () => ({ longDate, mdiCalendarOutline, mdiCheckCircleOutline, mdiEyeOffOutline, mdiFileDocumentOutline, mdiPencilOutline, UNREADABLE }),
 	data: () => ({ state: 'loading', edition: null, withdrawnText: '', reading: null, correcting: false, draft: '', saving: false }),
 	computed: {
 		paragraphs() {

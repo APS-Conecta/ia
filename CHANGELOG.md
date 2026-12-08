@@ -207,3 +207,4 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - A Reading names a document's Cargos by the establishment's list, for whom its scope («Alcance») says it applies to
   (#71): a scope written in plural common nouns maps to the list's names, and the document's signers are not counted.
 - A model whose last answer is later than now, as after a clock gone back, is probed at once (#65).
+- «Documentos»' «Revisión» tab marks a Review's findings «Escrito por IA», as a Review's report does (#124).

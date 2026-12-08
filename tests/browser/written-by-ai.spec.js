@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// A Review's report, an Edition's Resumen and a Reading's summary are marked «Escrito por IA»
-// (APS-Conecta/ia#117). Each server answer is stubbed, so the page shows a finished Review and a
-// published Edition without asking the Model.
+// A Review's report, a Review's findings in «Documentos»' «Revisión» tab, an Edition's Resumen and a
+// Reading's summary are marked «Escrito por IA» (APS-Conecta/ia#117, APS-Conecta/ia#124). Each server
+// answer is stubbed, so the page shows a finished Review, a watched document and a published Edition
+// without asking the Model.
 
 const { expect } = require('@playwright/test')
-const { login, ocsAnswer, test } = require('./instance')
+const { DOCUMENTS, login, ocsAnswer, test } = require('./instance')
 
 /** One Review's report. */
 const REVIEW = /\/api\/v1\/reviews\/\d+$/
+/** One watched document, in «Documentos»' sidebar. */
+const DOCUMENT = /\/api\/v1\/documents\/\d+$/
 /** One Bulletin. */
 const BULLETIN = /\/api\/v1\/bulletins\/\d+$/
 /** A Bulletin's Editions. */
@@ -20,6 +23,8 @@ const MARKING = 'Escrito por IA'
 
 /** A manual Review, done, with one finding. */
 const DONE_REVIEW = { id: 7, fileId: 70, etag: 'etag-de-prueba', name: 'protocolo-curaciones.txt', state: 'done', step: 1, steps: 1, offHours: false, offHoursWindow: null, error: null, requestedAt: 1_700_000_000, origin: 'manual', instructions: '', findings: [{ kind: 'unclear', where: 'Párrafo 2', quote: 'cada 3 a 5 días', text: 'No dice quién cambia el apósito.', fix: 'Nombra a quien lo cambia.' }] }
+/** DONE_REVIEW's document, read, as «Documentos» lists it. */
+const WATCHED = { fileId: DONE_REVIEW.fileId, name: DONE_REVIEW.name, folder: 'Protocolos', status: 'read', expires: null, review: { id: DONE_REVIEW.id, findings: DONE_REVIEW.findings.length }, modifiedAt: 1_700_000_000 }
 /** A Bulletin, as its Reader gets it. */
 const READ_BULLETIN = { id: 5, name: 'Boletín de prueba', role: 'reader', schedule: { kind: 'daily', day: 0 }, editorGroup: { id: 'editores', name: 'Editores de prueba' }, writing: null, due: null, readers: [], sources: [] }
 /** A new document with its Reading. */
@@ -57,4 +62,17 @@ test('a Reading\'s summary is marked «Escrito por IA»', async ({ page, who }) 
 	const reading = page.getByRole('dialog', { name: READ_DOCUMENT.name })
 	await expect(reading.getByText(READ_DOCUMENT.summary)).toBeVisible()
 	await expect(reading.getByText(MARKING, { exact: true })).toBeVisible()
+})
+
+test('a Review\'s findings in «Documentos»\' «Revisión» tab are marked «Escrito por IA»', async ({ page, who }) => {
+	await page.route(DOCUMENTS, (route) => route.fulfill(ocsAnswer({ documents: [WATCHED], counts: { all: 1, changed: 0, expiring: 0, findings: 1 } })))
+	await page.route(DOCUMENT, (route) => route.fulfill(ocsAnswer({ document: { ...WATCHED, summary: READ_DOCUMENT.summary, readAt: READ_DOCUMENT.readAt, latestReview: DONE_REVIEW, appearsIn: [] } })))
+	await login(page, who, '#documentos')
+
+	await page.getByText(WATCHED.name).click()
+	await page.getByRole('tab', { name: 'Revisión' }).click()
+	const revision = page.getByRole('tabpanel', { name: 'Revisión' })
+	await expect(revision.getByText(DONE_REVIEW.findings[0].text)).toBeVisible()
+	await expect(revision.getByText(/^Pedida el /)).toBeVisible()
+	await expect(revision.getByText(MARKING, { exact: true })).toBeVisible()
 })

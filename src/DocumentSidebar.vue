@@ -40,9 +40,10 @@
 				<NcIconSvgWrapper :path="mdiFileDocumentCheckOutline" />
 			</template>
 			<template v-if="document.latestReview">
-				<p class="ia-hint">
-					{{ askedText(document.latestReview) }}
-				</p>
+				<div class="ia-chips">
+					<WrittenByAi />
+					<span class="ia-hint">{{ askedText(document.latestReview) }}</span>
+				</div>
 				<p v-if="document.latestReview.findings.length === 0">
 					La revisión no encontró qué corregir.
 				</p>
@@ -110,6 +111,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import ReadingSummary from './ReadingSummary.vue'
+import WrittenByAi from './WrittenByAi.vue'
 import { ocsGet, refusal } from './api.js'
 import { longDate } from './bulletins.js'
 import { mdiCreation, mdiFileDocumentCheckOutline, mdiNewspaperVariantOutline, mdiOpenInNew } from './icons.js'
@@ -118,7 +120,7 @@ import { askedText, KINDS, when } from './reviews.js'
 /** One watched document, for Editors: its Reading, its latest Review and the Bulletins it appears in. */
 export default {
 	name: 'DocumentSidebar',
-	components: { NcAppSidebar, NcAppSidebarTab, NcButton, NcChip, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcNoteCard, ReadingSummary },
+	components: { NcAppSidebar, NcAppSidebarTab, NcButton, NcChip, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcNoteCard, ReadingSummary, WrittenByAi },
 	props: {
 		/** The document's file id. */
 		id: { type: Number, required: true },
