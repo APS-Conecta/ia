@@ -540,7 +540,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	private function seen(string $userId, int $id): array {
 		$report = $this->reports->byId($id);
 		$run = $report === null ? null : $this->runs->of(Run::REVIEW, (string)$id);
-		$theirs = $report !== null && ($report->isAutomatic() || $report->getRequester() === $userId);
+		$theirs = $report !== null;
 		$file = $theirs ? $this->access->file($userId, $report->getFileId()) : null;
 		if ($run === null || $file === null) {
 			throw new NotFoundException();
