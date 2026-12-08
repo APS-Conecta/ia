@@ -1,0 +1,62 @@
+# TEMPORARY (APS-Conecta/ia#126): the hunt on main's code and the proof after the fix, dropped before the PR is ready.
+name: Hunt ia#126
+
+on:
+  push:
+    branches: ['fix/126-*']
+
+permissions:
+  contents: read
+
+jobs:
+  hunt:
+    name: Hunt ia#126 (${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shard: real-1, args: 'hunt-126 -g "real:" --repeat-each=20' }
+          - { shard: real-2, args: 'hunt-126 -g "real:" --repeat-each=20' }
+          - { shard: forced-1, args: 'hunt-126 -g "forced:|guard:" --repeat-each=10' }
+          - { shard: forced-2, args: 'hunt-126 -g "forced:|guard:" --repeat-each=10' }
+          - { shard: spec, args: 'escriba-limits -g "stops the capture|refuses leaves" --repeat-each=8' }
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      # the bundle the instance serves: js/ is built, not committed
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+      - name: The Model's digest, the cache key
+        id: model
+        run: echo "digest=$(make -s model-digest)" >> "$GITHUB_OUTPUT"
+      # instance-up pulls the Model too: the seam job's cache, by the same key.
+      - name: The Model, cached by its digest
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ia-ollama
+          key: ollama-${{ steps.model.outputs.digest }}
+      - name: The throwaway instance (Nextcloud 34, PostgreSQL 18, Ollama, the Speech model)
+        run: make instance-up
+      - name: Seam 2, after the Speech model answers through TaskProcessing
+        run: make speech-check && npx playwright test -c tests/browser ${{ matrix.args }}
+      # Traces of the synthetic meetings only: no person's data is in the instance.
+      - name: The failed tests' traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-traces-${{ matrix.shard }}
+          path: tests/browser/test-results/
+          retention-days: 7
+      - name: Tear down
+        if: always()
+        run: make instance-clean
+      - name: The Model's directory, readable for the cache
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" ~/.cache/ia-ollama
