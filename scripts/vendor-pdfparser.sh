@@ -3,8 +3,8 @@
 #
 # smalot/pdfparser, the only library «IA» ships (gestion-aio#162, TextReader), vendored into
 # lib/Vendor with its namespace prefixed (Smalot\PdfParser → OCA\Ia\Vendor\Smalot\PdfParser), so
-# it never clashes with the copy Nextcloud's Assistant loads, and Nextcloud's own autoloader for
-# OCA\Ia\ loads it. Release tarballs carry only tracked files, so the result is committed; rerun
+# it never clashes with another app's copy, and Nextcloud's own autoloader for OCA\Ia\ loads it.
+# Release tarballs carry only tracked files, so the result is committed; rerun
 # this to move the pin: change VERSION and SHA256 together. The library is LGPL-3.0, which
 # supplements the GPL-3.0: both texts ship beside it (LICENSE.txt, COPYING), with a NOTICE of the
 # change made to it.

@@ -5,13 +5,9 @@ These terms keep the meaning gestion-aio's `CONTEXT.md` gives them: «IA local»
 ## Language
 
 **«IA»**:
-The suite's own app, next to Assistant, that staff open from the menu to review documents, read Bulletins and turn
+The suite's own app that staff open from the menu to review documents, read Bulletins and turn
 Meetings into Actas.
-_Avoid_: Asistente, assistant, copiloto, chat
-
-**Assistant** (Asistente):
-Nextcloud's own AI app.
-_Avoid_: using it for «IA»
+_Avoid_: copiloto, chat
 
 **«Recursos Humanos» folder** (carpeta Recursos Humanos):
 The suite's team folder Unidades/Recursos Humanos, where the «Recursos Humanos» app keeps personnel records. «IA»

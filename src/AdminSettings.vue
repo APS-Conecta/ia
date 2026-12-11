@@ -4,7 +4,7 @@
 
 		<NcSettingsSection
 			name="Fuera de horario"
-			description="Los boletines y las acciones automáticas corren solo en este horario, para no hacer esperar a quienes usan el Asistente de día. Si el servidor se apaga de noche, muévelo, por ejemplo a 13:00–14:00.">
+			description="Los boletines y las acciones automáticas corren solo en este horario, para no hacer esperar a quienes usan «IA» de día. Si el servidor se apaga de noche, muévelo, por ejemplo a 13:00–14:00.">
 			<NcLoadingIcon v-if="!settings" :size="32" />
 			<div v-else class="hours">
 				<NcDateTimePickerNative

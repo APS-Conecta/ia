@@ -7,6 +7,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- «IA» stops presenting itself as sitting beside Nextcloud's Assistant, which the suite no longer has (#132): the app
+  description, the README, CONTEXT.md, AGENTS.md, the package and OpenAPI descriptions and the admin page's
+  Off-hours text no longer mention it, and the test harness runs without it.
+
 ### Fixed
 
 - «Escriba Virtual» shows a Meeting «En pausa» only once the server accepts its pause (#126): until the answer comes,

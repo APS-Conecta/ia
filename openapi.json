@@ -3,7 +3,7 @@
     "info": {
         "title": "ia",
         "version": "0.1.1",
-        "description": "Revisa documentos y escribe boletines con el modelo local de la suite, junto al Asistente de Nextcloud.",
+        "description": "Revisa documentos y escribe boletines con el modelo local de la suite.",
         "license": {
             "name": "AGPL-3.0-or-later"
         }
