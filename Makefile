@@ -112,8 +112,6 @@ instance-up:
 	# libfaketime: a seam test runs a tick later than now, as a server would half an hour on.
 	$(COMPOSE) exec nextcloud sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends libfaketime >/dev/null'
 	$(OCC) app:enable $(CONNECTOR) 2>/dev/null || $(OCC) app:install $(CONNECTOR)
-	# Assistant, as on the suite: it loads its own smalot/pdfparser, which «IA»'s prefixed copy must not meet.
-	$(OCC) app:enable assistant 2>/dev/null || $(OCC) app:install assistant
 	# Team folders, as on the suite: «IA» never reads the «Recursos Humanos» one.
 	$(OCC) app:enable groupfolders 2>/dev/null || $(OCC) app:install groupfolders
 	echo '$(SETTINGS)' | $(COMPOSE) exec -T --user www-data nextcloud php occ config:import

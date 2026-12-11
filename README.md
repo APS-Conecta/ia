@@ -1,6 +1,6 @@
 # «IA»
 
-«IA»: revisa documentos y escribe boletines con el modelo local de la suite, junto al Asistente de Nextcloud.
+«IA»: revisa documentos y escribe boletines con el modelo local de la suite.
 
 [![Estado de CI](https://github.com/APS-Conecta/ia/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/APS-Conecta/ia/actions/workflows/ci.yml)
 [![Última versión](https://img.shields.io/github/v/release/APS-Conecta/ia)](https://github.com/APS-Conecta/ia/releases/latest)

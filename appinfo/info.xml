@@ -2,8 +2,8 @@
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
     <id>ia</id>
     <name>IA</name>
-    <summary>Revisa documentos y escribe boletines con el modelo local de la suite, junto al Asistente de Nextcloud.</summary>
-    <description><![CDATA[«IA» revisa los documentos que el personal le pide, o los que llegan a una carpeta con acción automática, y escribe boletines a partir de las fuentes que elige un grupo editor. No es un chat: para conversar está el Asistente.
+    <summary>Revisa documentos y escribe boletines con el modelo local de la suite.</summary>
+    <description><![CDATA[«IA» revisa los documentos que el personal le pide, o los que llegan a una carpeta con acción automática, y escribe boletines a partir de las fuentes que elige un grupo editor.
 
 El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que la persona para la que trabaja puede abrir.]]></description>
     <version>0.1.1</version>

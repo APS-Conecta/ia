@@ -9,18 +9,13 @@ namespace OCA\Ia\Tests\Seam;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Every v1 format (APS-Conecta/ia#4), read with Assistant installed beside «IA»: a PDF with text, a
- * DOCX and an ODT each give a report that says where each finding is; a scan, a protected or a
+ * Every v1 format (APS-Conecta/ia#4), read on the instance: a PDF with text, a DOCX and an ODT each
+ * give a report that says where each finding is; a scan, a protected or a
  * damaged file is turned down plainly and asks the Model nothing; a PDF's own page count decides
  * whether it waits for Off hours.
  */
 final class FormatsTest extends SeamTestCase {
 	private const WAIT = 900;
-
-	public static function setUpBeforeClass(): void {
-		$apps = json_decode(self::occ('app:list', '--output=json'), true);
-		self::assertArrayHasKey('assistant', $apps['enabled'], 'Assistant, with its own pdfparser, is on the instance');
-	}
 
 	/** @return iterable<string, array{0: string, 1: string}> each format's fixture, and how its findings say where they are */
 	public static function formats(): iterable {

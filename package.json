@@ -2,7 +2,7 @@
     "name": "ia",
     "version": "0.1.1",
     "private": true,
-    "description": "Revisa documentos y escribe boletines con el modelo local de la suite, junto al Asistente de Nextcloud.",
+    "description": "Revisa documentos y escribe boletines con el modelo local de la suite.",
     "license": "AGPL-3.0-or-later",
     "scripts": {
         "build": "webpack --node-env production --progress",

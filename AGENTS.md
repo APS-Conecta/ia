@@ -1,6 +1,6 @@
 # AGENTS.md — «IA»
 
-Nextcloud 34 app for APS Conecta Gestión, next to Nextcloud's Assistant: it reviews documents and writes Bulletins
+Nextcloud 34 app for APS Conecta Gestión: it reviews documents and writes Bulletins
 with the suite's local Model. The spec is APS-Conecta/gestion-aio#162; its tickets live in this repo.
 
 ## Working rules
