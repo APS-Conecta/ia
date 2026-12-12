@@ -58,7 +58,7 @@ const PROTOCOLS = [
 	'PRT-GEN-004 Compra y recepción de insumos clínicos v1.md' => [
 		'title' => 'Compra, recepción y almacenamiento de insumos clínicos',
 		'expires' => '2027-06-30', 'written' => 'iso',
-		'cargos' => ['role-abastecimiento-finanzas', 'role-quimico-farmaceutico'],
+		'cargos' => ['role-abastecimiento-finanzas', 'role-jefe-farmacia'],
 	],
 	'PRT-GEN-005 Aseo terminal por empresa externa v1.md' => [
 		'title' => 'Aseo terminal de salas clínicas por la empresa externa',
