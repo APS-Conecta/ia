@@ -150,6 +150,14 @@ final class ReadingQualityTest extends ToolTestCase {
 		}
 	}
 
+	/** The Farmacia Cargo split (APS-Conecta/gestion-aio#229): the jefatura's own protocol is the supplies one, and the pharmacists keep their renamed Cargo. */
+	public function testTheKeyFollowsTheFarmaciaCargoSplit(): void {
+		$key = $this->generate(self::cargoGroups());
+		$supplies = $key['protocols']['PRT-GEN-004 Compra y recepción de insumos clínicos v1.md'];
+		self::assertSame(['Abastecimiento y Finanzas', 'Jefe/a de Farmacia (Director/a Técnico/a)'], $supplies['cargos'], "the Farmacia jefatura's own protocol names its Cargo");
+		self::assertContains('Químico/a Farmacéutico/a', array_merge(...array_column($key['protocols'], 'cargos')), "the pharmacists' Cargo is the renamed one");
+	}
+
 	public function testOneGeneratedProtocolHoldsTheSentinel(): void {
 		$key = $this->generate(self::cargoGroups());
 		self::assertMatchesRegularExpression('/^centinela-[0-9a-f]{12}$/', $key['sentinel']);
@@ -229,13 +237,14 @@ final class ReadingQualityTest extends ToolTestCase {
 			'role-dentista' => 'Cirujano Dentista',
 			'role-educador-parvulos' => 'Educador/a de Párvulos',
 			'role-enfermeria' => 'Enfermera/o',
+			'role-jefe-farmacia' => 'Jefe/a de Farmacia (Director/a Técnico/a)',
 			'role-kinesiologo' => 'Kinesiólogo/a',
 			'role-matroneria' => 'Matrona/Matrón',
 			'role-medico' => 'Médico General / de Familia',
 			'role-nutricionista' => 'Nutricionista',
 			'role-podologo' => 'Podólogo/a',
 			'role-psicologo' => 'Psicólogo/a',
-			'role-quimico-farmaceutico' => 'Químico Farmacéutico (Dir. Técnico Farmacia)',
+			'role-quimico-farmaceutico' => 'Químico/a Farmacéutico/a',
 			'role-tens-farmacia' => 'TENS – Farmacia / PNAC',
 			'role-tens-procedimientos' => 'TENS – Procedimientos / Vacunatorio',
 			'role-terapeuta-ocupacional' => 'Terapeuta Ocupacional',

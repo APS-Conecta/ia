@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The reading-quality fixtures follow the Farmacia Cargo split (#133): the answer key names the pharmacists
+  «Químico/a Farmacéutico/a», the jefatura's supplies protocol «Jefe/a de Farmacia (Director/a Técnico/a)», and the
+  seam suite's Cargo list the suite's names.
 - «IA» stops presenting itself as sitting beside Nextcloud's Assistant, which the suite no longer has (#132): the app
   description, the README, CONTEXT.md, AGENTS.md, the package and OpenAPI descriptions and the admin page's
   Off-hours text no longer mention it, and the test harness runs without it.

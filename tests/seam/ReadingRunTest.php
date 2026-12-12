@@ -18,7 +18,7 @@ final class ReadingRunTest extends SeamTestCase {
 	/** Ana's Cargo and the Cargos of curaciones.docx's «Alcance» first, then its signers' Cargos and the suite's other Cargos (tests/tools/ReadingQualityTest.php). */
 	private const CARGOS = ['Enfermera', 'Médico', 'TENS', 'Abastecimiento y Finanzas', 'Administrativo SOME', 'Cirujano Dentista', 'Director/a de CESFAM',
 		'Educador/a de Párvulos', 'Jefe/a de SOME', 'Kinesiólogo/a', 'Matrona/Matrón', 'Nutricionista', 'Podólogo/a', 'Psicólogo/a',
-		'Químico Farmacéutico (Dir. Técnico Farmacia)', 'Terapeuta Ocupacional', 'Trabajador/a Social'];
+		'Químico/a Farmacéutico/a', 'Terapeuta Ocupacional', 'Trabajador/a Social'];
 	/** How long a short document's Reading may take behind the other Off-hours Runs, in seconds. */
 	private const READING = 600;
 
