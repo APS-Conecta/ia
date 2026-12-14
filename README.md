@@ -68,37 +68,37 @@ El reinicio es necesario donde APCu es la caché local: los procesos web guardan
 
 ## Inicio rápido de desarrollo
 
-1. Clonar el repositorio y entrar en él: `git clone https://github.com/APS-Conecta/ia.git && cd ia`.
-2. Instalar las dependencias de JavaScript: `npm ci`.
-3. Revisar el estilo de JavaScript: `npm run lint-js`.
-4. Compilar los paquetes de `js/` y comprobar que existen: `make bundles`.
-5. Revisar el estilo de cada lenguaje y correr las compuertas estáticas en un contenedor PHP sin Nextcloud: `make test`.
-6. Levantar la instancia desechable en `http://localhost:8093` (`admin` / `admin`), con el modelo y el modelo de voz: `make deps && make instance-up`.
-7. Correr la primera costura, la API OCS y `occ` con el modelo real: `make test-seam`.
-8. Instalar el Chromium de Playwright: `npx playwright install chromium`.
-9. Correr la segunda costura, la página de «IA» en el navegador: `make test-browser`.
-10. Regenerar `openapi.json` y comprobar que no cambia: `make openapi && git diff --exit-code openapi.json`.
-11. Eliminar la instancia y su base de datos; el modelo queda en `~/.cache/ia-ollama`: `make instance-clean`.
+1. Clona el repositorio y entra en él: `git clone https://github.com/APS-Conecta/ia.git && cd ia`.
+2. Instala las dependencias de JavaScript: `npm ci`.
+3. Revisa el estilo de JavaScript: `npm run lint-js`.
+4. Compila los paquetes de `js/` y comprueba que existen: `make bundles`.
+5. Revisa el estilo de cada lenguaje y corre las compuertas estáticas en un contenedor PHP sin Nextcloud: `make test`.
+6. Levanta la instancia desechable en `http://localhost:8093` (`admin` / `admin`), con el modelo y el modelo de voz: `make deps && make instance-up`.
+7. Corre la primera costura, la API OCS y `occ` con el modelo real: `make test-seam`.
+8. Instala el Chromium de Playwright: `npx playwright install chromium`.
+9. Corre la segunda costura, la página de «IA» en el navegador: `make test-browser`.
+10. Regenera `openapi.json` y comprueba que no cambia: `make openapi && git diff --exit-code openapi.json`.
+11. Elimina la instancia y su base de datos; el modelo queda en `~/.cache/ia-ollama`: `make instance-clean`.
 
 ## Publicación de versiones
 
-1. Fijar la versión nueva, por ejemplo `0.2.0`, en `appinfo/info.xml` y en `package.json`:
+1. Fija la versión nueva, por ejemplo `0.2.0`, en `appinfo/info.xml` y en `package.json`:
 
    ```bash
    sed -i 's|<version>[^<]*</version>|<version>0.2.0</version>|' appinfo/info.xml
    npm version 0.2.0 --no-git-tag-version
    ```
 
-2. Regenerar `openapi.json` con la instancia levantada: `make openapi`.
-3. Pasar las entradas de `[Unreleased]` de `CHANGELOG.md` a una sección `[0.2.0]` con la fecha, y fusionar el cambio en `main` por pull request.
-4. Crear y subir la etiqueta:
+2. Regenera `openapi.json` con la instancia levantada: `make openapi`.
+3. Pasa las entradas de `[Unreleased]` de `CHANGELOG.md` a una sección `[0.2.0]` con la fecha, y fusiona el cambio en `main` por pull request.
+4. Crea y sube la etiqueta:
 
    ```bash
    git tag -a v0.2.0 -m '«IA» 0.2.0'
    git push origin v0.2.0
    ```
 
-5. Aprobar la ejecución que espera en el entorno `release`. `.github/workflows/release.yml` comprueba que la etiqueta sea `v` más la versión de `info.xml`, firma `SHA256SUMS` y publica `ia.tar.gz`, `info.xml`, `SHA256SUMS` y `SHA256SUMS.minisig`.
+5. Aprueba la ejecución que espera en el entorno `release`. `.github/workflows/release.yml` comprueba que la etiqueta sea `v` más la versión de `info.xml`, firma `SHA256SUMS` y publica `ia.tar.gz`, `info.xml`, `SHA256SUMS` y `SHA256SUMS.minisig`.
 
 ## Documentación
 
