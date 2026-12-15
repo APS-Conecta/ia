@@ -21,6 +21,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - «Escriba Virtual» shows a Meeting «En pausa» only once the server accepts its pause (#126): until the answer comes,
   the Meeting's view and the way back above every view read «Grabando» and «Pausar» waits, and a pause the server
   refuses never shows «En pausa».
+- The staff notice draft (`docs/legal/notice-draft.md`) and the README's numbered steps speak in «tú» (#140), and CI
+  runs the org's voice check over the paths `.github/workflows/aps-voice-check.yml` names.
 
 ## [0.1.1] - 2026-12-08
 

@@ -38,10 +38,11 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   no shard or in two. `tests/unit/` holds the static gates,
   nothing else, and `tests/tools/` tests the scripts in `tools/` through their command line. A PR names the seam
   its test lives at; a test at any other seam is a review finding.
-- **Gate before opening a PR**, what `ci.yml`, `release.yml` and `aps-agent-rules.yml` run: `npm ci`;
-  `npm run lint-js`; `make bundles`; `make test`; the org's shared style check at the commit the `style` job of
-  `.github/workflows/ci.yml` pins; the org's agent rules check at the commit `.github/workflows/aps-agent-rules.yml`
-  pins; `make deps && make instance-up && make test-seam`; `make test-browser`; `make openapi` with no drift in
+- **Gate before opening a PR**, what `ci.yml`, `release.yml`, `aps-agent-rules.yml` and `aps-voice-check.yml` run:
+  `npm ci`; `npm run lint-js`; `make bundles`; `make test`; the org's shared style check at the commit the `style` job
+  of `.github/workflows/ci.yml` pins; the org's agent rules check at the commit `.github/workflows/aps-agent-rules.yml`
+  pins; the org's voice check at the commit and over the paths `.github/workflows/aps-voice-check.yml` names;
+  `make deps && make instance-up && make test-seam`; `make test-browser`; `make openapi` with no drift in
   `openapi.json`; then `make instance-clean`.
 - **`src/` changed → `npm run build`**: `js/` is build output, ignored. Never commit `js/`, `*.js.map` or
   `node_modules/`.
