@@ -23,9 +23,11 @@ El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que 
     <repair-steps>
         <install>
             <step>OCA\Ia\Migration\RecordingsAccount</step>
+            <step>OCA\Ia\Migration\IaAccount</step>
         </install>
         <post-migration>
             <step>OCA\Ia\Migration\RecordingsAccount</step>
+            <step>OCA\Ia\Migration\IaAccount</step>
         </post-migration>
     </repair-steps>
     <settings>

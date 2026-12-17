@@ -7,6 +7,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The «IA» account (#146): a repair step creates it, disabled for login with no quota, when «IA» is installed or
+  upgraded and the account is missing; it is a member of «Todo el personal» only, so the weekly Bulletin can read
+  its Sources as it and read only what every staff member can open (ADR 0007). An account already there is left as
+  it is.
+
 ### Changed
 
 - The reading-quality fixtures follow the Farmacia Cargo split (#133): the answer key names the pharmacists
