@@ -99,6 +99,15 @@ abstract class SeamTestCase extends TestCase {
 		return $name;
 	}
 
+	/** What occ user:info answers for $uid, null when there is no such account. */
+	protected static function accountInfo(string $uid): ?array {
+		try {
+			return json_decode(self::occ('user:info', $uid, '--output=json'), true);
+		} catch (RuntimeException) {
+			return null;
+		}
+	}
+
 	/** A fresh group with $members, unique to this run, and its id. */
 	protected static function group(string ...$members): string {
 		return self::namedGroup(null, ...$members);

@@ -64,7 +64,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 	}
 
 	public function testTheRecordingsAccountIsDisabledForLoginAndHoldsTheAudioAndTheText(): void {
-		$account = json_decode(self::occ('user:info', self::ACCOUNT, '--output=json'), true);
+		$account = self::accountInfo(self::ACCOUNT);
 		self::assertFalse($account['enabled']);
 		self::assertSame('none', $account['quota']);
 		$folder = self::recordings() . '/' . self::$meeting;
@@ -330,7 +330,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 
 	public function testTheRecordingsAccountOutlivesARepair(): void {
 		self::occ('maintenance:repair');
-		$account = json_decode(self::occ('user:info', self::ACCOUNT, '--output=json'), true);
+		$account = self::accountInfo(self::ACCOUNT);
 		self::assertFalse($account['enabled']);
 		self::assertSame(self::$audio, file_get_contents(self::recordings() . '/' . self::$meeting . '/0.wav'));
 	}
