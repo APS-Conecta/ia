@@ -17,6 +17,8 @@ final class ReadsAsIaAccountTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1/bulletins';
 	/** Seconds the marked Bulletin's Edition may take: one Reading and the Resumen, behind the other Runs. */
 	private const WRITING = 900;
+	/** The error a marked Bulletin's Run fails with over «Reservado» while an Editor of its group still names the Source. */
+	private const RESERVED_REFUSAL = 'La cuenta «IA» no puede abrir la fuente «Reservado».';
 
 	private static string $admin;
 	private static string $ana;
@@ -102,15 +104,7 @@ final class ReadsAsIaAccountTest extends SeamTestCase {
 		// The Editor group loses its share of the folder: no Editor can open it, so an unmarked
 		// Bulletin on it has no actor, and a marked one still reads it as the IA account.
 		self::assertSame(200, self::ocs(self::$carla, 'DELETE', '/apps/files_sharing/api/v1/shares/' . self::$openShare)['status']);
-		$until = time() + self::WRITING;
-		do {
-			self::tick();
-			$twin = self::failedRuns()[self::$twinName] ?? null;
-			if ($twin !== null) {
-				break;
-			}
-			sleep(5);
-		} while (time() < $until);
+		$twin = self::failedRun(self::$twinName, static fn (): bool => true);
 		self::assertNotNull($twin, 'the twin\'s Run failed into «Estado»');
 		self::assertSame('Nadie del grupo editor puede abrir todas las fuentes del boletín.', $twin['error']);
 
@@ -125,17 +119,9 @@ final class ReadsAsIaAccountTest extends SeamTestCase {
 
 	/** @depends testAMarkedBulletinReadsAFolderItsEditorGroupCanNoLongerOpen */
 	public function testASourceOnlyItsEditorsCanOpenFailsItsRunNamingIt(): int {
-		$until = time() + self::WRITING;
-		do {
-			self::tick();
-			$refusal = self::failedRuns()[self::$refusalName] ?? null;
-			if ($refusal !== null) {
-				break;
-			}
-			sleep(5);
-		} while (time() < $until);
+		$refusal = self::failedRun(self::$refusalName, static fn (): bool => true);
 		self::assertNotNull($refusal, 'its Run failed into «Estado»');
-		self::assertSame('La cuenta «IA» no puede abrir la fuente «Reservado».', $refusal['error'], 'the failure names the Source');
+		self::assertSame(self::RESERVED_REFUSAL, $refusal['error'], 'the failure names the Source');
 		return (int)$refusal['id'];
 	}
 
@@ -144,15 +130,7 @@ final class ReadsAsIaAccountTest extends SeamTestCase {
 		self::assertSame(200, self::ocs(self::$carla, 'DELETE', '/apps/files_sharing/api/v1/shares/' . self::$reservedShare)['status']);
 		$retry = self::ocs(self::$admin, 'POST', '/apps/ia/api/v1/admin/runs/' . $run . '/retry');
 		self::assertSame(200, $retry['status'], json_encode($retry['data']));
-		$until = time() + self::WRITING;
-		do {
-			self::tick();
-			$refusal = self::failedRuns()[self::$refusalName] ?? null;
-			if ($refusal !== null && $refusal['error'] !== 'La cuenta «IA» no puede abrir la fuente «Reservado».') {
-				break;
-			}
-			sleep(5);
-		} while (time() < $until);
+		$refusal = self::failedRun(self::$refusalName, static fn (array $failure): bool => $failure['error'] !== self::RESERVED_REFUSAL);
 		self::assertSame('La cuenta «IA» no puede abrir la fuente «' . self::$reserved . '».', $refusal['error'], 'no Editor is left to name it');
 	}
 
@@ -183,5 +161,27 @@ final class ReadsAsIaAccountTest extends SeamTestCase {
 	/** @return array<string, array<string, mixed>> «Estado»'s failed Runs, by their Bulletin's name */
 	private static function failedRuns(): array {
 		return array_column(self::estado(self::$admin)['failed'], null, 'name');
+	}
+
+	/**
+	 * The failed Run row «Estado» holds for the Bulletin named $name, polled with the run engine's
+	 * tick and 5-second sleeps to the WRITING deadline; $isTheFailure holds true for the failure
+	 * this class waits for — any failure, or, over a retried Run, one whose error is not the
+	 * earlier failure's. Null when the deadline passes with none.
+	 *
+	 * @param \Closure(array<string, mixed>): bool $isTheFailure
+	 * @return array<string, mixed>|null
+	 */
+	private static function failedRun(string $name, \Closure $isTheFailure): ?array {
+		$until = time() + self::WRITING;
+		do {
+			self::tick();
+			$run = self::failedRuns()[$name] ?? null;
+			if ($run !== null && $isTheFailure($run)) {
+				return $run;
+			}
+			sleep(5);
+		} while (time() < $until);
+		return null;
 	}
 }
