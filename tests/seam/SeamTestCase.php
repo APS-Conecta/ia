@@ -29,6 +29,10 @@ abstract class SeamTestCase extends TestCase {
 	private const TASK_TYPES_CACHED = 65;
 	/** The Recordings account, as ADR 0005 names it. */
 	protected const ACCOUNT = 'ia-grabaciones';
+	/** The IA account, as ADR 0007 names it. */
+	protected const IA_ACCOUNT = 'ia-lectura';
+	/** «Todo el personal» (`all-staff`), the staff group the IA account is a member of only (ADR 0007). */
+	protected const STAFF = 'all-staff';
 	/** Seconds a Piece may take to come back from the Speech model on a CPU runner. */
 	protected const PIECE_WAIT = 300;
 	/** Seconds without a heartbeat after which a recording or paused Meeting is Interrumpida. */
