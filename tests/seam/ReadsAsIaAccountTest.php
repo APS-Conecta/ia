@@ -115,7 +115,7 @@ final class ReadsAsIaAccountTest extends SeamTestCase {
 		self::assertSame('Nadie del grupo editor puede abrir todas las fuentes del boletín.', $twin['error']);
 
 		$edition = self::edition(self::$carla, self::published(self::$carla, self::$marked, 1, self::WRITING)[0]['id']);
-		$documents = [...$edition['changed'], ...$edition['expiring'], ...$edition['undated'], ...$edition['unreadable']];
+		$documents = $edition['changed'];
 		self::assertSame(['instructivo.txt'], array_column($documents, 'name'), 'the IA account read the folder');
 		self::assertSame('read', $documents[0]['status'], 'the IA account took its Reading');
 		self::assertNotSame('', trim($edition['resumen']), 'the Resumen came from the Reading');

@@ -396,6 +396,7 @@ class ApiController extends OCSController {
 	 * @param list<array{type: string, id: string}> $sources Folders, documents and calendars the whole Editor group can open
 	 * @param list<string> $readers The Reader groups' ids
 	 * @param array{kind: string, day?: ?int} $schedule When its Editions are due
+	 * @param ?bool $readsAsIa Whether its Run reads its Sources as the IA account (ADR 0007)
 	 * @return DataResponse<Http::STATUS_CREATED, array{bulletin: IaBulletin}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: The Bulletin
@@ -405,9 +406,9 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/bulletins')]
-	public function createBulletin(string $name, string $editorGroup, array $sources, array $readers, array $schedule): DataResponse {
+	public function createBulletin(string $name, string $editorGroup, array $sources, array $readers, array $schedule, ?bool $readsAsIa = null): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse([
-			'bulletin' => $this->bulletins->create($this->user(), ['name' => $name, 'editorGroup' => $editorGroup, 'sources' => $sources, 'readers' => $readers, 'schedule' => $schedule]),
+			'bulletin' => $this->bulletins->create($this->user(), ['name' => $name, 'editorGroup' => $editorGroup, 'sources' => $sources, 'readers' => $readers, 'schedule' => $schedule, 'readsAsIa' => $readsAsIa]),
 		], Http::STATUS_CREATED));
 	}
 
@@ -454,6 +455,7 @@ class ApiController extends OCSController {
 	 * @param list<array{type: string, id: string}> $sources Folders, documents and calendars the whole Editor group can open
 	 * @param list<string> $readers The Reader groups' ids
 	 * @param array{kind: string, day?: ?int} $schedule When its Editions are due
+	 * @param ?bool $readsAsIa Whether its Run reads its Sources as the IA account (ADR 0007); a change that sends none keeps it as it is
 	 * @return DataResponse<Http::STATUS_OK, array{bulletin: IaBulletin}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 200: The Bulletin, changed
@@ -464,9 +466,9 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/bulletins/{id}')]
-	public function changeBulletin(int $id, string $name, array $sources, array $readers, array $schedule): DataResponse {
+	public function changeBulletin(int $id, string $name, array $sources, array $readers, array $schedule, ?bool $readsAsIa = null): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse([
-			'bulletin' => $this->bulletins->change($this->user(), $id, ['name' => $name, 'sources' => $sources, 'readers' => $readers, 'schedule' => $schedule]),
+			'bulletin' => $this->bulletins->change($this->user(), $id, ['name' => $name, 'sources' => $sources, 'readers' => $readers, 'schedule' => $schedule, 'readsAsIa' => $readsAsIa]),
 		]));
 	}
 

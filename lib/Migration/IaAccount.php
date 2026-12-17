@@ -18,7 +18,8 @@ use OCP\Security\ISecureRandom;
  * Bulletin that reads as it opens only what every staff member can. An account already there is left as it is.
  */
 class IaAccount implements IRepairStep {
-	private const ACCOUNT = 'ia-lectura';
+	/** The IA account's uid, the one source of it (ADR 0007): `Bulletins::actor` reads it too. */
+	public const ACCOUNT = 'ia-lectura';
 	private const STAFF = 'all-staff';
 
 	public function __construct(
