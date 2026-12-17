@@ -25,6 +25,7 @@
             <file>tests/seam/DestinationsTest.php</file>
             <file>tests/seam/DocumentsTest.php</file>
             <file>tests/seam/EditionCorrectOrWithdrawTest.php</file>
+            <file>tests/seam/ReadsAsIaAccountTest.php</file>
         </testsuite>
         <testsuite name="suite-2">
             <file>tests/seam/ActaAnteriorTest.php</file>

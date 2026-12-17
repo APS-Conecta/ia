@@ -13,11 +13,6 @@ namespace OCA\Ia\Tests\Seam;
  * outlives a maintenance:repair (ADR 0007). Only occ's answers are asserted.
  */
 final class IaAccountTest extends SeamTestCase {
-	/** The IA account, as ADR 0007 names it. */
-	private const IA_ACCOUNT = 'ia-lectura';
-	/** «Todo el personal» (`all-staff`), the staff group the account is a member of only (ADR 0007). */
-	private const STAFF = 'all-staff';
-
 	/** @var array<string, mixed>|null what occ user:info answered for the account right after install, null when install made none */
 	private static ?array $installed = null;
 	/** @var array<string, mixed>|null what occ user:info answered once the repair made it with «Todo el personal» there, null when it made none */

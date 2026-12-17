@@ -18,6 +18,7 @@ use OCA\Ia\Db\EditionMapper;
 use OCA\Ia\Db\Run;
 use OCA\Ia\Db\RunMapper;
 use OCA\Ia\Forbidden;
+use OCA\Ia\Migration\IaAccount;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Settings\Settings;
@@ -27,6 +28,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Notification\IManager as INotificationManager;
 
 /**
@@ -36,7 +38,8 @@ use OCP\Notification\IManager as INotificationManager;
  * - **Only the Editor group's members** list, create, change and delete them; Readers see the
  *   ones they read.
  * - **Sources the whole Editor group can open**: a night run reads them as any of its members, so
- *   a Source one member can't open is refused, naming who.
+ *   a Source one member can't open is refused, naming who — or, when the Bulletin is marked to
+ *   read as the IA account, as that account (ADR 0007), and a Source it cannot open fails the Run.
  * - **Readers** are the Reader groups' members; the preview counts those who can open every
  *   Source, checked live, and names the others with the Sources they can't open.
  * - **Deleted** with its Editions and their Runs.
@@ -60,6 +63,7 @@ class Bulletins {
 		private RunMapper $runs,
 		private Access $access,
 		private IGroupManager $groups,
+		private IUserManager $users,
 		private Settings $settings,
 		private IDBConnection $db,
 		private Changes $changes,
@@ -183,12 +187,16 @@ class Bulletins {
 	}
 
 	/**
-	 * Who a Bulletin's Run acts as: the first active member of its Editor group, by id, who can open
-	 * every Source now (a folder or document no longer in anyone's Files is no Source any more);
-	 * null when none can.
+	 * Who a Bulletin's Run acts as: the IA account (ADR 0007) when it is marked to read as it — a
+	 * missing account fails the Run like a missing Editor does — or the first active member of its
+	 * Editor group, by id, who can open every Source now (a folder or document no longer in
+	 * anyone's Files is no Source any more); null when none can.
 	 */
 	public function actor(Bulletin $bulletin): ?IUser {
-		$sources = array_values(array_filter($this->stored($bulletin), fn (array $source): bool => $source['type'] === 'calendar' || $this->access->exists((int)$source['id'])));
+		if ($bulletin->getReadsAsIa()) {
+			return $this->users->get(IaAccount::ACCOUNT);
+		}
+		$sources = $this->sourcesThere($bulletin);
 		$members = $this->access->members($bulletin->getEditorGroup());
 		usort($members, static fn (IUser $a, IUser $b): int => strcmp($a->getUID(), $b->getUID()));
 		foreach ($members as $member) {
@@ -197,6 +205,33 @@ class Bulletins {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The first Source the IA account cannot open now, for a Bulletin marked to read as it
+	 * (ADR 0007): its Run fails, naming it — as an Editor of the group sees it, or by its id when
+	 * none can open it any more. Null for any other Bulletin, whose actor is chosen to open every
+	 * Source, and when the account opens them all.
+	 */
+	public function sourceClosedToTheIaAccount(Bulletin $bulletin, IUser $account): ?string {
+		if (!$bulletin->getReadsAsIa()) {
+			return null;
+		}
+		foreach ($this->cannotOpen($account, $this->sourcesThere($bulletin)) as $source) {
+			foreach ($this->access->members($bulletin->getEditorGroup()) as $editor) {
+				$named = $this->named($editor->getUID(), $source['type'], $source['id']);
+				if ($named !== null) {
+					return $named['name'];
+				}
+			}
+			return $source['id'];
+		}
+		return null;
+	}
+
+	/** @return list<IaSource> the Bulletin's Sources still there, as anyone's Files reach them */
+	private function sourcesThere(Bulletin $bulletin): array {
+		return array_values(array_filter($this->stored($bulletin), fn (array $source): bool => $source['type'] === 'calendar' || $this->access->exists((int)$source['id'])));
 	}
 
 	/** @return list<IaSource> the Bulletin's Sources, named as its actor or anyone sees them */
@@ -254,6 +289,10 @@ class Bulletins {
 		$bulletin->setName($name);
 		$bulletin->setSources(json_encode(array_map(static fn (array $source): array => ['type' => $source['type'], 'id' => $source['id']], $sources), JSON_THROW_ON_ERROR));
 		$bulletin->setReaders(json_encode($readers, JSON_THROW_ON_ERROR));
+		// A change that sends no flag leaves it as it is, so the sidebar's edit of a marked Bulletin keeps it.
+		if (is_bool($input['readsAsIa'] ?? null)) {
+			$bulletin->setReadsAsIa($input['readsAsIa']);
+		}
 		// One that now comes «cuando cambien sus fuentes» waits for a change from what they are now.
 		if ($schedule->kind === 'sources' && ($bulletin->getId() === null || Schedule::parse((string)$bulletin->getSchedule())->kind !== 'sources')) {
 			$bulletin->setFingerprint($this->changes->of(array_map(static fn (array $source): array => ['type' => $source['type'], 'id' => $source['id']], $sources)));
@@ -346,6 +385,7 @@ class Bulletins {
 			'editorGroup' => $this->group($bulletin->getEditorGroup()),
 			'sources' => $sources,
 			'readers' => $role === 'editor' ? array_map($this->group(...), self::decode($bulletin->getReaders())) : [],
+			'readsAsIa' => (bool)$bulletin->getReadsAsIa(),
 			'schedule' => $schedule->view(),
 			'due' => $schedule->due($today),
 			'writing' => $role === 'editor' ? $this->progress($bulletin) : null,

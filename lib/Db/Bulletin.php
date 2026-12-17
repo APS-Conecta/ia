@@ -21,6 +21,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setSources(string $sources)
  * @method string getReaders()
  * @method void setReaders(string $readers)
+ * @method bool getReadsAsIa()
+ * @method void setReadsAsIa(bool $readsAsIa)
  * @method string getSchedule()
  * @method void setSchedule(string $schedule)
  * @method string getNext()
@@ -34,9 +36,15 @@ class Bulletin extends Entity {
 	protected ?string $editorGroup = null;
 	protected ?string $sources = null;
 	protected ?string $readers = null;
+	/** Whether its Run reads its Sources as the IA account (ADR 0007), off until an Editor marks it. */
+	protected ?bool $readsAsIa = null;
 	protected ?string $schedule = null;
 	/** The earliest date (Y-m-d) its next Edition may be for: one Edition however many dates were missed. */
 	protected ?string $next = null;
 	/** The Sources' state its Editions are up to (Db\Changes), when it comes «cuando cambien sus fuentes». */
 	protected ?string $fingerprint = null;
+
+	public function __construct() {
+		$this->addType('readsAsIa', 'boolean');
+	}
 }

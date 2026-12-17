@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A Bulletin can read its Sources as the «IA» account (#147): an Editor marks it so through the OCS Bulletin API — a
+  later change that sends no mark keeps it — and its Run reads them as that account, so only what «Todo el personal»
+  can open; a Source the account cannot open fails the Run, naming it. Any other Bulletin keeps running as before.
 - The «IA» account (#146): a repair step creates it, disabled for login with no quota, when «IA» is installed or
   upgraded and the account is missing; it is a member of «Todo el personal» only, so the weekly Bulletin can read
   its Sources as it and read only what every staff member can open (ADR 0007). An account already there is left as
