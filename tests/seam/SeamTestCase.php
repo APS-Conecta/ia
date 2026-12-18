@@ -159,13 +159,25 @@ abstract class SeamTestCase extends TestCase {
 		return new \DateTimeImmutable('now', new \DateTimeZone($settings['timezone']));
 	}
 
-	/** @return list<string> the titles the «Boletines» Dashboard widget shows $person, sorted */
-	protected static function widget(string $person): array {
+	/** @return list<array<string, mixed>> the items the «Boletines» Dashboard widget shows $person */
+	protected static function widgetItems(string $person): array {
 		$answer = self::ocs($person, 'GET', '/apps/dashboard/api/v2/widget-items?widgets%5B%5D=ia-boletines');
 		self::assertSame(200, $answer['status']);
-		$titles = array_column($answer['data']['ia-boletines']['items'], 'title');
+		return $answer['data']['ia-boletines']['items'];
+	}
+
+	/** @return list<string> the titles the «Boletines» Dashboard widget shows $person, sorted */
+	protected static function widget(string $person): array {
+		$titles = array_column(self::widgetItems($person), 'title');
 		sort($titles);
 		return $titles;
+	}
+
+	/** @return list<string> the subtitles the «Boletines» Dashboard widget shows $person, sorted */
+	protected static function widgetSubtitles(string $person): array {
+		$subtitles = array_column(self::widgetItems($person), 'subtitle');
+		sort($subtitles);
+		return $subtitles;
 	}
 
 	/** @return array<string, mixed> the Edition $id as $person reads it */
