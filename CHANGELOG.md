@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The «Boletines» Dashboard widget's items show «Escrito por IA · » and the Resumen's first sentence as
+  their subtitle (#151), cut at the first sentence end — at the last whole word before 160 characters with «…»
+  when it has none within — and, for an Edition without a Resumen, «Escrito por IA · Edición del <date>».
 - The «IA» account (#146): a repair step creates it, disabled for login with no quota, when «IA» is installed or
   upgraded and the account is missing; it is a member of «Todo el personal» only, so the weekly Bulletin can read
   its Sources as it and read only what every staff member can open (ADR 0007). An account already there is left as

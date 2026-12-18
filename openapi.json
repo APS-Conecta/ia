@@ -443,7 +443,6 @@
                     {
                         "type": "object",
                         "required": [
-                            "resumen",
                             "correctedBy",
                             "changed",
                             "expiring",
@@ -452,9 +451,6 @@
                             "personal"
                         ],
                         "properties": {
-                            "resumen": {
-                                "type": "string"
-                            },
                             "correctedBy": {
                                 "type": "string",
                                 "nullable": true
@@ -567,7 +563,8 @@
                     {
                         "type": "object",
                         "required": [
-                            "bulletin"
+                            "bulletin",
+                            "resumen"
                         ],
                         "properties": {
                             "bulletin": {
@@ -585,6 +582,9 @@
                                         "type": "string"
                                     }
                                 }
+                            },
+                            "resumen": {
+                                "type": "string"
                             }
                         }
                     }

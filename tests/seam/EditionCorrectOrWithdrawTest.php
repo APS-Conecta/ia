@@ -55,17 +55,17 @@ final class EditionCorrectOrWithdrawTest extends SeamTestCase {
 	}
 
 	public function testAnyEditorCorrectsTheResumenAndReadersSeeWhoDid(): void {
-		$answer = self::ocs(self::$beto, 'PUT', self::API . '/editions/' . self::$edition, ['resumen' => "  Resumen corregido por el equipo.\n\nSegundo párrafo.  "]);
+		$answer = self::correct(self::$beto, self::$edition, "  Resumen corregido por el equipo.\n\nSegundo párrafo.  ");
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
 		$read = self::edition(self::$carla, self::$edition);
 		self::assertSame("Resumen corregido por el equipo.\n\nSegundo párrafo.", $read['resumen']);
 		self::assertSame(self::$beto, $read['correctedBy'], 'who corrected it, by name (an account named as its id)');
-		self::assertSame(422, self::ocs(self::$ana, 'PUT', self::API . '/editions/' . self::$edition, ['resumen' => ' '])['status'], 'an empty Resumen');
+		self::assertSame(422, self::correct(self::$ana, self::$edition, ' ')['status'], 'an empty Resumen');
 	}
 
 	public function testAnyoneElseIsForbidden(): void {
 		foreach ([self::$carla, self::$dario] as $person) {
-			self::assertSame(403, self::ocs($person, 'PUT', self::API . '/editions/' . self::$edition, ['resumen' => 'Otro.'])['status']);
+			self::assertSame(403, self::correct($person, self::$edition, 'Otro.')['status']);
 			self::assertSame(403, self::ocs($person, 'POST', self::API . '/editions/' . self::$edition . '/withdrawal')['status']);
 			self::assertSame(403, self::ocs($person, 'DELETE', self::API . '/editions/' . self::$edition . '/withdrawal')['status']);
 		}
