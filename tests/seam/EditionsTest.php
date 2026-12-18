@@ -191,29 +191,24 @@ final class EditionsTest extends SeamTestCase {
 		}
 		// A corrected Resumen's first sentence: its Markdown stripped, and nothing past its ender.
 		$corrected = "## Boletín semanal\n\n- **Sin cambios relevantes** esta semana.\n- Se actualizó [el protocolo de curaciones](https://ejemplo.org/protocolo).\n";
-		self::correct($id, $corrected);
+		self::assertSame(200, self::correct(self::$ana, $id, $corrected)['status']);
 		self::assertSame(['Escrito por IA · Boletín semanal Sin cambios relevantes esta semana.'], self::widgetSubtitles(self::$dario));
 		// The same Resumen rides «Para ti»'s editions, the contract now documents it.
-		self::assertSame($corrected, array_column(self::ocs(self::$carla, 'GET', self::API . '/para-ti')['data']['editions'], 'resumen', 'id')[$id]);
+		self::assertSame(trim($corrected), array_column(self::ocs(self::$carla, 'GET', self::API . '/para-ti')['data']['editions'], 'resumen', 'id')[$id]);
 		// A first sentence of exactly 160 characters still stands whole.
 		$whole = 'Se actualizaron el protocolo de curaciones avanzadas de heridas con lavado por arrastre y elección de apósito según el exudado y el de visitas de los pacientes.';
-		self::correct($id, $whole);
+		self::assertSame(200, self::correct(self::$ana, $id, $whole)['status']);
 		self::assertSame(['Escrito por IA · ' . $whole], self::widgetSubtitles(self::$dario));
 		// No sentence end within 160 characters: cut at the last whole word before them, with «…».
-		self::correct($id, 'El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del apósito según el exudado junto con el de visitas domiciliarias que incorpora la evaluación del riesgo de caídas y el registro de la red de apoyo del paciente en cada visita');
+		self::assertSame(200, self::correct(self::$ana, $id, 'El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del apósito según el exudado junto con el de visitas domiciliarias que incorpora la evaluación del riesgo de caídas y el registro de la red de apoyo del paciente en cada visita')['status']);
 		self::assertSame(['Escrito por IA · El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del…'], self::widgetSubtitles(self::$dario));
 		// A Resumen with no end at all: all of it, still marked as cut.
-		self::correct($id, 'Protocolo vigente sin cambios relevantes esta semana');
+		self::assertSame(200, self::correct(self::$ana, $id, 'Protocolo vigente sin cambios relevantes esta semana')['status']);
 		self::assertSame(['Escrito por IA · Protocolo vigente sin cambios relevantes esta semana…'], self::widgetSubtitles(self::$dario));
 		// One word longer than the limit: a hard cut at its 160 characters.
 		$unbroken = str_pad('protocolo', 170, 'z');
-		self::correct($id, $unbroken);
+		self::assertSame(200, self::correct(self::$ana, $id, $unbroken)['status']);
 		self::assertSame(['Escrito por IA · ' . substr($unbroken, 0, 160) . '…'], self::widgetSubtitles(self::$dario));
-	}
-
-	/** Corrects the Edition's Resumen as one of its Editors does. */
-	private static function correct(int $id, string $resumen): void {
-		self::assertSame(200, self::ocs(self::$ana, 'PUT', self::API . '/editions/' . $id, ['resumen' => $resumen])['status'], $resumen);
 	}
 
 	/** @depends testItIsPublishedWholeAndItsReadersAreTold */

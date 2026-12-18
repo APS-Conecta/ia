@@ -152,10 +152,10 @@ namespace OCA\Ia;
  *
  * @psalm-type IaEditionSummary = IaEditionItem&array{
  *     bulletin: array{id: int, name: string},
+ *     resumen: string,
  * }
  *
  * @psalm-type IaEdition = IaEditionSummary&array{
- *     resumen: string,
  *     correctedBy: ?string,
  *     changed: list<IaEditionDocument>,
  *     expiring: list<IaEditionDocument>,

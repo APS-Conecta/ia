@@ -187,6 +187,11 @@ abstract class SeamTestCase extends TestCase {
 		return $answer['data']['edition'];
 	}
 
+	/** @return array{status: int, data: mixed} the raw OCS answer of $person correcting the Edition $id's Resumen */
+	protected static function correct(string $person, int $id, string $resumen): array {
+		return self::ocs($person, 'PUT', "/apps/ia/api/v1/editions/$id", ['resumen' => $resumen]);
+	}
+
 	/** @return list<array<string, mixed>> the Editions of the Bulletin $person sees, newest first */
 	protected static function editions(string $person, int $bulletin): array {
 		$answer = self::ocs($person, 'GET', "/apps/ia/api/v1/bulletins/$bulletin/editions");
