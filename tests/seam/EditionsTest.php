@@ -202,6 +202,9 @@ final class EditionsTest extends SeamTestCase {
 		// No sentence end within 160 characters: cut at the last whole word before them, with «…».
 		self::assertSame(200, self::correct(self::$ana, $id, 'El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del apósito según el exudado junto con el de visitas domiciliarias que incorpora la evaluación del riesgo de caídas y el registro de la red de apoyo del paciente en cada visita')['status']);
 		self::assertSame(['Escrito por IA · El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del…'], self::widgetSubtitles(self::$dario));
+		// The ender past 160 characters: the same cut; a real over-long first sentence carries its ender.
+		self::assertSame(200, self::correct(self::$ana, $id, 'El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del apósito según el exudado junto con el de visitas domiciliarias que incorpora la evaluación del riesgo de caídas y el registro de la red de apoyo del paciente en cada visita' . '.')['status']);
+		self::assertSame(['Escrito por IA · El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del…'], self::widgetSubtitles(self::$dario));
 		// A Resumen with no end at all: all of it, still marked as cut.
 		self::assertSame(200, self::correct(self::$ana, $id, 'Protocolo vigente sin cambios relevantes esta semana')['status']);
 		self::assertSame(['Escrito por IA · Protocolo vigente sin cambios relevantes esta semana…'], self::widgetSubtitles(self::$dario));
