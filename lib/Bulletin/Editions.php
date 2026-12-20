@@ -65,7 +65,8 @@ class Editions {
 
 	/**
 	 * @return list<IaEditionSummary> the latest Edition $userId can see of each Bulletin they edit or
-	 *                                read (only those they read, when $read), newest first
+	 *                                read (only those they read, when $read), newest first, each with
+	 *                                its Resumen, «» when it has none
 	 */
 	public function latest(string $userId, bool $read = false): array {
 		$opens = $this->opener($userId);
@@ -76,7 +77,7 @@ class Editions {
 			}
 			foreach ($this->editions->ofBulletin($bulletin->getId()) as $edition) {
 				if ($edition->getStatus() === Edition::PUBLISHED && self::seenBy($edition, $opens)) {
-					$latest[] = self::item($edition) + ['bulletin' => ['id' => $bulletin->getId(), 'name' => $bulletin->getName()]];
+					$latest[] = self::item($edition) + ['bulletin' => ['id' => $bulletin->getId(), 'name' => $bulletin->getName()], 'resumen' => (string)$edition->getResumen()];
 					break;
 				}
 			}

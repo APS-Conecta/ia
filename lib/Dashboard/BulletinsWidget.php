@@ -19,6 +19,9 @@ use OCP\IURLGenerator;
 
 /** The «Boletines» Dashboard widget (gestion-aio#162, Dashboard): the latest Editions the person can see. */
 class BulletinsWidget implements IAPIWidgetV2, IIconWidget {
+	/** Where a Resumen with no sentence end inside is cut: its last whole word before this. */
+	private const SENTENCE_LIMIT = 160;
+
 	public function __construct(
 		private Editions $editions,
 		private IURLGenerator $url,
@@ -57,11 +60,44 @@ class BulletinsWidget implements IAPIWidgetV2, IIconWidget {
 		$dates = new IntlDateFormatter('es_CL', IntlDateFormatter::FULL, IntlDateFormatter::NONE, 'UTC', null, "EEEE, d 'de' MMMM");
 		$items = array_map(fn (array $edition): WidgetItem => new WidgetItem(
 			$edition['bulletin']['name'],
-			'Edición del ' . $dates->format(new DateTimeImmutable($edition['date'] . ' 12:00', new DateTimeZone('UTC'))),
+			'Escrito por IA · ' . (self::firstSentence((string)$edition['resumen'])
+				?? 'Edición del ' . $dates->format(new DateTimeImmutable($edition['date'] . ' 12:00', new DateTimeZone('UTC')))),
 			$this->url->linkToRouteAbsolute('ia.page.index') . '#boletines/' . $edition['bulletin']['id'] . '/' . $edition['id'],
 			$this->getIconUrl(),
 			(string)$edition['id'],
 		), array_slice($this->editions->latest($userId), 0, $limit));
 		return new WidgetItems($items, 'Todavía no hay ediciones para ti.');
+	}
+
+	/**
+	 * The Resumen's first sentence: its Markdown stripped, up to the first «.», «!» or «?» that a
+	 * space or the end follows, or its last whole word before SENTENCE_LIMIT with «…»; null without
+	 * text. Byte offsets, not character ones: those three enders are ASCII, never a UTF-8 byte.
+	 */
+	private static function firstSentence(string $resumen): ?string {
+		$text = self::plain($resumen);
+		if ($text === '') {
+			return null;
+		}
+		if (preg_match('/[.!?](?:\s|$)/', $text, $end, PREG_OFFSET_CAPTURE)
+			&& mb_strlen(substr($text, 0, $end[0][1] + 1)) <= self::SENTENCE_LIMIT) {
+			return substr($text, 0, $end[0][1] + 1);
+		}
+		if (mb_strlen($text) <= self::SENTENCE_LIMIT) {
+			return $text . '…';
+		}
+		$head = mb_substr($text, 0, self::SENTENCE_LIMIT);
+		$word = mb_strrpos($head, ' ');
+		return ($word === false ? $head : mb_substr($head, 0, $word)) . '…';
+	}
+
+	/** The Resumen as one line of text: its headings, list markers, links and emphasis stripped. */
+	private static function plain(string $resumen): string {
+		$text = preg_replace(
+			['/^#{1,6}\s+/m', '/^[-*+]\s+/m', '/^\d+[.)]\s+/m', '/\[([^\]]*)\]\([^)]*\)/', '/[*_]+/'],
+			['', '', '', '$1', ''],
+			$resumen,
+		) ?? $resumen;
+		return trim((string)preg_replace('/\s+/u', ' ', $text));
 	}
 }

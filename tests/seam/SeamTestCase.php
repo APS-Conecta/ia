@@ -163,13 +163,25 @@ abstract class SeamTestCase extends TestCase {
 		return new \DateTimeImmutable('now', new \DateTimeZone($settings['timezone']));
 	}
 
-	/** @return list<string> the titles the «Boletines» Dashboard widget shows $person, sorted */
-	protected static function widget(string $person): array {
+	/** @return list<array<string, mixed>> the items the «Boletines» Dashboard widget shows $person */
+	protected static function widgetItems(string $person): array {
 		$answer = self::ocs($person, 'GET', '/apps/dashboard/api/v2/widget-items?widgets%5B%5D=ia-boletines');
 		self::assertSame(200, $answer['status']);
-		$titles = array_column($answer['data']['ia-boletines']['items'], 'title');
+		return $answer['data']['ia-boletines']['items'];
+	}
+
+	/** @return list<string> the titles the «Boletines» Dashboard widget shows $person, sorted */
+	protected static function widget(string $person): array {
+		$titles = array_column(self::widgetItems($person), 'title');
 		sort($titles);
 		return $titles;
+	}
+
+	/** @return list<string> the subtitles the «Boletines» Dashboard widget shows $person, sorted */
+	protected static function widgetSubtitles(string $person): array {
+		$subtitles = array_column(self::widgetItems($person), 'subtitle');
+		sort($subtitles);
+		return $subtitles;
 	}
 
 	/** @return array<string, mixed> the Edition $id as $person reads it */
@@ -177,6 +189,11 @@ abstract class SeamTestCase extends TestCase {
 		$answer = self::ocs($person, 'GET', "/apps/ia/api/v1/editions/$id");
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
 		return $answer['data']['edition'];
+	}
+
+	/** @return array{status: int, data: mixed} the raw OCS answer of $person correcting the Edition $id's Resumen */
+	protected static function correct(string $person, int $id, string $resumen): array {
+		return self::ocs($person, 'PUT', "/apps/ia/api/v1/editions/$id", ['resumen' => $resumen]);
 	}
 
 	/** @return list<array<string, mixed>> the Editions of the Bulletin $person sees, newest first */

@@ -2,7 +2,7 @@
     "openapi": "3.0.3",
     "info": {
         "title": "ia",
-        "version": "0.1.1",
+        "version": "0.2.0",
         "description": "Revisa documentos y escribe boletines con el modelo local de la suite.",
         "license": {
             "name": "AGPL-3.0-or-later"
@@ -447,7 +447,6 @@
                     {
                         "type": "object",
                         "required": [
-                            "resumen",
                             "correctedBy",
                             "changed",
                             "expiring",
@@ -456,9 +455,6 @@
                             "personal"
                         ],
                         "properties": {
-                            "resumen": {
-                                "type": "string"
-                            },
                             "correctedBy": {
                                 "type": "string",
                                 "nullable": true
@@ -571,7 +567,8 @@
                     {
                         "type": "object",
                         "required": [
-                            "bulletin"
+                            "bulletin",
+                            "resumen"
                         ],
                         "properties": {
                             "bulletin": {
@@ -589,6 +586,9 @@
                                         "type": "string"
                                     }
                                 }
+                            },
+                            "resumen": {
+                                "type": "string"
                             }
                         }
                     }

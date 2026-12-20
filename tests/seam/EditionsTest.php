@@ -180,6 +180,40 @@ final class EditionsTest extends SeamTestCase {
 		self::assertSame(['Boletín de turnos'], self::widget(self::$dario), 'not the one with a file he cannot open');
 	}
 
+	/** @depends testTheDashboardWidgetShowsTheLatestEditionsEachCanSee */
+	public function testTheWidgetsSubtitleGivesTheResumensFirstSentence(): void {
+		$id = self::editions(self::$dario, self::$sheets)[0]['id'];
+		// An Edition the Model wrote nothing for: its date stands in for the sentence.
+		self::assertMatchesRegularExpression('/^Escrito por IA · Edición del \p{L}+, \d+ de \p{L}+$/u', self::widgetSubtitles(self::$dario)[0]);
+		foreach (self::widgetSubtitles(self::$carla) as $subtitle) {
+			self::assertStringStartsWith('Escrito por IA · ', $subtitle);
+			self::assertStringNotContainsString("\n", $subtitle);
+		}
+		// A corrected Resumen's first sentence: its Markdown stripped, and nothing past its ender.
+		$corrected = "## Boletín semanal\n\n- **Sin cambios relevantes** esta semana.\n- Se actualizó [el protocolo de curaciones](https://ejemplo.org/protocolo).\n";
+		self::assertSame(200, self::correct(self::$ana, $id, $corrected)['status']);
+		self::assertSame(['Escrito por IA · Boletín semanal Sin cambios relevantes esta semana.'], self::widgetSubtitles(self::$dario));
+		// The same Resumen rides «Para ti»'s editions, the contract now documents it.
+		self::assertSame(trim($corrected), array_column(self::ocs(self::$carla, 'GET', self::API . '/para-ti')['data']['editions'], 'resumen', 'id')[$id]);
+		// A first sentence of exactly 160 characters still stands whole.
+		$whole = 'Se actualizaron el protocolo de curaciones avanzadas de heridas con lavado por arrastre y elección de apósito según el exudado y el de visitas de los pacientes.';
+		self::assertSame(200, self::correct(self::$ana, $id, $whole)['status']);
+		self::assertSame(['Escrito por IA · ' . $whole], self::widgetSubtitles(self::$dario));
+		// No sentence end within 160 characters: cut at the last whole word before them, with «…».
+		self::assertSame(200, self::correct(self::$ana, $id, 'El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del apósito según el exudado junto con el de visitas domiciliarias que incorpora la evaluación del riesgo de caídas y el registro de la red de apoyo del paciente en cada visita')['status']);
+		self::assertSame(['Escrito por IA · El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del…'], self::widgetSubtitles(self::$dario));
+		// The ender past 160 characters: the same cut; a real over-long first sentence carries its ender.
+		self::assertSame(200, self::correct(self::$ana, $id, 'El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del apósito según el exudado junto con el de visitas domiciliarias que incorpora la evaluación del riesgo de caídas y el registro de la red de apoyo del paciente en cada visita' . '.')['status']);
+		self::assertSame(['Escrito por IA · El boletín de esta semana revisa el protocolo de curaciones avanzadas de heridas que ahora exige lavado por arrastre con suero fisiológico y elección del…'], self::widgetSubtitles(self::$dario));
+		// A Resumen with no end at all: all of it, still marked as cut.
+		self::assertSame(200, self::correct(self::$ana, $id, 'Protocolo vigente sin cambios relevantes esta semana')['status']);
+		self::assertSame(['Escrito por IA · Protocolo vigente sin cambios relevantes esta semana…'], self::widgetSubtitles(self::$dario));
+		// One word longer than the limit: a hard cut at its 160 characters.
+		$unbroken = str_pad('protocolo', 170, 'z');
+		self::assertSame(200, self::correct(self::$ana, $id, $unbroken)['status']);
+		self::assertSame(['Escrito por IA · ' . substr($unbroken, 0, 160) . '…'], self::widgetSubtitles(self::$dario));
+	}
+
 	/** @depends testItIsPublishedWholeAndItsReadersAreTold */
 	public function testAReaderWhoCannotOpenAFileItReadDoesNotSeeIt(int $id): void {
 		self::assertSame([], self::editions(self::$dario, self::$bulletin));
