@@ -77,8 +77,8 @@ A member of an Editor group.
 A member of a group that a Bulletin is for.
 
 **IA account** (cuenta «IA»):
-The account «IA» creates, disabled for login, that the weekly Bulletin reads its Sources as: a member of «Todo el
-personal» only, so it reads only what every staff member can open, never a private folder.
+The account «IA» creates, disabled for login, that a Bulletin marked to read as it reads its Sources as: a member of
+«Todo el personal» only, so it reads only what every staff member can open, never a private folder.
 _Avoid_: usuario de servicio, bot
 
 ### «Escriba Virtual»

@@ -46,10 +46,11 @@ use OCP\TaskProcessing\Task;
  *   its Editions are up to. An Edition still unpublished once the Off hours of its date are over
  *   is «atrasada»: its Editors are told once, and it continues the next night.
  *
- * 1. **Survey**, without the Model: the Run acts as an active member of the Editor group who can
- *    open every Source, lists the Sources' documents (a document Source whatever its format, so
- *    one «IA» can't read is listed as such) and keeps each one's Reading when it is of the same
- *    version. A calendar is only access-checked: its meetings come with the Personal list
+ * 1. **Survey**, without the Model: the Run acts as the IA account when the Bulletin is marked
+ *    to read as it (ADR 0007) — a Source that account cannot open fails it — or an active member
+ *    of the Editor group who can open every Source; it lists the Sources' documents (a document
+ *    Source whatever its format, so one «IA» can't read is listed as such) and keeps each one's
+ *    Reading when it is of the same version. A calendar is only access-checked: its meetings come with the Personal list
  *    (APS-Conecta/ia#12). A Source gone or unreadable is told to the Editors.
  * 2. **Readings**: each document missing one is read, part by part when long; one that changed
  *    since the survey is read in its new version, from its first part.
@@ -231,7 +232,7 @@ class EditionRun implements Kind {
 
 	/**
 	 * Step 1, without the Model. Null when no member of the Editor group can open every Source,
-	 * and the Run fails.
+	 * or when the IA account a Bulletin is marked to read as cannot open one, and the Run fails.
 	 *
 	 * @return array<string, mixed>|null
 	 */
@@ -240,6 +241,13 @@ class EditionRun implements Kind {
 		if ($actor === null) {
 			// It fails into «Estado» (APS-Conecta/ia#8), and nobody is told.
 			$run->fail('Nadie del grupo editor puede abrir todas las fuentes del boletín.');
+			$this->runs->save($run);
+			return null;
+		}
+		$closed = $this->setUp->sourceClosedToTheIaAccount($bulletin, $actor);
+		if ($closed !== null) {
+			// As a missing actor: it fails into «Estado» and nobody is told, naming the Source.
+			$run->fail('La cuenta «IA» no puede abrir la fuente «' . $closed . '».');
 			$this->runs->save($run);
 			return null;
 		}
