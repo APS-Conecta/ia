@@ -41,7 +41,7 @@ final class AdminSettingsTest extends SeamTestCase {
 		$head = self::person();
 		$delegated = self::group($head);
 		$groups = '/apps/ia/api/v1/admin/groups?search=' . $delegated;
-		self::asDelegatedAdmin($delegated, static function () use ($head, $groups): void {
+		self::asDelegatedAdmin($delegated, static function () use ($head, $delegated, $groups): void {
 			self::assertSame(200, self::ocs($head, 'GET', self::SETTINGS)['status']);
 			self::assertContains($delegated, array_column(self::ocs($head, 'GET', $groups)['data']['groups'], 'id'));
 			self::assertSame(200, self::ocs($head, 'PUT', self::SETTINGS, ['editorGroups' => [], 'offHours' => ['start' => '22:00', 'end' => '06:00']])['status']);
