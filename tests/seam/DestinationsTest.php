@@ -23,9 +23,6 @@ final class DestinationsTest extends SeamTestCase {
 		foreach (self::$teamFolders as $folder) {
 			self::occ('groupfolders:delete', '--force', (string)$folder);
 		}
-		foreach (['escriba_teams', 'escriba_managers', 'escriba_teams_seen'] as $key) {
-			self::occ('config:app:delete', 'ia', $key);
-		}
 		parent::tearDownAfterClass();
 	}
 

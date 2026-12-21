@@ -22,7 +22,7 @@ use ZipArchive;
  * An Acta (CONTEXT.md) as an ODT, in the classic acta format (spec ia#53, Writing the Acta), written
  * with PHP's zip and XML alone: the letterhead with the establishment's name and logo from
  * Nextcloud's theming, «ACTA DE REUNIÓN — <TÍTULO>», Fecha and Horario in the suite's time zone, the
- * Lugar, Preside and the Secretario de actas, then the sections under the exact headings the
+ * Lugar, Preside and the Secretario de actas, the row naming the Meeting's Destination (Programa, Sector, Unidad, Equipo or Instancia), then the sections under the exact headings the
  * carry-over of an Acta anterior reads, the closing line and the line that says how it was
  * drafted. No number, no signatures. What the Secretario typed is copied word for word, and an
  * empty field leaves its line out.
@@ -77,11 +77,12 @@ class ActaFile {
 	 * The ODT of the Meeting's Acta, with $acta's sections as the Model gave them: each topic of the
 	 * Tabla with its Desarrollo, each Acuerdo with its responsible person and deadline. A Tabla the
 	 * Secretario typed is the Tabla instead, each of its items followed by the Desarrollo of the
-	 * Model's topic in the same place.
+	 * Model's topic in the same place. $team is the row that names the Meeting's Destination, left
+	 * out when there is none (Destinations::team).
 	 *
 	 * @param IaActaContent $acta
 	 */
-	public function content(Meeting $meeting, array $acta): string {
+	public function content(Meeting $meeting, array $acta, ?string $team): string {
 		$start = $this->local($meeting->getStartedAt());
 		$end = $this->local((int)$meeting->getEndedAt());
 		$secretary = (string)$this->users->getDisplayName($meeting->getSecretary());
@@ -96,6 +97,7 @@ class ActaFile {
 			. self::typed('Lugar', (string)$meeting->getPlace())
 			. self::typed('Preside', (string)$meeting->getPresides())
 			. self::paragraph("Secretario/a de actas: $secretary")
+			. ($team === null ? '' : self::paragraph($team))
 			. self::heading('ASISTENTES')
 			. ($attendees === [] ? '' : self::table('Asistentes', [['Nombre', 'Cargo'], ...$attendees]))
 			. self::typed('Se excusan', implode('; ', self::lines($meeting->getExcused())))
