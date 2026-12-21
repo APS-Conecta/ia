@@ -227,6 +227,46 @@ class Meetings {
 	}
 
 	/**
+	 * «Silenciar»: $userId's recording Meeting $id sends no sound from $offset ms of its recording time; its clock, state and heartbeat go on.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it is not recording, is muted already, or $offset is out of bounds
+	 */
+	public function mute(string $userId, int $id, int $offset): array {
+		$meeting = $this->own($userId, $id);
+		if ($meeting->getState() !== Meeting::RECORDING) {
+			throw new Refused(self::NOT_RECORDING);
+		}
+		if ($offset < 0 || $offset > self::MAX_RECORDING || $this->open($meeting) !== null) {
+			throw new Refused('No se puede silenciar la reunión en este momento.');
+		}
+		$meeting->setMuted(json_encode([...$this->stretches($meeting), [$offset, null, $this->time->getTime()]]));
+		$this->meetings->update($meeting);
+		return $this->view($meeting, -1);
+	}
+
+	/**
+	 * «Activar sonido»: $userId's muted Meeting $id sounds again from $offset ms of its recording time.
+	 *
+	 * @return IaEscribaMeeting
+	 * @throws Forbidden while «Escriba Virtual» is off for them
+	 * @throws DoesNotExistException when it is not theirs
+	 * @throws Refused when it is not recording and muted, or $offset is before the mute or past MAX_RECORDING
+	 */
+	public function unmute(string $userId, int $id, int $offset): array {
+		$meeting = $this->own($userId, $id);
+		$open = $this->open($meeting);
+		if ($meeting->getState() !== Meeting::RECORDING || $open === null || $offset < $open[0] || $offset > self::MAX_RECORDING) {
+			throw new Refused('Esta reunión no está silenciada.');
+		}
+		$this->endStretch($meeting, $offset);
+		$this->meetings->update($meeting);
+		return $this->view($meeting, -1);
+	}
+
+	/**
 	 * The heartbeat of the page recording $userId's Meeting $id: it is alive, recording or paused.
 	 *
 	 * @return IaEscribaMeetingItem
@@ -520,6 +560,7 @@ class Meetings {
 	 */
 	private function close(Meeting $meeting): void {
 		$meeting->setEndedAt($meeting->getState() === Meeting::INTERRUPTED ? (int)$meeting->getHeartbeatAt() : $this->time->getTime());
+		$this->endStretch($meeting, null);
 		$meeting->setState(Meeting::TRANSCRIBING);
 		$this->meetings->update($meeting);
 		$this->writeWhenSettled($meeting);
@@ -553,8 +594,39 @@ class Meetings {
 			throw new Refused($refusal);
 		}
 		$meeting->setState($to);
+		$this->endStretch($meeting, null);
 		$this->meetings->update($meeting);
 		return $this->view($meeting, -1);
+	}
+
+	/** @return list<array{0: int, 1: ?int, 2: int}> the Meeting's muted stretches */
+	private function stretches(Meeting $meeting): array {
+		return json_decode((string)($meeting->getMuted() ?? '[]'), true);
+	}
+
+	/** @return ?array{0: int, 1: null, 2: int} the Meeting's muted stretch still open, if any */
+	private function open(Meeting $meeting): ?array {
+		$last = $this->stretches($meeting)[count($this->stretches($meeting)) - 1] ?? null;
+		return $last !== null && $last[1] === null ? $last : null;
+	}
+
+	/** Ends the open muted stretch, if any, at $end ms of recording time, or after the time it has been open. */
+	private function endStretch(Meeting $meeting, ?int $end): void {
+		[$from, , $since] = $this->open($meeting) ?? [null, null, null];
+		if ($from !== null) {
+			$stretches = $this->stretches($meeting);
+			$stretches[array_key_last($stretches)][1] = min(self::MAX_RECORDING, $end ?? $from + ($this->time->getTime() - $since) * 1000) - $from;
+			$meeting->setMuted(json_encode($stretches));
+		}
+	}
+
+	/** @return string a muted stretch of $ms ms (null while open) as the Transcript marks it */
+	private static function mark(?int $ms): string {
+		return match (true) {
+			$ms === null => '(silenciado)',
+			$ms < 60_000 => '(silenciado menos de 1 min)',
+			default => '(silenciado ' . intdiv($ms, 60_000) . ' min)',
+		};
 	}
 
 	/** Ends the Piece $piece as $state, with no task; the last one of an ended Meeting has its Acta written. */
@@ -666,6 +738,7 @@ class Meetings {
 			'finalizedAt' => $meeting->getFinalizedAt(),
 			'finalizedBy' => $meeting->getFinalizedBy(),
 			'acta' => $this->acta($meeting),
+			'muted' => array_map(static fn (array $s): array => ['offset' => $s[0], 'duration' => $s[1], 'mark' => self::mark($s[1])], $this->stretches($meeting)),
 		];
 	}
 

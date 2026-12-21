@@ -50,6 +50,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setFinalizedAt(int $finalizedAt)
  * @method ?string getFinalizedBy()
  * @method void setFinalizedBy(string $finalizedBy)
+ * @method ?string getMuted()
+ * @method void setMuted(string $muted)
  */
 class Meeting extends Entity {
 	public const RECORDING = 'recording';
@@ -87,6 +89,8 @@ class Meeting extends Entity {
 	protected ?int $readyAt = null;
 	protected ?int $finalizedAt = null;
 	protected ?string $finalizedBy = null;
+	/** Its muted stretches, JSON: a list of [offset ms, duration ms or null while open, server time it began]. */
+	protected ?string $muted = null;
 
 	public function __construct() {
 		$this->addType('folder', 'integer');
