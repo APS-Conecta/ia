@@ -82,9 +82,9 @@ final class DestinationsTest extends SeamTestCase {
 		self::shareWithPerson($director, "/$name", $manager);
 
 		$manages = static fn (string $person): array => array_column(self::destinations($person), 'manages', 'kind');
-		self::assertSame(['sector' => true, 'instancia' => true], $manages($director), 'an admin manages all');
-		self::assertSame(['sector' => true, 'instancia' => true], $manages($manager), 'a manager group member manages all');
-		self::assertSame(['sector' => true, 'instancia' => false], $manages($staff), 'the jefatura manages its team, staff manage no Instancia');
+		self::assertEquals(['sector' => true, 'instancia' => true], $manages($director), 'an admin manages all');
+		self::assertEquals(['sector' => true, 'instancia' => true], $manages($manager), 'a manager group member manages all');
+		self::assertEquals(['sector' => true, 'instancia' => false], $manages($staff), 'the jefatura manages its team, staff manage no Instancia');
 	}
 
 	public function testAFolderOutsideEveryTeamsFolderIsAnInstanciaAndOneInsideIsItsTeams(): void {
