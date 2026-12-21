@@ -165,6 +165,17 @@ class Cutter {
 				this.cut()
 			}
 		}
+		this.full()
+	}
+
+	/** Lets $count muted samples go by: recording time runs on, no Piece is cut. Only between Pieces: the page cuts first. */
+	skip(count) {
+		this.offset = Math.min(LONGEST_MEETING, this.offset + count)
+		this.full()
+	}
+
+	/** Calls $onFull once, when the Recording has reached LONGEST_MEETING. */
+	full() {
 		if (this.offset === LONGEST_MEETING && this.onFull !== null) {
 			const onFull = this.onFull
 			this.onFull = null
@@ -193,10 +204,10 @@ class Cutter {
 
 /**
  * The recording this page holds, for the views: which Meeting, its title, whether it is paused, the
- * seconds heard, the microphone's level (0 to 1), the Pieces cut so far and those the server refused,
- * and whether Pieces wait in this browser because their upload failed.
+ * seconds heard, whether the microphone is muted («Silenciar»), the microphone's level (0 to 1), the Pieces
+ * cut so far and those the server refused, and whether Pieces wait in this browser because their upload failed.
  */
-export const recording = reactive({ meeting: null, title: '', paused: false, seconds: 0, level: 0, word: 'Bien', volume: Number(remembered(VOLUME_KEY) ?? 100), cut: 0, refused: 0, held: false, test: null })
+export const recording = reactive({ meeting: null, title: '', paused: false, muted: false, seconds: 0, level: 0, word: 'Bien', volume: Number(remembered(VOLUME_KEY) ?? 100), cut: 0, refused: 0, held: false, test: null })
 
 let capture = null
 let cutter = null
@@ -417,7 +428,7 @@ export function release() {
 export async function record(meeting, title, taken = []) {
 	await kept
 	const last = [...taken, ...queue.filter((piece) => piece.meeting === meeting)].reduce((latest, piece) => piece.sequence > latest.sequence ? piece : latest, { sequence: -1, offset: 0, duration: 0 })
-	Object.assign(recording, { meeting, title, paused: false, seconds: 0, level: 0, word: 'Bien', cut: 0, refused: 0 })
+	Object.assign(recording, { meeting, title, paused: false, muted: false, seconds: 0, level: 0, word: 'Bien', cut: 0, refused: 0 })
 	quietFor = 0
 	clipFor = 0
 	cutter = new Cutter((piece) => {
@@ -440,10 +451,15 @@ export async function record(meeting, title, taken = []) {
 		if (recording.paused || capture.context.state === 'suspended') {
 			return
 		}
-		cutter.push(data)
-		recording.word = wordFor(data)
+		// Muted, the clock runs on and the sound goes nowhere.
+		if (recording.muted) {
+			cutter.skip(data.length)
+		} else {
+			cutter.push(data)
+			recording.word = wordFor(data)
+			recording.level = Math.min(1, Math.max(0, (20 * Math.log10(cutter.loudness) + 60) / 60))
+		}
 		recording.seconds = Math.floor((cutter.offset + cutter.length) / RATE)
-		recording.level = Math.min(1, Math.max(0, (20 * Math.log10(cutter.loudness) + 60) / 60))
 	}
 	recording.seconds = Math.floor(cutter.offset / RATE)
 	heart = window.setInterval(() => beat(meeting), HEARTBEAT * 1000)
@@ -486,6 +502,9 @@ async function beat(meeting) {
  */
 export async function pause() {
 	const asked = recording.meeting
+	if (recording.muted) {
+		await unmute()
+	}
 	await capture.context.suspend()
 	recording.level = 0
 	cutter.finish()
@@ -498,6 +517,49 @@ export async function pause() {
 		return meeting
 	} catch (error) {
 		await capture.context.resume()
+		throw error
+	}
+}
+
+/**
+ * «Silenciar»: the Piece heard so far is cut and sent, and no sound is sent or cut until unmute(); the
+ * clock runs on. The page is muted at once, the server told where in recording time; when it refuses,
+ * the page sounds again.
+ *
+ * @throws when the server refuses the mute
+ */
+export async function mute() {
+	const asked = recording.meeting
+	cutter.finish()
+	recording.muted = true
+	recording.level = 0
+	try {
+		await ocsPost(`meetings/${asked}/mute`, { offset: ms(cutter.offset) })
+	} catch (error) {
+		if (recording.meeting === asked) {
+			recording.muted = false
+		}
+		throw error
+	}
+}
+
+/**
+ * «Activar sonido»: the next Piece starts where the muted stretch ends, in recording time. The page
+ * sounds at once; when the server refuses, it is muted again.
+ *
+ * @throws when the server refuses the unmute
+ */
+export async function unmute() {
+	const asked = recording.meeting
+	const offset = ms(cutter.offset)
+	recording.muted = false
+	try {
+		await ocsPost(`meetings/${asked}/unmute`, { offset })
+	} catch (error) {
+		if (recording.meeting === asked) {
+			cutter.finish()
+			recording.muted = true
+		}
 		throw error
 	}
 }
@@ -529,6 +591,10 @@ export async function resume() {
  */
 export async function endMeeting(meeting) {
 	if (recording.meeting === meeting) {
+		// The end closes a muted stretch too: this only gives it its exact end.
+		if (recording.muted) {
+			await unmute().catch(() => {})
+		}
 		await finish()
 	}
 	await ocsPost(`meetings/${meeting}/end`)
@@ -542,7 +608,7 @@ async function finish() {
 	release()
 	cutter.finish()
 	await pumping
-	Object.assign(recording, { meeting: null, title: '', paused: false, seconds: 0, level: 0, held: false })
+	Object.assign(recording, { meeting: null, title: '', paused: false, muted: false, seconds: 0, level: 0, held: false })
 	// Once the recording is over: a page that shows again asks for no other lock.
 	awake?.release().catch(() => {})
 	awake = null

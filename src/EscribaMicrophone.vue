@@ -28,6 +28,7 @@
 		<template v-if="live">
 			<div
 				class="ia-meter"
+				:class="{ 'ia-meter-muted': recording.muted }"
 				role="meter"
 				aria-label="Nivel de sonido"
 				aria-valuemin="0"
@@ -35,7 +36,7 @@
 				:aria-valuenow="Math.round(recording.level * 100)">
 				<div :style="{ transform: `scaleX(${recording.level})` }" />
 			</div>
-			<p class="ia-hint" role="status">
+			<p v-if="!recording.muted" class="ia-hint" role="status">
 				{{ recording.word }}
 			</p>
 		</template>
@@ -76,5 +77,9 @@ export default {
 	height: 100%;
 	transform-origin: left;
 	background: var(--color-primary-element);
+}
+
+.ia-meter-muted > div {
+	background: var(--color-text-maxcontrast);
 }
 </style>
