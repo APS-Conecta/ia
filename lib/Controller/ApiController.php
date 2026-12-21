@@ -855,6 +855,44 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * «Silenciar»: one of the caller's recording Meetings sends no sound from now on; its clock runs and its muted time counts toward the 3 hours
+	 *
+	 * @param int $id The Meeting's id
+	 * @param int $offset Milliseconds of the Meeting's recording time at which the page muted it
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, with its muted stretches
+	 * 403: «Escriba Virtual» is off for the caller
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting is not recording, is muted already, or the offset is out of bounds
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/mute')]
+	public function muteMeeting(int $id, int $offset): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->mute($this->user(), $id, $offset)]), self::NO_MEETING);
+	}
+
+	/**
+	 * «Activar sonido»: one of the caller's muted Meetings sounds again
+	 *
+	 * @param int $id The Meeting's id
+	 * @param int $offset Milliseconds of the Meeting's recording time at which the page sounded again
+	 * @return DataResponse<Http::STATUS_OK, array{meeting: IaEscribaMeeting}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Meeting, with its muted stretches
+	 * 403: «Escriba Virtual» is off for the caller
+	 * 404: No such Meeting of the caller's
+	 * 422: The Meeting is not muted, or the offset is before its mute or past 3 hours
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/meetings/{id}/unmute')]
+	public function unmuteMeeting(int $id, int $offset): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['meeting' => $this->meetings->unmute($this->user(), $id, $offset)]), self::NO_MEETING);
+	}
+
+	/**
 	 * End one of the caller's Meetings: it stops recording, its Pieces are transcribed, and its Acta is written into its Destination's «Actas» folder once every Piece is settled
 	 *
 	 * @param int $id The Meeting's id

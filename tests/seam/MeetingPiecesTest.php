@@ -303,6 +303,49 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame(422, self::resumeMeeting($secretary, $meeting)['status'], 'a resume once ended');
 	}
 
+	public function testAMutedStretchIsMarkedInTheMeetingAndNeverReachesTheActa(): void {
+		[$secretary, $meeting] = self::freshMeeting();
+		self::assertSame(422, self::muteMeeting($secretary, $meeting, 0, true)['status'], 'an unmute while not muted');
+		self::assertSame(404, self::muteMeeting(self::person(), $meeting, 0)['status']);
+		self::assertSame(422, self::muteMeeting($secretary, $meeting, -1)['status'], 'a mute before the start');
+		self::assertSame(422, self::muteMeeting($secretary, $meeting, self::MAX_RECORDING + 1)['status'], 'a mute past 3 hours');
+		$muted = self::muteMeeting($secretary, $meeting, 5_000);
+		self::assertSame(200, $muted['status'], json_encode($muted['data']));
+		self::assertSame('recording', $muted['data']['meeting']['state'], 'a mute moved the state');
+		self::assertSame([['offset' => 5_000, 'duration' => null, 'mark' => '(silenciado)']], $muted['data']['meeting']['muted']);
+		self::assertSame(422, self::muteMeeting($secretary, $meeting, 6_000)['status'], 'a second mute');
+		self::assertSame(422, self::muteMeeting($secretary, $meeting, 4_000, true)['status'], 'an unmute before the mute');
+		self::assertSame(422, self::muteMeeting($secretary, $meeting, self::MAX_RECORDING + 1, true)['status'], 'a muted stretch ending past 3 hours');
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, 5_000 + 125_000, true)['status']);
+		self::assertSame([['offset' => 5_000, 'duration' => 125_000, 'mark' => '(silenciado 2 min)']], self::meeting($secretary, $meeting)['muted']);
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, 200_000)['status']);
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, 200_000 + 59_999, true)['status']);
+		self::assertSame('(silenciado menos de 1 min)', self::meeting($secretary, $meeting)['muted'][1]['mark']);
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, 300_000)['status']);
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, 360_000, true)['status']);
+		self::assertSame('(silenciado 1 min)', self::meeting($secretary, $meeting)['muted'][2]['mark'], 'a stretch of exactly 60 s');
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, self::MAX_RECORDING - 1_000)['status'], 'a mute just under 3 hours');
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, self::MAX_RECORDING, true)['status'], 'an unmute at 3 hours');
+		self::assertSame(1_000, self::meeting($secretary, $meeting)['muted'][3]['duration']);
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, self::MAX_RECORDING)['status'], 'a mute at 3 hours');
+		self::assertSame(200, self::pauseMeeting($secretary, $meeting)['status']);
+		self::assertSame(0, self::meeting($secretary, $meeting)['muted'][4]['duration'], 'a pause closed the stretch at 3 hours');
+		self::assertSame(422, self::muteMeeting($secretary, $meeting, 0)['status'], 'a mute of a paused Meeting');
+		$ended = self::endMeeting($secretary, $meeting);
+		self::assertSame(200, $ended['status']);
+		self::assertSame(422, self::muteMeeting($secretary, $meeting, 0)['status'], 'a mute of an ended Meeting');
+	}
+
+	public function testAMutedStretchOpenWhenTheMeetingEndsIsClosedByIt(): void {
+		[$secretary, $meeting] = self::freshMeeting();
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, self::MAX_RECORDING - 1_000)['status']);
+		self::assertSame(200, self::endMeeting($secretary, $meeting)['status']);
+		$stretch = self::meeting($secretary, $meeting)['muted'][0];
+		self::assertNotNull($stretch['duration'], 'the end left the stretch open');
+		self::assertLessThanOrEqual(1_000, $stretch['duration']);
+		self::assertSame('(silenciado menos de 1 min)', $stretch['mark']);
+	}
+
 	public function testAnUploadIsRefusedOutsideItsLimits(): void {
 		[$secretary, $meeting] = self::freshMeeting();
 		$refused = [

@@ -100,6 +100,9 @@ final class ActaTest extends SeamTestCase {
 		self::putPiece(self::$secretary, self::$meeting, 1, 7_080, 7_080, $audio);
 		self::putPiece(self::$secretary, self::$meeting, 2, 14_160, 7_080, $audio);
 		self::untakenAnswers(2);
+		self::assertSame(200, self::muteMeeting(self::$secretary, self::$meeting, 7_080)['status']);
+		self::assertSame(200, self::muteMeeting(self::$secretary, self::$meeting, 67_080, true)['status']);
+		self::assertSame([['offset' => 7_080, 'duration' => 60_000, 'mark' => '(silenciado 1 min)']], self::meeting(self::$secretary, self::$meeting)['muted']);
 
 		self::$states['ended'] = self::endMeeting(self::$secretary, self::$meeting)['data']['meeting']['state'];
 		self::textInTheWay(self::$meeting, 1, false);
@@ -170,6 +173,17 @@ final class ActaTest extends SeamTestCase {
 			"Juan Díaz $tag - TENS", '',
 			"Se excusan: Pedro Soto $tag — Kinesiólogo (feriado legal); Valentina Ortiz $tag",
 		], self::section('ASISTENTES'));
+	}
+
+	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */
+	public function testAMutedStretchNeverReachesTheModelOrTheActa(): void {
+		self::assertNotSame([], self::$modelTasks);
+		foreach (self::$modelTasks as $id => $input) {
+			self::assertStringNotContainsString('silenciado', $input, "the Model task $id was sent the mark of a muted stretch");
+		}
+		foreach (self::$lines as [, $text]) {
+			self::assertStringNotContainsString('silenciado', $text, 'the Acta says something of a muted stretch');
+		}
 	}
 
 	/** @depends testTheActaIsWrittenOnceTheMeetingHasEndedAndEveryPieceIsSettled */

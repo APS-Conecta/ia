@@ -122,6 +122,11 @@ _Avoid_: participantes, invitados
 The audio of one Meeting, paused parts left out, kept only until its Acta is Finalizada.
 _Avoid_: audio file, archivo de audio
 
+**Muted stretch** (tramo silenciado):
+A stretch of a recording Meeting whose device sent no sound («Silenciar»); unlike a pause its time runs and counts toward
+the 3 hours. The Transcript marks it «(silenciado N min)»; the Acta never mentions it.
+_Avoid_: pausa
+
 **Piece** (pieza):
 One stretch of a Recording, cut on a pause and at most 30 seconds long, that the Speech model turns into text on its
 own.

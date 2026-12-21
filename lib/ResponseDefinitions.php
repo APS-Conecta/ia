@@ -239,6 +239,7 @@ namespace OCA\Ia;
  *     finalizedAt: ?int,
  *     finalizedBy: 'secretary'|'retention'|null,
  *     acta: ?IaActaFile,
+ *     muted: list<array{offset: int, duration: ?int, mark: string}>,
  * }
  *
  * @psalm-type IaEscribaMeeting = array{
@@ -254,6 +255,7 @@ namespace OCA\Ia;
  *     finalizedAt: ?int,
  *     finalizedBy: 'secretary'|'retention'|null,
  *     acta: ?IaActaFile,
+ *     muted: list<array{offset: int, duration: ?int, mark: string}>,
  *     pieces: list<IaPiece>,
  * }
  *

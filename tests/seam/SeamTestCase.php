@@ -759,6 +759,11 @@ abstract class SeamTestCase extends TestCase {
 		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/resume");
 	}
 
+	/** @return array{status: int, data: mixed} $person's answer to muting (or, with $unmute, unmuting) the Meeting $meeting at $offset ms of its recording time */
+	protected static function muteMeeting(string $person, int $meeting, int $offset, bool $unmute = false): array {
+		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/" . ($unmute ? 'unmute' : 'mute'), ['offset' => $offset]);
+	}
+
 	/** @return array{status: int, data: mixed} $person's answer to ending the Meeting $meeting */
 	protected static function endMeeting(string $person, int $meeting): array {
 		return self::ocs($person, 'POST', "/apps/ia/api/v1/meetings/$meeting/end");
