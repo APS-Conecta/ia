@@ -16,7 +16,8 @@ final class DestinationsTest extends SeamTestCase {
 	/** @var list<int> the team folders a test made */
 	private static array $teamFolders = [];
 	private const API = '/apps/ia/api/v1/destinations';
-	private const NOT_ADMIN = 'Solo quien administra «IA» cambia los destinos.';
+	private const NOT_MANAGER = 'Solo quien gestiona un destino lo cambia.';
+	private const DELEGATED = 'OCA\\Ia\\Settings\\Admin';
 	private const NOT_A_DESTINATION = 'Elige un destino donde puedas guardar el acta.';
 
 	public static function tearDownAfterClass(): void {
@@ -164,16 +165,118 @@ final class DestinationsTest extends SeamTestCase {
 		self::assertSame(201, $started['status'], json_encode($started['data']));
 	}
 
-	public function testOnlyAnAdminAddsOrRemovesADestination(): void {
+	public function testAStaffMemberCannotAddRenameOrRemoveADestination(): void {
 		$director = self::admin();
 		$staff = self::person();
 		$folder = self::folder($staff, 'Propia');
 		$id = self::ocs($director, 'POST', self::API, ['folder' => self::folder($director, 'Compartida')])['data']['destination']['id'];
 
-		$added = self::ocs($staff, 'POST', self::API, ['folder' => $folder]);
-		$removed = self::ocs($staff, 'DELETE', self::API . "/$id");
-		self::assertSame([[403, self::NOT_ADMIN], [403, self::NOT_ADMIN]], [[$added['status'], $added['data']['message'] ?? null], [$removed['status'], $removed['data']['message'] ?? null]]);
-		self::assertSame([['Compartida', '/Compartida', true]], self::shown(self::destinations($director)), 'the Destination stays and the folder is not added');
+		$answers = [
+			self::ocs($staff, 'POST', self::API, ['folder' => $folder]),
+			self::ocs($staff, 'PUT', self::API . "/$id", ['name' => 'Otro nombre']),
+			self::ocs($staff, 'DELETE', self::API . "/$id"),
+		];
+		self::assertSame(array_fill(0, 3, [403, self::NOT_MANAGER]), array_map(static fn (array $answer): array => [$answer['status'], $answer['data']['message'] ?? null], $answers));
+		self::assertSame([['Compartida', '/Compartida', true]], self::shown(self::destinations($director)), 'the Destination stays as it was and the folder is not added');
+	}
+
+	public function testAJefaturaAddsRenamesAndRemovesADestinationInsideTheirTeamsFolderOnly(): void {
+		$director = self::admin();
+		$jefe = self::person();
+		$otherJefe = self::person();
+		$group = self::group($director, $jefe, $otherJefe);
+		$team = self::team('programa', 'Cardiovascular', 'Programas', $group, $jefe);
+		$other = self::team('programa', 'Respiratorio', 'Programas', $group, $otherJefe);
+		self::contract([$team, $other]);
+		$otherId = array_column(self::destinations($director), 'id', 'name')['Respiratorio'];
+		$inside = self::folder($jefe, $team['folder'] . '/Reunión clínica');
+		$insideOther = self::folder($jefe, $other['folder'] . '/Reunión ajena');
+		$outside = self::folder($jefe, 'Fuera ' . bin2hex(random_bytes(3)));
+
+		$added = self::ocs($jefe, 'POST', self::API, ['folder' => $inside]);
+		self::assertSame([201, 'Cardiovascular · Reunión clínica', 'programa', true], [$added['status'], $added['data']['destination']['name'], $added['data']['destination']['kind'], $added['data']['destination']['manages']]);
+		$id = $added['data']['destination']['id'];
+		$renamed = self::ocs($jefe, 'PUT', self::API . "/$id", ['name' => ' Reunión del programa ']);
+		self::assertSame([200, 'Reunión del programa'], [$renamed['status'], $renamed['data']['destination']['name']]);
+		self::assertSame('Reunión del programa', array_column(self::destinations($jefe), 'name', 'id')[$id], 'the new name is listed');
+
+		$refused = [
+			'a folder outside every team' => self::ocs($jefe, 'POST', self::API, ['folder' => $outside]),
+			"another team's folder" => self::ocs($jefe, 'POST', self::API, ['folder' => $insideOther]),
+			"another team's destination renamed" => self::ocs($jefe, 'PUT', self::API . "/$otherId", ['name' => 'Mío']),
+			"another team's destination removed" => self::ocs($jefe, 'DELETE', self::API . "/$otherId"),
+		];
+		foreach ($refused as $what => $answer) {
+			self::assertSame([403, self::NOT_MANAGER], [$answer['status'], $answer['data']['message'] ?? null], $what);
+		}
+		self::assertSame(['Cardiovascular', 'Respiratorio', 'Reunión del programa'], array_column(self::destinations($director), 'name'), 'the refusals changed nothing');
+
+		$removed = self::ocs($jefe, 'DELETE', self::API . "/$id");
+		self::assertSame(['Cardiovascular', 'Respiratorio'], array_column($removed['data']['destinations'], 'name'));
+		self::assertSame($inside, self::file($jefe, $team['folder'] . '/Reunión clínica')['fileId'], 'removing moves no folder');
+	}
+
+	public function testAJefaturaRenamesAndRemovesTheirTeamsMainDestination(): void {
+		$jefe = self::person();
+		$group = self::group($jefe);
+		self::contract([self::team('sector', 'Poniente', 'Sectores', $group, $jefe)]);
+		$main = self::destinations($jefe)[0];
+
+		self::assertSame('Poniente 2', self::ocs($jefe, 'PUT', self::API . "/{$main['id']}", ['name' => 'Poniente 2'])['data']['destination']['name']);
+		self::assertSame([], self::ocs($jefe, 'DELETE', self::API . "/{$main['id']}")['data']['destinations']);
+	}
+
+	public function testAnInstanciaIsAddedByTheDirectorAndTheManagerGroupAndRenamedAndRemovedBySuch(): void {
+		$director = self::admin();
+		$manager = self::person();
+		$staff = self::person();
+		self::contract([], [self::group($manager)]);
+		$name = 'Calidad ' . bin2hex(random_bytes(3));
+		$folder = self::folder($director, "Comités $name");
+		self::shareWithPerson($director, "/Comités $name", $manager, 15);
+		self::shareWithPerson($director, "/Comités $name", $staff, 15);
+
+		$added = self::ocs($director, 'POST', self::API, ['folder' => $folder]);
+		self::assertSame([201, "Comités $name", 'instancia'], [$added['status'], $added['data']['destination']['name'], $added['data']['destination']['kind']]);
+		$id = $added['data']['destination']['id'];
+		self::assertSame(200, self::ocs($manager, 'PUT', self::API . "/$id", ['name' => $name])['status'], 'a manager group member renames it');
+		$answers = [self::ocs($staff, 'PUT', self::API . "/$id", ['name' => 'Mío']), self::ocs($staff, 'DELETE', self::API . "/$id")];
+		self::assertSame([[403, self::NOT_MANAGER], [403, self::NOT_MANAGER]], array_map(static fn (array $answer): array => [$answer['status'], $answer['data']['message'] ?? null], $answers));
+		self::assertSame([$name], array_column(self::destinations($director), 'name'));
+		self::assertSame([], self::ocs($manager, 'DELETE', self::API . "/$id")['data']['destinations']);
+	}
+
+	public function testADelegatedAdminOfIaManagesEveryDestination(): void {
+		$director = self::admin();
+		$head = self::person();
+		$jefe = self::person();
+		$group = self::group($director, $head, $jefe);
+		self::contract([self::team('unidad', 'Imagenes', 'Unidades', $group, $jefe)]);
+		$id = self::destinations($director)[0]['id'];
+		$instancia = self::folder($head, 'Delegada ' . bin2hex(random_bytes(3)));
+		$delegated = self::group($head);
+		self::occ('admin-delegation:add', self::DELEGATED, $delegated);
+		try {
+			$added = self::ocs($head, 'POST', self::API, ['folder' => $instancia]);
+			self::assertSame([201, 'instancia'], [$added['status'], $added['data']['destination']['kind']]);
+			self::assertSame(200, self::ocs($head, 'PUT', self::API . "/$id", ['name' => 'Imagenología'])['status']);
+			self::assertSame(['Delegada'], array_map(static fn (string $name): string => explode(' ', $name)[0], array_column(self::ocs($head, 'DELETE', self::API . "/$id")['data']['destinations'], 'name')));
+		} finally {
+			self::occ('admin-delegation:remove', self::DELEGATED, $delegated);
+		}
+	}
+
+	public function testANameIsTrimmedAndRefusedWhenEmptyOrOver255Characters(): void {
+		$director = self::admin();
+		$id = self::ocs($director, 'POST', self::API, ['folder' => self::folder($director, 'Nombrable')])['data']['destination']['id'];
+		$rename = static fn (string $name): array => self::ocs($director, 'PUT', self::API . "/$id", ['name' => $name]);
+
+		self::assertSame(200, $rename(str_repeat('ñ', 255))['status'], '255 characters fit');
+		foreach (['over 255' => str_repeat('ñ', 256), 'empty' => '', 'blank' => '  '] as $what => $name) {
+			$answer = $rename($name);
+			self::assertSame([422, 'El nombre debe tener entre 1 y 255 caracteres.'], [$answer['status'], $answer['data']['message'] ?? null], $what);
+		}
+		self::assertSame(404, self::ocs($director, 'PUT', self::API . '/' . PHP_INT_MAX, ['name' => 'X'])['status']);
 	}
 
 	public function testAnAdminAddsAFolderOnceAndRemovesItWithoutLosingItsActas(): void {

@@ -107,7 +107,8 @@ _Avoid_: import, copia
 **Destination** (destino):
 A folder, shared by everyone who can open it, where Actas are saved, in its «Actas» folder (or in itself when it is
 named «Actas»); it has a name and, optionally, a team. A person sees the ones whose folder they can open and records
-a Meeting only in one they can create files in; admins add and remove them. Its Actas keep the folder's permissions.
+a Meeting only in one they can create files in; whoever manages one renames and removes it, and adds one where they
+manage: a team's jefatura inside its team's folder (named «<team> · <subfolder>»), the managers of everything anywhere. Its Actas keep the folder's permissions.
 A team's Destination (sector, programa, unidad or equipo) is created from the installer's contract the first time «IA»
 sees the team, and a removed one stays removed; any other Destination is an «Instancia». The list says whether the caller
 manages each one: admins and the contract's manager groups manage all, a team's jefatura its team's.
