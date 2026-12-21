@@ -182,6 +182,9 @@ export default {
 			if (recording.meeting !== null) {
 				return 'Termina la grabación en curso para comenzar otra.'
 			}
+			if (recording.test !== null) {
+				return 'Espera a que termine la prueba del micrófono.'
+			}
 			if (this.title.trim() === '') {
 				return 'Falta el título.'
 			}

@@ -17,6 +17,14 @@
 				@input="setVolume(Number($event.target.value))">
 			<span aria-hidden="true">{{ recording.volume }} %</span>
 		</div>
+		<template v-if="!live">
+			<NcButton :disabled="recording.meeting !== null || recording.test !== null" @click="testMicrophone">
+				Probar
+			</NcButton>
+			<p v-if="recording.test !== null" class="ia-hint" role="status">
+				{{ recording.test === 'recording' ? `Grabando ${TEST_SECONDS} segundos de prueba: habla normalmente` : 'Reproduciendo la prueba' }}
+			</p>
+		</template>
 		<template v-if="live">
 			<div
 				class="ia-meter"
@@ -35,7 +43,8 @@
 </template>
 
 <script>
-import { recording, setVolume } from './escriba.js'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import { recording, setVolume, TEST_SECONDS, testMicrophone } from './escriba.js'
 
 /**
  * «Volumen del micrófono»: a slider from 0 to 200 % that this browser remembers; while «live», a level bar and a word
@@ -44,11 +53,13 @@ import { recording, setVolume } from './escriba.js'
 export default {
 	name: 'EscribaMicrophone',
 
+	components: { NcButton },
+
 	props: {
 		live: { type: Boolean, default: false },
 	},
 
-	setup: () => ({ recording, setVolume }),
+	setup: () => ({ recording, setVolume, TEST_SECONDS, testMicrophone }),
 }
 </script>
 
