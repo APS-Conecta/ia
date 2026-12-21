@@ -115,8 +115,9 @@ test('«Probar» records 5 seconds, plays them back and sends nothing', async ({
 test('«Probar» is off while a Meeting records', async ({ page, who }) => {
 	await login(page, who, '#escriba')
 	await start(page, 'Grabando')
+	const meeting = new URL(page.url()).hash
 	await go(page, '#escriba/nueva')
 	await expect(page.getByRole('button', { name: 'Probar' })).toBeDisabled()
-	await go(page, '#escriba')
+	await go(page, meeting)
 	await end(page)
 })
