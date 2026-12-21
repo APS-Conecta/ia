@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Seam 2's plumbing: the throwaway instance (`make instance-up`) as an operator and a person reach
-// it. Accounts are made through occ, a person's folder through WebDAV and their Destination and Meetings through
+// it. Accounts are made through occ, a person's folder through WebDAV and their Destination (as an admin, for the time it takes) and Meetings through
 // «IA»'s OCS API as their own client would, and the person logs in through the login form. Every account is fresh and removed afterwards.
 
 const { expect, test: base } = require('@playwright/test')
@@ -102,9 +102,18 @@ async function ocs(who, method, path, body = undefined) {
 	return { status: response.status, data: (await response.json()).ocs.data }
 }
 
-/** Adds the folder $id to $who's Destinations, through «IA»'s OCS API as the «Destinos» page does. */
+/** Makes the folder $id a Destination through «IA»'s OCS API, as an admin does: $who is an admin only while it is added, unless they already are. */
 async function destination(who, id) {
-	expect((await ocs(who, 'POST', 'destinations', { folder: id })).status, 'adding a Destination').toBe(201)
+	let added = await ocs(who, 'POST', 'destinations', { folder: id })
+	if (added.status === 403) {
+		occ(['group:adduser', 'admin', who.uid])
+		try {
+			added = await ocs(who, 'POST', 'destinations', { folder: id })
+		} finally {
+			occ(['group:removeuser', 'admin', who.uid])
+		}
+	}
+	expect([200, 201], 'adding a Destination').toContain(added.status)
 }
 
 /** Logs $who in through the login form and opens «IA» at $hash. */

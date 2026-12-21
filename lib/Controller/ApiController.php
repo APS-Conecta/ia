@@ -998,27 +998,28 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * The caller's Destinations, the folders their Actas go to, in the order they added them
+	 * The Destinations whose folder the caller can open, in the order they were added
 	 *
 	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>
 	 *
-	 * 200: The Destinations, one the default; none for anyone who never added one
+	 * 200: The Destinations, each with whether the caller can create files in its folder
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/destinations')]
 	public function destinations(): DataResponse {
-		return new DataResponse(['destinations' => $this->destinations->mine($this->user())]);
+		return new DataResponse(['destinations' => $this->destinations->visible($this->user())]);
 	}
 
 	/**
-	 * Add a folder to the caller's Destinations: their first one is the default
+	 * Make a folder a Destination, for everyone who can open it
 	 *
 	 * @param int $folder The folder's file id: one the caller can create files in
-	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{destination: IaDestination}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{destination: IaDestination}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: The Destination
 	 * 200: The Destination the folder already is
+	 * 403: The caller does not administer «IA»
 	 * 422: A folder the caller can't open or create files in, or one in the «Recursos Humanos» folder
 	 */
 	#[NoAdminRequired]
@@ -1032,29 +1033,14 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Make one of the caller's Destinations their default, and no other
+	 * Remove a Destination: the Actas in its folder stay
 	 *
 	 * @param int $id The Destination's id
-	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
-	 * 200: The caller's Destinations
-	 * 404: No such Destination of the caller's
-	 */
-	#[NoAdminRequired]
-	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
-	#[ApiRoute(verb: 'PUT', url: '/api/v1/destinations/{id}/default')]
-	public function makeDefaultDestination(int $id): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse(['destinations' => $this->destinations->makeDefault($this->user(), $id)]), self::NO_DESTINATION);
-	}
-
-	/**
-	 * Remove one of the caller's Destinations: the Actas in its folder stay, and when it was the default the first one left becomes it
-	 *
-	 * @param int $id The Destination's id
-	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>|DataResponse<Http::STATUS_NOT_FOUND, array{message: string}, array{}>
-	 *
-	 * 200: The caller's Destinations left
-	 * 404: No such Destination of the caller's
+	 * 200: The Destinations left that the caller can open
+	 * 403: The caller does not administer «IA»
+	 * 404: No such Destination
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]

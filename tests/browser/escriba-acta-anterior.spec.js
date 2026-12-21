@@ -21,6 +21,7 @@ const option = (page, title) => page.getByRole('option').filter({ hasText: title
 
 /** Starts and ends a Meeting of $who's with $header, its Acta going to the folder $folder, and answers its Acta's path in their Files. */
 async function acta(who, folder, header) {
+	await destination(who, folder)
 	const answer = await ocs(who, 'POST', 'meetings', { ...header, folder, consent: true })
 	expect(answer.status, 'starting the Meeting').toBe(201)
 	const { meeting } = answer.data
@@ -40,10 +41,9 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 	const tag = Date.now().toString(36)
 	const council = `Consejo ${tag}`
 	const councilFolder = await folder(who, council)
-	await destination(who, councilFolder)
 	const answer = await ocs(who, 'GET', 'destinations')
 	expect(answer.status, 'reading the Destinations').toBe(200)
-	const home = answer.data.destinations.find((one) => one.default).folder
+	const home = answer.data.destinations[0].folder
 	const corrected = await acta(who, councilFolder, {
 		title: `Consejo técnico ${tag}`,
 		place: `Sala de reuniones ${tag}`,
@@ -67,7 +67,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 	})
 
 	await test.step('choosing it copies the header and the Destination, never «Se excusan»', async () => {
-		await expect(page.getByText(`/${DESTINATION} (predeterminado)`, { exact: true })).toBeVisible()
+		await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
 		await option(page, `Consejo técnico ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Consejo técnico ${tag}`)
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue(`Sala de reuniones ${tag}`)
@@ -106,7 +106,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await picker.click()
 		await option(page, `Reunión de sector ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Reunión de sector ${tag}`)
-		await expect(page.getByText(`/${DESTINATION} (predeterminado)`, { exact: true })).toBeVisible()
+		await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
 		await expect(page.getByText(notice)).toBeVisible()
 		await expect(offered).toHaveCount(0)
 	})
@@ -137,7 +137,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await picker.click()
 		await option(page, `Consejo técnico ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Consejo técnico ${tag}`)
-		await expect(page.getByText(`/${DESTINATION} (predeterminado)`, { exact: true })).toBeVisible()
+		await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
 		await expect(page.getByText(`/${council}`, { exact: true })).toHaveCount(0)
 	})
 })

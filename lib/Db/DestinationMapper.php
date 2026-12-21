@@ -18,28 +18,37 @@ class DestinationMapper extends QBMapper {
 	}
 
 	/**
-	 * The person's Destinations, in the order they added them.
+	 * Every Destination, in the order they were added.
 	 *
 	 * @return list<Destination>
 	 */
-	public function byPerson(string $person): array {
+	public function all(): array {
 		$query = $this->db->getQueryBuilder();
-		$query->select('*')->from($this->getTableName())
-			->where($query->expr()->eq('person', $query->createNamedParameter($person)))
-			->orderBy('id');
+		$query->select('*')->from($this->getTableName())->orderBy('id');
 		return $this->findEntities($query);
 	}
 
-	/**
-	 * The person's Destination $id.
-	 *
-	 * @throws DoesNotExistException when there is none: another person's is none of theirs
-	 */
-	public function ofPerson(string $person, int $id): Destination {
+	/** The Destination whose folder is $folder, or null. */
+	public function ofFolder(int $folder): ?Destination {
 		$query = $this->db->getQueryBuilder();
 		$query->select('*')->from($this->getTableName())
-			->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-			->andWhere($query->expr()->eq('person', $query->createNamedParameter($person)));
+			->where($query->expr()->eq('folder', $query->createNamedParameter($folder, IQueryBuilder::PARAM_INT)));
+		try {
+			return $this->findEntity($query);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
+	/**
+	 * The Destination $id.
+	 *
+	 * @throws DoesNotExistException when there is none
+	 */
+	public function one(int $id): Destination {
+		$query = $this->db->getQueryBuilder();
+		$query->select('*')->from($this->getTableName())
+			->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
 		return $this->findEntity($query);
 	}
 }

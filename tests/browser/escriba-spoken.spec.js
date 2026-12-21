@@ -209,7 +209,7 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 		await go(page, '#escriba/nueva')
 		await expect(button).toBeDisabled()
 		await expect(page.getByText('Falta el título.')).toBeVisible()
-		await expect(page.getByText(`/${DESTINATION} (predeterminado)`)).toBeVisible()
+		await expect(page.getByText(`/${DESTINATION}`)).toBeVisible()
 		await page.getByLabel('Título o tipo de reunión').fill('Comité de calidad')
 		await expect(page.getByText('Falta confirmar que informaste la grabación.')).toBeVisible()
 		await expect(button).toBeDisabled()

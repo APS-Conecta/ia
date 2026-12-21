@@ -59,7 +59,7 @@ final class RecursosHumanosTest extends SeamTestCase {
 			if ($type === 'folder') {
 				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/actions', ['name' => 'Revisar', 'editorGroup' => self::$anaEditors, 'folder' => (string)$id, 'instructions' => '']), "$path as an action's folder");
 				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/meetings', ['title' => 'Reunión de personal', 'folder' => $id, 'consent' => true]), "$path as a Meeting's folder");
-				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/destinations', ['folder' => $id]), "$path as a Destination");
+				self::assertRefused(self::addDestination(self::$ana, $id), "$path as a Destination");
 			} else {
 				self::assertRefused(self::ocs(self::$ana, 'POST', self::API . '/reviews', ['fileId' => $id]), "$path reviewed");
 			}
@@ -74,7 +74,7 @@ final class RecursosHumanosTest extends SeamTestCase {
 		self::assertRefused(self::ocs(self::$bea, 'POST', self::API . '/reviews', ['fileId' => $file]), 'the shared file reviewed');
 		self::assertRefused(self::ocs(self::$bea, 'POST', self::API . '/bulletins', self::bulletinFor(self::$beaEditors, 'folder', $folder)), 'the shared folder as a Source');
 		self::assertRefused(self::ocs(self::$bea, 'POST', self::API . '/actions', ['name' => 'Revisar', 'editorGroup' => self::$beaEditors, 'folder' => (string)$folder, 'instructions' => '']), "the shared folder as an action's folder");
-		self::assertRefused(self::ocs(self::$bea, 'POST', self::API . '/destinations', ['folder' => $folder]), 'the shared folder as a Destination');
+		self::assertRefused(self::addDestination(self::$bea, $folder), 'the shared folder as a Destination');
 		self::assertNothingLeft(self::$bea);
 	}
 

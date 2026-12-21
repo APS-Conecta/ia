@@ -275,8 +275,9 @@ namespace OCA\Ia;
  * @psalm-type IaDestination = array{
  *     id: int,
  *     folder: int,
- *     path: ?string,
- *     default: bool,
+ *     name: string,
+ *     path: string,
+ *     writable: bool,
  * }
  *
  * @psalm-type IaRecordingsDisk = array{

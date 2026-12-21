@@ -79,6 +79,7 @@ class Meetings {
 		private ModelGateway $model,
 		private ActaRun $actas,
 		private Access $access,
+		private Destinations $destinations,
 		private Settings $settings,
 		private INotificationManager $notifications,
 		private TextReader $reader,
@@ -113,7 +114,7 @@ class Meetings {
 	 *
 	 * @return IaEscribaMeeting
 	 * @throws Forbidden while «Escriba Virtual» is off for them
-	 * @throws Refused without consent, a title or a folder they can open, with a folder in the «Recursos Humanos» folder, with a typed field over its limit, or under MIN_FREE free on the Recordings' disk
+	 * @throws Refused without consent, a title or a folder that is no Destination they can create files in, with a folder in the «Recursos Humanos» folder, with a typed field over its limit, or under MIN_FREE free on the Recordings' disk
 	 * @throws StillRecording while they are recording another Meeting or have it paused
 	 */
 	public function start(string $userId, string $title, int $folder, bool $consent, string $place, string $presides, string $attendees, string $excused, string $tabla): array {
@@ -127,9 +128,7 @@ class Meetings {
 		$attendees = self::typed($attendees, self::MAX_LIST, 'Asistentes');
 		$excused = self::typed($excused, self::MAX_LIST, 'Se excusan');
 		$tabla = self::typed($tabla, self::MAX_LIST, 'Tabla');
-		if ($this->access->chosen($userId, $folder, 'folder') === null) {
-			throw new Refused(Actions::NO_FOLDER);
-		}
+		$this->destinations->writable($userId, $folder);
 		$free = $this->recordings->space()['free'];
 		if ($free !== null && $free < self::MIN_FREE) {
 			throw new Refused('No hay espacio para grabar: quedan menos de ' . intdiv(self::MIN_FREE, 1024 ** 3) . ' GB libres en el disco de las grabaciones. Pide a quien administra «IA» que libere espacio.');

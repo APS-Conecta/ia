@@ -728,7 +728,31 @@ abstract class SeamTestCase extends TestCase {
 	 * @return array{status: int, data: mixed}
 	 */
 	protected static function startMeeting(string $person, array $body): array {
+		$listed = self::ocs($person, 'GET', '/apps/ia/api/v1/destinations')['data']['destinations'] ?? [];
+		if (is_int($body['folder'] ?? null) && !in_array($body['folder'], array_column($listed, 'folder'), true)) {
+			self::addDestination($person, $body['folder']);
+		}
 		return self::ocs($person, 'POST', '/apps/ia/api/v1/meetings', $body);
+	}
+
+	/**
+	 * $person's answer to making the folder $folder a Destination: it is an admin of «IA» only while
+	 * this runs, unless they already are.
+	 *
+	 * @return array{status: int, data: mixed}
+	 */
+	protected static function addDestination(string $person, int $folder): array {
+		$add = static fn (): array => self::ocs($person, 'POST', '/apps/ia/api/v1/destinations', ['folder' => $folder]);
+		$answer = $add();
+		if ($answer['status'] !== 403) {
+			return $answer;
+		}
+		self::occ('group:adduser', 'admin', $person);
+		try {
+			return $add();
+		} finally {
+			self::occ('group:removeuser', 'admin', $person);
+		}
 	}
 
 	/**

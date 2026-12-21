@@ -2,9 +2,9 @@
 	<div class="ia-page">
 		<h2>Destinos</h2>
 		<p class="ia-lead">
-			Las carpetas donde se guardan tus actas. La predeterminada aparece elegida en cada acta nueva, y puedes cambiarla al comenzar.
+			Las carpetas donde se guardan las actas del establecimiento. Ves las que puedes abrir.
 		</p>
-		<div class="ia-chips">
+		<div v-if="admin" class="ia-chips">
 			<NcButton variant="primary" :disabled="state !== 'ready'" @click="add">
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiPlus" />
@@ -18,42 +18,35 @@
 
 		<NcLoadingIcon v-if="state === 'loading'" :size="44" />
 		<NcNoteCard v-else-if="state === 'failed'" type="error">
-			No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
+			No se pudieron cargar los destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
 		</NcNoteCard>
 		<NcEmptyContent
 			v-else-if="destinations.length === 0"
-			name="Todavía no tienes destinos"
-			description="Con «Agregar destino» eliges una carpeta donde puedas crear archivos.">
+			name="Todavía no hay destinos que puedas abrir"
+			:description="admin ? 'Con «Agregar destino» eliges una carpeta donde puedas crear archivos.' : 'Quien administra «IA» los agrega.'">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiFolderOutline" />
 			</template>
 		</NcEmptyContent>
-		<ul v-else aria-label="Mis destinos">
+		<ul v-else aria-label="Destinos">
 			<NcListItem
 				v-for="destination in destinations"
 				:key="destination.id"
-				:name="destination.path ?? 'Una carpeta que ya no puedes abrir'"
+				:name="destination.path"
 				href="#escriba/destinos"
-				:details="destination.default ? 'Predeterminado' : ''"
-				:actions-aria-label="`Acciones de ${destination.path ?? 'este destino'}`"
+				:actions-aria-label="`Acciones de ${destination.path}`"
 				:active="false"
 				forceDisplayActions
 				forceMenu>
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiFolderOutline" />
 				</template>
-				<template #actions>
-					<NcActionButton v-if="!destination.default" @click="makeDefault(destination.id)">
-						<template #icon>
-							<NcIconSvgWrapper :path="mdiStarOutline" />
-						</template>
-						Usar como predeterminado
-					</NcActionButton>
+				<template v-if="admin" #actions>
 					<NcActionButton @click="remove(destination.id)">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiClose" />
 						</template>
-						Quitar de mis destinos
+						Quitar destino
 					</NcActionButton>
 				</template>
 			</NcListItem>
@@ -73,15 +66,16 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { ocsDelete, ocsGet, ocsPost, ocsPut, refusal } from './api.js'
-import { mdiClose, mdiFolderOutline, mdiPlus, mdiStarOutline } from './icons.js'
+import { ocsDelete, ocsGet, ocsPost, refusal } from './api.js'
+import { mdiClose, mdiFolderOutline, mdiPlus } from './icons.js'
 import { pickFolder } from './page.js'
 
-/** «Destinos»: the person's Destinations, one the default; they add one with the folder picker, change the default and remove one. */
+/** «Destinos»: the Destinations the person can open; an admin adds one with the folder picker and removes one. */
 export default {
 	name: 'EscribaDestinations',
 	components: { NcActionButton, NcButton, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard },
-	setup: () => ({ mdiClose, mdiFolderOutline, mdiPlus, mdiStarOutline }),
+	props: { admin: { type: Boolean, default: false } },
+	setup: () => ({ mdiClose, mdiFolderOutline, mdiPlus }),
 	data: () => ({ state: 'loading', destinations: [] }),
 	async mounted() {
 		try {
@@ -103,10 +97,6 @@ export default {
 				await ocsPost('destinations', { folder: Number(folder.id) })
 				return (await ocsGet('destinations')).destinations
 			}, 'No se pudo agregar el destino. Vuelve a intentarlo en un momento.')
-		},
-
-		async makeDefault(id) {
-			await this.change(async () => (await ocsPut(`destinations/${id}/default`, {})).destinations, 'No se pudo cambiar el destino predeterminado. Vuelve a intentarlo en un momento.')
 		},
 
 		async remove(id) {
