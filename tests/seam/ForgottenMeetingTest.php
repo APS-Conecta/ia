@@ -124,7 +124,10 @@ final class ForgottenMeetingTest extends SeamTestCase {
 
 	public function testAnInterrumpidaMeetingNobodyActsOnFor7DaysEndsByItselfAndItsActaIsWrittenThenKeptADay(): void {
 		// Last in its class: these ticks run a week ahead, when every Meeting left open ends.
-		[$secretary, $meeting] = self::interrupted(false);
+		[$secretary, $meeting] = self::freshMeeting();
+		self::assertSame(200, self::muteMeeting($secretary, $meeting, 0)['status']);
+		self::tickIn(intdiv(self::SILENT, 60) + 1);
+		self::assertSame('interrupted', self::meeting($secretary, $meeting)['state']);
 		$cut = self::meeting($secretary, $meeting)['startedAt'];
 
 		// A minute before: a moved clock runs on while the tick works.
@@ -136,6 +139,7 @@ final class ForgottenMeetingTest extends SeamTestCase {
 		self::assertSame(['ready', 'Actas', $cut, null], [$ended['state'], $ended['acta']['folder'] ?? null, $ended['endedAt'], $ended['endsBy']], 'at 7 days, ended at its cut');
 		self::assertGreaterThanOrEqual($cut + self::FORGOTTEN, $ended['readyAt'], 'saved at the tick');
 		self::assertLessThan($cut + self::FORGOTTEN + 60, $ended['readyAt']);
+		self::assertSame([['offset' => 0, 'duration' => 0, 'mark' => '(silenciado menos de 1 min)']], $ended['muted'], 'a muted stretch open at the cut ends at its last heartbeat');
 
 		self::retentionAt($ended['readyAt'] + self::KEEP - 60);
 		self::assertSame('ready', self::meeting($secretary, $meeting)['state'], 'the 1-day rule, a minute before');
