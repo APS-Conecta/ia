@@ -524,7 +524,7 @@ export async function pause() {
 /**
  * «Silenciar»: the Piece heard so far is cut and sent, and no sound is sent or cut until unmute(); the
  * clock runs on. The page is muted at once, the server told where in recording time; when it refuses,
- * the page sounds again.
+ * the page sounds again. Answers the Meeting, muted.
  *
  * @throws when the server refuses the mute
  */
@@ -534,7 +534,8 @@ export async function mute() {
 	recording.muted = true
 	recording.level = 0
 	try {
-		await ocsPost(`meetings/${asked}/mute`, { offset: ms(cutter.offset) })
+		const { meeting } = await ocsPost(`meetings/${asked}/mute`, { offset: ms(cutter.offset) })
+		return meeting
 	} catch (error) {
 		if (recording.meeting === asked) {
 			recording.muted = false
@@ -545,7 +546,7 @@ export async function mute() {
 
 /**
  * «Activar sonido»: the next Piece starts where the muted stretch ends, in recording time. The page
- * sounds at once; when the server refuses, it is muted again.
+ * sounds at once; when the server refuses, it is muted again. Answers the Meeting, recording.
  *
  * @throws when the server refuses the unmute
  */
@@ -554,7 +555,8 @@ export async function unmute() {
 	const offset = ms(cutter.offset)
 	recording.muted = false
 	try {
-		await ocsPost(`meetings/${asked}/unmute`, { offset })
+		const { meeting } = await ocsPost(`meetings/${asked}/unmute`, { offset })
+		return meeting
 	} catch (error) {
 		if (recording.meeting === asked) {
 			cutter.finish()
