@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// «Volumen del micrófono» in the browser (APS-Conecta/ia#161): the slider and the microphone stay in
+// this browser, and the volume sets what the Cutter hears and the word for the level of the signal.
+
+const { answered, end, expect, fill, microphone, seconds, start, test, timer, tone, silence, uploads } = require('./escriba')
+const { login } = require('./instance')
+
+/** The slider of «Volumen del micrófono». */
+const slider = (page) => page.getByRole('slider', { name: 'Volumen del micrófono' })
+/** A stretch of the quiet input: about −43 dBFS, so under QUIET (−40 dBFS) at 100 % and over it at 200 %. */
+const hush = (seconds) => tone(seconds, 0.007)
+
+// A quiet input cut on pauses about every 12 s, then a loud one that clips at 200 %.
+test.use(microphone('volume', [hush(11), silence(1), hush(11), silence(1), hush(11), silence(1), tone(60, 0.4)]))
+
+test('the volume and the microphone stay in this browser, and nothing about them is sent', async ({ page, who }) => {
+	await page.addInitScript(() => {
+		navigator.mediaDevices.enumerateDevices = async () => [
+			{ kind: 'audioinput', deviceId: 'mic-a', label: 'Micrófono A' },
+			{ kind: 'audioinput', deviceId: 'mic-b', label: 'Micrófono B' },
+		]
+	})
+	const writes = []
+	page.on('request', (request) => request.method() !== 'GET' && request.url().includes('/apps/ia/') && writes.push(request.url()))
+	await login(page, who, '#escriba')
+	await fill(page, 'Volumen')
+	await expect(slider(page)).toHaveValue('100')
+	await slider(page).fill('150')
+	await page.getByRole('combobox', { name: 'Micrófono' }).click()
+	await page.getByRole('option').getByTitle('Micrófono B', { exact: true }).click()
+
+	await page.reload()
+	await expect(slider(page)).toHaveValue('150')
+	await expect(slider(page)).toHaveAttribute('aria-valuetext', '150 %')
+	await expect(page.getByText('Micrófono B', { exact: true })).toBeVisible()
+	expect(writes).toEqual([])
+})
+
+test('the volume decides what the Cutter hears and the word for the level', async ({ page, who }) => {
+	await page.addInitScript(() => localStorage.setItem('ia-escriba-vol', '50'))
+	const sent = uploads(page)
+	await login(page, who, '#escriba')
+	await start(page, 'Volumen')
+	await expect(slider(page)).toHaveValue('50')
+
+	await test.step('a quiet input reads «Muy bajo» at 50 %', async () => {
+		await expect(page.getByText('Muy bajo', { exact: true })).toBeVisible({ timeout: 15_000 })
+		expect(answered(sent)).toEqual([])
+	})
+
+	await test.step('at 200 % the quiet input is heard and cut on its pauses', async () => {
+		await slider(page).fill('200')
+		await expect(page.getByText('Bien', { exact: true })).toBeVisible()
+		await expect.poll(() => answered(sent), { timeout: 40_000 }).toEqual(['0:201'])
+		// Without the gain the whole quiet input is a pause and the Cutter cuts at SHORTEST (10 s) exactly.
+		expect(sent[0].duration).toBeGreaterThan(10_000)
+	})
+
+	await test.step('a clipping input reads «Muy alto: se satura», and a normal one «Bien»', async () => {
+		await expect.poll(async () => seconds(await timer(page).textContent()), { timeout: 60_000 }).toBeGreaterThan(37)
+		await expect(page.getByText('Muy alto: se satura', { exact: true })).toBeVisible({ timeout: 10_000 })
+		await slider(page).fill('100')
+		await expect(page.getByText('Bien', { exact: true })).toBeVisible()
+	})
+
+	await end(page)
+})
+
+test('a browser that refuses its storage records at 100 %', async ({ page, who }) => {
+	await page.addInitScript(() => {
+		// Only the keys of Escriba: Nextcloud's own scripts need the rest of the storage to mount the page.
+		const refusing = (original) => function(key, ...rest) {
+			if (String(key).startsWith('ia-escriba-')) {
+				throw new DOMException('refused', 'SecurityError')
+			}
+			return original.call(this, key, ...rest)
+		}
+		Storage.prototype.getItem = refusing(Storage.prototype.getItem)
+		Storage.prototype.setItem = refusing(Storage.prototype.setItem)
+	})
+	await login(page, who, '#escriba')
+	await start(page, 'Sin almacenamiento')
+	await expect(slider(page)).toHaveValue('100')
+	await expect.poll(async () => seconds(await timer(page).textContent()), { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
+	await end(page)
+})

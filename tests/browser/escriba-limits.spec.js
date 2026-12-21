@@ -321,6 +321,7 @@ test('the microphone picked in «Nueva acta» is the one recorded, and a list th
 	await page.waitForURL(/#escriba$/)
 
 	await test.step('with no microphone picked, the browser\'s default is recorded', async () => {
+		await page.evaluate(() => localStorage.removeItem('ia-escriba-mic'))
 		await start(page, 'Micrófono del equipo')
 		expect(await page.evaluate(() => window.iaAsked)).toEqual([chosen.id, null])
 		await end(page)
