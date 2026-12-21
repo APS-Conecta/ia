@@ -324,9 +324,11 @@ final class MeetingPiecesTest extends SeamTestCase {
 		self::assertSame(200, self::pauseMeeting($secretary, $meeting)['status']);
 		self::assertNotNull(self::meeting($secretary, $meeting)['muted'][2]['duration'], 'a pause left the stretch open');
 		self::assertSame(422, self::muteMeeting($secretary, $meeting, 0)['status'], 'a mute of a paused Meeting');
-		self::assertSame(200, self::endMeeting($secretary, $meeting)['status']);
+		$ended = self::endMeeting($secretary, $meeting);
+		self::assertSame(200, $ended['status']);
 		self::assertSame(422, self::muteMeeting($secretary, $meeting, 0)['status'], 'a mute of an ended Meeting');
-		$acta = self::waitFor($secretary, $meeting, ['ready'], 600)['acta'];
+		// A Meeting with no text has its Acta at once.
+		$acta = $ended['data']['meeting']['acta'];
 		$zip = new ZipArchive();
 		self::assertTrue($zip->open(self::home($secretary) . "/{$acta['folder']}/{$acta['name']}", ZipArchive::RDONLY));
 		self::assertStringNotContainsString('silenciado', (string)$zip->getFromName('content.xml'), 'the Acta says nothing of a muted stretch');
