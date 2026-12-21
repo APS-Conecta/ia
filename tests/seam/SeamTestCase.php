@@ -60,6 +60,9 @@ abstract class SeamTestCase extends TestCase {
 		foreach (self::$groups as $group) {
 			self::occ('group:delete', $group);
 		}
+		foreach (['escriba_teams', 'escriba_managers', 'escriba_teams_seen'] as $key) {
+			self::occ('config:app:delete', 'ia', $key);
+		}
 		self::$people = [];
 		self::$groups = [];
 		self::$clockStart = null;
@@ -723,6 +726,17 @@ abstract class SeamTestCase extends TestCase {
 		$answer = self::ocs($admin, 'GET', '/apps/ia/api/v1/admin/estado');
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
 		return $answer['data'];
+	}
+
+	/**
+	 * Writes the installer's contract as it does.
+	 *
+	 * @param list<array<string, string>> $teams
+	 * @param list<string> $managers
+	 */
+	protected static function contract(array $teams, array $managers = []): void {
+		self::occ('config:app:set', 'ia', 'escriba_teams', '--type=array', '--value=' . json_encode($teams));
+		self::occ('config:app:set', 'ia', 'escriba_managers', '--type=array', '--value=' . json_encode($managers));
 	}
 
 	/** @return array<int, array<string, mixed>> the failed Actas' Runs «Estado» lists to the admin $admin, by id */

@@ -151,7 +151,8 @@ final class ActaTest extends SeamTestCase {
 			'Lugar: Sala de reuniones ' . self::$tag,
 			'Preside: Carolina Fuentes ' . self::$tag . ' — Directora',
 			'Secretario/a de actas: ' . self::$name,
-		], array_slice($text, 0, 7));
+			'Instancia: Consejo técnico',
+		], array_slice($text, 0, 8));
 		self::assertSame(self::HEADINGS, array_values(array_column(array_filter(self::$lines, static fn (array $line): bool => $line[0]), 1)));
 		self::assertSame([
 			'Se levanta la sesión a las ' . $end->format('H:i') . ' h.',
@@ -301,7 +302,7 @@ final class ActaTest extends SeamTestCase {
 	}
 
 	public function testAPausedMeetingsActaKeepsItsHorarioFromStartToEndAndSaysNothingOfThePause(): void {
-		$folder = self::folder(self::$secretary, 'Con pausa');
+		$folder = self::folder(self::$secretary, 'Con descanso');
 		$started = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting'];
 		foreach (['pause', 'resume', 'pause'] as $step) {
 			$answer = $step === 'pause' ? self::pauseMeeting(self::$secretary, $started['id']) : self::resumeMeeting(self::$secretary, $started['id']);
@@ -309,7 +310,7 @@ final class ActaTest extends SeamTestCase {
 		}
 		$ended = self::endMeeting(self::$secretary, $started['id'])['data']['meeting'];
 		self::assertSame(['ready', $started['startedAt']], [$ended['state'], $ended['startedAt']]);
-		$text = array_column(self::odt(self::$secretary, 'Con pausa/Actas', $ended['acta']['name'])[0], 1);
+		$text = array_column(self::odt(self::$secretary, 'Con descanso/Actas', $ended['acta']['name'])[0], 1);
 		self::assertContains('Horario: ' . self::local($ended['startedAt'])->format('H:i') . ' a ' . self::local($ended['endedAt'])->format('H:i') . ' h.', $text);
 		foreach ($text as $line) {
 			self::assertDoesNotMatchRegularExpression('/paus|reanud/iu', $line, 'the Acta mentions the pause');
@@ -335,6 +336,72 @@ final class ActaTest extends SeamTestCase {
 		$id = self::startMeeting(self::$secretary, ['title' => str_repeat('a', 200), 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
 		self::assertSame('Acta ' . str_repeat('a', 200) . ' ' . self::local($ended['startedAt'])->format('Y-m-d') . '.odt', $ended['acta']['name']);
+	}
+
+	public function testTheHeaderNamesTheKindAndNameOfTheDestinationOfTheMeetingsFolder(): void {
+		$tag = bin2hex(random_bytes(3));
+		$teams = [];
+		foreach ([['programa', 'Cardiovascular'], ['sector', 'Norte'], ['unidad', 'Urgencias'], ['equipo', 'Dirección']] as [$kind, $name]) {
+			self::folder(self::$secretary, "$name $tag");
+			$teams[] = ['id' => "$kind-$tag", 'kind' => $kind, 'name' => $name, 'folder' => "$name $tag", 'jefatura' => self::$secretary];
+		}
+		self::contract($teams);
+		$destinations = array_column(self::ocs(self::$secretary, 'GET', '/apps/ia/api/v1/destinations')['data']['destinations'], 'folder', 'name');
+		$comite = self::folder(self::$secretary, 'Comité de calidad');
+
+		self::assertSame(
+			['Programa: Cardiovascular', 'Sector: Norte', 'Unidad: Urgencias', 'Equipo: Dirección'],
+			array_map(static fn (string $name): ?string => self::bareActa($destinations[$name])['row'], ['Cardiovascular', 'Norte', 'Urgencias', 'Dirección']),
+		);
+		self::assertSame('Instancia: Comité de calidad', self::bareActa($comite)['row']);
+	}
+
+	public function testADestinationRemovedBeforeTheActaIsWrittenLeavesTheRowOutAndARenamedOneIsNamedAsItIsThen(): void {
+		$tag = bin2hex(random_bytes(3));
+		self::folder(self::$secretary, "Respiratorio $tag");
+		self::contract([['id' => "prog-$tag", 'kind' => 'programa', 'name' => 'Respiratorio', 'folder' => "Respiratorio $tag", 'jefatura' => self::$secretary]]);
+		$destination = array_column(self::ocs(self::$secretary, 'GET', '/apps/ia/api/v1/destinations')['data']['destinations'], null, 'name')['Respiratorio'];
+		self::assertSame(200, self::ocs(self::$secretary, 'PUT', '/apps/ia/api/v1/destinations/' . $destination['id'], ['name' => 'Respiratorio adulto'])['status']);
+
+		$first = self::bareActa($destination['folder']);
+		self::assertSame('Programa: Respiratorio adulto', $first['row']);
+		self::assertSame(200, self::ocs(self::$secretary, 'PUT', '/apps/ia/api/v1/destinations/' . $destination['id'], ['name' => 'Respiratorio infantil'])['status']);
+		self::assertSame('Programa: Respiratorio infantil', self::redoneRow($first['meeting']));
+
+		self::assertSame(200, self::ocs(self::$secretary, 'DELETE', '/apps/ia/api/v1/destinations/' . $destination['id'])['status']);
+		self::assertNull(self::redoneRow($first['meeting']));
+	}
+
+	/** @return ?string the row of the Acta «Rehacer acta» writes again for the Meeting $meeting */
+	private static function redoneRow(int $meeting): ?string {
+		self::assertSame(200, self::redo(self::$secretary, $meeting)['status']);
+		[$redone] = self::written(self::$secretary, $meeting, self::WAIT);
+		return self::rowOf(self::odt(self::$secretary, $redone['acta']['folder'], $redone['acta']['name'])[0]);
+	}
+
+	/**
+	 * Starts a Meeting with no text in the Destination $folder and ends it: its Acta needs no Model.
+	 *
+	 * @return array{meeting: int, row: ?string} the Meeting and the row its Acta's header holds after the Secretario's line
+	 */
+	private static function bareActa(int $folder): array {
+		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de equipo', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
+		$ended = self::endMeeting(self::$secretary, $id)['data']['meeting'];
+		self::assertSame('ready', $ended['state']);
+		return ['meeting' => $id, 'row' => self::rowOf(self::odt(self::$secretary, $ended['acta']['folder'], $ended['acta']['name'])[0])];
+	}
+
+	/**
+	 * @param list<array{0: bool, 1: string}> $lines
+	 * @return ?string the paragraph that follows the Secretario's line, null when a heading does
+	 */
+	private static function rowOf(array $lines): ?string {
+		foreach ($lines as $i => [, $text]) {
+			if (str_starts_with($text, 'Secretario/a de actas:')) {
+				return $lines[$i + 1][0] ? null : $lines[$i + 1][1];
+			}
+		}
+		self::fail('the Acta has no Secretario line');
 	}
 
 	public function testADestinationThatIsGoneFailsTheActaIntoEstadoTellsTheSecretarioAndReintentarTriesAgain(): void {
