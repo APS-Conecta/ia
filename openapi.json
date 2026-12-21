@@ -1697,6 +1697,11 @@
                                         "type": "integer",
                                         "format": "int64",
                                         "description": "The document's file id"
+                                    },
+                                    "instructions": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "What the Review should also check, up to 1000 characters; '' for none"
                                     }
                                 }
                             }
@@ -1847,7 +1852,7 @@
                         }
                     },
                     "422": {
-                        "description": "«IA» can't read this document: its format, a scan, a damaged or protected file, or the «Recursos Humanos» folder holds it",
+                        "description": "«IA» can't read this document: its format, a scan, a damaged or protected file, or the «Recursos Humanos» folder holds it; or the instructions are too long",
                         "content": {
                             "application/json": {
                                 "schema": {

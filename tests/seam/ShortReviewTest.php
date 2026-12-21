@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Tests\Seam;
 
+use OCA\Ia\Action\Actions;
+
 /**
  * A manual Review of a short document (APS-Conecta/ia#2), as its requester and as someone else
  * see it. One Review, asked for once, carries the class: the Model's wording varies, so only
@@ -130,10 +132,46 @@ final class ShortReviewTest extends SeamTestCase {
 		self::assertSame([], self::tasks());
 	}
 
+	public function testInstructionsAreStoredPromptedAndKeptByReviewAgain(): void {
+		$person = self::person();
+		self::upload($person, self::NAME, self::$text);
+		$fileId = self::file($person, self::NAME)['fileId'];
+
+		$tooLong = self::ocs($person, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => $fileId, 'instructions' => str_repeat('a', Actions::MAX_INSTRUCTIONS + 1)]);
+		self::assertSame(422, $tooLong['status']);
+		self::assertNotSame('', trim($tooLong['data']['message']));
+		self::assertSame([], self::ocs($person, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews'], 'a refused request leaves no Review');
+
+		// Exactly the limit is accepted.
+		$instructions = 'IA-INSTRUCCIONES-' . bin2hex(random_bytes(6));
+		// Words, not one repeated letter: the Model answers a plain request, as a person writes it.
+		$instructions .= substr(str_repeat(' vigencia', 120), 0, Actions::MAX_INSTRUCTIONS - strlen($instructions));
+		$created = self::ocs($person, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => $fileId, 'instructions' => $instructions]);
+		self::assertSame(201, $created['status']);
+		self::assertSame($instructions, $created['data']['review']['instructions']);
+		$id = $created['data']['review']['id'];
+		self::assertTrue(self::promptCarries($instructions), 'the first step asks the Model with the instructions');
+
+		$review = self::waitFor($person, $id, ['done', 'failed'], self::WAIT);
+		self::assertSame($instructions, $review['instructions']);
+		$listed = array_values(array_filter(self::ocs($person, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews'], static fn (array $item): bool => $item['id'] === $id));
+		self::assertSame($instructions, $listed[0]['instructions']);
+
+		self::assertSame(200, self::ocs($person, 'POST', '/apps/ia/api/v1/reviews/' . $id . '/again')['status']);
+		self::assertTrue(self::promptCarries($instructions), 'Revisar de nuevo asks the Model with the same instructions');
+		self::assertSame($instructions, self::waitFor($person, $id, ['done', 'failed'], self::WAIT)['instructions']);
+		self::assertSame([], self::tasks());
+	}
+
 	public function testTheReportIsGoneOnceTheRequesterCannotOpenTheDocument(): void {
 		self::remove(self::$owner, self::NAME);
 		self::assertSame(404, self::ocs(self::$owner, 'GET', '/apps/ia/api/v1/reviews/' . self::$review['id'])['status']);
 		self::assertSame([], self::ocs(self::$owner, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews']);
+	}
+
+	/** Whether a task of the app holds $instructions in its input: the prompt the Model is asked, put there when the step starts. */
+	private static function promptCarries(string $instructions): bool {
+		return str_contains((string)json_encode(self::tasks(), JSON_UNESCAPED_UNICODE), $instructions);
 	}
 
 	/** $person gets 404 on the manual report and on «Revisar de nuevo», and does not find it in «Revisiones». */
