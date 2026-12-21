@@ -17,7 +17,6 @@ final class DestinationsTest extends SeamTestCase {
 	private static array $teamFolders = [];
 	private const API = '/apps/ia/api/v1/destinations';
 	private const NOT_MANAGER = 'Solo quien gestiona un destino lo cambia.';
-	private const DELEGATED = 'OCA\\Ia\\Settings\\Admin';
 	private const NOT_A_DESTINATION = 'Elige un destino donde puedas guardar el acta.';
 
 	public static function tearDownAfterClass(): void {
@@ -145,7 +144,7 @@ final class DestinationsTest extends SeamTestCase {
 
 		self::assertSame([['Solo lectura', '/Solo lectura', false]], self::shown(self::destinations($staff)));
 		$refused = self::ocs($staff, 'POST', '/apps/ia/api/v1/meetings', ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true]);
-		self::assertSame([422, self::NOT_A_DESTINATION], [$refused['status'], $refused['data']['message'] ?? null]);
+		self::assertSame([422, self::NOT_A_DESTINATION], self::statusAndMessage($refused));
 	}
 
 	public function testAMeetingStartsOnlyInADestinationTheCallerCanWriteIn(): void {
@@ -158,7 +157,7 @@ final class DestinationsTest extends SeamTestCase {
 
 		foreach ([$team => 'a team folder that is no Destination', $own => 'their own folder that is no Destination'] as $folder => $what) {
 			$refused = self::ocs($staff, 'POST', '/apps/ia/api/v1/meetings', $body($folder));
-			self::assertSame([422, self::NOT_A_DESTINATION], [$refused['status'], $refused['data']['message'] ?? null], $what);
+			self::assertSame([422, self::NOT_A_DESTINATION], self::statusAndMessage($refused), $what);
 		}
 		self::ocs($director, 'POST', self::API, ['folder' => $team]);
 		$started = self::ocs($staff, 'POST', '/apps/ia/api/v1/meetings', $body($team));
@@ -176,7 +175,7 @@ final class DestinationsTest extends SeamTestCase {
 			self::ocs($staff, 'PUT', self::API . "/$id", ['name' => 'Otro nombre']),
 			self::ocs($staff, 'DELETE', self::API . "/$id"),
 		];
-		self::assertSame(array_fill(0, 3, [403, self::NOT_MANAGER]), array_map(static fn (array $answer): array => [$answer['status'], $answer['data']['message'] ?? null], $answers));
+		self::assertSame(array_fill(0, 3, [403, self::NOT_MANAGER]), array_map(self::statusAndMessage(...), $answers));
 		self::assertSame([['Compartida', '/Compartida', true]], self::shown(self::destinations($director)), 'the Destination stays as it was and the folder is not added');
 	}
 
@@ -207,7 +206,7 @@ final class DestinationsTest extends SeamTestCase {
 			"another team's destination removed" => self::ocs($jefe, 'DELETE', self::API . "/$otherId"),
 		];
 		foreach ($refused as $what => $answer) {
-			self::assertSame([403, self::NOT_MANAGER], [$answer['status'], $answer['data']['message'] ?? null], $what);
+			self::assertSame([403, self::NOT_MANAGER], self::statusAndMessage($answer), $what);
 		}
 		self::assertSame(['Cardiovascular', 'Respiratorio', 'Reunión del programa'], array_column(self::destinations($director), 'name'), 'the refusals changed nothing');
 
@@ -226,22 +225,28 @@ final class DestinationsTest extends SeamTestCase {
 		self::assertSame([], self::ocs($jefe, 'DELETE', self::API . "/{$main['id']}")['data']['destinations']);
 	}
 
+	/** @param array{status: int, data: array<string, mixed>} $answer an OCS answer */
+	private static function statusAndMessage(array $answer): array {
+		return [$answer['status'], $answer['data']['message'] ?? null];
+	}
+
 	public function testAnInstanciaIsAddedByTheDirectorAndTheManagerGroupAndRenamedAndRemovedBySuch(): void {
 		$director = self::admin();
 		$manager = self::person();
 		$staff = self::person();
 		self::contract([], [self::group($manager)]);
 		$name = 'Calidad ' . bin2hex(random_bytes(3));
-		$folder = self::folder($director, "Comités $name");
+		self::folder($director, "Comités $name");
+		$folder = self::folder($director, "Comités $name/Calidad");
 		self::shareWithPerson($director, "/Comités $name", $manager, 15);
 		self::shareWithPerson($director, "/Comités $name", $staff, 15);
 
 		$added = self::ocs($director, 'POST', self::API, ['folder' => $folder]);
-		self::assertSame([201, "Comités $name", 'instancia'], [$added['status'], $added['data']['destination']['name'], $added['data']['destination']['kind']]);
+		self::assertSame([201, 'Calidad', 'instancia'], [$added['status'], $added['data']['destination']['name'], $added['data']['destination']['kind']]);
 		$id = $added['data']['destination']['id'];
 		self::assertSame(200, self::ocs($manager, 'PUT', self::API . "/$id", ['name' => $name])['status'], 'a manager group member renames it');
 		$answers = [self::ocs($staff, 'PUT', self::API . "/$id", ['name' => 'Mío']), self::ocs($staff, 'DELETE', self::API . "/$id")];
-		self::assertSame([[403, self::NOT_MANAGER], [403, self::NOT_MANAGER]], array_map(static fn (array $answer): array => [$answer['status'], $answer['data']['message'] ?? null], $answers));
+		self::assertSame([[403, self::NOT_MANAGER], [403, self::NOT_MANAGER]], array_map(self::statusAndMessage(...), $answers));
 		self::assertSame([$name], array_column(self::destinations($director), 'name'));
 		self::assertSame([], self::ocs($manager, 'DELETE', self::API . "/$id")['data']['destinations']);
 	}
@@ -255,15 +260,12 @@ final class DestinationsTest extends SeamTestCase {
 		$id = self::destinations($director)[0]['id'];
 		$instancia = self::folder($head, 'Delegada ' . bin2hex(random_bytes(3)));
 		$delegated = self::group($head);
-		self::occ('admin-delegation:add', self::DELEGATED, $delegated);
-		try {
+		self::asDelegatedAdmin($delegated, static function () use ($head, $instancia, $id): void {
 			$added = self::ocs($head, 'POST', self::API, ['folder' => $instancia]);
 			self::assertSame([201, 'instancia'], [$added['status'], $added['data']['destination']['kind']]);
 			self::assertSame(200, self::ocs($head, 'PUT', self::API . "/$id", ['name' => 'Imagenología'])['status']);
 			self::assertSame(['Delegada'], array_map(static fn (string $name): string => explode(' ', $name)[0], array_column(self::ocs($head, 'DELETE', self::API . "/$id")['data']['destinations'], 'name')));
-		} finally {
-			self::occ('admin-delegation:remove', self::DELEGATED, $delegated);
-		}
+		});
 	}
 
 	public function testANameIsTrimmedAndRefusedWhenEmptyOrOver255Characters(): void {
@@ -274,7 +276,7 @@ final class DestinationsTest extends SeamTestCase {
 		self::assertSame(200, $rename(str_repeat('ñ', 255))['status'], '255 characters fit');
 		foreach (['over 255' => str_repeat('ñ', 256), 'empty' => '', 'blank' => '  '] as $what => $name) {
 			$answer = $rename($name);
-			self::assertSame([422, 'El nombre debe tener entre 1 y 255 caracteres.'], [$answer['status'], $answer['data']['message'] ?? null], $what);
+			self::assertSame([422, 'Escribe un nombre para el destino, de hasta 255 caracteres.'], self::statusAndMessage($answer), $what);
 		}
 		self::assertSame(404, self::ocs($director, 'PUT', self::API . '/' . PHP_INT_MAX, ['name' => 'X'])['status']);
 	}
@@ -295,7 +297,7 @@ final class DestinationsTest extends SeamTestCase {
 		self::assertSame($acta['fileId'], self::file($director, 'Reuniones de sector/Actas/' . $acta['name'])['fileId']);
 		self::assertSame('ready', self::meeting($director, $meeting)['state'], 'the Meeting keeps its Acta');
 		$gone = self::ocs($director, 'DELETE', self::API . "/$id");
-		self::assertSame([404, 'No encontramos ese destino.'], [$gone['status'], $gone['data']['message'] ?? null]);
+		self::assertSame([404, 'No encontramos ese destino.'], self::statusAndMessage($gone));
 	}
 
 	public function testAFolderTheAdminCannotOpenOrCreateFilesInIsRefusedAndNothingIsAdded(): void {
@@ -314,7 +316,7 @@ final class DestinationsTest extends SeamTestCase {
 		];
 		foreach ($refusals as $what => [$folder, $message]) {
 			$answer = self::ocs($director, 'POST', self::API, ['folder' => $folder]);
-			self::assertSame([422, $message], [$answer['status'], $answer['data']['message'] ?? null], $what);
+			self::assertSame([422, $message], self::statusAndMessage($answer), $what);
 		}
 		self::assertSame([], self::destinations($director));
 	}

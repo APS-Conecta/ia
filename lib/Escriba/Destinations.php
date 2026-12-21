@@ -100,7 +100,7 @@ class Destinations {
 	 * @return IaDestination
 	 * @throws Forbidden unless $userId manages it
 	 * @throws DoesNotExistException when there is none, or its folder is one $userId can't open
-	 * @throws Refused for a name of no characters or more than NAME_MAX
+	 * @throws Refused for a name of no characters or more than NAME_MAX (255)
 	 */
 	public function rename(string $userId, int $id, string $name): array {
 		$destination = $this->destinations->one($id);
@@ -108,11 +108,7 @@ class Destinations {
 		$managesAll = $this->managesAll($userId);
 		$this->mustManage($this->manages($userId, $teams[$destination->getTeam() ?? ''] ?? null, $managesAll));
 		$folder = $this->access->node($userId, $destination->getFolder(), 'folder') ?? throw new DoesNotExistException('no folder');
-		$name = trim($name);
-		if ($name === '' || mb_strlen($name) > self::NAME_MAX) {
-			throw new Refused('El nombre debe tener entre 1 y ' . self::NAME_MAX . ' caracteres.');
-		}
-		$destination->setName($name);
+		$destination->setName(Actions::name($name, 'el destino', self::NAME_MAX));
 		$this->destinations->update($destination);
 		return $this->view($userId, $destination, $folder, $teams, $managesAll);
 	}
@@ -170,7 +166,7 @@ class Destinations {
 	 * @param array{name: string, folder: string} $team
 	 */
 	private function nameInTeam(array $team, string $path): string {
-		$sub = substr($path, strlen('/' . trim($team['folder'], '/')) + 1);
+		$sub = substr($path, strlen($this->teamRoot($team)) + 1);
 		return $sub === '' ? $team['name'] : $team['name'] . ' · ' . $sub;
 	}
 
@@ -221,13 +217,22 @@ class Destinations {
 	}
 
 	/**
+	 * The path of the team's folder as an admin finds it.
+	 *
+	 * @param array{folder: string} $team
+	 */
+	private function teamRoot(array $team): string {
+		return '/' . trim($team['folder'], '/');
+	}
+
+	/**
 	 * The id of the team whose folder is, or holds, the folder at $path as an admin finds it.
 	 *
 	 * @param array<string, array{id: string, folder: string}> $teams
 	 */
 	private function teamAt(string $path, array $teams): ?string {
 		foreach ($teams as $team) {
-			$root = '/' . trim($team['folder'], '/');
+			$root = $this->teamRoot($team);
 			if ($path === $root || str_starts_with($path, $root . '/')) {
 				return $team['id'];
 			}
