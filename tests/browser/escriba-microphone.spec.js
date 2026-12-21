@@ -3,7 +3,7 @@
 // «Volumen del micrófono» in the browser (APS-Conecta/ia#161): the slider and the microphone stay in
 // this browser, and the volume sets what the Cutter hears and the word for the level of the signal.
 
-const { answered, end, expect, fill, microphone, seconds, start, test, timer, tone, silence, uploads } = require('./escriba')
+const { MICROPHONE_REFUSED, allowMicrophone, answered, end, expect, fill, go, microphone, refuseMicrophone, seconds, start, test, timer, tone, shows, silence, uploads } = require('./escriba')
 const { login } = require('./instance')
 
 /** The slider of «Volumen del micrófono». */
@@ -83,5 +83,52 @@ test('a browser that refuses its storage records at 100 %', async ({ page, who }
 	await start(page, 'Sin almacenamiento')
 	await expect(slider(page)).toHaveValue('100')
 	await expect.poll(async () => seconds(await timer(page).textContent()), { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
+	await end(page)
+})
+
+test('«Probar» records 5 seconds, plays them back and sends nothing', async ({ page, who }) => {
+	await page.addInitScript(() => {
+		window.played = []
+		const start = AudioBufferSourceNode.prototype.start
+		AudioBufferSourceNode.prototype.start = function(...args) {
+			window.played.push(this.buffer.duration)
+			return start.apply(this, args)
+		}
+	})
+	const requests = []
+	page.on('request', (request) => request.method() !== 'GET' && request.url().includes('/apps/ia/') && requests.push(request.url()))
+	await login(page, who, '#escriba')
+	await fill(page, 'Prueba')
+	const probar = page.getByRole('button', { name: 'Probar' })
+	await probar.click()
+	await expect(page.getByText('Grabando 5 segundos de prueba: habla normalmente')).toBeVisible()
+	await expect(probar).toBeDisabled()
+	await expect(page.getByRole('button', { name: 'Comenzar grabación' })).toBeDisabled()
+	await expect(page.getByText('Reproduciendo la prueba')).toBeVisible({ timeout: 15_000 })
+	await expect(probar).toBeEnabled({ timeout: 15_000 })
+	await expect(page.getByRole('status').filter({ hasText: /prueba/ })).toHaveCount(0)
+	const [length] = await page.evaluate(() => window.played)
+	expect(length).toBeGreaterThanOrEqual(5)
+	expect(requests).toEqual([])
+})
+
+test('«Probar» with a microphone the browser refuses says so and lets both buttons go', async ({ page, who }) => {
+	await login(page, who, '#escriba')
+	await fill(page, 'Rechazada')
+	await refuseMicrophone(page)
+	await page.getByRole('button', { name: 'Probar' }).click()
+	await shows(page, MICROPHONE_REFUSED)
+	await expect(page.getByRole('button', { name: 'Probar' })).toBeEnabled()
+	await expect(page.getByRole('button', { name: 'Comenzar grabación' })).toBeEnabled()
+	await allowMicrophone(page)
+})
+
+test('«Probar» is off while a Meeting records', async ({ page, who }) => {
+	await login(page, who, '#escriba')
+	await start(page, 'Grabando')
+	const meeting = new URL(page.url()).hash
+	await go(page, '#escriba/nueva')
+	await expect(page.getByRole('button', { name: 'Probar' })).toBeDisabled()
+	await go(page, meeting)
 	await end(page)
 })

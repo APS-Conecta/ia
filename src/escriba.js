@@ -196,7 +196,7 @@ class Cutter {
  * seconds heard, the microphone's level (0 to 1), the Pieces cut so far and those the server refused,
  * and whether Pieces wait in this browser because their upload failed.
  */
-export const recording = reactive({ meeting: null, title: '', paused: false, seconds: 0, level: 0, word: 'Bien', volume: Number(remembered(VOLUME_KEY) ?? 100), cut: 0, refused: 0, held: false })
+export const recording = reactive({ meeting: null, title: '', paused: false, seconds: 0, level: 0, word: 'Bien', volume: Number(remembered(VOLUME_KEY) ?? 100), cut: 0, refused: 0, held: false, test: null })
 
 let capture = null
 let cutter = null
@@ -344,6 +344,55 @@ export async function listen(microphone = '') {
 		stream.getTracks().forEach((track) => track.stop())
 		context.close()
 		throw error
+	}
+}
+
+/** Seconds «Probar» records before it plays them back. */
+export const TEST_SECONDS = 5
+
+/**
+ * «Probar»: records TEST_SECONDS of the chosen microphone at the chosen volume, plays them back and lets the microphone
+ * go. Nothing is sent: the samples stay in this function. recording.test says the step: 'recording', 'playing' or null.
+ */
+export async function testMicrophone() {
+	if (capture !== null || recording.test !== null) {
+		return
+	}
+	recording.test = 'recording'
+	try {
+		await listen(remembered(MICROPHONE_KEY, ''))
+		const heard = []
+		await new Promise((done) => {
+			let length = 0
+			capture.node.port.onmessage = ({ data }) => {
+				heard.push(data)
+				length += data.length
+				if (length >= TEST_SECONDS * RATE) {
+					done()
+				}
+			}
+		})
+		capture.node.port.onmessage = null
+		recording.test = 'playing'
+		const samples = new Float32Array(heard.reduce((sum, batch) => sum + batch.length, 0))
+		heard.reduce((at, batch) => (samples.set(batch, at), at + batch.length), 0)
+		const buffer = capture.context.createBuffer(1, samples.length, RATE)
+		buffer.copyToChannel(samples, 0)
+		const player = capture.context.createBufferSource()
+		player.buffer = buffer
+		player.connect(capture.context.destination)
+		await new Promise((done) => {
+			player.onended = done
+			player.start()
+		})
+	} catch (error) {
+		console.error('ia: the microphone test failed', error)
+		showError(MICROPHONE_REFUSED)
+	} finally {
+		if (capture !== null) {
+			release()
+		}
+		recording.test = null
 	}
 }
 

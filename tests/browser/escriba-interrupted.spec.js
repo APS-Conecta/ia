@@ -5,7 +5,7 @@
 // leaves the Meeting Interrumpida and «Continuar grabación» records on into it; «Terminar y escribir
 // el acta» ends it; and a page whose Meeting turned Interrumpida while it still recorded goes on.
 
-const { END, MICROPHONE_REFUSED, answered, back, end, endsAlone, expect, go, microphone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, MICROPHONE_REFUSED, allowMicrophone, answered, back, end, endsAlone, expect, go, microphone, refuseMicrophone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
 const { IA, login, ocs, tick } = require('./instance')
 
 /** The page's heartbeat, and «Continuar grabación». */
@@ -140,16 +140,11 @@ test('«Continuar grabación» waits while this page records another Meeting and
 	})
 
 	await test.step('a microphone the browser refuses continues nothing', async () => {
-		await page.evaluate(() => {
-			window.getUserMedia = navigator.mediaDevices.getUserMedia
-			navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
-		})
+		await refuseMicrophone(page)
 		await button.click()
 		await shows(page, MICROPHONE_REFUSED)
 		await expect(lead(page, 'Interrumpida')).toBeVisible()
-		await page.evaluate(() => {
-			navigator.mediaDevices.getUserMedia = window.getUserMedia
-		})
+		await allowMicrophone(page)
 	})
 
 	await test.step('a «Continuar grabación» the server refuses says why and lets the microphone go', async () => {
