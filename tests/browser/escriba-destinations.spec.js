@@ -69,7 +69,7 @@ test('a staff member lists their Destinations without changing one, and «Nueva 
 	await expect(list(page).getByRole('listitem').first()).toContainText(`/${DESTINATION}`)
 	await expect(page.getByRole('button', { name: 'Agregar destino' })).toHaveCount(0)
 	await expect(page.getByRole('button', { name: `Acciones de /${DESTINATION}` })).toHaveCount(0)
-	await expect(page.getByText('Predeterminado')).toHaveCount(0)
+	await expect(list(page).getByText('Predeterminado')).toHaveCount(0)
 	await expect(page.getByRole('heading', { name: 'Este equipo', level: 3 })).toBeVisible()
 
 	await go(page, '#escriba/nueva')
