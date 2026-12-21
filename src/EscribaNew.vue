@@ -82,17 +82,11 @@
 				placeholder="Ningún destino elegido" />
 			<p class="ia-hint">
 				El acta queda en la carpeta «Actas» del destino, o en el destino si ya se llama así.
-				<a href="#escriba/destinos">Administrar destinos</a>
+				<a href="#escriba/configuracion">Administrar destinos</a>
 			</p>
 			<NcNoteCard v-if="failed" type="error">
 				No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
 			</NcNoteCard>
-			<NcSelect
-				v-model="microphone"
-				inputLabel="Micrófono"
-				:options="microphoneOptions"
-				:reduce="(option) => option.id"
-				:clearable="false" />
 			<EscribaMicrophone />
 			<NcCheckboxRadioSwitch v-model="consent">
 				Informé a los asistentes que la reunión será grabada.
@@ -124,7 +118,7 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import EscribaMicrophone from './EscribaMicrophone.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { DEFAULT_MICROPHONE, listen, MICROPHONE_KEY, MICROPHONE_REFUSED, microphones, record, recording, release, remember, remembered } from './escriba.js'
+import { listen, MICROPHONE_KEY, MICROPHONE_REFUSED, record, recording, release, remembered } from './escriba.js'
 import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
@@ -151,8 +145,6 @@ export default {
 		destinations: [],
 		destination: null,
 		failed: false,
-		microphone: remembered(MICROPHONE_KEY, ''),
-		microphoneOptions: [DEFAULT_MICROPHONE],
 		consent: false,
 		starting: false,
 		elsewhere: null,
@@ -198,12 +190,6 @@ export default {
 		},
 	},
 
-	watch: {
-		microphone(id) {
-			remember(MICROPHONE_KEY, id)
-		},
-	},
-
 	async mounted() {
 		try {
 			// Only a Destination the person can create files in is offered, the first one chosen; NcSelect shows each one's label.
@@ -221,15 +207,6 @@ export default {
 		} catch (error) {
 			console.error('ia: the Meetings did not load', error)
 			this.previousActas = null
-		}
-		try {
-			this.microphoneOptions = await microphones()
-			// A microphone that is gone is not offered: the default stands in.
-			if (!this.microphoneOptions.some((option) => option.id === this.microphone)) {
-				this.microphone = ''
-			}
-		} catch (error) {
-			console.error('ia: the microphones could not be listed', error)
 		}
 	},
 
@@ -272,7 +249,7 @@ export default {
 		async start() {
 			this.starting = true
 			try {
-				await listen(this.microphone)
+				await listen(remembered(MICROPHONE_KEY, ''))
 			} catch (error) {
 				console.error('ia: the microphone could not be used', error)
 				showError(MICROPHONE_REFUSED)

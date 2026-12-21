@@ -19,10 +19,11 @@ export function openHere(event, hash) {
  * The folder the person picks in Nextcloud's folder picker titled $title, as { id, name }, or null when they close it.
  *
  * @param title
+ * @param startAt the path the picker opens at, or undefined for the root
  */
-export async function pickFolder(title) {
+export async function pickFolder(title, startAt = undefined) {
 	let picked = null
-	const picker = getFilePickerBuilder(title)
+	const builder = getFilePickerBuilder(title)
 		.allowDirectories(true)
 		.setMimeTypeFilter(['httpd/unix-directory'])
 		.addButton({
@@ -32,7 +33,10 @@ export async function pickFolder(title) {
 				picked = { id: String(node.fileid), name: node.basename }
 			},
 		})
-		.build()
+	if (startAt !== undefined) {
+		builder.startAt(startAt)
+	}
+	const picker = builder.build()
 	try {
 		await picker.pick()
 	} catch {
