@@ -291,6 +291,7 @@ class Meetings {
 	public function interruptSilent(): void {
 		foreach ($this->meetings->silentSince($this->time->getTime() - self::SILENT) as $meeting) {
 			$meeting->setState(Meeting::INTERRUPTED);
+			$this->endStretch($meeting, null, $meeting->getHeartbeatAt());
 			$this->meetings->update($meeting);
 		}
 	}
@@ -610,12 +611,12 @@ class Meetings {
 		return $last !== null && $last[1] === null ? $last : null;
 	}
 
-	/** Ends the open muted stretch, if any, at $end ms of recording time, or after the time it has been open. */
-	private function endStretch(Meeting $meeting, ?int $end): void {
+	/** Ends the open muted stretch, if any, at $end ms of recording time, or after the time it has been open until the Unix time $at (now). */
+	private function endStretch(Meeting $meeting, ?int $end, ?int $at = null): void {
 		[$from, , $since] = $this->open($meeting) ?? [null, null, null];
 		if ($from !== null) {
 			$stretches = $this->stretches($meeting);
-			$stretches[array_key_last($stretches)][1] = min(self::MAX_RECORDING, $end ?? $from + ($this->time->getTime() - $since) * 1000) - $from;
+			$stretches[array_key_last($stretches)][1] = min(self::MAX_RECORDING, $end ?? $from + max(0, ($at ?? $this->time->getTime()) - $since) * 1000) - $from;
 			$meeting->setMuted(json_encode($stretches));
 		}
 	}
