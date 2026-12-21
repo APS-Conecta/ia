@@ -3,7 +3,7 @@
 // «Volumen del micrófono» in the browser (APS-Conecta/ia#161): the slider and the microphone stay in
 // this browser, and the volume sets what the Cutter hears and the word for the level of the signal.
 
-const { answered, end, expect, fill, go, microphone, seconds, start, test, timer, tone, silence, uploads } = require('./escriba')
+const { MICROPHONE_REFUSED, allowMicrophone, answered, end, expect, fill, go, microphone, refuseMicrophone, seconds, start, test, timer, tone, shows, silence, uploads } = require('./escriba')
 const { login } = require('./instance')
 
 /** The slider of «Volumen del micrófono». */
@@ -110,6 +110,17 @@ test('«Probar» records 5 seconds, plays them back and sends nothing', async ({
 	const [length] = await page.evaluate(() => window.played)
 	expect(length).toBeGreaterThanOrEqual(5)
 	expect(requests).toEqual([])
+})
+
+test('«Probar» with a microphone the browser refuses says so and lets both buttons go', async ({ page, who }) => {
+	await login(page, who, '#escriba')
+	await fill(page, 'Rechazada')
+	await refuseMicrophone(page)
+	await page.getByRole('button', { name: 'Probar' }).click()
+	await shows(page, MICROPHONE_REFUSED)
+	await expect(page.getByRole('button', { name: 'Probar' })).toBeEnabled()
+	await expect(page.getByRole('button', { name: 'Comenzar grabación' })).toBeEnabled()
+	await allowMicrophone(page)
 })
 
 test('«Probar» is off while a Meeting records', async ({ page, who }) => {

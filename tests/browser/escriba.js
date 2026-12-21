@@ -182,6 +182,21 @@ async function shows(page, text, timeout = 5_000) {
 	await expect(toast).toBeHidden({ timeout: 15_000 })
 }
 
+/** Makes the browser refuse the microphone, keeping the real getUserMedia in window.getUserMedia. */
+function refuseMicrophone(page) {
+	return page.evaluate(() => {
+		window.getUserMedia = navigator.mediaDevices.getUserMedia
+		navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+	})
+}
+
+/** Gives the page its microphone back after refuseMicrophone(). */
+function allowMicrophone(page) {
+	return page.evaluate(() => {
+		navigator.mediaDevices.getUserMedia = window.getUserMedia
+	})
+}
+
 /** The id of the Meeting the page shows. */
 const shown = (page) => Number(/#escriba\/(\d+)$/.exec(page.url())[1])
 
@@ -210,4 +225,4 @@ function go(page, hash) {
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, microphone, pick, piecePut, played, refused, seconds, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
