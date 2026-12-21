@@ -280,6 +280,7 @@
                     "path",
                     "writable",
                     "kind",
+                    "team",
                     "manages"
                 ],
                 "properties": {
@@ -309,6 +310,22 @@
                             "equipo",
                             "instancia"
                         ]
+                    },
+                    "team": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "id",
+                            "name"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        }
                     },
                     "manages": {
                         "type": "boolean"

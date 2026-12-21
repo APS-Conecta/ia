@@ -82,6 +82,9 @@
 				placeholder="Ningún destino elegido" />
 			<p class="ia-hint">
 				El acta queda en la carpeta «Actas» del destino, o en el destino si ya se llama así.
+				<template v-if="destination !== null">
+					Su encabezado dirá «{{ header }}».
+				</template>
 				<a href="#escriba/destinos">Administrar destinos</a>
 			</p>
 			<NcNoteCard v-if="failed" type="error">
@@ -128,10 +131,14 @@ import { DEFAULT_MICROPHONE, listen, MICROPHONE_KEY, MICROPHONE_REFUSED, microph
 import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
+/** The label the Acta's header row gives each Destination kind (ActaFile writes the row), and the order the select lists the kinds in. */
+const KIND_LABELS = { programa: 'Programa', sector: 'Sector', unidad: 'Unidad', equipo: 'Equipo', instancia: 'Instancia' }
+const KINDS = Object.keys(KIND_LABELS)
+
 /**
  * «Nueva acta»: the Meeting's header (its title, then Lugar, Preside, Asistentes, «Se excusan» and
- * the Tabla, each optional and copied into the Acta as typed), one of the Destinations they can create files in
- * (the first one chosen), the microphone and the consent, then «Comenzar grabación». An Acta anterior,
+ * the Tabla, each optional and copied into the Acta as typed), one of the Destinations they can create files in,
+ * grouped by kind (the one of their latest Meeting chosen), the microphone and the consent, then «Comenzar grabación». An Acta anterior,
  * one of the person's Actas that has a file, fills in its header and Destination and offers its
  * Pendientes and Acuerdos, each added to the Tabla on request. A person records one Meeting at a
  * time: while this page records one, or the server refused the start for one recording elsewhere,
@@ -166,6 +173,11 @@ export default {
 	}),
 
 	computed: {
+		/** The header row the Destination chosen gives the Acta, as «Programa: Cardiovascular». */
+		header() {
+			return `${KIND_LABELS[this.destination.kind]}: ${this.destination.name}`
+		},
+
 		/** The Meeting the person is recording, as { id, message }, or null. */
 		running() {
 			if (recording.meeting !== null) {
@@ -206,8 +218,9 @@ export default {
 
 	async mounted() {
 		try {
-			// Only a Destination the person can create files in is offered, the first one chosen; NcSelect shows each one's label.
+			// Only a Destination the person can create files in is offered, grouped by kind, the first one chosen; NcSelect shows each one's label.
 			this.destinations = (await ocsGet('destinations')).destinations.filter((destination) => destination.writable)
+				.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))
 				.map((destination) => ({ ...destination, label: destination.path }))
 			this.destination = this.destinations[0] ?? null
 		} catch (error) {
@@ -216,7 +229,13 @@ export default {
 		}
 		try {
 			// NcSelect shows an option's `label`.
-			this.previousActas = (await ocsGet('meetings')).meetings.filter((meeting) => meeting.acta !== null)
+			const { meetings } = await ocsGet('meetings')
+			// The latest Meeting's Destination is the one to start on, unless an Acta anterior has been chosen meanwhile.
+			const latest = meetings.reduce((one, meeting) => (one === null || meeting.startedAt > one.startedAt ? meeting : one), null)
+			if (this.previousActa === null) {
+				this.destination = this.destinations.find((destination) => destination.folder === latest?.folder) ?? this.destination
+			}
+			this.previousActas = meetings.filter((meeting) => meeting.acta !== null)
 				.map((meeting) => ({ ...meeting, label: `${meeting.title} (${when(meeting.startedAt)})` }))
 		} catch (error) {
 			console.error('ia: the Meetings did not load', error)
