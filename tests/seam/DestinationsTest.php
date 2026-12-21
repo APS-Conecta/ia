@@ -337,7 +337,7 @@ final class DestinationsTest extends SeamTestCase {
 	public function testADestinationHasNoPersonAndNoDefault(): void {
 		$director = self::admin();
 		$answer = self::ocs($director, 'POST', self::API, ['folder' => self::folder($director, 'Compartida')]);
-		self::assertSame(['id', 'folder', 'name', 'path', 'writable', 'kind', 'manages'], array_keys($answer['data']['destination']));
+		self::assertSame(['id', 'folder', 'name', 'path', 'writable', 'kind', 'team', 'manages'], array_keys($answer['data']['destination']));
 	}
 
 	public function testTheMigrationRemovesEveryDestinationAndAMeetingStillWritesItsActa(): void {

@@ -9,7 +9,7 @@
 // from the server).
 
 const { DESTINATION, expect, test } = require('./escriba')
-const { folder, login, ocs } = require('./instance')
+const { destination, folder, login, ocs } = require('./instance')
 
 const DESTINATIONS = /\/api\/v1\/destinations$/
 
@@ -24,8 +24,7 @@ async function meeting(who, title, folderId) {
 /** $who's second Destination, a folder named $name (an Instancia), and the first one's id. */
 async function second(who, name) {
 	const id = await folder(who, name)
-	const added = await ocs(who, 'POST', 'destinations', { folder: id })
-	expect([200, 201], 'adding a Destination').toContain(added.status)
+	await destination(who, id)
 	const home = (await ocs(who, 'GET', 'destinations')).data.destinations.find((destination) => destination.name === DESTINATION)
 	return { second: id, home: home.folder }
 }
@@ -88,7 +87,7 @@ test('the list filters by team: a team covers all its Destinations, an Instancia
 	const instancia = `Instancia ${tag}`
 	const { second: instanciaFolder, home } = await second(who, instancia)
 	const teamFolder = await folder(who, `Equipo ${tag}`)
-	await ocs(who, 'POST', 'destinations', { folder: teamFolder })
+	await destination(who, teamFolder)
 	await meeting(who, `Reunión de sector ${tag}`, home)
 	await meeting(who, `Reunión de equipo ${tag}`, teamFolder)
 	await meeting(who, `Reunión de instancia ${tag}`, instanciaFolder)
