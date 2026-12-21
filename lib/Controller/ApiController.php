@@ -152,19 +152,20 @@ class ApiController extends OCSController {
 	 * again when it failed or the document changed.
 	 *
 	 * @param int $fileId The document's file id
+	 * @param string $instructions What the Review should also check, up to 1000 characters; '' for none
 	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{review: IaReview, start: 'now'|'offHours'}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: A new Review, under way or waiting for Off hours
 	 * 200: The caller's Review of this document
 	 * 404: The caller can't open the document
-	 * 422: «IA» can't read this document: its format, a scan, a damaged or protected file, or the «Recursos Humanos» folder holds it
+	 * 422: «IA» can't read this document: its format, a scan, a damaged or protected file, or the «Recursos Humanos» folder holds it; or the instructions are too long
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::REVIEW_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/reviews')]
-	public function createReview(int $fileId): DataResponse {
+	public function createReview(int $fileId, string $instructions = ''): DataResponse {
 		try {
-			['created' => $created] = $answer = $this->reviews->create($this->user(), $fileId);
+			['created' => $created] = $answer = $this->reviews->create($this->user(), $fileId, $instructions);
 			return new DataResponse(['review' => $answer['review'], 'start' => $answer['start']], $created ? Http::STATUS_CREATED : Http::STATUS_OK);
 		} catch (NotFoundException) {
 			return new DataResponse(['message' => self::NOT_FOUND], Http::STATUS_NOT_FOUND);

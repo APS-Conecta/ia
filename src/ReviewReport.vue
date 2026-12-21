@@ -13,7 +13,10 @@
 			<p class="ia-lead">
 				{{ review.origin === 'manual' ? 'Revisión pedida por ti' : 'Revisión automática' }} · {{ when(review.requestedAt) }}
 			</p>
-			<p v-if="review.instructions" class="ia-hint">
+			<p v-if="review.instructions && review.origin === 'manual'" class="ia-hint">
+				Tus instrucciones: «{{ review.instructions }}»
+			</p>
+			<p v-else-if="review.instructions" class="ia-hint">
 				{{ review.origin === 'flow' ? 'La regla de Flujo' : 'El grupo editor' }} pidió revisar además: «{{ review.instructions }}»
 			</p>
 			<div class="ia-chips">

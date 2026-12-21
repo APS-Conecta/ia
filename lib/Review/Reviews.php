@@ -106,9 +106,10 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	 *
 	 * @return array{review: IaReview, start: 'now'|'offHours', created: bool}
 	 * @throws NotFoundException when they can't open it
-	 * @throws Refused when «IA» can't read its format yet, or it is in the «Recursos Humanos» folder
+	 * @throws Refused when «IA» can't read its format yet, or it is in the «Recursos Humanos» folder, or $instructions are too long
 	 */
-	public function create(string $userId, int $fileId): array {
+	public function create(string $userId, int $fileId, string $instructions = ''): array {
+		$instructions = Actions::instructions($instructions);
 		$file = $this->access->chosen($userId, $fileId, 'file');
 		if (!$file instanceof File) {
 			throw new NotFoundException();
@@ -118,6 +119,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 			$run = $this->runs->of(Run::REVIEW, (string)$report->getId()) ?? throw new NotFoundException();
 			if (!self::underWay($run) && ($run->getState() === Run::FAILED || $file->getEtag() !== $report->getEtag())) {
 				$report->setCreatedAt($this->time->getTime());
+				$report->setInstructions($instructions === '' ? null : $instructions);
 				$this->begin($run, $report, $this->restart($report, $run, $file, $this->reader->read($file)));
 			}
 			return $this->answer($report, $run, $file) + ['created' => false];
@@ -129,12 +131,13 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		$report->setOrigin(Report::MANUAL);
 		$report->setRequester($userId);
 		$report->setCreatedAt($this->time->getTime());
+		$report->setInstructions($instructions === '' ? null : $instructions);
 		$run = new Run();
 		$run->setActor($userId);
 		$run->setOrigin(Report::MANUAL);
 		$chunks = $this->line($run, $report, $document);
 		if (!$this->insert($report, $run)) {
-			return $this->create($userId, $fileId);
+			return $this->create($userId, $fileId, $instructions);
 		}
 		if (!$run->getOffHours()) {
 			$this->steps->ask($run, $this->prompt($run, $report, $chunks, []));
@@ -509,7 +512,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		return $instruction . self::told($report) . "\n\n<<<\n" . $body . "\n>>>";
 	}
 
-	/** The instructions of the Review's Automatic action or Flow rule, as the prompt adds them; '' when none. */
+	/** The instructions of the Review's Automatic action, Flow rule or requester, as the prompt adds them; '' when none. */
 	private static function told(Report $report): string {
 		$instructions = (string)$report->getInstructions();
 		return $instructions === '' ? '' : "\nAdemás, se pide: «" . $instructions . '»';
