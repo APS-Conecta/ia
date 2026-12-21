@@ -1050,14 +1050,14 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Make a folder a Destination, for everyone who can open it
+	 * Make a folder a Destination, for everyone who can open it: named after the folder, or inside a team's folder «<team> · <subfolder>»
 	 *
 	 * @param int $folder The folder's file id: one the caller can create files in
 	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_OK, array{destination: IaDestination}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: The Destination
 	 * 200: The Destination the folder already is
-	 * 403: The caller does not administer «IA»
+	 * 403: The caller does not manage the team whose folder holds it, or every Destination for a folder in none
 	 * 422: A folder the caller can't open or create files in, or one in the «Recursos Humanos» folder
 	 */
 	#[NoAdminRequired]
@@ -1071,13 +1071,32 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Rename a Destination
+	 *
+	 * @param int $id The Destination's id
+	 * @param string $name Its new name, 1 to 255 characters
+	 * @return DataResponse<Http::STATUS_OK, array{destination: IaDestination}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The Destination
+	 * 403: The caller does not manage it
+	 * 404: No such Destination, or its folder is one the caller can't open
+	 * 422: A name of no characters or more than 255
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/destinations/{id}')]
+	public function renameDestination(int $id, string $name): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['destination' => $this->destinations->rename($this->user(), $id, $name)]), self::NO_DESTINATION);
+	}
+
+	/**
 	 * Remove a Destination: the Actas in its folder stay
 	 *
 	 * @param int $id The Destination's id
 	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
 	 *
 	 * 200: The Destinations left that the caller can open
-	 * 403: The caller does not administer «IA»
+	 * 403: The caller does not manage it
 	 * 404: No such Destination
 	 */
 	#[NoAdminRequired]

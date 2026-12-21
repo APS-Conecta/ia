@@ -16,7 +16,6 @@ final class AdminSettingsTest extends SeamTestCase {
 	private const SETTINGS = '/apps/ia/api/v1/admin/settings';
 	private const ESCRIBA = '/apps/ia/api/v1/admin/escriba';
 	private const MEETINGS = '/apps/ia/api/v1/meetings';
-	private const DELEGATED = 'OCA\Ia\Settings\Admin';
 	private const ESCRIBA_CHECK = 'EscribaCheck';
 
 	public function testOffHoursAreTenAtNightToSixInTheMorningUntilAnAdminChangesThem(): void {
@@ -41,9 +40,8 @@ final class AdminSettingsTest extends SeamTestCase {
 	public function testADelegatedGroupChangesThePageAndAnyoneElseIsForbidden(): void {
 		$head = self::person();
 		$delegated = self::group($head);
-		self::occ('admin-delegation:add', self::DELEGATED, $delegated);
 		$groups = '/apps/ia/api/v1/admin/groups?search=' . $delegated;
-		try {
+		self::asDelegatedAdmin($delegated, static function () use ($head, $delegated, $groups): void {
 			self::assertSame(200, self::ocs($head, 'GET', self::SETTINGS)['status']);
 			self::assertContains($delegated, array_column(self::ocs($head, 'GET', $groups)['data']['groups'], 'id'));
 			self::assertSame(200, self::ocs($head, 'PUT', self::SETTINGS, ['editorGroups' => [], 'offHours' => ['start' => '22:00', 'end' => '06:00']])['status']);
@@ -53,9 +51,7 @@ final class AdminSettingsTest extends SeamTestCase {
 			self::assertSame(403, self::ocs($someone, 'PUT', self::SETTINGS, ['editorGroups' => [], 'offHours' => ['start' => '22:00', 'end' => '06:00']])['status']);
 			self::assertSame(403, self::ocs($someone, 'GET', $groups)['status']);
 			self::assertSame(403, self::ocs($someone, 'PUT', self::ESCRIBA, ['enabled' => false, 'groups' => []])['status']);
-		} finally {
-			self::occ('admin-delegation:remove', self::DELEGATED, $delegated);
-		}
+		});
 	}
 
 	public function testTheCallerKnowsTheirEditorGroupsAndARemovedGroupStopsCountingAtOnce(): void {

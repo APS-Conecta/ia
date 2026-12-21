@@ -528,6 +528,16 @@ abstract class SeamTestCase extends TestCase {
 		return $state;
 	}
 
+	/** Runs $run while $group is a delegated admin of «IA»'s page. */
+	protected static function asDelegatedAdmin(string $group, callable $run): void {
+		self::occ('admin-delegation:add', 'OCA\\Ia\\Settings\\Admin', $group);
+		try {
+			$run();
+		} finally {
+			self::occ('admin-delegation:remove', 'OCA\\Ia\\Settings\\Admin', $group);
+		}
+	}
+
 	/** occ as the web server's user; a failing command fails the test with its output. */
 	protected static function occ(string ...$args): string {
 		return self::occWithEnv([], ...$args);

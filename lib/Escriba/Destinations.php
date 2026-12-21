@@ -22,7 +22,8 @@ use OCP\IGroupManager;
 /**
  * The Destinations (spec ia#160): the folders the Actas go to, shared by everyone who can open
  * them. A person sees the ones whose folder they can open and starts a Meeting only in one they
- * can create files in; admins add and remove them. A team's Destination comes from the installer's
+ * can create files in; whoever manages a Destination renames and removes it, and adds one only
+ * where they manage: a team's jefatura inside its team's folder, the managers of everything anywhere. A team's Destination comes from the installer's
  * contract (Settings::escribaTeams): «IA» creates it the first time it sees the team, and a removed
  * one stays removed.
  *
@@ -30,6 +31,7 @@ use OCP\IGroupManager;
  */
 class Destinations {
 	public const NOT_A_DESTINATION = 'Elige un destino donde puedas guardar el acta.';
+	private const NAME_MAX = 255;
 
 	public function __construct(
 		private DestinationMapper $destinations,
@@ -59,45 +61,70 @@ class Destinations {
 	}
 
 	/**
-	 * Makes the folder $folder a Destination, named after it; a folder that already is one is that
-	 * Destination, unchanged.
+	 * Makes the folder $folder a Destination; a folder that already is one is that Destination,
+	 * unchanged. Inside a team's folder it belongs to the team and is named «<team> · <subfolder>»
+	 * (the team's own folder, after the team); any other folder is an Instancia, named after it.
 	 *
 	 * @return array{destination: IaDestination, created: bool}
-	 * @throws Forbidden unless $userId is an admin of «IA»
+	 * @throws Forbidden unless $userId manages the team whose folder holds $folder, or every Destination for a folder in none
 	 * @throws Refused for a folder they can't open or create files in, or one in the «Recursos Humanos» folder
 	 */
 	public function add(string $userId, int $folder): array {
-		$this->admin($userId);
 		$node = $this->access->chosen($userId, $folder, 'folder');
 		$teams = $this->settings->escribaTeams();
 		if ($node === null) {
 			throw new Refused(Actions::NO_FOLDER);
 		}
+		$path = $this->access->path($userId, $node);
+		$teamId = $this->teamAt($path, $teams);
+		$managesAll = $this->managesAll($userId);
+		$this->mustManage($this->manages($userId, $teams[$teamId ?? ''] ?? null, $managesAll));
 		if (!$node->isCreatable()) {
 			throw new Refused('Elige una carpeta donde puedas crear archivos.');
 		}
 		$destination = $this->destinations->ofFolder($folder);
 		if ($destination !== null) {
-			return ['destination' => $this->view($userId, $destination, $node, $teams, true), 'created' => false];
+			return ['destination' => $this->view($userId, $destination, $node, $teams, $managesAll), 'created' => false];
 		}
 		$destination = new Destination();
 		$destination->setFolder($folder);
-		$destination->setName($node->getName());
-		$destination->setTeam($this->teamAt($this->access->path($userId, $node), $teams));
+		$destination->setName($teamId === null ? $node->getName() : $this->nameInTeam($teams[$teamId], $path));
+		$destination->setTeam($teamId);
 		$this->destinations->insert($destination);
-		return ['destination' => $this->view($userId, $destination, $node, $teams, true), 'created' => true];
+		return ['destination' => $this->view($userId, $destination, $node, $teams, $managesAll), 'created' => true];
+	}
+
+	/**
+	 * Gives the Destination $id the name $name, trimmed.
+	 *
+	 * @return IaDestination
+	 * @throws Forbidden unless $userId manages it
+	 * @throws DoesNotExistException when there is none, or its folder is one $userId can't open
+	 * @throws Refused for a name of no characters or more than NAME_MAX (255)
+	 */
+	public function rename(string $userId, int $id, string $name): array {
+		$destination = $this->destinations->one($id);
+		$teams = $this->settings->escribaTeams();
+		$managesAll = $this->managesAll($userId);
+		$this->mustManage($this->manages($userId, $teams[$destination->getTeam() ?? ''] ?? null, $managesAll));
+		$folder = $this->access->node($userId, $destination->getFolder(), 'folder') ?? throw new DoesNotExistException('no folder');
+		$destination->setName(Actions::name($name, 'el destino', self::NAME_MAX));
+		$this->destinations->update($destination);
+		return $this->view($userId, $destination, $folder, $teams, $managesAll);
 	}
 
 	/**
 	 * Removes the Destination $id; the Actas in its folder stay.
 	 *
 	 * @return list<IaDestination> the Destinations $userId sees now
-	 * @throws Forbidden unless $userId is an admin of «IA»
+	 * @throws Forbidden unless $userId manages it
 	 * @throws DoesNotExistException when there is none
 	 */
 	public function remove(string $userId, int $id): array {
-		$this->admin($userId);
-		$this->destinations->delete($this->destinations->one($id));
+		$destination = $this->destinations->one($id);
+		$team = $this->settings->escribaTeams()[$destination->getTeam() ?? ''] ?? null;
+		$this->mustManage($this->manages($userId, $team, $this->managesAll($userId)));
+		$this->destinations->delete($destination);
 		return $this->visible($userId);
 	}
 
@@ -116,11 +143,31 @@ class Destinations {
 		}
 	}
 
-	/** @throws Forbidden unless $userId is an admin of «IA» */
-	private function admin(string $userId): void {
-		if (!$this->access->admin($userId)) {
-			throw new Forbidden('Solo quien administra «IA» cambia los destinos.');
+	/**
+	 * Whether $userId manages a Destination of $team (null for an Instancia): the managers of everything do,
+	 * and a team's jefatura its team's.
+	 *
+	 * @param array{jefatura: string}|null $team
+	 */
+	private function manages(string $userId, ?array $team, bool $managesAll): bool {
+		return $managesAll || ($team !== null && $team['jefatura'] === $userId);
+	}
+
+	/** @throws Forbidden unless $manages */
+	private function mustManage(bool $manages): void {
+		if (!$manages) {
+			throw new Forbidden('Solo quien gestiona un destino lo cambia.');
 		}
+	}
+
+	/**
+	 * «<team> · <subfolder>» for the folder at $path inside the team's folder; the team's name for the folder itself.
+	 *
+	 * @param array{name: string, folder: string} $team
+	 */
+	private function nameInTeam(array $team, string $path): string {
+		$sub = substr($path, strlen($this->teamRoot($team)) + 1);
+		return $sub === '' ? $team['name'] : $team['name'] . ' · ' . $sub;
 	}
 
 	/** Creates the Destination of each team in the contract that «IA» has not seen yet, once. */
@@ -170,13 +217,22 @@ class Destinations {
 	}
 
 	/**
+	 * The path of the team's folder as an admin finds it.
+	 *
+	 * @param array{folder: string} $team
+	 */
+	private function teamRoot(array $team): string {
+		return '/' . trim($team['folder'], '/');
+	}
+
+	/**
 	 * The id of the team whose folder is, or holds, the folder at $path as an admin finds it.
 	 *
 	 * @param array<string, array{id: string, folder: string}> $teams
 	 */
 	private function teamAt(string $path, array $teams): ?string {
 		foreach ($teams as $team) {
-			$root = '/' . trim($team['folder'], '/');
+			$root = $this->teamRoot($team);
 			if ($path === $root || str_starts_with($path, $root . '/')) {
 				return $team['id'];
 			}
@@ -197,7 +253,7 @@ class Destinations {
 			'path' => $this->access->path($userId, $folder),
 			'writable' => $folder->isCreatable(),
 			'kind' => $team['kind'] ?? 'instancia',
-			'manages' => $managesAll || ($team !== null && $team['jefatura'] === $userId),
+			'manages' => $this->manages($userId, $team, $managesAll),
 		];
 	}
 }

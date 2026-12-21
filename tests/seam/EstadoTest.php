@@ -18,7 +18,6 @@ use PHPUnit\Framework\Attributes\Depends;
 final class EstadoTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';
 	private const ESTADO = self::API . '/admin/estado';
-	private const DELEGATED = 'OCA\Ia\Settings\Admin';
 	/** Seconds the Model and the Speech model may take for their probes on the CPU, behind other Runs. */
 	private const PROBE = 600;
 	/** Seconds for an Edition without the Model, behind the other Runs in line. */
@@ -134,13 +133,10 @@ final class EstadoTest extends SeamTestCase {
 		self::assertTrue(self::ocs(self::$admin, 'GET', self::API . '/me')['data']['admin']);
 		$head = self::person();
 		$delegated = self::group($head);
-		self::occ('admin-delegation:add', self::DELEGATED, $delegated);
-		try {
+		self::asDelegatedAdmin($delegated, static function () use ($head): void {
 			self::assertSame(200, self::ocs($head, 'GET', self::ESTADO)['status']);
 			self::assertTrue(self::ocs($head, 'GET', self::API . '/me')['data']['admin']);
-		} finally {
-			self::occ('admin-delegation:remove', self::DELEGATED, $delegated);
-		}
+		});
 	}
 
 	public function testAModelWhoseLastAnswerIsLaterThanNowIsProbedAtOnce(): void {

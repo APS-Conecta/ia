@@ -186,10 +186,10 @@ class Actions {
 	 *
 	 * @throws Refused when it is empty or too long
 	 */
-	public static function name(mixed $name, string $of): string {
+	public static function name(mixed $name, string $of, int $max = 200): string {
 		$name = trim(is_string($name) ? $name : '');
-		if ($name === '' || mb_strlen($name) > 200) {
-			throw new Refused("Escribe un nombre para $of, de hasta 200 caracteres.");
+		if ($name === '' || mb_strlen($name) > $max) {
+			throw new Refused("Escribe un nombre para $of, de hasta $max caracteres.");
 		}
 		return $name;
 	}
