@@ -118,3 +118,15 @@ test('the list filters by team: a team covers all its Destinations, an Instancia
 	await page.getByRole('option', { name: 'Todos los equipos' }).click()
 	await expect(titles).toHaveCount(3)
 })
+
+test('the list shows every Meeting and no team filter when the Destinations refuse', async ({ page, who }) => {
+	const tag = Date.now().toString(36)
+	const { second: councilFolder, home } = await second(who, `Consejo ${tag}`)
+	await meeting(who, `Reunión de sector ${tag}`, home)
+	await meeting(who, `Reunión de consejo ${tag}`, councilFolder)
+	await page.route(DESTINATIONS, (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 500, json: { ocs: { meta: { status: 'failure', statuscode: 500, message: '' }, data: [] } } }) : route.fallback()))
+
+	await login(page, who, '#escriba')
+	await expect(page.getByRole('listitem').filter({ hasText: tag })).toHaveCount(2)
+	await expect(page.getByRole('combobox', { name: 'Equipo' })).toHaveCount(0)
+})
