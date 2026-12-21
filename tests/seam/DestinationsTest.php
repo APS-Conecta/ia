@@ -132,7 +132,13 @@ final class DestinationsTest extends SeamTestCase {
 		$folder = self::folder($director, 'Migración de destinos');
 		$meeting = self::startMeeting($director, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 
-		self::occ('migrations:execute', 'ia', '000200Date20261221120000');
+		// Nextcloud registers migrations:execute only in debug mode.
+		self::occ('config:system:set', 'debug', '--type=boolean', '--value=true');
+		try {
+			self::occ('migrations:execute', 'ia', '000200Date20261221120000');
+		} finally {
+			self::occ('config:system:delete', 'debug');
+		}
 
 		self::assertSame([], self::destinations($director), 'no Destination remains after the migration');
 		$acta = self::endMeeting($director, $meeting)['data']['meeting']['acta'];
