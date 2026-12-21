@@ -2,7 +2,8 @@
 
 // «Escriba Virtual»'s capture, on the audio thread: the microphone's channels mixed to mono and
 // brought down to the Speech model's 16 kHz, each output sample the mean of the input samples it
-// stands for, posted to the page in batches of 100 ms. Its output stays silent.
+// stands for, times the volume (the parameter `gain`, 0 to 2), posted to the page in batches of 100 ms.
+// Its output stays silent.
 
 /** The Speech model's rate, as escriba.js's RATE. */
 const RATE = 16_000
@@ -10,6 +11,10 @@ const RATE = 16_000
 const BATCH = RATE / 10
 
 class IaCapture extends AudioWorkletProcessor {
+	static get parameterDescriptors() {
+		return [{ name: 'gain', defaultValue: 1, minValue: 0, maxValue: 2, automationRate: 'k-rate' }]
+	}
+
 	constructor() {
 		super()
 		this.step = sampleRate / RATE
@@ -20,14 +25,14 @@ class IaCapture extends AudioWorkletProcessor {
 		this.filled = 0
 	}
 
-	process([channels]) {
+	process([channels], _outputs, { gain: [gain] }) {
 		const length = channels?.[0]?.length ?? 0
 		for (let i = 0; i < length; i++) {
 			let mono = 0
 			for (const channel of channels) {
 				mono += channel[i]
 			}
-			this.sum += mono / channels.length
+			this.sum += mono / channels.length * gain
 			this.count++
 			this.position++
 			if (this.position >= this.step) {

@@ -7,6 +7,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- «Escriba Virtual» has «Volumen del micrófono» (0 to 200 %) and a live word for the level (#161).
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

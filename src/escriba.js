@@ -28,6 +28,15 @@ const PAUSE = RATE / 2
 const FRAME = RATE / 50
 /** The loudness (root mean square) under which a frame is quiet: about −40 dBFS. */
 const QUIET = 0.01
+/** The peak (−1 dBFS) at which the signal is told to saturate. */
+const CLIP = 0.891
+/** How long the signal stays quiet before it is «Muy bajo»: 2 s. */
+const QUIET_FOR = 2 * RATE
+/** How long «Muy alto: se satura» stays after the last peak: 1 s. */
+const CLIP_FOR = RATE
+/** Where the person's volume (percent, 0 to 200) and microphone are remembered: this browser only. */
+const VOLUME_KEY = 'ia-escriba-vol'
+export const MICROPHONE_KEY = 'ia-escriba-mic'
 /** Seconds between two tries of a Piece's upload that failed for a reason that can pass. */
 const RETRY = 3
 /** Seconds between two heartbeats: the server makes Interrumpida a Meeting whose page sends none for 2 minutes (Meetings::SILENT). */
@@ -187,7 +196,7 @@ class Cutter {
  * seconds heard, the microphone's level (0 to 1), the Pieces cut so far and those the server refused,
  * and whether Pieces wait in this browser because their upload failed.
  */
-export const recording = reactive({ meeting: null, title: '', paused: false, seconds: 0, level: 0, cut: 0, refused: 0, held: false })
+export const recording = reactive({ meeting: null, title: '', paused: false, seconds: 0, level: 0, word: 'Bien', volume: Number(remembered(VOLUME_KEY) ?? 100), cut: 0, refused: 0, held: false })
 
 let capture = null
 let cutter = null
@@ -250,6 +259,50 @@ const kept = stored((all) => all.getAll()).then((left) => {
 	send()
 })
 
+/** What this browser remembers under $key, or $fallback. */
+export function remembered(key, fallback = null) {
+	try {
+		return localStorage.getItem(key) ?? fallback
+	} catch {
+		return fallback
+	}
+}
+
+/** Remembers $value under $key in this browser, when it lets the page. */
+export function remember(key, value) {
+	try {
+		localStorage.setItem(key, value)
+	} catch (error) {
+		console.error('ia: this browser keeps nothing for the page', error)
+	}
+}
+
+/** Sets the microphone's volume to $percent (0 to 200): the worklet applies it before the Cutter hears the signal. */
+export function setVolume(percent) {
+	recording.volume = percent
+	remember(VOLUME_KEY, percent)
+	capture?.node.parameters.get('gain').setValueAtTime(percent / 100, capture.context.currentTime)
+}
+
+let quietFor = 0
+let clipFor = 0
+
+/** The word for the level of $batch, the signal after the volume: «Muy alto: se satura», «Muy bajo» or «Bien». */
+function wordFor(batch) {
+	let peak = 0
+	let energy = 0
+	for (const sample of batch) {
+		peak = Math.max(peak, Math.abs(sample))
+		energy += sample * sample
+	}
+	quietFor = Math.sqrt(energy / batch.length) < QUIET ? quietFor + batch.length : 0
+	clipFor = peak >= CLIP ? CLIP_FOR : Math.max(0, clipFor - batch.length)
+	if (clipFor > 0) {
+		return 'Muy alto: se satura'
+	}
+	return quietFor >= QUIET_FOR ? 'Muy bajo' : 'Bien'
+}
+
 /** The browser's default microphone, as microphones() offers it. */
 export const DEFAULT_MICROPHONE = { id: '', label: 'Micrófono del equipo (predeterminado)' }
 
@@ -280,7 +333,7 @@ export async function listen(microphone = '') {
 	try {
 		await context.resume()
 		await context.audioWorklet.addModule(generateFilePath('ia', '', 'js/ia-escriba-worklet.js'))
-		const node = new AudioWorkletNode(context, 'ia-capture')
+		const node = new AudioWorkletNode(context, 'ia-capture', { parameterData: { gain: recording.volume / 100 } })
 		const source = context.createMediaStreamSource(stream)
 		source.connect(node)
 		// Connected so that every browser runs it; it writes nothing.
@@ -315,7 +368,9 @@ export function release() {
 export async function record(meeting, title, taken = []) {
 	await kept
 	const last = [...taken, ...queue.filter((piece) => piece.meeting === meeting)].reduce((latest, piece) => piece.sequence > latest.sequence ? piece : latest, { sequence: -1, offset: 0, duration: 0 })
-	Object.assign(recording, { meeting, title, paused: false, seconds: 0, level: 0, cut: 0, refused: 0 })
+	Object.assign(recording, { meeting, title, paused: false, seconds: 0, level: 0, word: 'Bien', cut: 0, refused: 0 })
+	quietFor = 0
+	clipFor = 0
 	cutter = new Cutter((piece) => {
 		recording.cut++
 		const held = { meeting, ...piece }
@@ -337,6 +392,7 @@ export async function record(meeting, title, taken = []) {
 			return
 		}
 		cutter.push(data)
+		recording.word = wordFor(data)
 		recording.seconds = Math.floor((cutter.offset + cutter.length) / RATE)
 		recording.level = Math.min(1, Math.max(0, (20 * Math.log10(cutter.loudness) + 60) / 60))
 	}

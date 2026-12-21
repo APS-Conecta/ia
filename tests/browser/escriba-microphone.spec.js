@@ -69,11 +69,15 @@ test('the volume decides what the Cutter hears and the word for the level', asyn
 
 test('a browser that refuses its storage records at 100 %', async ({ page, who }) => {
 	await page.addInitScript(() => {
-		const refuse = () => {
-			throw new DOMException('refused', 'SecurityError')
+		// Only the keys of Escriba: Nextcloud's own scripts need the rest of the storage to mount the page.
+		const refusing = (original) => function(key, ...rest) {
+			if (String(key).startsWith('ia-escriba-')) {
+				throw new DOMException('refused', 'SecurityError')
+			}
+			return original.call(this, key, ...rest)
 		}
-		Storage.prototype.getItem = refuse
-		Storage.prototype.setItem = refuse
+		Storage.prototype.getItem = refusing(Storage.prototype.getItem)
+		Storage.prototype.setItem = refusing(Storage.prototype.setItem)
 	})
 	await login(page, who, '#escriba')
 	await start(page, 'Sin almacenamiento')

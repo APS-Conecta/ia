@@ -17,15 +17,7 @@
 						<strong>{{ recording.paused ? 'En pausa' : 'Grabando' }}</strong>
 						<span role="timer" aria-label="Tiempo grabado">{{ clock(recording.seconds) }}</span>
 					</p>
-					<div
-						class="ia-meter"
-						role="meter"
-						aria-label="Nivel de sonido"
-						aria-valuemin="0"
-						aria-valuemax="100"
-						:aria-valuenow="Math.round(recording.level * 100)">
-						<div :style="{ transform: `scaleX(${recording.level})` }" />
-					</div>
+					<EscribaMicrophone live />
 					<NcNoteCard v-if="recording.paused" type="info" heading="En pausa">
 						Lo que se diga mientras está en pausa no se graba ni queda en el acta.
 					</NcNoteCard>
@@ -145,6 +137,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import EscribaMicrophone from './EscribaMicrophone.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
 import { clock, endMeeting, listen, MICROPHONE_REFUSED, pause, record, recording, release, resume, STATES } from './escriba.js'
 import { mdiMicrophone, mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop } from './icons.js'
@@ -168,7 +161,7 @@ const STEPS = ['transcribing', 'writing', 'ready']
  */
 export default {
 	name: 'EscribaMeeting',
-	components: { NcButton, NcDialog, NcEmptyContent, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard },
+	components: { EscribaMicrophone, NcButton, NcDialog, NcEmptyContent, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard },
 	props: {
 		id: { type: Number, required: true },
 	},
@@ -289,20 +282,6 @@ export default {
 </script>
 
 <style scoped>
-.ia-meter {
-	height: calc(var(--default-grid-baseline) * 2);
-	max-width: 400px;
-	overflow: hidden;
-	border-radius: var(--border-radius-pill);
-	background: var(--color-background-darker);
-}
-
-.ia-meter > div {
-	height: 100%;
-	transform-origin: left;
-	background: var(--color-primary-element);
-}
-
 .ia-steps li[aria-current] {
 	font-weight: bold;
 }

@@ -93,6 +93,7 @@
 				:options="microphoneOptions"
 				:reduce="(option) => option.id"
 				:clearable="false" />
+			<EscribaMicrophone />
 			<NcCheckboxRadioSwitch v-model="consent">
 				Informé a los asistentes que la reunión será grabada.
 			</NcCheckboxRadioSwitch>
@@ -121,8 +122,9 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import EscribaMicrophone from './EscribaMicrophone.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { DEFAULT_MICROPHONE, listen, MICROPHONE_REFUSED, microphones, record, recording, release } from './escriba.js'
+import { DEFAULT_MICROPHONE, listen, MICROPHONE_KEY, MICROPHONE_REFUSED, microphones, record, recording, release, remember, remembered } from './escriba.js'
 import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
@@ -137,7 +139,7 @@ import { when } from './reviews.js'
  */
 export default {
 	name: 'EscribaNew',
-	components: { NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
+	components: { EscribaMicrophone, NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcNoteCard, NcSelect, NcTextArea, NcTextField },
 	setup: () => ({ mdiMicrophone, recording }),
 	data: () => ({
 		title: '',
@@ -149,7 +151,7 @@ export default {
 		destinations: [],
 		destination: null,
 		failed: false,
-		microphone: '',
+		microphone: remembered(MICROPHONE_KEY, ''),
 		microphoneOptions: [DEFAULT_MICROPHONE],
 		consent: false,
 		starting: false,
@@ -193,6 +195,12 @@ export default {
 		},
 	},
 
+	watch: {
+		microphone(id) {
+			remember(MICROPHONE_KEY, id)
+		},
+	},
+
 	async mounted() {
 		try {
 			// A Destination whose folder the person can no longer open is not offered; NcSelect shows each one's label.
@@ -213,6 +221,10 @@ export default {
 		}
 		try {
 			this.microphoneOptions = await microphones()
+			// A microphone that is gone is not offered: the default stands in.
+			if (!this.microphoneOptions.some((option) => option.id === this.microphone)) {
+				this.microphone = ''
+			}
 		} catch (error) {
 			console.error('ia: the microphones could not be listed', error)
 		}
