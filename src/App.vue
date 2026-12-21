@@ -173,7 +173,6 @@ import ReviewReport from './ReviewReport.vue'
 import { ocsGet, ocsPost } from './api.js'
 import { clock, recording } from './escriba.js'
 import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiPulse, mdiRecordRec, mdiRobotOutline, mdiStarOutline } from './icons.js'
-import { askInstructions } from './reviewInstructions.js'
 import { reads, requestedText, requestFailedText } from './reviews.js'
 
 import '@nextcloud/dialogs/style.css'
@@ -280,12 +279,8 @@ export default {
 		},
 
 		async review(fileId) {
-			const instructions = await askInstructions()
-			if (instructions === undefined) {
-				return
-			}
 			try {
-				const requested = await ocsPost('reviews', { fileId, instructions })
+				const requested = await ocsPost('reviews', { fileId })
 				window.location.hash = `#revisiones/${requested.review.id}`
 				showSuccess(requestedText(requested))
 			} catch (error) {
