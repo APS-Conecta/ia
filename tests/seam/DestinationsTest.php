@@ -23,9 +23,6 @@ final class DestinationsTest extends SeamTestCase {
 		foreach (self::$teamFolders as $folder) {
 			self::occ('groupfolders:delete', '--force', (string)$folder);
 		}
-		foreach (['escriba_teams', 'escriba_managers', 'escriba_teams_seen'] as $key) {
-			self::occ('config:app:delete', 'ia', $key);
-		}
 		parent::tearDownAfterClass();
 	}
 
@@ -368,17 +365,6 @@ final class DestinationsTest extends SeamTestCase {
 		self::occ('groupfolders:group', (string)$id, $group, 'read', 'write', 'delete');
 		self::$teamFolders[] = $id;
 		return ['id' => $folder, 'kind' => $kind, 'name' => $name, 'folder' => $folder, 'jefatura' => $jefatura];
-	}
-
-	/**
-	 * Writes the installer's contract as it does.
-	 *
-	 * @param list<array<string, string>> $teams
-	 * @param list<string> $managers
-	 */
-	private static function contract(array $teams, array $managers = []): void {
-		self::occ('config:app:set', 'ia', 'escriba_teams', '--type=array', '--value=' . json_encode($teams));
-		self::occ('config:app:set', 'ia', 'escriba_managers', '--type=array', '--value=' . json_encode($managers));
 	}
 
 	/** @return list<array<string, mixed>> the person's Destinations, as the «Destinos» page reads them */

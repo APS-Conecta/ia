@@ -92,6 +92,7 @@ class ActaRun implements Kind {
 		private Recordings $recordings,
 		private ActaFile $file,
 		private Access $access,
+		private Destinations $destinations,
 		private Steps $steps,
 		private ModelGateway $model,
 		private INotificationManager $notifications,
@@ -278,7 +279,7 @@ class ActaRun implements Kind {
 			for ($n = 2; $folder->nodeExists($name); $n++) {
 				$name = "$base ($n).odt";
 			}
-			$file = $folder->newFile($name, $this->file->content($meeting, $acta));
+			$file = $folder->newFile($name, $this->file->content($meeting, $acta, $this->destinations->team($meeting->getFolder())));
 		} catch (NotPermittedException) {
 			$this->failed($run, $meeting, 'Ya no puedes crear archivos en la carpeta del acta.');
 			return;

@@ -129,6 +129,18 @@ class Destinations {
 	}
 
 	/**
+	 * The Acta header's row for the Meeting's folder $folder: «<Kind>: <name>» of its Destination as it is now, or null when it is none.
+	 */
+	public function team(int $folder): ?string {
+		$destination = $this->destinations->ofFolder($folder);
+		if ($destination === null) {
+			return null;
+		}
+		$team = $this->settings->escribaTeams()[$destination->getTeam() ?? ''] ?? null;
+		return ucfirst(self::kind($team)) . ': ' . $destination->getName();
+	}
+
+	/**
 	 * Checks that $folder is a Destination in which $userId can create files.
 	 *
 	 * @throws Refused when it is not, or in the «Recursos Humanos» folder, or they can't open it
@@ -241,6 +253,15 @@ class Destinations {
 	}
 
 	/**
+	 * The kind of a Destination of $team: the team's, «instancia» for none.
+	 *
+	 * @param array{kind: string}|null $team
+	 */
+	private static function kind(?array $team): string {
+		return $team['kind'] ?? 'instancia';
+	}
+
+	/**
 	 * @param array<string, array{kind: string, jefatura: string}> $teams
 	 * @return IaDestination with the folder's path as $userId finds it, whether they can create files in it, its kind and whether they manage it
 	 */
@@ -252,7 +273,7 @@ class Destinations {
 			'name' => $destination->getName(),
 			'path' => $this->access->path($userId, $folder),
 			'writable' => $folder->isCreatable(),
-			'kind' => $team['kind'] ?? 'instancia',
+			'kind' => self::kind($team),
 			'manages' => $this->manages($userId, $team, $managesAll),
 		];
 	}
