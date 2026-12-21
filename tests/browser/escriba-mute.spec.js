@@ -87,7 +87,7 @@ test('«Pausar» unmutes first', async ({ page, who }) => {
 	await expect(page.getByText('Grabando · silenciado', { exact: true })).toBeVisible()
 	await page.getByRole('button', { name: 'Pausar' }).click()
 	await expect(page.getByRole('button', { name: 'Reanudar' })).toBeVisible()
-	await expect(page.getByText('En pausa', { exact: true })).toBeVisible()
+	await expect(page.getByRole('strong').filter({ hasText: /^En pausa$/ })).toBeVisible()
 	expect(routes(calls)).toEqual(['mute', 'unmute', 'pause'])
 	await expect(page.getByRole('button', { name: 'Silenciar', exact: true })).toBeHidden()
 	await end(page)

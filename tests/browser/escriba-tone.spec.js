@@ -53,7 +53,8 @@ test('Pieces are cut on a pause from 10 s and at 30 s, and the page says when th
 			}
 			return data
 		})
-		await expect(transcript(page).getByRole('listitem').first()).toHaveText(/^\s*1:02:03\s*No se pudo transcribir esta parte\.$/)
+		// The live list is in recording time: the Piece moved past an hour sorts last.
+		await expect(transcript(page).getByRole('listitem').filter({ hasText: '1:02:03' })).toHaveText(/^\s*1:02:03\s*No se pudo transcribir esta parte\.$/)
 		await expect(behind).toBeHidden({ timeout: 180_000 })
 	})
 
