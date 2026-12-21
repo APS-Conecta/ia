@@ -1040,7 +1040,7 @@ class ApiController extends OCSController {
 	 *
 	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>
 	 *
-	 * 200: The Destinations, each with whether the caller can create files in its folder
+	 * 200: The Destinations, each with whether the caller can create files in its folder, its kind and whether the caller manages it
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]

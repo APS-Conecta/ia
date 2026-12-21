@@ -18,6 +18,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
+use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\IGroupManager;
 use OCP\IUser;
@@ -208,6 +209,16 @@ class Access {
 	/** Where $node is in $userId's Files, from their root: «/» for the root itself. */
 	public function path(string $userId, Node $node): string {
 		return '/' . ltrim((string)$this->root->getUserFolder($userId)->getRelativePath($node->getPath()), '/');
+	}
+
+	/** The folder mounted at $mountPoint in $userId's Files, or null when they have none there. */
+	public function mounted(string $userId, string $mountPoint): ?Folder {
+		try {
+			$node = $this->root->getUserFolder($userId)->get($mountPoint);
+		} catch (NotFoundException|NotPermittedException) {
+			return null;
+		}
+		return $node instanceof Folder ? $node : null;
 	}
 
 	/** The file $fileId as $userId can open it now, or null. */

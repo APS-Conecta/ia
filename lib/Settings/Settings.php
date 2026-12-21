@@ -27,6 +27,15 @@ class Settings {
 	private const GROUPS = 'editor_groups';
 	/** The establishment's Cargo list: an array-typed key of the Cargo groups' ids, written by «IA local» (gestion-aio#167). */
 	private const CARGOS = 'cargos';
+	/** The teams the installer lists, each `{id, kind, name, folder, jefatura}` (spec ia#160). */
+	private const ESCRIBA_TEAMS = 'escriba_teams';
+	private const TEAM_FIELDS = ['id', 'kind', 'name', 'folder', 'jefatura'];
+	/** What a team's `kind` is. */
+	private const TEAM_KINDS = ['sector', 'programa', 'unidad', 'equipo'];
+	/** The ids of the groups whose members manage every Destination, written by the installer. */
+	private const ESCRIBA_MANAGERS = 'escriba_managers';
+	/** The ids of the teams whose Destination «IA» has created once, so a removed one stays removed. */
+	private const TEAMS_SEEN = 'escriba_teams_seen';
 	private const HOURS = 'off_hours';
 	private const ESCRIBA_ENABLED = 'escriba_enabled';
 	private const ESCRIBA_GROUPS = 'escriba_groups';
@@ -113,6 +122,40 @@ class Settings {
 			}
 		}
 		return $cargos;
+	}
+
+	/**
+	 * The installer's teams by id, read afresh as cargos(), so a changed jefatura counts at once; an
+	 * entry that lacks a field or has an unknown kind is left out.
+	 *
+	 * @return array<string, array{id: string, kind: string, name: string, folder: string, jefatura: string}>
+	 */
+	public function escribaTeams(): array {
+		$this->appConfig->clearCache();
+		$teams = [];
+		foreach ($this->appConfig->getValueArray(Application::APP_ID, self::ESCRIBA_TEAMS) as $team) {
+			$team = is_array($team) ? array_intersect_key($team, array_flip(self::TEAM_FIELDS)) : [];
+			if (count(array_filter($team, is_string(...))) === count(self::TEAM_FIELDS) && in_array($team['kind'], self::TEAM_KINDS, true)) {
+				$teams[$team['id']] = $team;
+			}
+		}
+		return $teams;
+	}
+
+	/** @return list<string> the ids of the groups whose members manage every Destination, read afresh */
+	public function escribaManagers(): array {
+		$this->appConfig->clearCache();
+		return array_values(array_filter($this->appConfig->getValueArray(Application::APP_ID, self::ESCRIBA_MANAGERS), is_string(...)));
+	}
+
+	/** @return list<string> the ids of the teams whose Destination «IA» has created */
+	public function teamsSeen(): array {
+		return array_values($this->appConfig->getValueArray(Application::APP_ID, self::TEAMS_SEEN));
+	}
+
+	/** Records that «IA» has created the Destination of the team $id. */
+	public function seeTeam(string $id): void {
+		$this->appConfig->setValueArray(Application::APP_ID, self::TEAMS_SEEN, [...$this->teamsSeen(), $id]);
 	}
 
 	/** The timezone Off hours are read in: the server's, which the suite sets to the centre's. */

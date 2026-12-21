@@ -278,7 +278,9 @@
                     "folder",
                     "name",
                     "path",
-                    "writable"
+                    "writable",
+                    "kind",
+                    "manages"
                 ],
                 "properties": {
                     "id": {
@@ -296,6 +298,19 @@
                         "type": "string"
                     },
                     "writable": {
+                        "type": "boolean"
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "sector",
+                            "programa",
+                            "unidad",
+                            "equipo",
+                            "instancia"
+                        ]
+                    },
+                    "manages": {
                         "type": "boolean"
                     }
                 }
@@ -10719,7 +10734,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The Destinations, each with whether the caller can create files in its folder",
+                        "description": "The Destinations, each with whether the caller can create files in its folder, its kind and whether the caller manages it",
                         "content": {
                             "application/json": {
                                 "schema": {

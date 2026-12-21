@@ -13,9 +13,114 @@ namespace OCA\Ia\Tests\Seam;
  * per-account limit throttles another test.
  */
 final class DestinationsTest extends SeamTestCase {
+	/** @var list<int> the team folders a test made */
+	private static array $teamFolders = [];
 	private const API = '/apps/ia/api/v1/destinations';
 	private const NOT_ADMIN = 'Solo quien administra «IA» cambia los destinos.';
 	private const NOT_A_DESTINATION = 'Elige un destino donde puedas guardar el acta.';
+
+	public static function tearDownAfterClass(): void {
+		foreach (self::$teamFolders as $folder) {
+			self::occ('groupfolders:delete', '--force', (string)$folder);
+		}
+		foreach (['escriba_teams', 'escriba_managers', 'escriba_teams_seen'] as $key) {
+			self::occ('config:app:delete', 'ia', $key);
+		}
+		parent::tearDownAfterClass();
+	}
+
+	public function testAContractOfAProgramASectorAndDireccionCreatesTheirThreeDestinationsOnce(): void {
+		$director = self::admin();
+		$jefe = self::person();
+		$group = self::group($director, $jefe);
+		$contract = [
+			self::team('programa', 'Cardiovascular', 'Programas', $group, $jefe),
+			self::team('sector', 'Norte', 'Sectores', $group, $jefe),
+			self::team('equipo', 'Dirección', 'Unidades', $group, $jefe),
+		];
+		self::contract($contract);
+
+		$kinds = static fn (): array => array_map(static fn (array $destination): array => [$destination['name'], $destination['kind']], self::destinations($director));
+		$expected = [['Cardiovascular', 'programa'], ['Norte', 'sector'], ['Dirección', 'equipo']];
+		self::assertSame($expected, $kinds(), 'the three teams get their Destination');
+		self::contract($contract);
+		self::assertSame($expected, $kinds(), 'writing the contract again adds none');
+
+		$norte = self::destinations($director)[1]['id'];
+		self::assertSame([['Cardiovascular', 'programa'], ['Dirección', 'equipo']], array_map(static fn (array $destination): array => [$destination['name'], $destination['kind']], self::ocs($director, 'DELETE', self::API . "/$norte")['data']['destinations']));
+		self::contract($contract);
+		self::assertSame([['Cardiovascular', 'programa'], ['Dirección', 'equipo']], $kinds(), 'a removed team Destination stays removed');
+	}
+
+	public function testATeamWhoseIdIsOnlyDigitsGetsOneDestinationHoweverOftenTheyAreListed(): void {
+		$director = self::admin();
+		$group = self::group($director);
+		$team = ['id' => (string)random_int(1000, 99999)] + self::team('programa', 'Digitos', 'Programas', $group, $director);
+		self::contract([$team]);
+
+		self::assertSame([['Digitos', 'programa']], array_map(static fn (array $d): array => [$d['name'], $d['kind']], self::destinations($director)));
+		self::assertCount(1, self::destinations($director), 'listing again adds none');
+	}
+
+	public function testAFolderAddedByAnAdminTakesTheKindOfTheTeamThatListsItLater(): void {
+		$director = self::admin();
+		$jefe = self::person();
+		$group = self::group($director, $jefe);
+		$team = self::team('programa', 'Programa X', 'Programas', $group, $jefe);
+		$added = self::ocs($director, 'POST', self::API, ['folder' => self::file($director, $team['folder'])['fileId']]);
+		self::assertSame([201, 'instancia'], [$added['status'], self::destinations($director)[0]['kind']]);
+		self::contract([$team]);
+
+		self::assertSame([['programa', true]], array_map(static fn (array $d): array => [$d['kind'], $d['manages']], self::destinations($jefe)));
+	}
+
+	public function testAChangedJefaturaBecomesItsTeamsManagerAndTheOldOneNoLongerIs(): void {
+		$old = self::person();
+		$new = self::person();
+		$other = self::person();
+		$group = self::group(self::admin(), $old, $new, $other);
+		$team = self::team('unidad', 'Urgencia', 'Unidades', $group, $old);
+		$otherTeam = self::team('sector', 'Sur', 'Sectores', $group, $other);
+		self::contract([$team, $otherTeam]);
+		$manages = static fn (string $person): array => array_column(self::destinations($person), 'manages', 'name');
+
+		self::assertSame(['Urgencia' => true, 'Sur' => false], $manages($old), 'the jefatura manages its team only');
+		self::assertSame(['Urgencia' => false, 'Sur' => false], $manages($new));
+		self::contract([['jefatura' => $new] + $team, $otherTeam]);
+
+		self::assertSame(['Urgencia' => false, 'Sur' => false], $manages($old), 'the old jefatura no longer manages it');
+		self::assertSame(['Urgencia' => true, 'Sur' => false], $manages($new));
+	}
+
+	public function testManagerGroupMembersAndAdminsManageEveryDestinationAndStaffNone(): void {
+		$staff = self::person();
+		$manager = self::person();
+		$director = self::admin();
+		$group = self::group($staff, $manager, $director);
+		self::contract([self::team('sector', 'Oriente', 'Sectores', $group, $staff)], [self::group($manager)]);
+		$name = 'Compartida ' . bin2hex(random_bytes(3));
+		self::ocs($director, 'POST', self::API, ['folder' => self::folder($director, $name)]);
+		self::shareWithPerson($director, "/$name", $staff);
+		self::shareWithPerson($director, "/$name", $manager);
+
+		$manages = static fn (string $person): array => array_column(self::destinations($person), 'manages', 'kind');
+		self::assertEquals(['sector' => true, 'instancia' => true], $manages($director), 'an admin manages all');
+		self::assertEquals(['sector' => true, 'instancia' => true], $manages($manager), 'a manager group member manages all');
+		self::assertEquals(['sector' => true, 'instancia' => false], $manages($staff), 'the jefatura manages its team, staff manage no Instancia');
+	}
+
+	public function testAFolderOutsideEveryTeamsFolderIsAnInstanciaAndOneInsideIsItsTeams(): void {
+		$director = self::admin();
+		$group = self::group($director);
+		self::contract([self::team('unidad', 'Laboratorio', 'Unidades', $group, $director)]);
+		$unidad = self::destinations($director)[0];
+		$inside = self::folder($director, ltrim($unidad['path'], '/') . '/Reuniones');
+		$outside = self::folder($director, 'Fuera ' . bin2hex(random_bytes(3)));
+		self::ocs($director, 'POST', self::API, ['folder' => $inside]);
+		self::ocs($director, 'POST', self::API, ['folder' => $outside]);
+
+		self::assertSame(['unidad', 'unidad', 'instancia'], array_column(self::destinations($director), 'kind'));
+	}
 
 	public function testAStaffMemberListsATeamFoldersDestinationButNotDirecciones(): void {
 		$director = self::admin();
@@ -124,7 +229,7 @@ final class DestinationsTest extends SeamTestCase {
 	public function testADestinationHasNoPersonAndNoDefault(): void {
 		$director = self::admin();
 		$answer = self::ocs($director, 'POST', self::API, ['folder' => self::folder($director, 'Compartida')]);
-		self::assertSame(['id', 'folder', 'name', 'path', 'writable'], array_keys($answer['data']['destination']));
+		self::assertSame(['id', 'folder', 'name', 'path', 'writable', 'kind', 'manages'], array_keys($answer['data']['destination']));
 	}
 
 	public function testTheMigrationRemovesEveryDestinationAndAMeetingStillWritesItsActa(): void {
@@ -144,6 +249,31 @@ final class DestinationsTest extends SeamTestCase {
 		$acta = self::endMeeting($director, $meeting)['data']['meeting']['acta'];
 		self::assertSame($acta['fileId'], self::file($director, 'Migración de destinos/Actas/' . $acta['name'])['fileId']);
 		self::assertSame('ready', self::meeting($director, $meeting)['state'], 'the Meeting keeps writing its Acta');
+	}
+
+	/**
+	 * A team of the contract whose group folder, $parent/<name>, the $group opens; a unique name keeps
+	 * the folders of other tests apart.
+	 *
+	 * @return array{id: string, kind: string, name: string, folder: string, jefatura: string}
+	 */
+	private static function team(string $kind, string $name, string $parent, string $group, string $jefatura): array {
+		$folder = "$parent/$name " . bin2hex(random_bytes(3));
+		$id = (int)self::occ('groupfolders:create', $folder);
+		self::occ('groupfolders:group', (string)$id, $group, 'read', 'write', 'delete');
+		self::$teamFolders[] = $id;
+		return ['id' => $folder, 'kind' => $kind, 'name' => $name, 'folder' => $folder, 'jefatura' => $jefatura];
+	}
+
+	/**
+	 * Writes the installer's contract as it does.
+	 *
+	 * @param list<array<string, string>> $teams
+	 * @param list<string> $managers
+	 */
+	private static function contract(array $teams, array $managers = []): void {
+		self::occ('config:app:set', 'ia', 'escriba_teams', '--type=array', '--value=' . json_encode($teams));
+		self::occ('config:app:set', 'ia', 'escriba_managers', '--type=array', '--value=' . json_encode($managers));
 	}
 
 	/** @return list<array<string, mixed>> the person's Destinations, as the «Destinos» page reads them */

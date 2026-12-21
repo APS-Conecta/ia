@@ -10,6 +10,7 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - «Escriba Virtual» has «Volumen del micrófono» (0 to 200 %) and a live word for the level (#161).
+- A team's Destination comes from the installer's contract, with its kind and whether the caller manages it (#166).
 
 ## [0.2.0] - 2026-12-19
 

@@ -280,6 +280,8 @@ namespace OCA\Ia;
  *     name: string,
  *     path: string,
  *     writable: bool,
+ *     kind: 'sector'|'programa'|'unidad'|'equipo'|'instancia',
+ *     manages: bool,
  * }
  *
  * @psalm-type IaRecordingsDisk = array{
