@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Destinos» in the browser (APS-Conecta/ia#59): a Secretario de actas adds a Destination with
-// Nextcloud's folder picker, makes it the default and removes one; «Nueva acta» offers their
-// Destinations with the default chosen and links «Administrar destinos»; and what both pages do
-// when the server refuses or fails.
+// «Destinos» in the browser (APS-Conecta/ia#165): the Destinations are shared. A staff member lists
+// the ones whose folder they can open, with no way to add or remove one, and «Nueva acta» offers
+// the ones they can create files in; an admin adds one with Nextcloud's folder picker and removes
+// one; and what both pages do when the server refuses or fails.
 
 const { DESTINATION, expect, go, pick, refused, shows, test } = require('./escriba')
-const { folder, login } = require('./instance')
+const { folder, login, occ } = require('./instance')
 
-/** The folder the person adds as a second Destination. */
+/** The folder the admin adds as a second Destination. */
 const PROGRAMA = 'Programa cardiovascular'
-/** The Destinations' routes: the list and an addition; one Destination's default and removal. */
+/** The Destinations' routes: the list and an addition; one Destination's removal. */
 const DESTINATIONS = /\/api\/v1\/destinations$/
-const ONE = /\/api\/v1\/destinations\/\d+(\/default)?$/
+const ONE = /\/api\/v1\/destinations\/\d+$/
 
 /** Answers the page's $method calls to $url with $answer; any other call goes to the server. */
 const refuse = (page, url, method, answer) => page.route(url, (route) => (route.request().method() === method ? route.fulfill(answer) : route.fallback()))
@@ -30,7 +30,7 @@ const CLOSINGS = {
 }
 
 /** «Destinos»' list. */
-const list = (page) => page.getByRole('list', { name: 'Mis destinos' })
+const list = (page) => page.getByRole('list', { name: 'Destinos' })
 
 /** Opens the actions of the Destination at $path and asks $action. */
 async function act(page, path, action) {
@@ -49,22 +49,51 @@ async function offered(page) {
 	return options.map((option) => option.trim())
 }
 
-test('a Secretario de actas keeps their Destinations, one the default, and «Nueva acta» offers them', async ({ page, who }) => {
-	await folder(who, PROGRAMA)
+test('a staff member lists their Destinations without adding or removing one, and «Nueva acta» offers them', async ({ page, who }) => {
 	await login(page, who, '#escriba')
 	await page.getByRole('link', { name: 'Destinos', exact: true }).click()
 	await expect(page.getByRole('heading', { name: 'Destinos', level: 2 })).toBeVisible()
 	await expect(list(page).getByRole('listitem')).toHaveCount(1)
 	await expect(list(page).getByRole('listitem').first()).toContainText(`/${DESTINATION}`)
-	await expect(list(page).getByRole('listitem').first()).toContainText('Predeterminado')
-	await list(page).getByRole('link', { name: `/${DESTINATION}` }).click()
-	await expect(page).toHaveURL(/#escriba\/destinos$/)
+	await expect(page.getByRole('button', { name: 'Agregar destino' })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: `Acciones de /${DESTINATION}` })).toHaveCount(0)
+	await expect(page.getByText('Predeterminado')).toHaveCount(0)
 
-	await test.step('a folder picked in the folder picker is added, not the default', async () => {
+	await go(page, '#escriba/nueva')
+	expect(await offered(page)).toEqual([`/${DESTINATION}`])
+	await expect(page.getByText(`/${DESTINATION}`)).toBeVisible()
+	await page.getByRole('link', { name: 'Administrar destinos' }).click()
+	await expect(page).toHaveURL(/#escriba\/destinos$/)
+})
+
+test('a Destination the person can write in is offered, one they can only read is listed and not offered', async ({ page, who }) => {
+	await login(page, who, '#escriba/destinos')
+	await expect(list(page).getByRole('listitem')).toHaveCount(1)
+	await page.route(DESTINATIONS, async (route) => {
+		const response = await route.fetch()
+		const json = await response.json()
+		json.ocs.data.destinations.push({ id: 999999999, folder: 999999999, name: 'Solo lectura', path: '/Solo lectura', writable: false })
+		await route.fulfill({ response, json })
+	})
+	await go(page, '#escriba')
+	await go(page, '#escriba/destinos')
+	await expect(list(page).getByRole('listitem')).toHaveCount(2)
+	await expect(list(page).getByRole('listitem').nth(1)).toContainText('/Solo lectura')
+	await go(page, '#escriba/nueva')
+	expect(await offered(page)).toEqual([`/${DESTINATION}`])
+	await page.unroute(DESTINATIONS)
+})
+
+test('an admin adds a Destination with the folder picker and removes one, and the server refusing or failing says so', async ({ page, who }) => {
+	occ(['group:adduser', 'admin', who.uid])
+	await folder(who, PROGRAMA)
+	await login(page, who, '#escriba/destinos')
+
+	await test.step('a folder picked in the folder picker is added', async () => {
+		await expect(list(page).getByRole('listitem')).toHaveCount(1)
 		await pick(page, PROGRAMA)
 		await expect(list(page).getByRole('listitem')).toHaveCount(2)
 		await expect(list(page).getByRole('listitem').nth(1)).toContainText(`/${PROGRAMA}`)
-		await expect(list(page).getByRole('listitem').nth(1)).not.toContainText('Predeterminado')
 	})
 
 	await test.step('the folder picker closed without a choice adds nothing', async () => {
@@ -100,69 +129,23 @@ test('a Secretario de actas keeps their Destinations, one the default, and «Nue
 		await expect(list(page).getByRole('listitem')).toHaveCount(2)
 	})
 
-	await test.step('«Nueva acta» offers both, the default chosen, and links «Administrar destinos»', async () => {
-		await go(page, '#escriba/nueva')
-		await expect(page.getByText(`/${DESTINATION} (predeterminado)`)).toBeVisible()
-		expect(await offered(page)).toEqual([`/${DESTINATION} (predeterminado)`, `/${PROGRAMA}`])
-		await page.getByRole('link', { name: 'Administrar destinos' }).click()
-		await expect(page).toHaveURL(/#escriba\/destinos$/)
-		await expect(page.getByRole('heading', { name: 'Destinos', level: 2 })).toBeVisible()
-	})
-
-	await test.step('another Destination made the default is the only one, and «Nueva acta» chooses it', async () => {
-		await act(page, `/${PROGRAMA}`, 'Usar como predeterminado')
-		await expect(list(page).getByRole('listitem').nth(1)).toContainText('Predeterminado')
-		await expect(list(page).getByRole('listitem').first()).not.toContainText('Predeterminado')
-		await go(page, '#escriba/nueva')
-		await expect(page.getByText(`/${PROGRAMA} (predeterminado)`)).toBeVisible()
-		await go(page, '#escriba/destinos')
-	})
-
-	await test.step('a change of the default or a removal the server refuses or fails says so', async () => {
-		await refuse(page, ONE, 'PUT', { status: 500 })
-		await act(page, `/${DESTINATION}`, 'Usar como predeterminado')
-		await shows(page, 'No se pudo cambiar el destino predeterminado. Vuelve a intentarlo en un momento.')
-		await page.unroute(ONE)
+	await test.step('a removal the server refuses or fails says so', async () => {
 		await refuse(page, ONE, 'DELETE', { status: 404, json: refused('No encontramos ese destino.') })
-		await act(page, `/${DESTINATION}`, 'Quitar de mis destinos')
+		await act(page, `/${DESTINATION}`, 'Quitar destino')
 		await shows(page, 'No encontramos ese destino.')
 		await page.unroute(ONE)
 		await refuse(page, ONE, 'DELETE', { status: 500 })
-		await act(page, `/${DESTINATION}`, 'Quitar de mis destinos')
+		await act(page, `/${DESTINATION}`, 'Quitar destino')
 		await shows(page, 'No se pudo quitar el destino. Vuelve a intentarlo en un momento.')
 		await page.unroute(ONE)
-		await expect(list(page).getByRole('listitem').nth(1)).toContainText('Predeterminado')
+		await expect(list(page).getByRole('listitem')).toHaveCount(2)
 	})
 
-	await test.step('a Destination whose folder the person can no longer open is shown, and not offered', async () => {
-		await page.route(DESTINATIONS, async (route) => {
-			if (route.request().method() !== 'GET') {
-				return route.fallback()
-			}
-			const response = await route.fetch()
-			const json = await response.json()
-			json.ocs.data.destinations.push({ id: 999999999, folder: 999999999, path: null, default: false })
-			await route.fulfill({ response, json })
-		})
-		await go(page, '#escriba')
-		await go(page, '#escriba/destinos')
-		await expect(list(page).getByRole('listitem')).toHaveCount(3)
-		await expect(list(page).getByRole('listitem').nth(2)).toContainText('Una carpeta que ya no puedes abrir')
-		await go(page, '#escriba/nueva')
-		expect(await offered(page)).toEqual([`/${DESTINATION}`, `/${PROGRAMA} (predeterminado)`])
-		await page.unroute(DESTINATIONS)
-	})
-
-	await test.step('removing the default makes the one left the default; removing the last leaves none', async () => {
-		await go(page, '#escriba/destinos')
-		await act(page, `/${PROGRAMA}`, 'Quitar de mis destinos')
+	await test.step('removing the Destinations one by one leaves none, and «Nueva acta» waits for one', async () => {
+		await act(page, `/${PROGRAMA}`, 'Quitar destino')
 		await expect(list(page).getByRole('listitem')).toHaveCount(1)
-		await expect(list(page).getByRole('listitem').first()).toContainText('Predeterminado')
-		await act(page, `/${DESTINATION}`, 'Quitar de mis destinos')
-		await expect(page.getByText('Todavía no tienes destinos')).toBeVisible()
-	})
-
-	await test.step('with no Destination, «Nueva acta» waits for one', async () => {
+		await act(page, `/${DESTINATION}`, 'Quitar destino')
+		await expect(page.getByText('Todavía no hay destinos que puedas abrir')).toBeVisible()
 		await go(page, '#escriba/nueva')
 		await page.getByLabel('Título o tipo de reunión').fill('Comité de calidad')
 		await expect(page.getByText('Falta elegir el destino.')).toBeVisible()
@@ -173,7 +156,7 @@ test('a Secretario de actas keeps their Destinations, one the default, and «Nue
 	await test.step('Destinations that do not load say so on both pages', async () => {
 		await refuse(page, DESTINATIONS, 'GET', { status: 500 })
 		await go(page, '#escriba/destinos')
-		await expect(page.getByText('No se pudieron cargar tus destinos.', { exact: false })).toBeVisible()
+		await expect(page.getByText('No se pudieron cargar los destinos.', { exact: false })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Agregar destino' })).toBeDisabled()
 		await go(page, '#escriba/nueva')
 		await expect(page.getByText('No se pudieron cargar tus destinos.', { exact: false })).toBeVisible()

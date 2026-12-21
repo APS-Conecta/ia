@@ -10,18 +10,22 @@ use OCA\Ia\Access\Access;
 use OCA\Ia\Action\Actions;
 use OCA\Ia\Db\Destination;
 use OCA\Ia\Db\DestinationMapper;
+use OCA\Ia\Forbidden;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\Files\Node;
 
 /**
- * A person's Destinations (spec ia#53, Destinations): the folders they keep for their Actas, one of
- * them the default while they have any. A Destination is its person's alone: to anyone else it
- * does not exist.
+ * The Destinations (spec ia#160): the folders the Actas go to, shared by everyone who can open
+ * them. A person sees the ones whose folder they can open and starts a Meeting only in one they
+ * can create files in; admins add and remove them.
  *
  * @psalm-import-type IaDestination from ResponseDefinitions
  */
 class Destinations {
+	public const NOT_A_DESTINATION = 'Elige un destino donde puedas guardar el acta.';
+
 	public function __construct(
 		private DestinationMapper $destinations,
 		private Access $access,
@@ -29,22 +33,31 @@ class Destinations {
 	}
 
 	/**
-	 * $userId's Destinations, in the order they added them.
+	 * The Destinations whose folder $userId can open, in the order they were added.
 	 *
 	 * @return list<IaDestination>
 	 */
-	public function mine(string $userId): array {
-		return array_map($this->view(...), $this->destinations->byPerson($userId));
+	public function visible(string $userId): array {
+		$shown = [];
+		foreach ($this->destinations->all() as $destination) {
+			$folder = $this->access->node($userId, $destination->getFolder(), 'folder');
+			if ($folder !== null) {
+				$shown[] = $this->view($userId, $destination, $folder);
+			}
+		}
+		return $shown;
 	}
 
 	/**
-	 * Adds the folder $folder to $userId's Destinations, the default when it is their first; a folder
-	 * already among them is that Destination, unchanged.
+	 * Makes the folder $folder a Destination, named after it; a folder that already is one is that
+	 * Destination, unchanged.
 	 *
 	 * @return array{destination: IaDestination, created: bool}
+	 * @throws Forbidden unless $userId is an admin of «IA»
 	 * @throws Refused for a folder they can't open or create files in, or one in the «Recursos Humanos» folder
 	 */
 	public function add(string $userId, int $folder): array {
+		$this->admin($userId);
 		$node = $this->access->chosen($userId, $folder, 'folder');
 		if ($node === null) {
 			throw new Refused(Actions::NO_FOLDER);
@@ -52,63 +65,60 @@ class Destinations {
 		if (!$node->isCreatable()) {
 			throw new Refused('Elige una carpeta donde puedas crear archivos.');
 		}
-		$mine = $this->destinations->byPerson($userId);
-		foreach ($mine as $destination) {
-			if ($destination->getFolder() === $folder) {
-				return ['destination' => $this->view($destination), 'created' => false];
-			}
+		$destination = $this->destinations->ofFolder($folder);
+		if ($destination !== null) {
+			return ['destination' => $this->view($userId, $destination, $node), 'created' => false];
 		}
 		$destination = new Destination();
-		$destination->setPerson($userId);
 		$destination->setFolder($folder);
-		$destination->setIsDefault($mine === []);
+		$destination->setName($node->getName());
 		$this->destinations->insert($destination);
-		return ['destination' => $this->view($destination), 'created' => true];
+		return ['destination' => $this->view($userId, $destination, $node), 'created' => true];
 	}
 
 	/**
-	 * Makes $userId's Destination $id their default, and no other.
+	 * Removes the Destination $id; the Actas in its folder stay.
 	 *
-	 * @return list<IaDestination>
-	 * @throws DoesNotExistException when it is not theirs
-	 */
-	public function makeDefault(string $userId, int $id): array {
-		$this->destinations->ofPerson($userId, $id);
-		foreach ($this->destinations->byPerson($userId) as $destination) {
-			if ($destination->getIsDefault() !== ($destination->getId() === $id)) {
-				$destination->setIsDefault($destination->getId() === $id);
-				$this->destinations->update($destination);
-			}
-		}
-		return $this->mine($userId);
-	}
-
-	/**
-	 * Removes $userId's Destination $id; when it was the default, the first of those left becomes it.
-	 * The Actas in its folder stay.
-	 *
-	 * @return list<IaDestination>
-	 * @throws DoesNotExistException when it is not theirs
+	 * @return list<IaDestination> the Destinations $userId sees now
+	 * @throws Forbidden unless $userId is an admin of «IA»
+	 * @throws DoesNotExistException when there is none
 	 */
 	public function remove(string $userId, int $id): array {
-		$removed = $this->destinations->ofPerson($userId, $id);
-		$this->destinations->delete($removed);
-		$left = $this->destinations->byPerson($userId);
-		if ($removed->getIsDefault() && $left !== []) {
-			$left[0]->setIsDefault(true);
-			$this->destinations->update($left[0]);
-		}
-		return $this->mine($userId);
+		$this->admin($userId);
+		$this->destinations->delete($this->destinations->one($id));
+		return $this->visible($userId);
 	}
 
-	/** @return IaDestination with the folder's path as its person finds it now; null once they can no longer open it */
-	private function view(Destination $destination): array {
-		$folder = $this->access->node($destination->getPerson(), $destination->getFolder(), 'folder');
+	/**
+	 * Checks that $folder is a Destination in which $userId can create files.
+	 *
+	 * @throws Refused when it is not, or in the «Recursos Humanos» folder, or they can't open it
+	 */
+	public function writable(string $userId, int $folder): void {
+		$node = $this->access->chosen($userId, $folder, 'folder');
+		if ($node === null) {
+			throw new Refused(Actions::NO_FOLDER);
+		}
+		if (!$node->isCreatable() || $this->destinations->ofFolder($folder) === null) {
+			throw new Refused(self::NOT_A_DESTINATION);
+		}
+	}
+
+	/** @throws Forbidden unless $userId is an admin of «IA» */
+	private function admin(string $userId): void {
+		if (!$this->access->admin($userId)) {
+			throw new Forbidden('Solo quien administra «IA» cambia los destinos.');
+		}
+	}
+
+	/** @return IaDestination with the folder's path as $userId finds it, and whether they can create files in it */
+	private function view(string $userId, Destination $destination, Node $folder): array {
 		return [
 			'id' => $destination->getId(),
 			'folder' => $destination->getFolder(),
-			'path' => $folder === null ? null : $this->access->path($destination->getPerson(), $folder),
-			'default' => $destination->getIsDefault(),
+			'name' => $destination->getName(),
+			'path' => $this->access->path($userId, $folder),
+			'writable' => $folder->isCreatable(),
 		];
 	}
 }

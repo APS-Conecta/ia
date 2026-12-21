@@ -276,8 +276,9 @@
                 "required": [
                     "id",
                     "folder",
+                    "name",
                     "path",
-                    "default"
+                    "writable"
                 ],
                 "properties": {
                     "id": {
@@ -288,11 +289,13 @@
                         "type": "integer",
                         "format": "int64"
                     },
-                    "path": {
-                        "type": "string",
-                        "nullable": true
+                    "name": {
+                        "type": "string"
                     },
-                    "default": {
+                    "path": {
+                        "type": "string"
+                    },
+                    "writable": {
                         "type": "boolean"
                     }
                 }
@@ -10690,7 +10693,7 @@
         "/ocs/v2.php/apps/ia/api/v1/destinations": {
             "get": {
                 "operationId": "api-destinations",
-                "summary": "The caller's Destinations, the folders their Actas go to, in the order they added them",
+                "summary": "The Destinations whose folder the caller can open, in the order they were added",
                 "tags": [
                     "api"
                 ],
@@ -10716,7 +10719,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The Destinations, one the default; none for anyone who never added one",
+                        "description": "The Destinations, each with whether the caller can create files in its folder",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -10788,7 +10791,7 @@
             },
             "post": {
                 "operationId": "api-add-destination",
-                "summary": "Add a folder to the caller's Destinations: their first one is the default",
+                "summary": "Make a folder a Destination, for everyone who can open it",
                 "tags": [
                     "api"
                 ],
@@ -10909,8 +10912,8 @@
                             }
                         }
                     },
-                    "422": {
-                        "description": "A folder the caller can't open or create files in, or one in the «Recursos Humanos» folder",
+                    "403": {
+                        "description": "The caller does not administer «IA»",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -10947,118 +10950,8 @@
                             }
                         }
                     },
-                    "401": {
-                        "description": "Current user is not logged in",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
-                                            "type": "object",
-                                            "required": [
-                                                "meta",
-                                                "data"
-                                            ],
-                                            "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": []
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/ocs/v2.php/apps/ia/api/v1/destinations/{id}/default": {
-            "put": {
-                "operationId": "api-make-default-destination",
-                "summary": "Make one of the caller's Destinations their default, and no other",
-                "tags": [
-                    "api"
-                ],
-                "security": [
-                    {
-                        "bearer_auth": []
-                    },
-                    {
-                        "basic_auth": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "description": "The Destination's id",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "OCS-APIRequest",
-                        "in": "header",
-                        "description": "Required to be true for the API request to pass",
-                        "required": true,
-                        "schema": {
-                            "type": "boolean",
-                            "default": true
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "The caller's Destinations",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "required": [
-                                        "ocs"
-                                    ],
-                                    "properties": {
-                                        "ocs": {
-                                            "type": "object",
-                                            "required": [
-                                                "meta",
-                                                "data"
-                                            ],
-                                            "properties": {
-                                                "meta": {
-                                                    "$ref": "#/components/schemas/OCSMeta"
-                                                },
-                                                "data": {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "destinations"
-                                                    ],
-                                                    "properties": {
-                                                        "destinations": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/components/schemas/Destination"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No such Destination of the caller's",
+                    "422": {
+                        "description": "A folder the caller can't open or create files in, or one in the «Recursos Humanos» folder",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -11129,7 +11022,7 @@
         "/ocs/v2.php/apps/ia/api/v1/destinations/{id}": {
             "delete": {
                 "operationId": "api-remove-destination",
-                "summary": "Remove one of the caller's Destinations: the Actas in its folder stay, and when it was the default the first one left becomes it",
+                "summary": "Remove a Destination: the Actas in its folder stay",
                 "tags": [
                     "api"
                 ],
@@ -11165,7 +11058,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The caller's Destinations left",
+                        "description": "The Destinations left that the caller can open",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -11205,8 +11098,46 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "The caller does not administer «IA»",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
                     "404": {
-                        "description": "No such Destination of the caller's",
+                        "description": "No such Destination",
                         "content": {
                             "application/json": {
                                 "schema": {

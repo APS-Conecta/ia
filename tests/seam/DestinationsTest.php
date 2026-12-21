@@ -7,80 +7,95 @@ declare(strict_types=1);
 namespace OCA\Ia\Tests\Seam;
 
 /**
- * Destinations: my folders for Actas, one default (APS-Conecta/ia#59). Each person keeps their own
- * list of Destinations, adds a folder they can create files in, makes one the default and removes
- * one; to anyone else a Destination does not exist. Each test has its own accounts, so no route's
+ * Destinations: shared folders for Actas, listed by folder access (APS-Conecta/ia#165). An admin adds
+ * a folder; a person lists the ones whose folder they can open, records a Meeting only in one they can
+ * create files in, and cannot add or remove one. Each test has its own accounts, so no route's
  * per-account limit throttles another test.
  */
 final class DestinationsTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1/destinations';
+	private const NOT_ADMIN = 'Solo quien administra «IA» cambia los destinos.';
+	private const NOT_A_DESTINATION = 'Elige un destino donde puedas guardar el acta.';
 
-	public function testAPersonAddsMakesDefaultAndRemovesTheirDestinations(): void {
-		$person = self::person();
-		self::assertSame([], self::destinations($person));
-		$programa = self::folder($person, 'Programa cardiovascular');
-		$sector = self::folder($person, 'Sector Sol');
+	public function testAStaffMemberListsATeamFoldersDestinationButNotDirecciones(): void {
+		$director = self::admin();
+		$staff = self::person();
+		$equipo = self::folder($director, 'Equipo Sol');
+		$direccion = self::folder($director, 'Dirección');
+		self::shareWithPerson($director, '/Equipo Sol', $staff, 15);
+		self::assertSame(201, self::ocs($director, 'POST', self::API, ['folder' => $equipo])['status']);
+		self::assertSame(201, self::ocs($director, 'POST', self::API, ['folder' => $direccion])['status']);
 
-		$first = self::ocs($person, 'POST', self::API, ['folder' => $programa]);
-		self::assertSame(201, $first['status'], json_encode($first['data']));
-		self::assertSame(['folder' => $programa, 'path' => '/Programa cardiovascular', 'default' => true], self::shown($first['data']['destination']), 'the first one is the default');
-		$second = self::ocs($person, 'POST', self::API, ['folder' => $sector]);
-		self::assertSame(201, $second['status'], json_encode($second['data']));
-		self::assertSame(['folder' => $sector, 'path' => '/Sector Sol', 'default' => false], self::shown($second['data']['destination']));
-		$again = self::ocs($person, 'POST', self::API, ['folder' => $programa]);
+		self::assertSame([['Equipo Sol', '/Equipo Sol', true]], self::shown(self::destinations($staff)), 'the staff member lists the team folder only');
+		self::assertSame([['Equipo Sol', '/Equipo Sol', true], ['Dirección', '/Dirección', true]], self::shown(self::destinations($director)), 'the director lists both');
+	}
+
+	public function testADestinationInAReadOnlyFolderIsListedAsNotWritableAndNoMeetingStartsThere(): void {
+		$director = self::admin();
+		$staff = self::person();
+		$folder = self::folder($director, 'Solo lectura');
+		self::shareWithPerson($director, '/Solo lectura', $staff);
+		self::ocs($director, 'POST', self::API, ['folder' => $folder]);
+
+		self::assertSame([['Solo lectura', '/Solo lectura', false]], self::shown(self::destinations($staff)));
+		$refused = self::ocs($staff, 'POST', '/apps/ia/api/v1/meetings', ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true]);
+		self::assertSame([422, self::NOT_A_DESTINATION], [$refused['status'], $refused['data']['message'] ?? null]);
+	}
+
+	public function testAMeetingStartsOnlyInADestinationTheCallerCanWriteIn(): void {
+		$director = self::admin();
+		$staff = self::person();
+		$team = self::folder($director, 'Equipo Luna');
+		self::shareWithPerson($director, '/Equipo Luna', $staff, 15);
+		$own = self::folder($staff, 'Mi carpeta');
+		$body = static fn (int $folder): array => ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true];
+
+		foreach ([$team => 'a team folder that is no Destination', $own => 'their own folder that is no Destination'] as $folder => $what) {
+			$refused = self::ocs($staff, 'POST', '/apps/ia/api/v1/meetings', $body($folder));
+			self::assertSame([422, self::NOT_A_DESTINATION], [$refused['status'], $refused['data']['message'] ?? null], $what);
+		}
+		self::ocs($director, 'POST', self::API, ['folder' => $team]);
+		$started = self::ocs($staff, 'POST', '/apps/ia/api/v1/meetings', $body($team));
+		self::assertSame(201, $started['status'], json_encode($started['data']));
+	}
+
+	public function testOnlyAnAdminAddsOrRemovesADestination(): void {
+		$director = self::admin();
+		$staff = self::person();
+		$folder = self::folder($staff, 'Propia');
+		$id = self::ocs($director, 'POST', self::API, ['folder' => self::folder($director, 'Compartida')])['data']['destination']['id'];
+
+		$added = self::ocs($staff, 'POST', self::API, ['folder' => $folder]);
+		$removed = self::ocs($staff, 'DELETE', self::API . "/$id");
+		self::assertSame([[403, self::NOT_ADMIN], [403, self::NOT_ADMIN]], [[$added['status'], $added['data']['message'] ?? null], [$removed['status'], $removed['data']['message'] ?? null]]);
+		self::assertSame([['Compartida', '/Compartida', true]], self::shown(self::destinations($director)), 'the Destination stays and the folder is not added');
+	}
+
+	public function testAnAdminAddsAFolderOnceAndRemovesItWithoutLosingItsActas(): void {
+		$director = self::admin();
+		$folder = self::folder($director, 'Reuniones de sector');
+		$first = self::ocs($director, 'POST', self::API, ['folder' => $folder]);
+		self::assertSame([201, 'Reuniones de sector'], [$first['status'], $first['data']['destination']['name']]);
+		$again = self::ocs($director, 'POST', self::API, ['folder' => $folder]);
 		self::assertSame([200, $first['data']['destination']], [$again['status'], $again['data']['destination']], 'a folder added again is the Destination already there');
-		self::assertSame([$first['data']['destination'], $second['data']['destination']], self::destinations($person));
+		$id = $first['data']['destination']['id'];
+		$meeting = self::startMeeting($director, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
+		$acta = self::endMeeting($director, $meeting)['data']['meeting']['acta'];
 
-		$changed = self::ocs($person, 'PUT', self::API . '/' . $second['data']['destination']['id'] . '/default');
-		self::assertSame(200, $changed['status'], json_encode($changed['data']));
-		self::assertSame([['/Programa cardiovascular', false], ['/Sector Sol', true]], self::defaults($changed['data']['destinations']));
-		self::assertSame($changed['data']['destinations'], self::destinations($person));
-		$kept = self::ocs($person, 'PUT', self::API . '/' . $second['data']['destination']['id'] . '/default');
-		self::assertSame([['/Programa cardiovascular', false], ['/Sector Sol', true]], self::defaults($kept['data']['destinations']), 'the default made default again stays the only one');
+		self::assertSame([], self::ocs($director, 'DELETE', self::API . "/$id")['data']['destinations']);
 
-		$removed = self::ocs($person, 'DELETE', self::API . '/' . $first['data']['destination']['id']);
-		self::assertSame(200, $removed['status'], json_encode($removed['data']));
-		self::assertSame([['/Sector Sol', true]], self::defaults($removed['data']['destinations']), 'removing another leaves the default');
-		self::assertSame($removed['data']['destinations'], self::destinations($person));
+		self::assertSame($acta['fileId'], self::file($director, 'Reuniones de sector/Actas/' . $acta['name'])['fileId']);
+		self::assertSame('ready', self::meeting($director, $meeting)['state'], 'the Meeting keeps its Acta');
+		$gone = self::ocs($director, 'DELETE', self::API . "/$id");
+		self::assertSame([404, 'No encontramos ese destino.'], [$gone['status'], $gone['data']['message'] ?? null]);
 	}
 
-	public function testRemovingTheDefaultMakesTheFirstOneLeftTheDefaultAndRemovingTheLastLeavesNone(): void {
-		$person = self::person();
-		$ids = [];
-		foreach (['Dirección', 'Programa', 'Sector'] as $name) {
-			$ids[$name] = self::ocs($person, 'POST', self::API, ['folder' => self::folder($person, $name)])['data']['destination']['id'];
-		}
-		self::ocs($person, 'PUT', self::API . "/{$ids['Programa']}/default");
-
-		self::assertSame([['/Dirección', true], ['/Sector', false]], self::defaults(self::ocs($person, 'DELETE', self::API . "/{$ids['Programa']}")['data']['destinations']));
-		self::assertSame([['/Sector', true]], self::defaults(self::ocs($person, 'DELETE', self::API . "/{$ids['Dirección']}")['data']['destinations']));
-		self::assertSame([], self::ocs($person, 'DELETE', self::API . "/{$ids['Sector']}")['data']['destinations']);
-		self::assertSame([], self::destinations($person));
-	}
-
-	public function testAnotherPersonsDestinationDoesNotExistForThem(): void {
+	public function testAFolderTheAdminCannotOpenOrCreateFilesInIsRefusedAndNothingIsAdded(): void {
 		$owner = self::person();
-		$other = self::person();
-		$id = self::ocs($owner, 'POST', self::API, ['folder' => self::folder($owner, 'Consejo técnico')])['data']['destination']['id'];
-		$theirs = self::ocs($other, 'POST', self::API, ['folder' => self::folder($other, 'Propia')])['data']['destination']['id'];
-
-		self::assertSame([], array_filter(self::destinations($other), static fn (array $destination): bool => $destination['id'] === $id));
-		foreach ([['PUT', "/$id/default"], ['DELETE', "/$id"], ['PUT', '/999999999/default'], ['DELETE', '/999999999']] as [$method, $path]) {
-			$answer = self::ocs($other, $method, self::API . $path);
-			self::assertSame([404, 'No encontramos ese destino.'], [$answer['status'], $answer['data']['message'] ?? null], "$method $path");
-		}
-		self::assertSame([['/Consejo técnico', true]], self::defaults(self::destinations($owner)), "the owner's Destination is unchanged");
-		self::assertSame([['/Propia', true]], self::defaults(self::destinations($other)), "the other's default is unchanged");
-		self::assertSame($theirs, self::destinations($other)[0]['id']);
-	}
-
-	public function testAFolderTheyCannotOpenOrCreateFilesInIsRefusedAndNothingIsAdded(): void {
-		$owner = self::person();
-		$person = self::person();
-		$readers = self::group($person);
+		$director = self::admin();
 		$shared = self::folder($owner, 'Solo lectura');
-		self::shareWithGroup($owner, '/Solo lectura', $readers);
-		$file = self::upload($person, 'acta-suelta.txt', "Acta suelta\n");
+		self::shareWithPerson($owner, '/Solo lectura', $director);
+		$file = self::upload($director, 'acta-suelta.txt', "Acta suelta\n");
 		$unshared = self::folder($owner, 'Ajena');
 
 		$refusals = [
@@ -90,36 +105,45 @@ final class DestinationsTest extends SeamTestCase {
 			'a file id that names nothing' => [999999999, 'Elige una carpeta que puedas abrir.'],
 		];
 		foreach ($refusals as $what => [$folder, $message]) {
-			$answer = self::ocs($person, 'POST', self::API, ['folder' => $folder]);
+			$answer = self::ocs($director, 'POST', self::API, ['folder' => $folder]);
 			self::assertSame([422, $message], [$answer['status'], $answer['data']['message'] ?? null], $what);
 		}
-		self::assertSame(207, self::dav($person, 'PROPFIND', "/remote.php/dav/files/$person/Solo%20lectura", ''), 'the person opens the share');
-		self::assertSame([], self::destinations($person));
+		self::assertSame([], self::destinations($director));
 	}
 
-	public function testTheirWholeFilesIsADestinationAndAFolderTheyCanNoLongerOpenHasNoPath(): void {
-		$person = self::person();
-		$root = self::ocs($person, 'POST', self::API, ['folder' => self::file($person, '')['fileId']]);
-		self::assertSame([201, '/'], [$root['status'], $root['data']['destination']['path']]);
-		self::ocs($person, 'POST', self::API, ['folder' => self::folder($person, 'Se borra')]);
+	public function testAFolderTheyCanNoLongerOpenIsNotListed(): void {
+		$director = self::admin();
+		self::ocs($director, 'POST', self::API, ['folder' => self::folder($director, 'Se borra')]);
+		self::ocs($director, 'POST', self::API, ['folder' => self::file($director, '')['fileId']]);
 
-		self::remove($person, 'Se borra');
+		self::remove($director, 'Se borra');
 
-		self::assertSame([['/', true], [null, false]], self::defaults(self::destinations($person)));
+		self::assertSame([['/']], array_map(static fn (array $destination): array => [$destination['path']], self::destinations($director)));
 	}
 
-	public function testRemovingADestinationLeavesItsActas(): void {
-		$person = self::person();
-		$folder = self::folder($person, 'Reuniones de sector');
-		$id = self::ocs($person, 'POST', self::API, ['folder' => $folder])['data']['destination']['id'];
-		$meeting = self::startMeeting($person, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
-		$acta = self::endMeeting($person, $meeting)['data']['meeting']['acta'];
-		self::assertSame('Reuniones de sector/Actas', $acta['folder']);
+	public function testADestinationHasNoPersonAndNoDefault(): void {
+		$director = self::admin();
+		$answer = self::ocs($director, 'POST', self::API, ['folder' => self::folder($director, 'Compartida')]);
+		self::assertSame(['id', 'folder', 'name', 'path', 'writable'], array_keys($answer['data']['destination']));
+	}
 
-		self::assertSame([], self::ocs($person, 'DELETE', self::API . "/$id")['data']['destinations']);
+	public function testTheMigrationRemovesEveryDestinationAndAMeetingStillWritesItsActa(): void {
+		$director = self::admin();
+		$folder = self::folder($director, 'Migración de destinos');
+		$meeting = self::startMeeting($director, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
 
-		self::assertSame($acta['fileId'], self::file($person, 'Reuniones de sector/Actas/' . $acta['name'])['fileId']);
-		self::assertSame('ready', self::meeting($person, $meeting)['state']);
+		// Nextcloud registers migrations:execute only in debug mode.
+		self::occ('config:system:set', 'debug', '--type=boolean', '--value=true');
+		try {
+			self::occ('migrations:execute', 'ia', '000200Date20261221120000');
+		} finally {
+			self::occ('config:system:delete', 'debug');
+		}
+
+		self::assertSame([], self::destinations($director), 'no Destination remains after the migration');
+		$acta = self::endMeeting($director, $meeting)['data']['meeting']['acta'];
+		self::assertSame($acta['fileId'], self::file($director, 'Migración de destinos/Actas/' . $acta['name'])['fileId']);
+		self::assertSame('ready', self::meeting($director, $meeting)['state'], 'the Meeting keeps writing its Acta');
 	}
 
 	/** @return list<array<string, mixed>> the person's Destinations, as the «Destinos» page reads them */
@@ -130,20 +154,10 @@ final class DestinationsTest extends SeamTestCase {
 	}
 
 	/**
-	 * @param array<string, mixed> $destination
-	 * @return array<string, mixed> the Destination without its id
-	 */
-	private static function shown(array $destination): array {
-		self::assertIsInt($destination['id']);
-		unset($destination['id']);
-		return $destination;
-	}
-
-	/**
 	 * @param list<array<string, mixed>> $destinations
-	 * @return list<array{0: ?string, 1: bool}> each Destination's path and whether it is the default, in order
+	 * @return list<array{0: string, 1: string, 2: bool}> each Destination's name, path and whether the caller can write there, in order
 	 */
-	private static function defaults(array $destinations): array {
-		return array_map(static fn (array $destination): array => [$destination['path'], $destination['default']], $destinations);
+	private static function shown(array $destinations): array {
+		return array_map(static fn (array $destination): array => [$destination['name'], $destination['path'], $destination['writable']], $destinations);
 	}
 }

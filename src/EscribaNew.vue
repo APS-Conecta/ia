@@ -130,8 +130,8 @@ import { when } from './reviews.js'
 
 /**
  * «Nueva acta»: the Meeting's header (its title, then Lugar, Preside, Asistentes, «Se excusan» and
- * the Tabla, each optional and copied into the Acta as typed), one of the person's Destinations
- * (the default first), the microphone and the consent, then «Comenzar grabación». An Acta anterior,
+ * the Tabla, each optional and copied into the Acta as typed), one of the Destinations they can create files in
+ * (the first one chosen), the microphone and the consent, then «Comenzar grabación». An Acta anterior,
  * one of the person's Actas that has a file, fills in its header and Destination and offers its
  * Pendientes and Acuerdos, each added to the Tabla on request. A person records one Meeting at a
  * time: while this page records one, or the server refused the start for one recording elsewhere,
@@ -203,10 +203,10 @@ export default {
 
 	async mounted() {
 		try {
-			// A Destination whose folder the person can no longer open is not offered; NcSelect shows each one's label.
-			this.destinations = (await ocsGet('destinations')).destinations.filter((destination) => destination.path !== null)
-				.map((destination) => ({ ...destination, label: destination.path + (destination.default ? ' (predeterminado)' : '') }))
-			this.destination = this.destinations.find((destination) => destination.default) ?? null
+			// Only a Destination the person can create files in is offered, the first one chosen; NcSelect shows each one's label.
+			this.destinations = (await ocsGet('destinations')).destinations.filter((destination) => destination.writable)
+				.map((destination) => ({ ...destination, label: destination.path }))
+			this.destination = this.destinations[0] ?? null
 		} catch (error) {
 			console.error('ia: the Destinations did not load', error)
 			this.failed = true
@@ -245,7 +245,7 @@ export default {
 					place: carryOver.place,
 					presides: carryOver.presides,
 					attendees: carryOver.attendees,
-					// The person's Destination whose folder is the Acta anterior's, or the one already chosen.
+					// The Destination whose folder is the Acta anterior's, or the one already chosen.
 					destination: this.destinations.find((destination) => destination.folder === carryOver.folder?.id) ?? this.destination,
 					offered: carryOver.items,
 					notices: carryOver.notices,

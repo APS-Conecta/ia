@@ -108,7 +108,7 @@
 			<ReviewList v-else-if="view.name === 'revisiones'" />
 			<EscribaHome v-else-if="view.name === 'escriba'" :version="version" @open="sidebar = { kind: 'meeting', id: $event }" />
 			<EscribaNew v-else-if="view.name === 'escriba-nueva'" />
-			<EscribaDestinations v-else-if="view.name === 'escriba-destinos'" />
+			<EscribaDestinations v-else-if="view.name === 'escriba-destinos'" :admin="admin" />
 			<EscribaMeeting v-else-if="view.name === 'escriba-reunion'" :id="view.id" :key="view.id" />
 			<ReviewReport v-else :id="view.id" :key="view.id" />
 		</NcAppContent>

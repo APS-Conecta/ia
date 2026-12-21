@@ -9,24 +9,23 @@ namespace OCA\Ia\Db;
 use OCP\AppFramework\Db\Entity;
 
 /**
- * A Destination (CONTEXT.md): a folder, by file id, where a person's Actas are saved, and whether it
- * is their default one.
+ * A Destination (CONTEXT.md): a folder, by file id, where Actas are saved, shared by everyone who
+ * can open it, with its name and, when it belongs to one, its team.
  *
- * @method string getPerson()
- * @method void setPerson(string $person)
  * @method int getFolder()
  * @method void setFolder(int $folder)
- * @method bool getIsDefault()
- * @method void setIsDefault(bool $isDefault)
+ * @method string getName()
+ * @method void setName(string $name)
+ * @method ?string getTeam()
+ * @method void setTeam(?string $team)
  */
 class Destination extends Entity {
 	// Null until set: Entity writes only the fields a setter changed.
-	protected ?string $person = null;
 	protected ?int $folder = null;
-	protected ?bool $isDefault = null;
+	protected ?string $name = null;
+	protected ?string $team = null;
 
 	public function __construct() {
 		$this->addType('folder', 'integer');
-		$this->addType('isDefault', 'boolean');
 	}
 }

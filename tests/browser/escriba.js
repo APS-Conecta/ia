@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// What «Escriba Virtual»'s browser tests share: a Secretario de actas with a fresh default Destination,
+// What «Escriba Virtual»'s browser tests share: a Secretario de actas with a fresh Destination,
 // synthetic meeting WAVs for Chromium's fake microphone, and the steps a person takes on the page.
 // Chromium takes its microphone at launch, so each meeting WAV has its own spec file (or, in the
 // Acta quality check, its own project).
@@ -72,6 +72,7 @@ function microphone(name, parts) {
 
 /** $who's Meeting titled $title, started through the API in their folder $folderId as the page starts one: answers it. */
 async function meetingStarted(who, title, folderId) {
+	await destination(who, folderId)
 	const started = await ocs(who, 'POST', 'meetings', { title, folder: folderId, consent: true })
 	expect(started.status, JSON.stringify(started.data)).toBe(201)
 	return started.data.meeting
@@ -133,13 +134,13 @@ async function pick(page, name) {
 }
 
 /**
- * From «Escriba Virtual»'s home, fills «Nueva acta» titled $title, with the default Destination and
+ * From «Escriba Virtual»'s home, fills «Nueva acta» titled $title, with its first Destination and
  * the microphone named $microphone when one is given.
  */
 async function fill(page, title, microphone = null) {
 	await page.getByRole('link', { name: 'Nueva acta' }).or(page.getByRole('button', { name: 'Nueva acta' })).click()
 	await page.getByLabel('Título o tipo de reunión').fill(title)
-	await expect(page.getByText(`/${DESTINATION} (predeterminado)`)).toBeVisible()
+	await expect(page.getByText(`/${DESTINATION}`)).toBeVisible()
 	if (microphone !== null) {
 		await page.getByRole('combobox', { name: 'Micrófono' }).click()
 		// NcSelect cuts a long name in two, so the option's name is not the microphone's: its title is.
