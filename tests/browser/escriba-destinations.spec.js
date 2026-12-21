@@ -216,6 +216,16 @@ test('a jefatura changes only their team, the director every Destination, and th
 	await opened
 	await page.getByRole('dialog', { name: 'Elegir el destino' }).getByRole('button', { name: 'Cerrar' }).click()
 
+	// A jefatura who sees only their own team's Destination: the list is all managed, and the picker still opens in the team folder.
+	await page.unroute(DESTINATIONS)
+	await listing(page, [team(1, PROGRAMA, 'programa', true)])
+	await go(page, '#escriba')
+	await go(page, '#escriba/configuracion')
+	const openedAlone = page.waitForRequest((request) => request.method() === 'PROPFIND' && decodeURIComponent(request.url()).includes(`/files/${who.uid}/${PROGRAMA}`))
+	await page.getByRole('button', { name: 'Agregar destino' }).click()
+	await openedAlone
+	await page.getByRole('dialog', { name: 'Elegir el destino' }).getByRole('button', { name: 'Cerrar' }).click()
+
 	await page.unroute(DESTINATIONS)
 	await listing(page, jefatura.map((one) => ({ ...one, manages: true })))
 	await go(page, '#escriba')

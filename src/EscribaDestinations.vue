@@ -132,15 +132,14 @@ export default {
 		},
 
 		/**
-		 * Where the folder picker opens: a jefatura's team folder (the shortest path of what they manage); a manager of
-		 * every Destination, or an admin, starts at the root.
+		 * Where the folder picker opens: a jefatura's team folder (the shortest path of what they manage); an admin, or
+		 * a manager of Destinations that share no folder, starts at the root.
 		 */
 		pickerStart() {
 			const managed = this.destinations.filter((destination) => destination.manages)
-			if (this.admin || managed.length === this.destinations.length) {
-				return undefined
-			}
-			return managed.map((destination) => destination.path).sort((a, b) => a.length - b.length)[0]
+			const shortest = managed.map((destination) => destination.path).sort((a, b) => a.length - b.length)[0]
+			const together = managed.every(({ path }) => path === shortest || path.startsWith(shortest + '/'))
+			return this.admin || !together ? undefined : shortest
 		},
 	},
 
