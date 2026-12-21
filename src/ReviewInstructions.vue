@@ -3,7 +3,7 @@
 	<NcDialog
 		name="Revisar con IA"
 		:buttons="buttons"
-		@closed="$emit('close', chosen)">
+		@closing="$emit('close', $event)">
 		<NcTextArea
 			v-model="text"
 			label="Qué más revisar (opcional)"
@@ -29,10 +29,9 @@ export default {
 	data() {
 		return {
 			text: '',
-			chosen: undefined,
 			buttons: [
 				{ label: 'Cancelar' },
-				{ label: 'Revisar', variant: 'primary', callback: () => { this.chosen = this.text } },
+				{ label: 'Revisar', variant: 'primary', callback: () => this.text },
 			],
 		}
 	},
