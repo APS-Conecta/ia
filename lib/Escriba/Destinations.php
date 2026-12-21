@@ -13,13 +13,17 @@ use OCA\Ia\Db\DestinationMapper;
 use OCA\Ia\Forbidden;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
+use OCA\Ia\Settings\Settings;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Files\Node;
+use OCP\IGroupManager;
 
 /**
  * The Destinations (spec ia#160): the folders the Actas go to, shared by everyone who can open
  * them. A person sees the ones whose folder they can open and starts a Meeting only in one they
- * can create files in; admins add and remove them.
+ * can create files in; admins add and remove them. A team's Destination comes from the installer's
+ * contract (Settings::escribaTeams): «IA» creates it the first time it sees the team, and a removed
+ * one stays removed.
  *
  * @psalm-import-type IaDestination from ResponseDefinitions
  */
@@ -29,6 +33,8 @@ class Destinations {
 	public function __construct(
 		private DestinationMapper $destinations,
 		private Access $access,
+		private Settings $settings,
+		private IGroupManager $groups,
 	) {
 	}
 
@@ -38,11 +44,14 @@ class Destinations {
 	 * @return list<IaDestination>
 	 */
 	public function visible(string $userId): array {
+		$this->createTeamDestinations();
+		$teams = $this->settings->escribaTeams();
+		$managesAll = $this->managesAll($userId);
 		$shown = [];
 		foreach ($this->destinations->all() as $destination) {
 			$folder = $this->access->node($userId, $destination->getFolder(), 'folder');
 			if ($folder !== null) {
-				$shown[] = $this->view($userId, $destination, $folder);
+				$shown[] = $this->view($userId, $destination, $folder, $teams, $managesAll);
 			}
 		}
 		return $shown;
@@ -59,6 +68,7 @@ class Destinations {
 	public function add(string $userId, int $folder): array {
 		$this->admin($userId);
 		$node = $this->access->chosen($userId, $folder, 'folder');
+		$teams = $this->settings->escribaTeams();
 		if ($node === null) {
 			throw new Refused(Actions::NO_FOLDER);
 		}
@@ -67,13 +77,14 @@ class Destinations {
 		}
 		$destination = $this->destinations->ofFolder($folder);
 		if ($destination !== null) {
-			return ['destination' => $this->view($userId, $destination, $node), 'created' => false];
+			return ['destination' => $this->view($userId, $destination, $node, $teams, true), 'created' => false];
 		}
 		$destination = new Destination();
 		$destination->setFolder($folder);
 		$destination->setName($node->getName());
+		$destination->setTeam($this->teamAt($this->access->path($userId, $node), $teams));
 		$this->destinations->insert($destination);
-		return ['destination' => $this->view($userId, $destination, $node), 'created' => true];
+		return ['destination' => $this->view($userId, $destination, $node, $teams, true), 'created' => true];
 	}
 
 	/**
@@ -111,14 +122,68 @@ class Destinations {
 		}
 	}
 
-	/** @return IaDestination with the folder's path as $userId finds it, and whether they can create files in it */
-	private function view(string $userId, Destination $destination, Node $folder): array {
+	/** Creates the Destination of each team in the contract that «IA» has not seen yet, once. */
+	private function createTeamDestinations(): void {
+		$seen = $this->settings->teamsSeen();
+		foreach ($this->settings->escribaTeams() as $id => $team) {
+			// The jefatura's Files reach the team's folder; without them it is tried again next time.
+			$folder = in_array($id, $seen, true) ? null : $this->access->mounted($team['jefatura'], $team['folder']);
+			if ($folder === null) {
+				continue;
+			}
+			if ($this->destinations->ofFolder($folder->getId()) === null) {
+				$destination = new Destination();
+				$destination->setFolder($folder->getId());
+				$destination->setName($team['name']);
+				$destination->setTeam($id);
+				$this->destinations->insert($destination);
+			}
+			$this->settings->seeTeam($id);
+		}
+	}
+
+	/** Whether $userId manages every Destination: an admin of «IA», or a member of a manager group of the contract. */
+	private function managesAll(string $userId): bool {
+		if ($this->access->admin($userId)) {
+			return true;
+		}
+		foreach ($this->settings->escribaManagers() as $group) {
+			if ($this->groups->isInGroup($userId, $group)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The id of the team whose folder is, or holds, the folder at $path as an admin finds it.
+	 *
+	 * @param array<string, array{folder: string}> $teams
+	 */
+	private function teamAt(string $path, array $teams): ?string {
+		foreach ($teams as $id => $team) {
+			$root = '/' . trim($team['folder'], '/');
+			if ($path === $root || str_starts_with($path, $root . '/')) {
+				return (string)$id;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param array<string, array{kind: string, jefatura: string}> $teams
+	 * @return IaDestination with the folder's path as $userId finds it, whether they can create files in it, its kind and whether they manage it
+	 */
+	private function view(string $userId, Destination $destination, Node $folder, array $teams, bool $managesAll): array {
+		$team = $teams[$destination->getTeam() ?? ''] ?? null;
 		return [
 			'id' => $destination->getId(),
 			'folder' => $destination->getFolder(),
 			'name' => $destination->getName(),
 			'path' => $this->access->path($userId, $folder),
 			'writable' => $folder->isCreatable(),
+			'kind' => $team['kind'] ?? 'instancia',
+			'manages' => $managesAll || ($team !== null && $team['jefatura'] === $userId),
 		];
 	}
 }
