@@ -112,7 +112,8 @@ final class DestinationsTest extends SeamTestCase {
 	public function testAFolderOutsideEveryTeamsFolderIsAnInstanciaAndOneInsideIsItsTeams(): void {
 		$director = self::admin();
 		$group = self::group($director);
-		self::contract([self::team('unidad', 'Laboratorio', 'Unidades', $group, $director)]);
+		$team = self::team('unidad', 'Laboratorio', 'Unidades', $group, $director);
+		self::contract([$team]);
 		$unidad = self::destinations($director)[0];
 		$inside = self::folder($director, ltrim($unidad['path'], '/') . '/Reuniones');
 		$outside = self::folder($director, 'Fuera ' . bin2hex(random_bytes(3)));
@@ -120,6 +121,8 @@ final class DestinationsTest extends SeamTestCase {
 		self::ocs($director, 'POST', self::API, ['folder' => $outside]);
 
 		self::assertSame(['unidad', 'unidad', 'instancia'], array_column(self::destinations($director), 'kind'));
+		$own = ['id' => $team['id'], 'name' => 'Laboratorio'];
+		self::assertSame([$own, $own, null], array_column(self::destinations($director), 'team'), 'a team folder\'s Destinations name their team, an Instancia none');
 	}
 
 	public function testAStaffMemberListsATeamFoldersDestinationButNotDirecciones(): void {
