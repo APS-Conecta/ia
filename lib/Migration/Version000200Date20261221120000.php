@@ -32,12 +32,24 @@ class Version000200Date20261221120000 extends SimpleMigrationStep {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 		$destinations = $schema->getTable('ia_destinations');
-		$destinations->dropIndex('ia_destinations_folder');
-		$destinations->dropColumn('person');
-		$destinations->dropColumn('is_default');
-		$destinations->addColumn('name', Types::STRING, ['notnull' => true, 'length' => 255]);
-		$destinations->addColumn('team', Types::STRING, ['notnull' => false, 'length' => 64]);
-		$destinations->addUniqueIndex(['folder'], 'ia_destinations_shared_folder');
+		// Each edit is guarded so the step can run again on a migrated schema.
+		if ($destinations->hasIndex('ia_destinations_folder')) {
+			$destinations->dropIndex('ia_destinations_folder');
+		}
+		foreach (['person', 'is_default'] as $column) {
+			if ($destinations->hasColumn($column)) {
+				$destinations->dropColumn($column);
+			}
+		}
+		if (!$destinations->hasColumn('name')) {
+			$destinations->addColumn('name', Types::STRING, ['notnull' => true, 'length' => 255]);
+		}
+		if (!$destinations->hasColumn('team')) {
+			$destinations->addColumn('team', Types::STRING, ['notnull' => false, 'length' => 64]);
+		}
+		if (!$destinations->hasIndex('ia_destinations_shared_folder')) {
+			$destinations->addUniqueIndex(['folder'], 'ia_destinations_shared_folder');
+		}
 		return $schema;
 	}
 }
