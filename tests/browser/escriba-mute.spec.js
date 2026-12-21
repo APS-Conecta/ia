@@ -4,12 +4,13 @@
 // is cut or sent, the clock runs on and the live list carries the mark; another page viewing the
 // Meeting sees it muted and has no «Silenciar»; «Pausar» and «Terminar reunión» unmute first.
 
-const { END, answered, end, expect, microphone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, SWITCH_FAILED, answered, end, expect, microphone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
 const { IA, login } = require('./instance')
 
 /** The mute, unmute, pause and end of a Meeting. */
 const SWITCH = /\/api\/v1\/meetings\/\d+\/(mute|unmute|pause|end)$/
 const MUTE = /\/api\/v1\/meetings\/\d+\/mute$/
+const UNMUTE = /\/api\/v1\/meetings\/\d+\/unmute$/
 /** The refusal the server gives a mute it does not take (Meetings::mute). */
 const NOT_NOW = 'No se puede silenciar la reunión en este momento.'
 
@@ -44,9 +45,11 @@ test('muted, no Piece is cut or sent, the clock runs on and the live list carrie
 	let heard = 0
 	await test.step('«Silenciar» mutes: the status says it, the button turns into «Activar sonido», the clock goes on', async () => {
 		heard = seconds(await timer(page).textContent())
-		await page.getByRole('button', { name: 'Silenciar' }).click()
+		await Promise.all([page.waitForResponse(MUTE), page.getByRole('button', { name: 'Silenciar' }).click()])
+		// The button is enabled again once the change has run to its end, so a failure's toast is up.
+		await expect(page.getByRole('button', { name: 'Activar sonido' })).toBeEnabled()
+		await expect(page.getByText(SWITCH_FAILED)).toHaveCount(0)
 		await expect(page.getByText('Grabando · silenciado', { exact: true })).toBeVisible()
-		await expect(page.getByRole('button', { name: 'Activar sonido' })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Silenciar', exact: true })).toBeHidden()
 		await expect.poll(async () => seconds(await timer(page).textContent()), { timeout: 30_000 }).toBeGreaterThan(heard + 6)
 		await expect(live(page).getByText('(silenciado)', { exact: true })).toBeVisible({ timeout: 10_000 })
@@ -62,8 +65,9 @@ test('muted, no Piece is cut or sent, the clock runs on and the live list carrie
 	})
 
 	await test.step('«Activar sonido» sounds again: the next Piece starts after the muted stretch, and none lies inside it', async () => {
-		await page.getByRole('button', { name: 'Activar sonido' }).click()
-		await expect(page.getByRole('button', { name: 'Silenciar', exact: true })).toBeVisible()
+		await Promise.all([page.waitForResponse(UNMUTE), page.getByRole('button', { name: 'Activar sonido' }).click()])
+		await expect(page.getByRole('button', { name: 'Silenciar', exact: true })).toBeEnabled()
+		await expect(page.getByText(SWITCH_FAILED)).toHaveCount(0)
 		await expect(page.getByText('Grabando', { exact: true })).toBeVisible()
 		const [muteAt, unmuteAt] = calls.map((call) => Number(call.split(' ')[1]))
 		expect(routes(calls)).toEqual(['mute', 'unmute'])
