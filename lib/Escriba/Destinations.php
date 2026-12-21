@@ -15,6 +15,7 @@ use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Settings\Settings;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\DB\Exception;
 use OCP\Files\Node;
 use OCP\IGroupManager;
 
@@ -125,18 +126,31 @@ class Destinations {
 	/** Creates the Destination of each team in the contract that «IA» has not seen yet, once. */
 	private function createTeamDestinations(): void {
 		$seen = $this->settings->teamsSeen();
-		foreach ($this->settings->escribaTeams() as $id => $team) {
+		// The ids are read from the teams, not their keys: PHP turns a key of only digits into an int.
+		foreach ($this->settings->escribaTeams() as $team) {
+			$id = $team['id'];
 			// The jefatura's Files reach the team's folder; without them it is tried again next time.
 			$folder = in_array($id, $seen, true) ? null : $this->access->mounted($team['jefatura'], $team['folder']);
 			if ($folder === null) {
 				continue;
 			}
-			if ($this->destinations->ofFolder($folder->getId()) === null) {
+			$destination = $this->destinations->ofFolder($folder->getId());
+			if ($destination === null) {
 				$destination = new Destination();
 				$destination->setFolder($folder->getId());
 				$destination->setName($team['name']);
 				$destination->setTeam($id);
-				$this->destinations->insert($destination);
+				try {
+					$this->destinations->insert($destination);
+				} catch (Exception $e) {
+					// A concurrent listing created it first.
+					if ($e->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+						throw $e;
+					}
+				}
+			} elseif ($destination->getTeam() === null) {
+				$destination->setTeam($id);
+				$this->destinations->update($destination);
 			}
 			$this->settings->seeTeam($id);
 		}
@@ -158,13 +172,13 @@ class Destinations {
 	/**
 	 * The id of the team whose folder is, or holds, the folder at $path as an admin finds it.
 	 *
-	 * @param array<string, array{folder: string}> $teams
+	 * @param array<string, array{id: string, folder: string}> $teams
 	 */
 	private function teamAt(string $path, array $teams): ?string {
-		foreach ($teams as $id => $team) {
+		foreach ($teams as $team) {
 			$root = '/' . trim($team['folder'], '/');
 			if ($path === $root || str_starts_with($path, $root . '/')) {
-				return (string)$id;
+				return $team['id'];
 			}
 		}
 		return null;
