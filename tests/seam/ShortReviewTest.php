@@ -144,7 +144,8 @@ final class ShortReviewTest extends SeamTestCase {
 
 		// Exactly the limit is accepted.
 		$instructions = 'IA-INSTRUCCIONES-' . bin2hex(random_bytes(6));
-		$instructions .= str_repeat('a', Actions::MAX_INSTRUCTIONS - strlen($instructions));
+		// Words, not one repeated letter: the Model answers a plain request, as a person writes it.
+		$instructions .= substr(str_repeat(' vigencia', 120), 0, Actions::MAX_INSTRUCTIONS - strlen($instructions));
 		$created = self::ocs($person, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => $fileId, 'instructions' => $instructions]);
 		self::assertSame(201, $created['status']);
 		self::assertSame($instructions, $created['data']['review']['instructions']);

@@ -30,8 +30,8 @@ test('«Revisar con IA» asks what else to check and the report shows it', async
 
 	await login(page, who)
 	await page.goto('/apps/files/')
-	const row = page.getByRole('row', { name: new RegExp(NAME.replace('.', '\\.')) })
-	await row.getByRole('button', { name: 'Actions' }).click()
+	const row = page.locator(`tr[data-cy-files-list-row-name="${NAME}"]`)
+	await row.getByRole('button', { name: 'Acciones' }).click()
 	await page.getByRole('menuitem', { name: 'Revisar con IA' }).click()
 
 	const dialog = page.getByRole('dialog', { name: 'Revisar con IA' })
