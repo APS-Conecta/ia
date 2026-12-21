@@ -52,6 +52,28 @@ final class DestinationsTest extends SeamTestCase {
 		self::assertSame([['Cardiovascular', 'programa'], ['Dirección', 'equipo']], $kinds(), 'a removed team Destination stays removed');
 	}
 
+	public function testATeamWhoseIdIsOnlyDigitsGetsOneDestinationHoweverOftenTheyAreListed(): void {
+		$director = self::admin();
+		$group = self::group($director);
+		$team = ['id' => (string)random_int(1000, 99999)] + self::team('programa', 'Digitos', 'Programas', $group, $director);
+		self::contract([$team]);
+
+		self::assertSame([['Digitos', 'programa']], array_map(static fn (array $d): array => [$d['name'], $d['kind']], self::destinations($director)));
+		self::assertCount(1, self::destinations($director), 'listing again adds none');
+	}
+
+	public function testAFolderAddedByAnAdminTakesTheKindOfTheTeamThatListsItLater(): void {
+		$director = self::admin();
+		$jefe = self::person();
+		$group = self::group($director, $jefe);
+		$team = self::team('programa', 'Programa X', 'Programas', $group, $jefe);
+		$added = self::ocs($director, 'POST', self::API, ['folder' => self::file($director, $team['folder'])['fileId']]);
+		self::assertSame([201, 'instancia'], [$added['status'], self::destinations($director)[0]['kind']]);
+		self::contract([$team]);
+
+		self::assertSame([['programa', true]], array_map(static fn (array $d): array => [$d['kind'], $d['manages']], self::destinations($jefe)));
+	}
+
 	public function testAChangedJefaturaBecomesItsTeamsManagerAndTheOldOneNoLongerIs(): void {
 		$old = self::person();
 		$new = self::person();
