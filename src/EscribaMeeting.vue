@@ -14,7 +14,7 @@
 			<div v-if="here || meeting.state === 'recording' || meeting.state === 'paused'" class="ia-form">
 				<template v-if="here">
 					<p class="ia-chips">
-						<strong>{{ recording.paused ? 'En pausa' : 'Grabando' }}</strong>
+						<strong>{{ recording.paused ? 'En pausa' : (recording.muted ? 'Grabando · silenciado' : 'Grabando') }}</strong>
 						<span role="timer" aria-label="Tiempo grabado">{{ clock(recording.seconds) }}</span>
 					</p>
 					<EscribaMicrophone live />
@@ -28,6 +28,9 @@
 						En un teléfono, deja la pantalla encendida: si se bloquea, la grabación se detiene. Escriba Virtual la mantiene encendida mientras graba.
 					</p>
 				</template>
+				<p v-if="!here && silenced" class="ia-chips">
+					<strong>Grabando · silenciado</strong>
+				</p>
 				<div class="ia-chips">
 					<template v-if="here">
 						<NcButton
@@ -40,16 +43,26 @@
 							</template>
 							Reanudar
 						</NcButton>
-						<NcButton
-							v-else
-							variant="secondary"
-							:disabled="switching"
-							@click="toggle(pause)">
-							<template #icon>
-								<NcIconSvgWrapper :path="mdiPause" />
-							</template>
-							Pausar
-						</NcButton>
+						<template v-else>
+							<NcButton
+								variant="secondary"
+								:disabled="switching"
+								@click="toggle(pause)">
+								<template #icon>
+									<NcIconSvgWrapper :path="mdiPause" />
+								</template>
+								Pausar
+							</NcButton>
+							<NcButton
+								variant="secondary"
+								:disabled="switching"
+								@click="toggle(recording.muted ? unmute : mute)">
+								<template #icon>
+									<NcIconSvgWrapper :path="recording.muted ? mdiMicrophone : mdiMicrophoneOff" />
+								</template>
+								{{ recording.muted ? 'Activar sonido' : 'Silenciar' }}
+							</NcButton>
+						</template>
 					</template>
 					<NcButton variant="error" @click="confirming = true">
 						<template #icon>
@@ -102,10 +115,11 @@
 					Aparece por partes, unos segundos después de cada pausa. No dice quién habló.
 				</p>
 				<ol class="ia-transcript" aria-label="Transcripción en vivo">
-					<li v-for="piece in settled" :key="piece.sequence">
-						<span class="ia-hint">{{ clock(piece.offset / 1000) }}</span>
-						<span v-if="piece.state === 'failed'" class="ia-hint">No se pudo transcribir esta parte.</span>
-						<span v-else>{{ piece.text }}</span>
+					<li v-for="line in lines" :key="line.key">
+						<span class="ia-hint">{{ clock(line.offset / 1000) }}</span>
+						<span v-if="line.mark" class="ia-hint">{{ line.mark }}</span>
+						<span v-else-if="line.state === 'failed'" class="ia-hint">No se pudo transcribir esta parte.</span>
+						<span v-else>{{ line.text }}</span>
 					</li>
 					<li v-if="waiting > 0" class="ia-hint">
 						procesando…
@@ -139,8 +153,8 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import EscribaMicrophone from './EscribaMicrophone.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { clock, endMeeting, listen, MICROPHONE_REFUSED, pause, record, recording, release, resume, STATES } from './escriba.js'
-import { mdiMicrophone, mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop } from './icons.js'
+import { clock, endMeeting, listen, MICROPHONE_REFUSED, mute, pause, record, recording, release, resume, STATES, unmute } from './escriba.js'
+import { mdiMicrophone, mdiMicrophoneMessage, mdiMicrophoneOff, mdiPause, mdiPlay, mdiStop } from './icons.js'
 import { when } from './reviews.js'
 
 /** Seconds between two looks at the Meeting's Pieces. */
@@ -152,7 +166,7 @@ const STEPS = ['transcribing', 'writing', 'ready']
 
 /**
  * One Meeting: while this page records it, the time heard, the microphone's level, «Pausar» or
- * «Reanudar», on a phone's width the warning that a locked screen stops recording, and while
+ * «Reanudar» and «Silenciar» or «Activar sonido», on a phone's width the warning that a locked screen stops recording, and while
  * Pieces wait in this browser for the connection, that they do; while it records or is paused,
  * «Terminar reunión»; while it is Interrumpida and this page does not record it, «Continuar
  * grabación» (unless this page records another) and «Terminar y escribir el acta»; once it has
@@ -166,7 +180,7 @@ export default {
 		id: { type: Number, required: true },
 	},
 
-	setup: () => ({ BEHIND, clock, isMobile: useIsMobile(), mdiMicrophone, mdiMicrophoneMessage, mdiPause, mdiPlay, mdiStop, pause, recording, resume, STATES, when }),
+	setup: () => ({ BEHIND, clock, isMobile: useIsMobile(), mdiMicrophone, mdiMicrophoneMessage, mdiMicrophoneOff, mdiPause, mdiPlay, mdiStop, mute, pause, recording, resume, STATES, unmute, when }),
 	data: () => ({ state: 'loading', meeting: null, pieces: [], confirming: false, switching: false, timer: null, stopped: false }),
 	computed: {
 		/** Whether this page records the Meeting. */
@@ -185,6 +199,19 @@ export default {
 
 		settled() {
 			return this.pieces.filter((piece) => piece.state !== 'transcribing')
+		},
+
+		/** Whether the Meeting's last muted stretch is still open: its device sends no sound. */
+		silenced() {
+			return this.meeting.muted.at(-1)?.duration === null
+		},
+
+		/** The live list: the settled Pieces and the muted stretches with their marks, in recording time. */
+		lines() {
+			return [
+				...this.settled.map((piece) => ({ ...piece, key: `piece-${piece.sequence}` })),
+				...this.meeting.muted.map((stretch) => ({ ...stretch, key: `muted-${stretch.offset}` })),
+			].sort((a, b) => a.offset - b.offset)
 		},
 
 		/** The Pieces cut and not yet back as text: those this page cut, or those the server holds. */

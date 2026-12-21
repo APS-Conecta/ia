@@ -4,7 +4,7 @@
 // «Reanudar», the way back to the recording from anywhere in «IA», one Meeting at a time, the end
 // at 3 hours of recording, the microphone picked in «Nueva acta», and a phone's awake screen.
 
-const { END, PIECE, back, changeAnswer, end, expect, fill, go, hold, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, PIECE, SWITCH_FAILED, back, changeAnswer, end, expect, fill, go, hold, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
 const { IA, login, ocs } = require('./instance')
 
 /** The longest Recording, in milliseconds: 3 hours (Meetings::MAX_RECORDING). */
@@ -163,7 +163,6 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 test('a pause or a resume the server or the browser refuses leaves the recording as it was', async ({ page, who }) => {
 	await login(page, who, '#escriba')
 	await start(page, 'Pausa rechazada')
-	const failed = 'No se pudo cambiar la grabación. Vuelve a intentarlo en un momento.'
 
 	/** Refuses the next pause or resume: the server's (500) or the browser's (the audio context's $method rejects). */
 	const refuseNext = (by, method) => (by === 'server'
@@ -185,7 +184,7 @@ test('a pause or a resume the server or the browser refuses leaves the recording
 				await refuseNext(by, 'suspend')
 				await page.getByRole('button', { name: 'Pausar' }).click()
 			}
-			await shows(page, failed)
+			await shows(page, SWITCH_FAILED)
 			await expect(page.getByRole('button', { name: 'Pausar' })).toBeEnabled()
 			await expect(back(page)).toContainText('Grabando')
 			const held = await timer(page).textContent()
@@ -198,7 +197,7 @@ test('a pause or a resume the server or the browser refuses leaves the recording
 			await refuseNext(by, 'resume')
 			const held = await timer(page).textContent()
 			await page.getByRole('button', { name: 'Reanudar' }).click()
-			await shows(page, failed)
+			await shows(page, SWITCH_FAILED)
 			await expect(back(page)).toContainText('En pausa')
 			await expect(timer(page)).toHaveText(held)
 			await page.getByRole('button', { name: 'Reanudar' }).click()
