@@ -99,7 +99,12 @@ test('the list filters by team: a team covers all its Destinations, an Instancia
 	await expect(titles).toHaveCount(3)
 
 	await filter.click()
-	await expect(page.getByRole('option')).toHaveText(['Todos los equipos', programa, instancia])
+	// The options follow the Meetings' order, which the test does not pin: «Todos los equipos» first, then both in any order.
+	const shown = page.getByRole('option')
+	await expect(shown).toHaveCount(3)
+	await expect(shown.first()).toHaveText('Todos los equipos')
+	await expect(page.getByRole('option', { name: programa })).toHaveCount(1)
+	await expect(page.getByRole('option', { name: instancia })).toHaveCount(1)
 	await page.getByRole('option', { name: programa }).click()
 	await expect(titles).toHaveCount(2)
 	await expect(page.getByText(`Reunión de instancia ${tag}`)).toHaveCount(0)
