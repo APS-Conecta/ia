@@ -127,6 +127,19 @@ final class DestinationsTest extends SeamTestCase {
 		self::assertSame(['id', 'folder', 'name', 'path', 'writable'], array_keys($answer['data']['destination']));
 	}
 
+	public function testTheMigrationRemovesEveryDestinationAndAMeetingStillWritesItsActa(): void {
+		$director = self::admin();
+		$folder = self::folder($director, 'Migración de destinos');
+		$meeting = self::startMeeting($director, ['title' => 'Reunión de sector', 'folder' => $folder, 'consent' => true])['data']['meeting']['id'];
+
+		self::occ('migrations:execute', 'ia', '000200Date20261221120000');
+
+		self::assertSame([], self::destinations($director), 'no Destination remains after the migration');
+		$acta = self::endMeeting($director, $meeting)['data']['meeting']['acta'];
+		self::assertSame($acta['fileId'], self::file($director, 'Migración de destinos/Actas/' . $acta['name'])['fileId']);
+		self::assertSame('ready', self::meeting($director, $meeting)['state'], 'the Meeting keeps writing its Acta');
+	}
+
 	/** @return list<array<string, mixed>> the person's Destinations, as the «Destinos» page reads them */
 	private static function destinations(string $person): array {
 		$answer = self::ocs($person, 'GET', self::API);
