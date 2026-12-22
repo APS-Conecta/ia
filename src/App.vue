@@ -39,12 +39,12 @@
 					v-if="escriba"
 					name="Escriba Virtual"
 					href="#escriba"
-					:active="view.name.startsWith('escriba') && view.name !== 'escriba-destinos'"
+					:active="view.name.startsWith('escriba') && view.name !== 'escriba-configuracion'"
 					:open="true">
 					<template #icon>
 						<NcIconSvgWrapper :path="mdiMicrophoneMessage" />
 					</template>
-					<NcAppNavigationItem name="Destinos" href="#escriba/destinos" :active="view.name === 'escriba-destinos'" />
+					<NcAppNavigationItem name="Configuración" href="#escriba/configuracion" :active="view.name === 'escriba-configuracion'" />
 				</NcAppNavigationItem>
 				<!-- Only Editors see this part. -->
 				<template v-if="editorGroups.length > 0">
@@ -108,7 +108,7 @@
 			<ReviewList v-else-if="view.name === 'revisiones'" />
 			<EscribaHome v-else-if="view.name === 'escriba'" :version="version" @open="sidebar = { kind: 'meeting', id: $event }" />
 			<EscribaNew v-else-if="view.name === 'escriba-nueva'" />
-			<EscribaDestinations v-else-if="view.name === 'escriba-destinos'" :admin="admin" />
+			<EscribaDestinations v-else-if="view.name === 'escriba-configuracion'" :admin="admin" />
 			<EscribaMeeting v-else-if="view.name === 'escriba-reunion'" :id="view.id" :key="view.id" />
 			<ReviewReport v-else :id="view.id" :key="view.id" />
 		</NcAppContent>
@@ -178,11 +178,11 @@ import { reads, requestedText, requestFailedText } from './reviews.js'
 import '@nextcloud/dialogs/style.css'
 
 /** Each place's page heading, for screen readers. */
-const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-destinos': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual' }
+const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-configuracion': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual' }
 
 /**
  * The page's place, from the URL's hash: a section, one Bulletin or one Review in it, one of a
- * Bulletin's Editions, or «Escriba Virtual»'s «Nueva acta», «Destinos» or one Meeting.
+ * Bulletin's Editions, or «Escriba Virtual»'s «Nueva acta», «Configuración» or one Meeting.
  *
  * @param hash
  */
@@ -192,7 +192,7 @@ function viewOf(hash) {
 		return { name: section }
 	}
 	if (section === 'escriba') {
-		if (id === 'nueva' || id === 'destinos') {
+		if (id === 'nueva' || id === 'configuracion') {
 			return { name: `escriba-${id}` }
 		}
 		return /^\d+$/.test(id ?? '') ? { name: 'escriba-reunion', id: Number(id) } : { name: 'escriba' }

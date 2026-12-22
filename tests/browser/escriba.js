@@ -124,7 +124,7 @@ function uploads(page) {
 	return sent
 }
 
-/** Picks the folder $name in Nextcloud's folder picker opened from «Destinos»' «Agregar destino». */
+/** Picks the folder $name in Nextcloud's folder picker opened from «Configuración»' «Agregar destino». */
 async function pick(page, name) {
 	await page.getByRole('button', { name: 'Agregar destino' }).click()
 	const picker = page.getByRole('dialog', { name: 'Elegir el destino' })

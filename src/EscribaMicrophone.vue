@@ -4,6 +4,13 @@
 -->
 <template>
 	<div class="ia-volume">
+		<NcSelect
+			v-if="!live"
+			v-model="microphone"
+			inputLabel="Micrófono"
+			:options="microphoneOptions"
+			:reduce="(option) => option.id"
+			:clearable="false" />
 		<label for="ia-volume">Volumen del micrófono</label>
 		<div class="ia-chips">
 			<input
@@ -45,22 +52,43 @@
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
-import { recording, setVolume, TEST_SECONDS, testMicrophone } from './escriba.js'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
+import { DEFAULT_MICROPHONE, MICROPHONE_KEY, microphones, recording, remember, remembered, setVolume, TEST_SECONDS, testMicrophone } from './escriba.js'
 
 /**
- * «Volumen del micrófono»: a slider from 0 to 200 % that this browser remembers; while «live», a level bar and a word
+ * The microphone and «Volumen del micrófono»: a microphone select (not while «live») and a slider from 0 to 200 % that this browser remembers; while «live», a level bar and a word
  * for the level of the signal after the volume («Muy bajo», «Bien», «Muy alto: se satura»).
  */
 export default {
 	name: 'EscribaMicrophone',
 
-	components: { NcButton },
+	components: { NcButton, NcSelect },
 
 	props: {
 		live: { type: Boolean, default: false },
 	},
 
 	setup: () => ({ recording, setVolume, TEST_SECONDS, testMicrophone }),
+
+	data: () => ({ microphone: remembered(MICROPHONE_KEY, ''), microphoneOptions: [DEFAULT_MICROPHONE] }),
+
+	watch: {
+		microphone(id) {
+			remember(MICROPHONE_KEY, id)
+		},
+	},
+
+	async mounted() {
+		try {
+			this.microphoneOptions = await microphones()
+			// A microphone that is gone is not offered: the default stands in.
+			if (!this.microphoneOptions.some((option) => option.id === this.microphone)) {
+				this.microphone = ''
+			}
+		} catch (error) {
+			console.error('ia: the microphones could not be listed', error)
+		}
+	},
 }
 </script>
 
