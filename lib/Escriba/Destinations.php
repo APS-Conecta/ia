@@ -262,8 +262,8 @@ class Destinations {
 	}
 
 	/**
-	 * @param array<string, array{kind: string, jefatura: string}> $teams
-	 * @return IaDestination with the folder's path as $userId finds it, whether they can create files in it, its kind and whether they manage it
+	 * @param array<string, array{id: string, name: string, kind: string, jefatura: string}> $teams
+	 * @return IaDestination with the folder's path as $userId finds it, whether they can create files in it, its kind, its team and whether they manage it
 	 */
 	private function view(string $userId, Destination $destination, Node $folder, array $teams, bool $managesAll): array {
 		$team = $teams[$destination->getTeam() ?? ''] ?? null;
@@ -274,6 +274,7 @@ class Destinations {
 			'path' => $this->access->path($userId, $folder),
 			'writable' => $folder->isCreatable(),
 			'kind' => self::kind($team),
+			'team' => $team === null ? null : ['id' => $team['id'], 'name' => $team['name']],
 			'manages' => $this->manages($userId, $team, $managesAll),
 		];
 	}

@@ -281,6 +281,7 @@ namespace OCA\Ia;
  *     path: string,
  *     writable: bool,
  *     kind: 'sector'|'programa'|'unidad'|'equipo'|'instancia',
+ *     team: ?array{id: string, name: string},
  *     manages: bool,
  * }
  *
