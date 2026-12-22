@@ -111,6 +111,7 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 		await cdp.send('Animation.setPlaybackRate', { playbackRate: Number(process.env.SLOW_RATE) })
 	}
 	const seen = []
+	let focusedAtFill
 	const t0 = Date.now()
 	page.on('response', (r) => ONE.test(r.url()) && seen.push(`${r.request().method()} ${r.status()} +${Date.now() - t0}ms`))
 
@@ -125,7 +126,9 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 		const rename = async (name) => {
 			await act(page, `/${PROGRAMA}`, 'Cambiar nombre')
 			const dialog = page.getByRole('dialog', { name: 'Cambiar nombre' })
-			await dialog.getByRole('textbox', { name: 'Nombre del destino' }).fill(name)
+			const box = dialog.getByRole('textbox', { name: 'Nombre del destino' })
+			focusedAtFill = await box.evaluate((el) => el === document.activeElement)
+			await box.fill(name)
 			await dialog.getByRole('button', { name: 'Guardar' }).click()
 		}
 		await refuse(page, ONE, 'PUT', { status: 422, json: refused('Escribe un nombre de hasta 255 caracteres.') })
@@ -143,7 +146,7 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 		try {
 			await expect(page.getByText('Cardiovascular', { exact: true })).toBeVisible()
 		} catch (error) {
-			console.log(`PROBE clickedAt=+${clicked}ms failedAt=+${Date.now() - t0}ms puts=[${seen}] dialogs=${await page.getByRole('dialog').count()} named=${await page.getByText('Cardiovascular').count()} items=${JSON.stringify(await list(page).getByRole('listitem').allInnerTexts())}`)
+			console.log(`PROBE clickedAt=+${clicked}ms failedAt=+${Date.now() - t0}ms puts=[${seen}] focusedAtFill=${focusedAtFill} box=${JSON.stringify(await page.getByRole('textbox', { name: 'Nombre del destino' }).inputValue({ timeout: 1000 }).catch(() => 'none'))} dialogs=${await page.getByRole('dialog').count()} named=${await page.getByText('Cardiovascular').count()} items=${JSON.stringify(await list(page).getByRole('listitem').allInnerTexts())}`)
 			throw error
 		}
 		await expect(page.getByText(`/${PROGRAMA}`, { exact: true })).toBeVisible()
