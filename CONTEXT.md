@@ -100,7 +100,7 @@ _Avoid_: minuta, minutes, resumen de reunión
 The Acta of the same meeting's previous session, whose Pendientes and Acuerdos the new Tabla takes up.
 
 **Carry-over** (lo que se arrastra):
-What «Nueva acta» takes from an Acta anterior: its Acta header (the Destination row included), and the Pendientes and
+What «Nueva acta» takes from an Acta anterior: its Acta header and Destination, and the Pendientes and
 Acuerdos read from its file as people corrected it, offered for the Tabla.
 _Avoid_: import, copia
 
