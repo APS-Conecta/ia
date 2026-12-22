@@ -7,11 +7,30 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - «Escriba Virtual» has «Volumen del micrófono» (0 to 200 %) and a live word for the level (#161).
+- A Bulletin can read its Sources as the «IA» account (#147).
+- A manual Review takes instructions (#171), and the «Revisar con IA» dialog asks «Qué más revisar (opcional)» (#174).
+- «IA» keeps a Meeting's muted stretches and marks them in the Transcript (#163); «Silenciar» on the recording screen mutes the microphone (#164).
+- Destinations are shared and listed by folder access (#165).
+- «Probar» records 5 seconds and plays them back (#162).
+- Managers add, rename and remove Destinations (#167).
+- The acta's header names its team (#168).
+- «Nueva acta» picks a team Destination, and the acta list filters by team (#170).
 - A team's Destination comes from the installer's contract, with its kind and whether the caller manages it (#166).
 - «Configuración» replaces «Destinos»: the Destinations by kind, «Cambiar nombre» and «Quitar destino» for whoever manages one, and «Este equipo» with the microphone and volume (#169).
+
+### Changed
+
+- The Destination tests and the browser specs share one Destinations route pattern, and the Destination rename, actions menu and Files refusal steps wait for what they act on (#192, #196, #200, #203); CONTEXT.md names the Acta header so «encabezado» has one meaning (#191).
+
+### Fixed
+
+- The Destinations list says whether the caller may add one (#188).
+- A manual Review request with new instructions restarts the Review (#175).
 
 ## [0.2.0] - 2026-12-19
 
