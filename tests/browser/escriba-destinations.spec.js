@@ -105,6 +105,14 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 	occ(['group:adduser', 'admin', who.uid])
 	await folder(who, PROGRAMA)
 	await login(page, who, '#escriba/configuracion')
+	if (process.env.SLOW_RATE) {
+		const cdp = await page.context().newCDPSession(page)
+		await cdp.send('Animation.enable')
+		await cdp.send('Animation.setPlaybackRate', { playbackRate: Number(process.env.SLOW_RATE) })
+	}
+	const seen = []
+	const t0 = Date.now()
+	page.on('response', (r) => ONE.test(r.url()) && seen.push(`${r.request().method()} ${r.status()} +${Date.now() - t0}ms`))
 
 	await test.step('a folder picked in the folder picker is added', async () => {
 		await expect(list(page).getByRole('listitem')).toHaveCount(1)
@@ -129,8 +137,15 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 		await shows(page, 'No se pudo cambiar el nombre. Vuelve a intentarlo en un momento.')
 		await page.unroute(ONE)
 		await expect(page.getByText('Cardiovascular', { exact: true })).toHaveCount(0)
+		seen.length = 0
+		const clicked = Date.now() - t0
 		await rename('Cardiovascular')
-		await expect(page.getByText('Cardiovascular', { exact: true })).toBeVisible()
+		try {
+			await expect(page.getByText('Cardiovascular', { exact: true })).toBeVisible()
+		} catch (error) {
+			console.log(`PROBE clickedAt=+${clicked}ms failedAt=+${Date.now() - t0}ms puts=[${seen}] dialogs=${await page.getByRole('dialog').count()} named=${await page.getByText('Cardiovascular').count()} items=${JSON.stringify(await list(page).getByRole('listitem').allInnerTexts())}`)
+			throw error
+		}
 		await expect(page.getByText(`/${PROGRAMA}`, { exact: true })).toBeVisible()
 	})
 
