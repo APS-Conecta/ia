@@ -225,7 +225,10 @@ function go(page, hash) {
 /** The toast a change of the recording (pause, resume, mute, unmute) that failed shows. */
 const SWITCH_FAILED = 'No se pudo cambiar la grabación. Vuelve a intentarlo en un momento.'
 
+/** The Destinations' routes: the list and an addition. */
+const DESTINATIONS = /\/api\/v1\/destinations$/
+
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, SWITCH_FAILED, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, SWITCH_FAILED, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }

@@ -7,13 +7,11 @@
 // holds the microphone and volume «Nueva acta» uses; and what the pages do when the server refuses
 // or fails.
 
-const { DESTINATION, expect, go, pick, refused, shows, test } = require('./escriba')
+const { DESTINATION, DESTINATIONS, expect, go, pick, refused, shows, test } = require('./escriba')
 const { folder, login, occ, ocsAnswer } = require('./instance')
 
 /** The folder the admin adds as a second Destination. */
 const PROGRAMA = 'Programa cardiovascular'
-/** The Destinations' routes: the list and an addition; one Destination's removal. */
-const DESTINATIONS = /\/api\/v1\/destinations$/
 const ONE = /\/api\/v1\/destinations\/\d+$/
 
 /** Answers the page's $method calls to $url with $answer; any other call goes to the server. */
