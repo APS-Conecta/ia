@@ -13,8 +13,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 - «Escriba Virtual» has «Volumen del micrófono» (0 to 200 %) and a live word for the level (#161).
 - A Bulletin can read its Sources as the «IA» account (#147).
-- A manual Review takes instructions (#171), and the «Revisar con IA» dialog asks «Qué más revisar (opcional)» (#174).
-- «IA» keeps a Meeting's muted stretches and marks them in the Transcript (#163); «Silenciar» on the recording screen mutes the microphone (#164).
+- A manual Review takes instructions (#171).
+- The «Revisar con IA» dialog asks «Qué más revisar (opcional)» (#174).
+- «IA» keeps a Meeting's muted stretches and marks them in the Transcript (#163).
+- «Silenciar» on the recording screen mutes the microphone (#164).
 - Destinations are shared and listed by folder access (#165).
 - «Probar» records 5 seconds and plays them back (#162).
 - Managers add, rename and remove Destinations (#167).
