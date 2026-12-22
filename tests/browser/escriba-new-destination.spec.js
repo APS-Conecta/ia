@@ -95,7 +95,9 @@ test('the list filters by team: a team covers all its Destinations, an Instancia
 
 	await login(page, who, '#escriba')
 	const filter = page.getByRole('combobox', { name: 'Equipo' })
-	const titles = page.getByRole('listitem').filter({ hasText: `${tag}` })
+	// Scoped to the page: a notification («El acta está lista: …») carries a Meeting's title too.
+	const list = page.getByRole('main')
+	const titles = list.getByRole('listitem').filter({ hasText: `${tag}` })
 	await expect(titles).toHaveCount(3)
 
 	await filter.click()
@@ -107,12 +109,12 @@ test('the list filters by team: a team covers all its Destinations, an Instancia
 	await expect(page.getByRole('option', { name: instancia })).toHaveCount(1)
 	await page.getByRole('option', { name: programa }).click()
 	await expect(titles).toHaveCount(2)
-	await expect(page.getByText(`Reunión de instancia ${tag}`)).toHaveCount(0)
+	await expect(list.getByText(`Reunión de instancia ${tag}`)).toHaveCount(0)
 
 	await filter.click()
 	await page.getByRole('option', { name: instancia }).click()
 	await expect(titles).toHaveCount(1)
-	await expect(page.getByText(`Reunión de instancia ${tag}`)).toBeVisible()
+	await expect(list.getByText(`Reunión de instancia ${tag}`)).toBeVisible()
 
 	await filter.click()
 	await page.getByRole('option', { name: 'Todos los equipos' }).click()
