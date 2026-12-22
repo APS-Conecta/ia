@@ -60,6 +60,17 @@ class Destinations {
 		return $shown;
 	}
 
+	/** Whether $userId may add a Destination: one who manages every Destination, or a team's jefatura (inside their team's folder). */
+	public function canAdd(string $userId): bool {
+		$managesAll = $this->managesAll($userId);
+		foreach ($this->settings->escribaTeams() as $team) {
+			if ($this->manages($userId, $team, $managesAll)) {
+				return true;
+			}
+		}
+		return $managesAll;
+	}
+
 	/**
 	 * Makes the folder $folder a Destination; a folder that already is one is that Destination,
 	 * unchanged. Inside a team's folder it belongs to the team and is named «<team> · <subfolder>»

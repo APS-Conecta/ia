@@ -191,7 +191,7 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 		await refuse(page, DESTINATIONS, 'GET', { status: 500 })
 		await go(page, '#escriba/configuracion')
 		await expect(page.getByText('No se pudieron cargar los destinos.', { exact: false })).toBeVisible()
-		await expect(page.getByRole('button', { name: 'Agregar destino' })).toBeDisabled()
+		await expect(page.getByRole('button', { name: 'Agregar destino' })).toHaveCount(0)
 		await go(page, '#escriba/nueva')
 		await expect(page.getByText('No se pudieron cargar tus destinos.', { exact: false })).toBeVisible()
 		await page.unroute(DESTINATIONS)

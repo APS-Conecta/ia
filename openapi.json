@@ -10751,7 +10751,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The Destinations, each with whether the caller can create files in its folder, its kind and whether the caller manages it",
+                        "description": "The Destinations, each with whether the caller can create files in its folder, its kind and whether the caller manages it, and whether the caller may add one",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -10773,7 +10773,8 @@
                                                 "data": {
                                                     "type": "object",
                                                     "required": [
-                                                        "destinations"
+                                                        "destinations",
+                                                        "canAdd"
                                                     ],
                                                     "properties": {
                                                         "destinations": {
@@ -10781,6 +10782,9 @@
                                                             "items": {
                                                                 "$ref": "#/components/schemas/Destination"
                                                             }
+                                                        },
+                                                        "canAdd": {
+                                                            "type": "boolean"
                                                         }
                                                     }
                                                 }
