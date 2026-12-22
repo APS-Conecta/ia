@@ -69,7 +69,8 @@ test('«Revisar con IA» in Files sends what the person typed, nothing on cancel
 	dialog = await openDialog()
 	await textbox(dialog).fill(INSTRUCTIONS)
 	await dialog.getByRole('button', { name: 'Revisar' }).click()
-	await expect(page.getByText(REFUSAL)).toBeVisible()
+	// The toast's own text only: its screen-reader copy reads «Error: » before it, so a substring match finds two elements.
+	await expect(page.getByText(REFUSAL, { exact: true })).toBeVisible()
 	expect(page.url()).toContain('/apps/files')
 
 	state.refuse = false
