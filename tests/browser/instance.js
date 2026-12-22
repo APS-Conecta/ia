@@ -65,6 +65,12 @@ const credentials = (who) => ({ Authorization: 'Basic ' + Buffer.from(`${who.uid
 /** $who's file or folder $name in WebDAV, each part of its path encoded. */
 const dav = (who, name) => `/remote.php/dav/files/${who.uid}/${name.split('/').map(encodeURIComponent).join('/')}`
 
+/** Puts $content at $who's file $name, as their client would. */
+async function put(who, name, content) {
+	const response = await fetch(BASE + dav(who, name), { method: 'PUT', body: content, headers: credentials(who) })
+	expect(response.ok, `PUT ${name} answered ${response.status}`).toBe(true)
+}
+
 /** Makes the folder $name in $who's Files, through WebDAV as their client would, and answers its file id. */
 async function folder(who, name) {
 	const url = BASE + dav(who, name)
@@ -126,4 +132,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, remove, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, put, remove, test, tick }

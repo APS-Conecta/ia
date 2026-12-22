@@ -6,7 +6,7 @@
 // what else to check and send it as `instructions`.
 
 const { expect } = require('@playwright/test')
-const { BASE, IA, credentials, dav, login, ocsAnswer, test } = require('./instance')
+const { IA, login, ocsAnswer, put, test } = require('./instance')
 
 /** The Reviews' route: a Review asked for. */
 const REVIEWS = /\/api\/v1\/reviews$/
@@ -49,8 +49,7 @@ async function stubReviews(page) {
 const textbox = (dialog) => dialog.getByRole('textbox', { name: 'Qué más revisar (opcional)' })
 
 test('«Revisar con IA» in Files sends what the person typed, nothing on cancel, and shows a refusal', async ({ page, who }) => {
-	const upload = await fetch(BASE + dav(who, NAME), { method: 'PUT', headers: credentials(who), body: 'Protocolo de prueba.\n' })
-	expect(upload.status, `PUT ${NAME}`).toBe(201)
+	await put(who, NAME, 'Protocolo de prueba.\n')
 	const state = await stubReviews(page)
 	await login(page, who)
 	await page.goto('/apps/files/')
@@ -81,14 +80,13 @@ test('«Revisar con IA» in Files sends what the person typed, nothing on cancel
 })
 
 test('«Revisar un documento» sends what the person typed', async ({ page, who }) => {
-	const upload = await fetch(BASE + dav(who, NAME), { method: 'PUT', headers: credentials(who), body: 'Protocolo de prueba.\n' })
-	expect(upload.status, `PUT ${NAME}`).toBe(201)
+	await put(who, NAME, 'Protocolo de prueba.\n')
 	const state = await stubReviews(page)
 	await page.route(REVIEW, (route) => route.fulfill(ocsAnswer({ review: DONE_REVIEW })))
 	await login(page, who)
 	await page.getByRole('button', { name: 'Revisar un documento' }).click()
 	const picker = page.getByRole('dialog', { name: 'Revisar un documento' })
-	await picker.locator(`tr[data-filename="${NAME}"], [data-cy-files-list-row-name="${NAME}"]`).first().click()
+	await picker.locator(`[data-filename="${NAME}"]`).click()
 	await picker.getByRole('button', { name: 'Revisar' }).click()
 	const dialog = page.getByRole('dialog', { name: 'Revisar con IA' })
 	await textbox(dialog).fill(INSTRUCTIONS)
