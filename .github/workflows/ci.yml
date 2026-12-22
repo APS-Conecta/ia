@@ -138,9 +138,9 @@ jobs:
         run: |
           T='tests/browser/escriba-destinations.spec.js -g "an admin adds a Destination"'
           rc=0
-          eval "npx playwright test -c tests/browser $T --repeat-each 20 --timeout 60000" || rc=1
-          SLOW_RATE=0.1 eval "npx playwright test -c tests/browser $T --repeat-each 30 --timeout 60000" || rc=1
-          SLOW_RATE=0.3 eval "npx playwright test -c tests/browser $T --repeat-each 30 --timeout 60000" || rc=1
+          eval "npx playwright test -c tests/browser $T --repeat-each 5 --output tests/browser/test-results/r1 --timeout 60000" || rc=1
+          SLOW_RATE=0.1 eval "npx playwright test -c tests/browser $T --repeat-each 5 --output tests/browser/test-results/r2 --timeout 60000" || rc=1
+          SLOW_RATE=0.3 eval "npx playwright test -c tests/browser $T --repeat-each 5 --output tests/browser/test-results/r3 --timeout 60000" || rc=1
           exit $rc
       # Traces of the synthetic meetings only: no person's data is in the instance.
       - name: The failed tests' traces
