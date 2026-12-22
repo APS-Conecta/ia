@@ -38,10 +38,16 @@ const destinationOf = (id, name, fields = {}) => ({ id, folder: id, name, path: 
 /** Answers the list of Destinations with $destinations. */
 const listing = (page, destinations, canAdd = destinations.some((one) => one.manages)) => page.route(DESTINATIONS, (route) => (route.request().method() === 'GET' ? route.fulfill(ocsAnswer({ destinations, canAdd })) : route.fallback()))
 
-/** Opens the actions of the Destination at $path and asks $action. */
+/** Opens the actions of the Destination at $path, unless they are open, and asks $action in that menu. */
 async function act(page, path, action) {
-	await page.getByRole('button', { name: `Acciones de ${path}` }).click()
-	await page.getByRole('menuitem', { name: action }).click()
+	const button = page.getByRole('button', { name: `Acciones de ${path}` })
+	// A removal the server refuses leaves the Destination and its menu open (aria-expanded true, one visible «Quitar destino», measured in ia#196): a click on the button would shut it.
+	if ((await button.getAttribute('aria-expanded')) !== 'true') {
+		await button.click()
+	}
+	await expect(button).toHaveAttribute('aria-expanded', 'true')
+	const menu = page.locator(`[id="${await button.getAttribute('aria-controls')}"]`)
+	await menu.getByRole('menuitem', { name: action }).click()
 }
 
 /** The Destinations «Nueva acta» offers, as its select lists them. */
