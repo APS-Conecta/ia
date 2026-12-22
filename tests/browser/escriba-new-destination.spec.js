@@ -8,10 +8,8 @@
 // none of: the Destinations answer is stubbed to give them (Seam 1's DestinationsTest reads them
 // from the server).
 
-const { DESTINATION, expect, test } = require('./escriba')
+const { DESTINATION, DESTINATIONS, expect, test } = require('./escriba')
 const { destination, folder, login, ocs } = require('./instance')
-
-const DESTINATIONS = /\/api\/v1\/destinations$/
 
 /** Starts and ends a Meeting titled $title of $who's in their Destination $folderId, so that it has an Acta. */
 async function meeting(who, title, folderId) {
