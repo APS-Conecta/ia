@@ -225,6 +225,26 @@ final class DestinationsTest extends SeamTestCase {
 		self::assertSame([], self::ocs($jefe, 'DELETE', self::API . "/{$main['id']}")['data']['destinations']);
 	}
 
+	public function testTheListSaysWhoMayAddADestinationEvenWhenTheirListIsEmpty(): void {
+		$staff = self::person();
+		$manager = self::person();
+		$jefe = self::person();
+		$group = self::group($staff, $manager, $jefe);
+		self::contract([self::team('sector', 'Centro', 'Sectores', $group, $jefe)], [self::group($manager)]);
+
+		$main = self::destinations($jefe)[0];
+		self::assertSame([], self::ocs($jefe, 'DELETE', self::API . "/{$main['id']}")['data']['destinations'], 'the jefatura has no Destination left');
+		self::assertSame(
+			['manager' => true, 'jefatura' => true, 'staff' => false],
+			['manager' => self::canAdd($manager), 'jefatura' => self::canAdd($jefe), 'staff' => self::canAdd($staff)],
+			'who may add, as the answer of GET /destinations says',
+		);
+	}
+
+	private static function canAdd(string $person): bool {
+		return self::ocs($person, 'GET', self::API)['data']['canAdd'];
+	}
+
 	/** @param array{status: int, data: array<string, mixed>} $answer an OCS answer */
 	private static function statusAndMessage(array $answer): array {
 		return [$answer['status'], $answer['data']['message'] ?? null];

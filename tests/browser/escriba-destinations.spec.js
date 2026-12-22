@@ -38,7 +38,7 @@ const list = (page, group = 'Instancias') => page.getByRole('list', { name: grou
 const destinationOf = (id, name, fields = {}) => ({ id, folder: id, name, path: `/${name}`, writable: true, kind: 'instancia', manages: false, ...fields })
 
 /** Answers the list of Destinations with $destinations. */
-const listing = (page, destinations) => page.route(DESTINATIONS, (route) => (route.request().method() === 'GET' ? route.fulfill(ocsAnswer({ destinations })) : route.fallback()))
+const listing = (page, destinations, canAdd = destinations.some((one) => one.manages)) => page.route(DESTINATIONS, (route) => (route.request().method() === 'GET' ? route.fulfill(ocsAnswer({ destinations, canAdd })) : route.fallback()))
 
 /** Opens the actions of the Destination at $path and asks $action. */
 async function act(page, path, action) {
@@ -231,6 +231,20 @@ test('a jefatura changes only their team, the director every Destination, and th
 	await go(page, '#escriba')
 	await go(page, '#escriba/configuracion')
 	await expect(page.getByRole('button', { name: /^Acciones de / })).toHaveCount(3)
+})
+
+test('«Agregar destino» follows what the server says the person may add, not the Destinations listed', async ({ page, who }) => {
+	await listing(page, [], true)
+	await login(page, who, '#escriba/configuracion')
+	await expect(page.getByRole('heading', { name: 'Este equipo', level: 3 })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Agregar destino' })).toBeVisible()
+
+	await page.unroute(DESTINATIONS)
+	await listing(page, [destinationOf(1, 'Sala', { manages: true })], false)
+	await go(page, '#escriba')
+	await go(page, '#escriba/configuracion')
+	await expect(list(page).getByRole('listitem')).toHaveCount(1)
+	await expect(page.getByRole('button', { name: 'Agregar destino' })).toHaveCount(0)
 })
 
 test('«Este equipo» changes the microphone and volume «Nueva acta» uses, and sends nothing', async ({ page, who }) => {
