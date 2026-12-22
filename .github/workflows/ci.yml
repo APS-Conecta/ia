@@ -108,7 +108,7 @@ jobs:
   browser:
     name: Browser (Nextcloud 34 + the Speech model + headless Chromium)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -135,7 +135,14 @@ jobs:
       - name: The throwaway instance (Nextcloud 34, PostgreSQL 18, Ollama, the Speech model)
         run: make instance-up
       - name: Seam 2, after the Speech model answers through TaskProcessing
-        run: make test-browser
+        run: |
+          # TEMPORARY hunt (ia#196): the instance's throttling answered 429 to the second row's setup.
+          docker compose -f compose.dev.yaml -p ia-dev exec -T --user www-data nextcloud sh -c 'php occ config:system:set auth.bruteforce.protection.enabled --type=boolean --value=false; php occ config:system:set ratelimit.protection.enabled --type=boolean --value=false'
+          T='tests/browser/escriba-destinations.spec.js -g "an admin adds a Destination" --repeat-each 20 --timeout 90000'
+          rc=0
+          eval "npx playwright test -c tests/browser $T" || rc=1
+          SLOW_MENUS=1 eval "npx playwright test -c tests/browser $T" || rc=1
+          exit $rc
       # Traces of the synthetic meetings only: no person's data is in the instance.
       - name: The failed tests' traces
         if: failure()

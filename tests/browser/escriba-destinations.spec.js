@@ -44,6 +44,18 @@ async function act(page, path, action) {
 	await page.getByRole('menuitem', { name: action }).click()
 }
 
+/** TEMPORARY hunt probe (ia#196): the state of the actions menu of $path, by role and by raw DOM. */
+const probe = async (page, label, path) => {
+	const dom = await page.evaluate((name) => {
+		const button = document.querySelector(`[aria-label="${name}"]`)
+		const hidden = button?.closest('[aria-hidden="true"]') !== null && button !== null
+		return button ? `button-in-dom aria-expanded=${button.getAttribute('aria-expanded')} aria-hidden-ancestor=${hidden}` : 'no-button-in-dom'
+	}, `Acciones de ${path}`)
+	const byRole = await page.getByRole('button', { name: `Acciones de ${path}` }).count()
+	const items = await page.getByRole('menuitem', { name: 'Quitar destino' }).count()
+	console.log(`[DEBUG-196] ${label} slow=${process.env.SLOW_MENUS || 0} ${dom} buttons-by-role=${byRole} visible-Quitar-destino=${items}`)
+}
+
 /** The Destinations «Nueva acta» offers, as its select lists them. */
 async function offered(page) {
 	await page.getByRole('combobox', { name: 'Destino' }).click()
@@ -99,6 +111,11 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 	occ(['group:adduser', 'admin', who.uid])
 	await folder(who, PROGRAMA)
 	await login(page, who, '#escriba/configuracion')
+	if (process.env.SLOW_MENUS) {
+		const cdp = await page.context().newCDPSession(page)
+		await cdp.send('Animation.enable')
+		await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.1 })
+	}
 
 	await test.step('a folder picked in the folder picker is added', async () => {
 		await expect(list(page).getByRole('listitem')).toHaveCount(1)
@@ -165,10 +182,13 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 		await refuse(page, ONE, 'DELETE', { status: 404, json: refused('No encontramos ese destino.') })
 		await act(page, `/${DESTINATION}`, 'Quitar destino')
 		await shows(page, 'No encontramos ese destino.')
+		await probe(page, 'after the refused removal', `/${DESTINATION}`)
 		await page.unroute(ONE)
 		await refuse(page, ONE, 'DELETE', { status: 500 })
+		await probe(page, 'before the second act', `/${DESTINATION}`)
 		await act(page, `/${DESTINATION}`, 'Quitar destino')
 		await shows(page, 'No se pudo quitar el destino. Vuelve a intentarlo en un momento.')
+		await probe(page, 'after the failed removal', `/${DESTINATION}`)
 		await page.unroute(ONE)
 		await expect(list(page).getByRole('listitem')).toHaveCount(2)
 	})
