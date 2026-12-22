@@ -117,8 +117,12 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 		const rename = async (name) => {
 			await act(page, `/${PROGRAMA}`, 'Cambiar nombre')
 			const dialog = page.getByRole('dialog', { name: 'Cambiar nombre' })
+			// A click on «Guardar» while the dialog opens is lost, with the textbox filled and no request sent (measured in ia#200): the dialog is settled once its focus trap holds the focus.
+			await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
 			await dialog.getByRole('textbox', { name: 'Nombre del destino' }).fill(name)
+			const answered = page.waitForResponse((response) => ONE.test(response.url()) && response.request().method() === 'PUT')
 			await dialog.getByRole('button', { name: 'Guardar' }).click()
+			await answered
 		}
 		await refuse(page, ONE, 'PUT', { status: 422, json: refused('Escribe un nombre de hasta 255 caracteres.') })
 		await rename('Cardiovascular')
