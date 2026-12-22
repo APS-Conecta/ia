@@ -163,6 +163,38 @@ final class ShortReviewTest extends SeamTestCase {
 		self::assertSame([], self::tasks());
 	}
 
+	public function testANewRequestWithOtherInstructionsRestartsTheReview(): void {
+		$person = self::person();
+		self::upload($person, self::NAME, self::$text);
+		$fileId = self::file($person, self::NAME)['fileId'];
+		$tag = 'IA-INSTRUCCIONES-' . bin2hex(random_bytes(6));
+		$ask = static fn (string $instructions): array => self::ocs($person, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => $fileId, 'instructions' => $instructions]);
+
+		$first = $ask($tag . '-A');
+		self::assertSame(201, $first['status']);
+		$id = $first['data']['review']['id'];
+		self::assertSame('done', self::waitFor($person, $id, ['done', 'failed'], self::WAIT)['state']);
+
+		// The same instructions return the same Review, finished.
+		$same = $ask($tag . '-A');
+		self::assertSame($id, $same['data']['review']['id']);
+		self::assertSame('done', $same['data']['review']['state']);
+
+		// Other instructions restart it on the new ones.
+		$other = $ask($tag . '-B');
+		self::assertSame($id, $other['data']['review']['id']);
+		self::assertNotSame('done', $other['data']['review']['state']);
+		self::assertSame($tag . '-B', $other['data']['review']['instructions']);
+		self::assertTrue(self::promptCarries($tag . '-B'), 'the restarted Review asks the Model with the new instructions');
+
+		// Still under way, other instructions again: one Review, on the last ones.
+		$last = $ask($tag . '-C');
+		self::assertSame($id, $last['data']['review']['id']);
+		$review = self::waitFor($person, $id, ['done', 'failed'], self::WAIT);
+		self::assertSame($tag . '-C', $review['instructions']);
+		self::assertCount(1, self::ocs($person, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews']);
+	}
+
 	public function testTheReportIsGoneOnceTheRequesterCannotOpenTheDocument(): void {
 		self::remove(self::$owner, self::NAME);
 		self::assertSame(404, self::ocs(self::$owner, 'GET', '/apps/ia/api/v1/reviews/' . self::$review['id'])['status']);
