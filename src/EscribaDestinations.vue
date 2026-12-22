@@ -1,10 +1,11 @@
 <template>
 	<div class="ia-page">
-		<h2>Destinos</h2>
+		<h2>Configuración</h2>
+		<h3>Destinos del establecimiento</h3>
 		<p class="ia-lead">
 			Las carpetas donde se guardan las actas del establecimiento. Ves las que puedes abrir.
 		</p>
-		<div v-if="admin" class="ia-chips">
+		<div v-if="manager" class="ia-chips">
 			<NcButton variant="primary" :disabled="state !== 'ready'" @click="add">
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiPlus" />
@@ -23,37 +24,68 @@
 		<NcEmptyContent
 			v-else-if="destinations.length === 0"
 			name="Todavía no hay destinos que puedas abrir"
-			:description="admin ? 'Con «Agregar destino» eliges una carpeta donde puedas crear archivos.' : 'Quien administra «IA» los agrega.'">
+			:description="manager ? 'Con «Agregar destino» eliges una carpeta donde puedas crear archivos.' : 'Quien administra «IA» los agrega.'">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiFolderOutline" />
 			</template>
 		</NcEmptyContent>
-		<ul v-else aria-label="Destinos">
-			<NcListItem
-				v-for="destination in destinations"
-				:key="destination.id"
-				:name="destination.path"
-				href="#escriba/destinos"
-				:actions-aria-label="`Acciones de ${destination.path}`"
-				:active="false"
-				forceDisplayActions
-				forceMenu>
-				<template #icon>
-					<NcIconSvgWrapper :path="mdiFolderOutline" />
-				</template>
-				<template v-if="admin" #actions>
-					<NcActionButton @click="remove(destination.id)">
+		<template v-else>
+			<section v-for="group in groups" :key="group.title">
+				<h4>{{ group.title }}</h4>
+				<ul :aria-label="group.title">
+					<NcListItem
+						v-for="destination in group.destinations"
+						:key="destination.id"
+						:name="destination.name"
+						href="#escriba/configuracion"
+						:actions-aria-label="`Acciones de ${destination.path}`"
+						:active="false"
+						forceDisplayActions
+						forceMenu>
 						<template #icon>
-							<NcIconSvgWrapper :path="mdiClose" />
+							<NcIconSvgWrapper :path="mdiFolderOutline" />
 						</template>
-						Quitar destino
-					</NcActionButton>
-				</template>
-			</NcListItem>
-		</ul>
+						<template #subname>
+							{{ destination.path }}
+						</template>
+						<template v-if="destination.manages" #actions>
+							<NcActionButton @click="renaming = { id: destination.id, name: destination.name }">
+								<template #icon>
+									<NcIconSvgWrapper :path="mdiPencilOutline" />
+								</template>
+								Cambiar nombre
+							</NcActionButton>
+							<NcActionButton @click="remove(destination.id)">
+								<template #icon>
+									<NcIconSvgWrapper :path="mdiClose" />
+								</template>
+								Quitar destino
+							</NcActionButton>
+						</template>
+					</NcListItem>
+				</ul>
+			</section>
+		</template>
+		<NcNoteCard type="info" heading="Quién los administra">
+			Quienes administran «IA», la dirección y la subdirección administran todos los destinos; la jefatura de cada equipo administra los de su equipo. Los demás ven la lista sin cambiarla.
+		</NcNoteCard>
 		<NcNoteCard type="info" heading="Quién puede leer las actas">
 			Cada acta queda con los permisos de su carpeta: quien puede abrir la carpeta puede leer y corregir el acta. Quitar un destino no mueve ni borra las actas que ya tiene.
 		</NcNoteCard>
+
+		<h3>Este equipo</h3>
+		<p class="ia-hint">
+			El micrófono y el volumen se guardan solo en este navegador; no se envían al servidor.
+		</p>
+		<EscribaMicrophone />
+
+		<NcDialog
+			v-if="renaming !== null"
+			name="Cambiar nombre"
+			:buttons="[{ label: 'Cancelar' }, { label: 'Guardar', variant: 'primary', callback: rename }]"
+			@closing="renaming = null">
+			<NcTextField v-model="renaming.name" label="Nombre del destino" />
+		</NcDialog>
 	</div>
 </template>
 
@@ -61,22 +93,56 @@
 import { showError } from '@nextcloud/dialogs'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { ocsDelete, ocsGet, ocsPost, refusal } from './api.js'
-import { mdiClose, mdiFolderOutline, mdiPlus } from './icons.js'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+import EscribaMicrophone from './EscribaMicrophone.vue'
+import { ocsDelete, ocsGet, ocsPost, ocsPut, refusal } from './api.js'
+import { mdiClose, mdiFolderOutline, mdiPencilOutline, mdiPlus } from './icons.js'
 import { pickFolder } from './page.js'
 
-/** «Destinos»: the Destinations the person can open; an admin adds one with the folder picker and removes one. */
+/** The Destinations' groups, in the order «Configuración» lists them, by the kind the server answers. */
+const GROUPS = { equipo: 'Dirección y Subdirección', programa: 'Programas', sector: 'Sectores', unidad: 'Unidades', instancia: 'Instancias' }
+
+/**
+ * «Configuración»: the Destinations the person can open, by kind, and «Este equipo» (the microphone and volume of this
+ * browser). Whoever manages a Destination renames and removes it, and adds one with the folder picker.
+ */
 export default {
 	name: 'EscribaDestinations',
-	components: { NcActionButton, NcButton, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard },
+	components: { EscribaMicrophone, NcActionButton, NcButton, NcDialog, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcTextField },
 	props: { admin: { type: Boolean, default: false } },
-	setup: () => ({ mdiClose, mdiFolderOutline, mdiPlus }),
-	data: () => ({ state: 'loading', destinations: [] }),
+	setup: () => ({ mdiClose, mdiFolderOutline, mdiPencilOutline, mdiPlus }),
+	data: () => ({ state: 'loading', destinations: [], renaming: null }),
+	computed: {
+		/** Whether the person manages a Destination, or is an admin (who manages every one). */
+		manager() {
+			return this.admin || this.destinations.some((destination) => destination.manages)
+		},
+
+		/** The Destinations by kind, the kinds none has left out. */
+		groups() {
+			return Object.entries(GROUPS)
+				.map(([kind, title]) => ({ title, destinations: this.destinations.filter((destination) => destination.kind === kind) }))
+				.filter((group) => group.destinations.length > 0)
+		},
+
+		/**
+		 * Where the folder picker opens: a jefatura's team folder (the shortest path of what they manage); an admin, or
+		 * a manager of Destinations that share no folder, starts at the root.
+		 */
+		pickerStart() {
+			const managed = this.destinations.filter((destination) => destination.manages)
+			const shortest = managed.map((destination) => destination.path).sort((a, b) => a.length - b.length)[0]
+			const together = managed.every(({ path }) => path === shortest || path.startsWith(shortest + '/'))
+			return this.admin || !together ? undefined : shortest
+		},
+	},
+
 	async mounted() {
 		try {
 			this.destinations = (await ocsGet('destinations')).destinations
@@ -89,7 +155,7 @@ export default {
 
 	methods: {
 		async add() {
-			const folder = await pickFolder('Elegir el destino')
+			const folder = await pickFolder('Elegir el destino', this.pickerStart)
 			if (folder === null) {
 				return
 			}
@@ -97,6 +163,16 @@ export default {
 				await ocsPost('destinations', { folder: Number(folder.id) })
 				return (await ocsGet('destinations')).destinations
 			}, 'No se pudo agregar el destino. Vuelve a intentarlo en un momento.')
+		},
+
+		async rename() {
+			const { id, name } = this.renaming
+			try {
+				const { destination } = await ocsPut(`destinations/${id}`, { name })
+				this.destinations = this.destinations.map((one) => (one.id === id ? destination : one))
+			} catch (error) {
+				showError(refusal(error) ?? 'No se pudo cambiar el nombre. Vuelve a intentarlo en un momento.')
+			}
 		},
 
 		async remove(id) {

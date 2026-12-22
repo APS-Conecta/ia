@@ -85,17 +85,11 @@
 				<template v-if="destination !== null">
 					Su encabezado dirá «{{ header }}».
 				</template>
-				<a href="#escriba/destinos">Administrar destinos</a>
+				<a href="#escriba/configuracion">Administrar destinos</a>
 			</p>
 			<NcNoteCard v-if="failed" type="error">
 				No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.
 			</NcNoteCard>
-			<NcSelect
-				v-model="microphone"
-				inputLabel="Micrófono"
-				:options="microphoneOptions"
-				:reduce="(option) => option.id"
-				:clearable="false" />
 			<EscribaMicrophone />
 			<NcCheckboxRadioSwitch v-model="consent">
 				Informé a los asistentes que la reunión será grabada.
@@ -127,7 +121,7 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import EscribaMicrophone from './EscribaMicrophone.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { DEFAULT_MICROPHONE, listen, MICROPHONE_KEY, MICROPHONE_REFUSED, microphones, record, recording, release, remember, remembered } from './escriba.js'
+import { listen, MICROPHONE_KEY, MICROPHONE_REFUSED, record, recording, release, remembered } from './escriba.js'
 import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
@@ -138,7 +132,7 @@ const KINDS = Object.keys(KIND_LABELS)
 /**
  * «Nueva acta»: the Meeting's header (its title, then Lugar, Preside, Asistentes, «Se excusan» and
  * the Tabla, each optional and copied into the Acta as typed), one of the Destinations they can create files in,
- * grouped by kind (the one of their latest Meeting chosen), the microphone and the consent, then «Comenzar grabación». An Acta anterior,
+ * grouped by kind (the one of their latest Meeting chosen), the consent, then «Comenzar grabación». An Acta anterior,
  * one of the person's Actas that has a file, fills in its header and Destination and offers its
  * Pendientes and Acuerdos, each added to the Tabla on request. A person records one Meeting at a
  * time: while this page records one, or the server refused the start for one recording elsewhere,
@@ -158,8 +152,6 @@ export default {
 		destinations: [],
 		destination: null,
 		failed: false,
-		microphone: remembered(MICROPHONE_KEY, ''),
-		microphoneOptions: [DEFAULT_MICROPHONE],
 		consent: false,
 		starting: false,
 		elsewhere: null,
@@ -210,12 +202,6 @@ export default {
 		},
 	},
 
-	watch: {
-		microphone(id) {
-			remember(MICROPHONE_KEY, id)
-		},
-	},
-
 	async mounted() {
 		try {
 			// Only a Destination the person can create files in is offered, grouped by kind, the first one chosen; NcSelect shows each one's label.
@@ -240,15 +226,6 @@ export default {
 		} catch (error) {
 			console.error('ia: the Meetings did not load', error)
 			this.previousActas = null
-		}
-		try {
-			this.microphoneOptions = await microphones()
-			// A microphone that is gone is not offered: the default stands in.
-			if (!this.microphoneOptions.some((option) => option.id === this.microphone)) {
-				this.microphone = ''
-			}
-		} catch (error) {
-			console.error('ia: the microphones could not be listed', error)
 		}
 	},
 
@@ -291,7 +268,7 @@ export default {
 		async start() {
 			this.starting = true
 			try {
-				await listen(this.microphone)
+				await listen(remembered(MICROPHONE_KEY, ''))
 			} catch (error) {
 				console.error('ia: the microphone could not be used', error)
 				showError(MICROPHONE_REFUSED)

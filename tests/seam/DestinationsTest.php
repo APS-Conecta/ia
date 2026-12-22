@@ -370,7 +370,7 @@ final class DestinationsTest extends SeamTestCase {
 		return ['id' => $folder, 'kind' => $kind, 'name' => $name, 'folder' => $folder, 'jefatura' => $jefatura];
 	}
 
-	/** @return list<array<string, mixed>> the person's Destinations, as the «Destinos» page reads them */
+	/** @return list<array<string, mixed>> the person's Destinations, as the «Configuración» page reads them */
 	private static function destinations(string $person): array {
 		$answer = self::ocs($person, 'GET', self::API);
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
