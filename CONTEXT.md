@@ -100,7 +100,7 @@ _Avoid_: minuta, minutes, resumen de reunión
 The Acta of the same meeting's previous session, whose Pendientes and Acuerdos the new Tabla takes up.
 
 **Carry-over** (lo que se arrastra):
-What «Nueva acta» takes from an Acta anterior: its Meeting's typed header and Destination, and the Pendientes and
+What «Nueva acta» takes from an Acta anterior: its Acta header (the Destination row included), and the Pendientes and
 Acuerdos read from its file as people corrected it, offered for the Tabla.
 _Avoid_: import, copia
 
@@ -158,8 +158,13 @@ _Avoid_: acta, texto en bruto
 ### Inside an Acta
 
 **Letterhead** (membrete):
-The top of every Acta: the establishment's name and logo, taken from Nextcloud's theming.
-_Avoid_: header, encabezado, plantilla
+The top of every Acta: the establishment's name and logo, taken from Nextcloud's theming. Not the Acta header.
+_Avoid_: plantilla
+
+**Acta header** (encabezado):
+The Meeting's typed fields at the top of an Acta, below the Letterhead: title, Lugar, Preside, Asistentes, «Se excusan»
+and the Tabla, plus the row naming the Destination.
+_Avoid_: membrete, cabecera
 
 **Tabla** (tabla):
 The numbered list of a Meeting's topics.
