@@ -1038,15 +1038,15 @@ class ApiController extends OCSController {
 	/**
 	 * The Destinations whose folder the caller can open, in the order they were added
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{destinations: list<IaDestination>, canAdd: bool}, array{}>
 	 *
-	 * 200: The Destinations, each with whether the caller can create files in its folder, its kind and whether the caller manages it
+	 * 200: The Destinations, each with whether the caller can create files in its folder, its kind and whether the caller manages it, and whether the caller may add one
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/destinations')]
 	public function destinations(): DataResponse {
-		return new DataResponse(['destinations' => $this->destinations->visible($this->user())]);
+		return new DataResponse(['destinations' => $this->destinations->visible($this->user()), 'canAdd' => $this->destinations->canAdd($this->user())]);
 	}
 
 	/**

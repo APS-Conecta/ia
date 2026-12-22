@@ -5,7 +5,7 @@
 		<p class="ia-lead">
 			Las carpetas donde se guardan las actas del establecimiento. Ves las que puedes abrir.
 		</p>
-		<div v-if="manager" class="ia-chips">
+		<div v-if="canAdd" class="ia-chips">
 			<NcButton variant="primary" :disabled="state !== 'ready'" @click="add">
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiPlus" />
@@ -24,7 +24,7 @@
 		<NcEmptyContent
 			v-else-if="destinations.length === 0"
 			name="Todavía no hay destinos que puedas abrir"
-			:description="manager ? 'Con «Agregar destino» eliges una carpeta donde puedas crear archivos.' : 'Quien administra «IA» los agrega.'">
+			:description="canAdd ? 'Con «Agregar destino» eliges una carpeta donde puedas crear archivos.' : 'Quien administra «IA» los agrega.'">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiFolderOutline" />
 			</template>
@@ -117,13 +117,8 @@ export default {
 	components: { EscribaMicrophone, NcActionButton, NcButton, NcDialog, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcTextField },
 	props: { admin: { type: Boolean, default: false } },
 	setup: () => ({ mdiClose, mdiFolderOutline, mdiPencilOutline, mdiPlus }),
-	data: () => ({ state: 'loading', destinations: [], renaming: null }),
+	data: () => ({ state: 'loading', destinations: [], canAdd: false, renaming: null }),
 	computed: {
-		/** Whether the person manages a Destination, or is an admin (who manages every one). */
-		manager() {
-			return this.admin || this.destinations.some((destination) => destination.manages)
-		},
-
 		/** The Destinations by kind, the kinds none has left out. */
 		groups() {
 			return Object.entries(GROUPS)
@@ -145,7 +140,9 @@ export default {
 
 	async mounted() {
 		try {
-			this.destinations = (await ocsGet('destinations')).destinations
+			const answer = await ocsGet('destinations')
+			this.destinations = answer.destinations
+			this.canAdd = answer.canAdd
 			this.state = 'ready'
 		} catch (error) {
 			console.error('ia: the Destinations did not load', error)
