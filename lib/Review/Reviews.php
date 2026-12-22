@@ -102,7 +102,8 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 
 	/**
 	 * Reviews the file $fileId for $userId: now when it is short, in Off hours otherwise. A file
-	 * they already have a Review of is that Review, asked again when it failed or the file changed.
+	 * they already have a Review of is that Review, asked again when it failed, the file changed or
+	 * the $instructions differ from its own, under way or not.
 	 *
 	 * @return array{review: IaReview, start: 'now'|'offHours', created: bool}
 	 * @throws NotFoundException when they can't open it
@@ -117,7 +118,8 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		$report = $this->reports->manualOf($userId, $fileId);
 		if ($report !== null) {
 			$run = $this->runs->of(Run::REVIEW, (string)$report->getId()) ?? throw new NotFoundException();
-			if (!self::underWay($run) && ($run->getState() === Run::FAILED || $file->getEtag() !== $report->getEtag())) {
+			$changed = (string)$report->getInstructions() !== $instructions;
+			if ($changed || (!self::underWay($run) && ($run->getState() === Run::FAILED || $file->getEtag() !== $report->getEtag()))) {
 				$report->setCreatedAt($this->time->getTime());
 				$report->setInstructions($instructions === '' ? null : $instructions);
 				$this->begin($run, $report, $this->restart($report, $run, $file, $this->reader->read($file)));
