@@ -2,6 +2,7 @@ import { FileType, Permission, registerFileAction } from '@nextcloud/files'
 import { generateFilePath, generateUrl } from '@nextcloud/router'
 import { ocsPost } from './api.js'
 import { mdiCreation } from './icons.js'
+import { askInstructions } from './reviewInstructions.js'
 import { reads, requestedText, requestFailedText } from './reviews.js'
 
 // «Revisar con IA» in a file's menu in Files (APS-Conecta/ia#5): the same Review as «Revisar un
@@ -20,8 +21,12 @@ registerFileAction({
 		&& reads(node),
 	async exec({ nodes: [node] }) {
 		const [{ showError, showMessage, ToastType }] = await Promise.all([import('@nextcloud/dialogs'), import('@nextcloud/dialogs/style.css')])
+		const instructions = await askInstructions()
+		if (instructions === undefined) {
+			return null
+		}
 		try {
-			const requested = await ocsPost('reviews', { fileId: node.fileid })
+			const requested = await ocsPost('reviews', { fileId: node.fileid, instructions })
 			const reviewUrl = generateUrl('/apps/ia/') + `#revisiones/${requested.review.id}`
 			const message = document.createElement('span')
 			const link = document.createElement('a')
