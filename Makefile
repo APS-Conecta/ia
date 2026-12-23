@@ -67,7 +67,7 @@ STYLE := status=0; \
 	exit $$status
 
 style: deps
-	npm run lint-js; status=$$?; \
+	npm run lint-js && node --test tests/lint/browser-specs.test.mjs; status=$$?; \
 	$(DOCKER) sh -c '$(STYLE)' || status=1; \
 	exit $$status
 

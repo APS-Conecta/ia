@@ -32,12 +32,12 @@ test('Pieces are cut on a pause from 10 s and at 30 s, and the page says when th
 	const sent = uploads(page)
 	await login(page, who, '#escriba')
 	await start(page, 'Tono')
-	const behind = page.getByText('El texto va atrasado')
+	const behind = page.getByText('El texto va atrasado', { exact: true })
 
 	await test.step('one Piece waiting is «procesando…»; two are the text running behind', async () => {
 		await page.route(LOOK, (route) => route.fulfill({ status: 500 }))
 		await expect.poll(() => sent.length, { timeout: 40_000 }).toBe(1)
-		await expect(transcript(page).getByText('procesando…')).toBeVisible()
+		await expect(transcript(page).getByText('procesando…', { exact: true })).toBeVisible()
 		await expect(behind).toBeHidden()
 		await expect.poll(() => sent.length, { timeout: 40_000 }).toBe(2)
 		await expect(behind).toBeVisible()

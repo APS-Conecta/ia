@@ -27,7 +27,7 @@ test('«Documentos» offers no Cargo filter and shows no Cargos', async ({ page,
 	await expect(filters).toHaveText([/^Todos/, /^Nuevos y cambiados/, /^Por vencer/, /^Con hallazgos/])
 	await expect(page.getByRole('cell', { name: /protocolo-curaciones\.txt/ })).toBeVisible()
 	await expect(page.getByRole('columnheader')).toHaveText(['Nombre', 'Lectura', 'Vigencia', 'Revisión'])
-	await expect(page.getByText(CARGO)).toHaveCount(0)
+	await expect(page.getByText(CARGO, { exact: true })).toHaveCount(0)
 })
 
 test('«Para ti» lists no documents for the Cargo, and a Reading shows no Cargos', async ({ page, who }) => {
@@ -40,12 +40,12 @@ test('«Para ti» lists no documents for the Cargo, and a Reading shows no Cargo
 	})))
 	await login(page, who)
 
-	await expect(page.getByText('Estas listas vienen de tu calendario, no del modelo.')).toBeVisible()
+	await expect(page.getByText('Estas listas vienen de tu calendario, no del modelo.', { exact: true })).toBeVisible()
 	await expect(page.getByRole('heading', { name: 'Protocolos por vencer' })).toBeVisible()
-	await expect(page.getByText('para-tu-cargo.txt')).toHaveCount(0)
+	await expect(page.getByText('para-tu-cargo.txt', { exact: true })).toHaveCount(0)
 
-	await page.getByText('por-vencer.txt').click()
+	await page.getByText('por-vencer.txt', { exact: true }).click()
 	const reading = page.getByRole('dialog', { name: 'por-vencer.txt' })
-	await expect(reading.getByText('Resumen de prueba.')).toBeVisible()
-	await expect(reading.getByText(CARGO)).toHaveCount(0)
+	await expect(reading.getByText('Resumen de prueba.', { exact: true })).toBeVisible()
+	await expect(reading.getByText(CARGO, { exact: true })).toHaveCount(0)
 })

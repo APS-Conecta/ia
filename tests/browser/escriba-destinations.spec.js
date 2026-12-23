@@ -7,7 +7,7 @@
 // holds the microphone and volume «Nueva acta» uses; and what the pages do when the server refuses
 // or fails.
 
-const { DESTINATION, DESTINATIONS, expect, go, pick, refused, shows, test } = require('./escriba')
+const { DESTINATION, DESTINATIONS, act, expect, go, menuItems, pick, refused, shows, test } = require('./escriba')
 const { folder, login, occ, ocsAnswer } = require('./instance')
 
 /** The folder the admin adds as a second Destination. */
@@ -38,17 +38,8 @@ const destinationOf = (id, name, fields = {}) => ({ id, folder: id, name, path: 
 /** Answers the list of Destinations with $destinations. */
 const listing = (page, destinations, canAdd = destinations.some((one) => one.manages)) => page.route(DESTINATIONS, (route) => (route.request().method() === 'GET' ? route.fulfill(ocsAnswer({ destinations, canAdd })) : route.fallback()))
 
-/** Opens the actions of the Destination at $path, unless they are open, and asks $action in that menu. */
-async function act(page, path, action) {
-	const button = page.getByRole('button', { name: `Acciones de ${path}` })
-	// A removal the server refuses leaves the Destination and its menu open (aria-expanded true, one visible «Quitar destino», measured in ia#196): a click on the button would shut it.
-	if ((await button.getAttribute('aria-expanded')) !== 'true') {
-		await button.click()
-	}
-	await expect(button).toHaveAttribute('aria-expanded', 'true')
-	const menu = page.locator(`[id="${await button.getAttribute('aria-controls')}"]`)
-	await menu.getByRole('menuitem', { name: action }).click()
-}
+/** The actions button of the Destination at $path. */
+const actionsOf = (page, path) => page.getByRole('button', { name: `Acciones de ${path}` })
 
 /** The Destinations «Nueva acta» offers, as its select lists them. */
 async function offered(page) {
@@ -68,17 +59,17 @@ test('a staff member lists their Destinations without changing one, and «Nueva 
 	await expect(page.getByRole('heading', { name: 'Configuración', level: 2 })).toBeVisible()
 	await expect(page.getByRole('heading', { name: 'Destinos del establecimiento', level: 3 })).toBeVisible()
 	await expect(page.getByRole('heading', { name: 'Instancias', level: 4 })).toBeVisible()
-	await expect(page.getByText('Quién los administra')).toBeVisible()
+	await expect(page.getByText('Quién los administra', { exact: true })).toBeVisible()
 	await expect(list(page).getByRole('listitem')).toHaveCount(1)
 	await expect(list(page).getByRole('listitem').first()).toContainText(`/${DESTINATION}`)
 	await expect(page.getByRole('button', { name: 'Agregar destino' })).toHaveCount(0)
 	await expect(page.getByRole('button', { name: `Acciones de /${DESTINATION}` })).toHaveCount(0)
-	await expect(list(page).getByText('Predeterminado')).toHaveCount(0)
+	await expect(list(page).getByText('Predeterminado', { exact: true })).toHaveCount(0)
 	await expect(page.getByRole('heading', { name: 'Este equipo', level: 3 })).toBeVisible()
 
 	await go(page, '#escriba/nueva')
 	expect(await offered(page)).toEqual([`/${DESTINATION}`])
-	await expect(page.getByText(`/${DESTINATION}`)).toBeVisible()
+	await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
 	await page.getByRole('link', { name: 'Administrar destinos' }).click()
 	await expect(page).toHaveURL(/#escriba\/configuracion$/)
 })
@@ -115,7 +106,7 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 
 	await test.step('a Destination is renamed in a dialog; the server refusing or failing says so and keeps the name', async () => {
 		const rename = async (name) => {
-			await act(page, `/${PROGRAMA}`, 'Cambiar nombre')
+			await act(actionsOf(page, `/${PROGRAMA}`), 'Cambiar nombre')
 			const dialog = page.getByRole('dialog', { name: 'Cambiar nombre' })
 			// A click on «Guardar» while the dialog opens is lost, with the textbox filled and no request sent (measured in ia#200): the dialog is settled once its focus trap holds the focus.
 			await expect.poll(() => dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
@@ -173,24 +164,24 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 
 	await test.step('a removal the server refuses or fails says so', async () => {
 		await refuse(page, ONE, 'DELETE', { status: 404, json: refused('No encontramos ese destino.') })
-		await act(page, `/${DESTINATION}`, 'Quitar destino')
+		await act(actionsOf(page, `/${DESTINATION}`), 'Quitar destino')
 		await shows(page, 'No encontramos ese destino.')
 		await page.unroute(ONE)
 		await refuse(page, ONE, 'DELETE', { status: 500 })
-		await act(page, `/${DESTINATION}`, 'Quitar destino')
+		await act(actionsOf(page, `/${DESTINATION}`), 'Quitar destino')
 		await shows(page, 'No se pudo quitar el destino. Vuelve a intentarlo en un momento.')
 		await page.unroute(ONE)
 		await expect(list(page).getByRole('listitem')).toHaveCount(2)
 	})
 
 	await test.step('removing the Destinations one by one leaves none, and «Nueva acta» waits for one', async () => {
-		await act(page, `/${PROGRAMA}`, 'Quitar destino')
+		await act(actionsOf(page, `/${PROGRAMA}`), 'Quitar destino')
 		await expect(list(page).getByRole('listitem')).toHaveCount(1)
-		await act(page, `/${DESTINATION}`, 'Quitar destino')
-		await expect(page.getByText('Todavía no hay destinos que puedas abrir')).toBeVisible()
+		await act(actionsOf(page, `/${DESTINATION}`), 'Quitar destino')
+		await expect(page.getByText('Todavía no hay destinos que puedas abrir', { exact: true })).toBeVisible()
 		await go(page, '#escriba/nueva')
 		await page.getByLabel('Título o tipo de reunión').fill('Comité de calidad')
-		await expect(page.getByText('Falta elegir el destino.')).toBeVisible()
+		await expect(page.getByText('Falta elegir el destino.', { exact: true })).toBeVisible()
 		await expect(page.getByPlaceholder('Ningún destino elegido')).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Comenzar grabación' })).toBeDisabled()
 	})
@@ -215,8 +206,7 @@ test('a jefatura changes only their team, the director every Destination, and th
 	await expect(page.getByRole('heading', { level: 4 })).toHaveText(['Dirección y Subdirección', 'Programas', 'Sectores'])
 	await expect(list(page, 'Programas').getByRole('listitem')).toHaveCount(1)
 	await expect(page.getByRole('button', { name: /^Acciones de / })).toHaveCount(1)
-	await page.getByRole('button', { name: `Acciones de /${PROGRAMA}` }).click()
-	await expect(page.getByRole('menuitem')).toHaveText(['Cambiar nombre', 'Quitar destino'])
+	await expect(await menuItems(actionsOf(page, `/${PROGRAMA}`))).toHaveText(['Cambiar nombre', 'Quitar destino'])
 	await page.keyboard.press('Escape')
 
 	const opened = page.waitForRequest((request) => request.method() === 'PROPFIND' && decodeURIComponent(request.url()).includes(`/files/${who.uid}/${PROGRAMA}`))

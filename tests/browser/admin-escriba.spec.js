@@ -76,19 +76,19 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 		await test.step('the section shows it on for all staff, the letterhead from theming and the fixed facts', async () => {
 			await expect(enabled).toBeChecked()
 			await expect(page.getByRole('heading', { name: 'Escriba Virtual', exact: true })).toBeVisible()
-			await expect(page.getByText('Lo usa todo el personal.')).toBeVisible()
+			await expect(page.getByText('Lo usa todo el personal.', { exact: true })).toBeVisible()
 			const letterhead = page.getByRole('figure', { name: 'Membrete de las actas' })
 			await expect(letterhead.getByText(establishment, { exact: true })).toBeVisible()
 			await expect(letterhead.getByRole('img', { name: 'Logo del establecimiento' })).toBeVisible()
 			await expect(page.getByRole('link', { name: 'Cambiar en Diseño' })).toHaveAttribute('href', /\/settings\/admin\/theming$/)
-			await expect(page.getByText('La grabación y la transcripción se borran al finalizar el acta, o un día después de escrita.')).toBeVisible()
-			await expect(page.getByText('Idioma: español.')).toBeVisible()
+			await expect(page.getByText('La grabación y la transcripción se borran al finalizar el acta, o un día después de escrita.', { exact: true })).toBeVisible()
+			await expect(page.getByText('Idioma: español.', { exact: true })).toBeVisible()
 		})
 
 		await test.step('a refused save says why and leaves the switch as it was', async () => {
 			await page.route(ESCRIBA, (route) => route.fulfill({ status: 422, json: refused('Motivo de prueba del rechazo.') }))
 			expect((await flip(page)).status).toBe(422)
-			await expect(page.getByText('Motivo de prueba del rechazo.')).toBeVisible()
+			await expect(page.getByText('Motivo de prueba del rechazo.', { exact: true })).toBeVisible()
 			await expect(enabled).toBeChecked()
 			await page.unroute(ESCRIBA)
 		})
@@ -111,7 +111,7 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 			// NcSelect ellipsises a long option's name in the middle: its text holds the whole name.
 			await page.getByRole('option').filter({ hasText: groupName }).click()
 			expect(await save).toEqual({ body: { enabled: true, groups: [group] }, status: 200 })
-			await expect(page.getByText('Lo usan solo los miembros de estos grupos.')).toBeVisible()
+			await expect(page.getByText('Lo usan solo los miembros de estos grupos.', { exact: true })).toBeVisible()
 			expect(await offered(page)).toBe(false)
 		})
 	} finally {

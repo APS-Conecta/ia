@@ -59,13 +59,13 @@ test('«Nueva acta» starts on the latest Meeting\'s Destination and an Acta ant
 	await login(page, who, '#escriba/nueva')
 	await test.step('it starts on the Destination of the latest Meeting, and the hint says the header row', async () => {
 		await expect(page.getByText(`/${council}`, { exact: true })).toBeVisible()
-		await expect(page.getByText(`«Instancia: ${council}»`)).toBeVisible()
+		await expect(page.getByText(`«Instancia: ${council}»`, { exact: true })).toBeVisible()
 	})
 	await test.step('an Acta anterior of the other Destination switches to it', async () => {
 		await page.getByLabel('Acta anterior', { exact: true }).click()
 		await page.getByRole('option').filter({ hasText: `Reunión de sector ${tag}` }).click()
 		await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
-		await expect(page.getByText(`«Instancia: ${DESTINATION}»`)).toBeVisible()
+		await expect(page.getByText(`«Instancia: ${DESTINATION}»`, { exact: true })).toBeVisible()
 	})
 })
 
@@ -75,7 +75,7 @@ test('«Nueva acta» lists the Destinations grouped by kind, and the hint names 
 	await describe(page, (destination) => ({ kind: destination.name === DESTINATION ? 'unidad' : 'programa' }))
 
 	await login(page, who, '#escriba/nueva')
-	await expect(page.getByText(`«Programa: ${council}»`)).toBeVisible()
+	await expect(page.getByText(`«Programa: ${council}»`, { exact: true })).toBeVisible()
 	expect(await options(page)).toEqual([`/${council}`, `/${DESTINATION}`])
 })
 
@@ -107,12 +107,12 @@ test('the list filters by team: a team covers all its Destinations, an Instancia
 	await expect(page.getByRole('option', { name: instancia })).toHaveCount(1)
 	await page.getByRole('option', { name: programa }).click()
 	await expect(titles).toHaveCount(2)
-	await expect(list.getByText(`Reunión de instancia ${tag}`)).toHaveCount(0)
+	await expect(list.getByText(`Reunión de instancia ${tag}`, { exact: true })).toHaveCount(0)
 
 	await filter.click()
 	await page.getByRole('option', { name: instancia }).click()
 	await expect(titles).toHaveCount(1)
-	await expect(list.getByText(`Reunión de instancia ${tag}`)).toBeVisible()
+	await expect(list.getByText(`Reunión de instancia ${tag}`, { exact: true })).toBeVisible()
 
 	await filter.click()
 	await page.getByRole('option', { name: 'Todos los equipos' }).click()
