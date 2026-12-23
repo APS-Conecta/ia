@@ -1,5 +1,11 @@
 import { recommendedJavascript } from '@nextcloud/eslint-config'
 
+// A regular expression is a substring match written down; a string says exact: true or exact: false.
+const looseGetByText = {
+	selector: "CallExpression[callee.property.name='getByText'][arguments.length=1]:not([arguments.0.regex]):not([arguments.0.type='NewExpression'])",
+	message: 'getByText(text) matches a substring and, for a toast, finds its screen-reader copy too: pass { exact: true } (or { exact: false } for a substring on purpose).',
+}
+
 // Nextcloud's ESLint config as shipped (rule 13 of «Estándares de código»): its code style, Vue 3, and JavaScript in
 // .vue files. The theme check is the shared style check (ci.yml's job style).
 export default [
@@ -30,11 +36,7 @@ export default [
 			// ia#160's four flake fixes: a toast also sits in a screen-reader copy that reads «Error: » before it, so a loose
 			// text match finds two elements (ia#203), and an actions menu clicked before it settles loses the click
 			// (ia#196, ia#200).
-			'no-restricted-syntax': ['error', {
-				// A regular expression is a substring match written down; a string says exact: true or exact: false.
-				selector: "CallExpression[callee.property.name='getByText'][arguments.length=1]:not([arguments.0.regex]):not([arguments.0.type='NewExpression'])",
-				message: 'getByText(text) matches a substring and, for a toast, finds its screen-reader copy too: pass { exact: true } (or { exact: false } for a substring on purpose).',
-			}, {
+			'no-restricted-syntax': ['error', looseGetByText, {
 				selector: "CallExpression[callee.property.name='getByRole'][arguments.0.value='menuitem']",
 				message: 'Open an actions menu through act() or menuItems() of tests/browser/escriba.js, which wait for the menu.',
 			}],
@@ -43,6 +45,7 @@ export default [
 	{
 		// The helpers that every other spec's menu step goes through.
 		files: ['tests/browser/escriba.js'],
-		rules: { 'no-restricted-syntax': 'off' },
+		// Only the menu click is allowed there: a loose getByText still fails.
+		rules: { 'no-restricted-syntax': ['error', looseGetByText] },
 	},
 ]

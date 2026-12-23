@@ -46,6 +46,10 @@ test('passes a menuitem picked in escriba.js, where the helpers live', async () 
 	assert.deepEqual(await reported("page.getByRole('menuitem', { name: 'Quitar destino' })\n", 'tests/browser/escriba.js'), [])
 })
 
+test('fails a loose getByText in escriba.js, where only the menu click is allowed', async () => {
+	assert.deepEqual(await reported("page.getByText('Guardado')\n", 'tests/browser/escriba.js'), ['no-restricted-syntax'])
+})
+
 test('passes a loose getByText outside tests/browser', async () => {
 	assert.deepEqual(await reported("page.getByText('Guardado.')\n", 'tools/fixture.js'), [])
 })
