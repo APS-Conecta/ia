@@ -87,13 +87,18 @@ function newIndex(string $es, string $index): void {
 	answer('PUT', "$es/$index", INDEX_BODY);
 }
 
-/** Stores documents ([id, text, vector or null]) in the index, one request. */
-function store(string $es, string $index, array $documents): void {
+/** @return string the `_bulk` body that stores documents ([id, text, vector or null]) */
+function bulkBody(array $documents): string {
 	$lines = '';
 	foreach ($documents as [$id, $text, $vector]) {
 		$lines .= json_encode(['index' => new stdClass()]) . "\n" . json_encode(['id' => $id, 'text' => $text] + ($vector === null ? [] : ['vec' => $vector]), JSON_UNESCAPED_UNICODE) . "\n";
 	}
-	answer('POST', "$es/$index/_bulk", $lines)['errors'] === false || refuse('Elasticsearch refused a document');
+	return $lines;
+}
+
+/** Stores documents ([id, text, vector or null]) in the index, one request. */
+function store(string $es, string $index, array $documents): void {
+	answer('POST', "$es/$index/_bulk", bulkBody($documents))['errors'] === false || refuse('Elasticsearch refused a document');
 }
 
 /** @return array{float, ?list<string>} the seconds a search took, and the passage ids it found, best first (null when Elasticsearch gave no answer) */

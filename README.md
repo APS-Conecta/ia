@@ -28,7 +28,7 @@ scripts/            comprobaciones del modelo y del modelo de voz, y generador d
 src/                interfaz en Vue
 templates/          plantillas PHP de la página y de la administración
 tests/              compuertas estáticas, pruebas de tools/, primera costura (API OCS y occ) y segunda (navegador)
-tools/              pruebas de calidad de las lecturas y de las actas
+tools/              pruebas de calidad de las lecturas, de las actas y de la búsqueda
 AGENTS.md           reglas para agentes, en inglés
 CHANGELOG.md        registro de cambios, en inglés
 CONTEXT.md          vocabulario del dominio, en inglés

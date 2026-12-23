@@ -29,16 +29,19 @@ $loaded = fn () => implode('; ', array_map(
 	answer('GET', $o['ollama'] . '/api/ps')['models'] ?? [],
 ));
 
+/** Asks the Model a short question, which loads it and keeps it loaded. */
+$warm = fn () => answer('POST', $o['ollama'] . '/api/generate', ['model' => $o['model'], 'prompt' => 'Hola', 'stream' => false, 'options' => ['num_predict' => 4], 'keep_alive' => '10m']);
+
 echo 'Machine: ' . machine() . "\n";
 $start = microtime(true);
-answer('POST', $o['ollama'] . '/api/generate', ['model' => $o['model'], 'prompt' => 'Hola', 'stream' => false, 'options' => ['num_predict' => 4], 'keep_alive' => '10m']);
+$warm();
 echo sprintf("%s loaded and answered in %.1f s\n", $o['model'], microtime(true) - $start);
 foreach (['question' => $question, 'passage (' . strlen($passage) . ' characters)' => $passage] as $label => $text) {
 	$times = array_map(fn () => embed($o['ollama'], [$text])[1], range(1, (int)$o['repeat']));
 	echo sprintf("One %s: cold %.1f s, then median %.1f s\n", $label, $times[0], median(array_slice($times, 1) ?: $times));
 }
 echo 'Loaded after the vectors: ' . $loaded() . "\n";
-answer('POST', $o['ollama'] . '/api/generate', ['model' => $o['model'], 'prompt' => 'Hola', 'stream' => false, 'options' => ['num_predict' => 4], 'keep_alive' => '10m']);
+$warm();
 echo 'Loaded after the Model answers again: ' . $loaded() . "\n";
 if ($o['container'] !== '') {
 	passthru('docker stats --no-stream --format ' . escapeshellarg('Container {{.Name}} uses {{.MemUsage}}') . ' ' . escapeshellarg($o['container']));

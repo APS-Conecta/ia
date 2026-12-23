@@ -28,11 +28,7 @@ newIndex($o['es'], CAPACITY_INDEX);
 echo 'Machine: ' . machine() . "\n";
 for ($stored = 0; $stored < (int)$o['docs']; $stored += BATCH) {
 	$batch = array_map(fn ($n) => ["passage-$n", $laws[$n % count($laws)]['text'] . " copia $n", $vector()], range($stored, $stored + BATCH - 1));
-	$body = '';
-	foreach ($batch as [$id, $text, $vec]) {
-		$body .= json_encode(['index' => new stdClass()]) . "\n" . json_encode(['id' => $id, 'text' => $text, 'vec' => $vec], JSON_UNESCAPED_UNICODE) . "\n";
-	}
-	[, $result] = call('POST', $o['es'] . '/' . CAPACITY_INDEX . '/_bulk', $body);
+	[, $result] = call('POST', $o['es'] . '/' . CAPACITY_INDEX . '/_bulk', bulkBody($batch));
 	if (($result['errors'] ?? true) !== false) {
 		echo "Elasticsearch stopped answering, or refused a document, in the batch after $stored passages\n";
 		exit(1);
