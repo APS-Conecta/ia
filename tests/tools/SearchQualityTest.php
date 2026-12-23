@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Ia\Tests\Tools;
+
+/**
+ * The search quality test's scoring (APS-Conecta/ia#209), through its command line, over a few
+ * made-up passages and no Model: the table of words, meaning and both, the weight, the positions,
+ * a run on part of the set, and the question set's own consistency with the corpus.
+ */
+final class SearchQualityTest extends ToolTestCase {
+	protected const TOOL = __DIR__ . '/../../tools/search-quality';
+
+	public function testEachWayOfRankingCountsTheRightArticleFirstAndInTheFirstSix(): void {
+		// Question 1: words put the answer first, meaning sixth. Question 2: words seventh, meaning first.
+		$filler = ['f1', 'f2', 'f3', 'f4', 'f5'];
+		[$code, $out] = $this->score(
+			[['a', 'staff', ['A']], ['b', 'staff', ['B']]],
+			['words' => [['A', ...$filler], [...$filler, 'f6', 'B']], 'meaning' => [[...$filler, 'A'], ['B', ...$filler]]],
+		);
+		self::assertSame(0, $code, $out);
+		self::assertMatchesRegularExpression('/^words\s+staff\s+1 \/  1 of  2/m', $out);
+		self::assertMatchesRegularExpression('/^meaning\s+staff\s+1 \/  2 of  2/m', $out);
+		self::assertStringContainsString(' 1  staff  words 1   meaning 6   ', $out);
+		self::assertStringContainsString(' 2  staff  words 7   meaning 1   ', $out);
+	}
+
+	public function testTheWeightMovesBothFromWordsAloneToMeaningAlone(): void {
+		// Words rank the answer first, meaning ranks a wrong passage first and the answer second.
+		[$code, $out] = $this->score([['a', 'staff', ['A']]], ['words' => [['A', 'X']], 'meaning' => [['X', 'A']]]);
+		self::assertSame(0, $code, $out);
+		self::assertMatchesRegularExpression('/^weight 0\s+staff\s+1 \/  1 of  1/m', $out);
+		self::assertMatchesRegularExpression('/^weight 1\s+staff\s+0 \/  1 of  1/m', $out);
+		[, $heavy] = $this->score([['a', 'staff', ['A']]], ['words' => [['A', 'X']], 'meaning' => [['X', 'A']]], '0.9');
+		self::assertStringContainsString('both (meaning weighs 0.9)', $heavy);
+		self::assertStringContainsString('both 2', $heavy);
+	}
+
+	public function testAnyOfSeveralAnswersCountsAndAMissingOneIsADash(): void {
+		[$code, $out] = $this->score(
+			[['a', 'exact', ['A1', 'A2']], ['b', 'exact', ['B']]],
+			['words' => [['X', 'A2', 'A1'], ['X', 'Y']], 'meaning' => [['A1'], ['B']]],
+		);
+		self::assertSame(0, $code, $out);
+		self::assertStringContainsString(' 1  exact  words 2   meaning 1   ', $out);
+		self::assertStringContainsString(' 2  exact  words -   meaning 1   ', $out);
+	}
+
+	public function testARunOnPartOfTheSetScoresOnlyTheQuestionsItHolds(): void {
+		[$code, $out] = $this->score(
+			[['a', 'staff', ['A']], ['b', 'staff', ['B']], ['c', 'exact', ['C']]],
+			['words' => [1 => ['B']], 'meaning' => [1 => ['B']]],
+		);
+		self::assertSame(0, $code, $out);
+		self::assertStringContainsString('Questions scored: 1 of 3; passages with vectors: 1/3', $out);
+		self::assertMatchesRegularExpression('/^words\s+staff\s+1 \/  1 of  1\s+exact\s+0 \/  0 of  0/m', $out);
+		self::assertStringContainsString(' 2  staff  words 1', $out);
+		self::assertStringNotContainsString(' 1  staff', $out);
+	}
+
+	public function testItRefusesAWeightOutsideZeroToOneAndRankingsOfNoQuestion(): void {
+		[$code, , $err] = $this->score([['a', 'staff', ['A']]], ['words' => [['A']], 'meaning' => [['A']]], '1.5');
+		self::assertSame(2, $code);
+		self::assertStringContainsString('the weight is between 0 and 1', $err);
+		[$code, $out, $err] = $this->score([['a', 'staff', ['A']]], ['words' => [], 'meaning' => []]);
+		self::assertSame(2, $code);
+		self::assertSame('', $out);
+		self::assertStringContainsString('the rankings hold no question of the set', $err);
+	}
+
+	public function testEveryAnswerOfTheQuestionSetIsAPassageOfTheCorpus(): void {
+		$ids = array_column($this->json('laws.json'), 'id');
+		$questions = $this->json('questions.json');
+		$groups = array_count_values(array_column($questions, 'group'));
+		self::assertSame(26, $groups['staff']);
+		self::assertGreaterThanOrEqual(10, $groups['exact']);
+		foreach ($questions as $question) {
+			self::assertNotSame([], $question['answers']);
+			self::assertSame([], array_diff($question['answers'], $ids), 'an answer of «' . $question['question'] . '» is no passage of laws.json');
+		}
+		self::assertSame(count($ids), count(array_unique($ids)));
+	}
+
+	/** @return array<mixed> a JSON file of the tool, decoded */
+	private function json(string $name): array {
+		return json_decode((string)file_get_contents(self::TOOL . '/' . $name), true, 512, JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * @param list<array{string, string, list<string>}> $questions question, group, answers
+	 * @param array<string, array<int, list<string>>> $rankings the words' and the meaning's ranking of each question number
+	 * @return array{int, string, string} the exit code, stdout and stderr of score.php
+	 */
+	private function score(array $questions, array $rankings, string $weight = '0.5'): array {
+		file_put_contents($this->dir . '/questions.json', json_encode(array_map(fn ($q) => ['question' => $q[0], 'group' => $q[1], 'answers' => $q[2]], $questions)));
+		file_put_contents($this->dir . '/rankings.json', json_encode($rankings + ['vectors' => count($rankings['meaning']) . '/' . count($questions)]));
+		return self::script('score.php', '--questions', $this->dir . '/questions.json', '--rankings', $this->dir . '/rankings.json', '--weight', $weight);
+	}
+}
