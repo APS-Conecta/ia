@@ -48,7 +48,7 @@ for (const store of ['IndexedDB', 'no IndexedDB']) {
 		await test.step('offline, the page says the Pieces wait in this browser, and the recording goes on', async () => {
 			online = answered(sent)
 			await context.setOffline(true)
-			await expect(page.getByText(OFFLINE)).toBeVisible({ timeout: 40_000 })
+			await expect(page.getByText(OFFLINE, { exact: true })).toBeVisible({ timeout: 40_000 })
 			const heard = seconds(await timer(page).textContent())
 			// Another Piece is cut while offline.
 			await expect.poll(async () => seconds(await timer(page).textContent()), { timeout: 30_000 }).toBeGreaterThan(heard + 12)
@@ -59,7 +59,7 @@ for (const store of ['IndexedDB', 'no IndexedDB']) {
 			await context.setOffline(false)
 			// The two Pieces cut offline, at least.
 			await expect.poll(() => sent.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(online.length + 2)
-			await expect(page.getByText(OFFLINE)).toBeHidden()
+			await expect(page.getByText(OFFLINE, { exact: true })).toBeHidden()
 			expect(answered(sent)).toEqual(sent.map((piece, i) => `${i}:201`))
 			for (let i = 1; i < sent.length; i++) {
 				expect(sent[i].offset, `the Piece ${i} starts where the one before ended`).toBe(sent[i - 1].offset + sent[i - 1].duration)
@@ -79,7 +79,7 @@ test('a closed tab leaves its Meeting Interrumpida, the Piece it kept is sent wh
 	await expect.poll(() => answered(first), { timeout: 40_000 }).toEqual(['0:201'])
 	// The next Piece is cut offline and kept in this browser when the tab closes.
 	await context.setOffline(true)
-	await expect(page.getByText(OFFLINE)).toBeVisible({ timeout: 40_000 })
+	await expect(page.getByText(OFFLINE, { exact: true })).toBeVisible({ timeout: 40_000 })
 	await page.close()
 	await context.setOffline(false)
 	tick(SILENT)
@@ -131,7 +131,7 @@ test('«Continuar grabación» waits while this page records another Meeting and
 		const other = shown(page)
 		await go(page, `#escriba/${id}`)
 		await expect(button).toBeDisabled()
-		await expect(page.getByText('Termina la grabación en curso para continuar esta.')).toBeVisible()
+		await expect(page.getByText('Termina la grabación en curso para continuar esta.', { exact: true })).toBeVisible()
 		await go(page, `#escriba/${other}`)
 		await end(page)
 		await page.waitForURL(/#escriba$/)
@@ -240,7 +240,7 @@ test('a heartbeat refused after the Meeting ended in this page stops nothing mor
 	answer()
 	await expect.poll(() => continues).toHaveLength(1)
 	await page.waitForTimeout(2000)
-	await expect(page.getByText('Esta reunión ya terminó.')).toHaveCount(0)
+	await expect(page.getByText('Esta reunión ya terminó.', { exact: true })).toHaveCount(0)
 	expect(errors).toEqual([])
-	await expect(page.getByText('Graba una reunión en la sala y recibe su acta en tu carpeta de actas.')).toBeVisible()
+	await expect(page.getByText('Graba una reunión en la sala y recibe su acta en tu carpeta de actas.', { exact: true })).toBeVisible()
 })

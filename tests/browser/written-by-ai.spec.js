@@ -44,23 +44,23 @@ test('a Review\'s report is marked «Escrito por IA»', async ({ page, who }) =>
 	await page.route(REVIEW, (route) => route.fulfill(ocsAnswer({ review: DONE_REVIEW })))
 	await login(page, who, `#revisiones/${DONE_REVIEW.id}`)
 
-	await expect(page.getByText(DONE_REVIEW.findings[0].text)).toBeVisible()
+	await expect(page.getByText(DONE_REVIEW.findings[0].text, { exact: true })).toBeVisible()
 	await expect(page.getByText(MARKING, { exact: true })).toBeVisible()
 })
 
 test('an Edition\'s Resumen is marked «Escrito por IA»', async ({ page, who }) => {
 	await openEdition(page, who)
 
-	await expect(page.getByText(PUBLISHED_EDITION.resumen)).toBeVisible()
+	await expect(page.getByText(PUBLISHED_EDITION.resumen, { exact: true })).toBeVisible()
 	await expect(page.getByText(MARKING, { exact: true })).toBeVisible()
 })
 
 test('a Reading\'s summary is marked «Escrito por IA»', async ({ page, who }) => {
 	await openEdition(page, who)
 
-	await page.getByText(READ_DOCUMENT.name).click()
+	await page.getByText(READ_DOCUMENT.name, { exact: true }).click()
 	const reading = page.getByRole('dialog', { name: READ_DOCUMENT.name })
-	await expect(reading.getByText(READ_DOCUMENT.summary)).toBeVisible()
+	await expect(reading.getByText(READ_DOCUMENT.summary, { exact: true })).toBeVisible()
 	await expect(reading.getByText(MARKING, { exact: true })).toBeVisible()
 })
 
@@ -69,10 +69,10 @@ test('a Review\'s findings in «Documentos»\' «Revisión» tab are marked «Es
 	await page.route(DOCUMENT, (route) => route.fulfill(ocsAnswer({ document: { ...WATCHED, summary: READ_DOCUMENT.summary, readAt: READ_DOCUMENT.readAt, latestReview: DONE_REVIEW, appearsIn: [] } })))
 	await login(page, who, '#documentos')
 
-	await page.getByText(WATCHED.name).click()
+	await page.getByText(WATCHED.name, { exact: true }).click()
 	await page.getByRole('tab', { name: 'Revisión' }).click()
 	const revision = page.getByRole('tabpanel', { name: 'Revisión' })
-	await expect(revision.getByText(DONE_REVIEW.findings[0].text)).toBeVisible()
+	await expect(revision.getByText(DONE_REVIEW.findings[0].text, { exact: true })).toBeVisible()
 	await expect(revision.getByText(/^Pedida el /)).toBeVisible()
 	await expect(revision.getByText(MARKING, { exact: true })).toBeVisible()
 })
