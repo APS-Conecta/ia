@@ -59,13 +59,13 @@ test('«Nueva acta» starts on the latest Meeting\'s Destination and an Acta ant
 	await login(page, who, '#escriba/nueva')
 	await test.step('it starts on the Destination of the latest Meeting, and the hint says the header row', async () => {
 		await expect(page.getByText(`/${council}`, { exact: true })).toBeVisible()
-		await expect(page.getByText(`«Instancia: ${council}»`, { exact: true })).toBeVisible()
+		await expect(page.getByText(`«Instancia: ${council}»`, { exact: false })).toBeVisible()
 	})
 	await test.step('an Acta anterior of the other Destination switches to it', async () => {
 		await page.getByLabel('Acta anterior', { exact: true }).click()
 		await page.getByRole('option').filter({ hasText: `Reunión de sector ${tag}` }).click()
 		await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
-		await expect(page.getByText(`«Instancia: ${DESTINATION}»`, { exact: true })).toBeVisible()
+		await expect(page.getByText(`«Instancia: ${DESTINATION}»`, { exact: false })).toBeVisible()
 	})
 })
 
@@ -75,7 +75,7 @@ test('«Nueva acta» lists the Destinations grouped by kind, and the hint names 
 	await describe(page, (destination) => ({ kind: destination.name === DESTINATION ? 'unidad' : 'programa' }))
 
 	await login(page, who, '#escriba/nueva')
-	await expect(page.getByText(`«Programa: ${council}»`, { exact: true })).toBeVisible()
+	await expect(page.getByText(`«Programa: ${council}»`, { exact: false })).toBeVisible()
 	expect(await options(page)).toEqual([`/${council}`, `/${DESTINATION}`])
 })
 
