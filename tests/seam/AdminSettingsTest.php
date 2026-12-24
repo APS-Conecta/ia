@@ -85,7 +85,8 @@ final class AdminSettingsTest extends SeamTestCase {
 			self::assertSame(['model' => $tag, 'speech' => 'parakeet'], $models);
 		} finally {
 			self::occ('config:app:set', '--value=' . $pinned, ...$key);
-			sleep(4);
+			// TaskProcessing's worker keeps app config from its start: one that read the other tag has ended by then.
+			sleep(self::WORKER_RUN);
 		}
 	}
 
