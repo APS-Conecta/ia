@@ -114,6 +114,8 @@ final class LateEditionTest extends SeamTestCase {
 		self::timezone('Pacific/Pago_Pago');
 		self::offHoursNow();
 		$admin = self::admin();
+		$both = self::admin();
+		self::occ('group:adduser', self::$editors, $both);
 		$folder = self::folder(self::$carla, 'Avisos');
 		$share = self::shareWithGroup(self::$carla, '/Avisos', self::$editors);
 		$name = 'Boletín fallido ' . bin2hex(random_bytes(3));
@@ -137,7 +139,7 @@ final class LateEditionTest extends SeamTestCase {
 		self::tick();
 		self::tick();
 		$told = 'No se pudo escribir la edición de ' . $name . ': Nadie del grupo editor puede abrir todas las fuentes del boletín.';
-		foreach ([self::$ana => '#boletines/' . $bulletin, $admin => '/settings/admin/ia'] as $person => $link) {
+		foreach ([self::$ana => '#boletines/' . $bulletin, $admin => '/settings/admin/ia', $both => '#boletines/' . $bulletin] as $person => $link) {
 			$notifications = self::notified($person, 'No se pudo escribir la edición de ' . $name);
 			self::assertSame([$told], array_column($notifications, 'subject'), 'told once, however many ticks');
 			self::assertStringEndsWith($link, $notifications[0]['link']);
