@@ -122,6 +122,12 @@ async function destination(who, id) {
 	expect([200, 201], 'adding a Destination').toContain(added.status)
 }
 
+/** Opens «IA» at $hash afresh: a goto that only changes the hash keeps the page and asks nothing again. */
+async function open(page, hash = '') {
+	await page.goto('about:blank')
+	await page.goto(IA + hash)
+}
+
 /** Logs $who in through the login form and opens «IA» at $hash. */
 async function login(page, who, hash = '') {
 	await page.goto('/login')
@@ -132,4 +138,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, put, remove, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, test, tick }
