@@ -86,6 +86,19 @@ class Editions {
 		return $latest;
 	}
 
+	/** Whether an Edition newer than the Bulletin's last published one is «atrasada». */
+	public function behind(int $bulletinId): bool {
+		foreach ($this->editions->ofBulletin($bulletinId) as $edition) {
+			if ($edition->wasPublished()) {
+				return false;
+			}
+			if ($edition->getLate()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * @return list<IaEditionItem> the Bulletin's Editions $userId can see, newest first: its Editors
 	 *                             also see those they withdrew

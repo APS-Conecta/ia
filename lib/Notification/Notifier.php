@@ -16,6 +16,7 @@ use OCP\Notification\UnknownNotificationException;
 /**
  * «IA»'s notifications, in Spanish: «Revisión lista» to whoever asked for it, «Nueva edición» to a
  * Bulletin's Readers, «Edición atrasada» and a Source that can't be read or is gone to its Editors,
+ * an Edition that could not be written, and why, to its Editors and the admins,
  * «El acta está lista» to a Meeting's Secretario de actas, with a link to the Acta's file, or that it
  * could not be saved, with a link to the Meeting; and to the admins, with a link to «Estado», that
  * the Model or the Speech model has been down for Health::ALERT or that the Recordings' disk has
@@ -45,6 +46,7 @@ class Notifier implements INotifier {
 			'review_ready' => ['Revisión lista: {name}', "$app#revisiones/$id"],
 			'edition_published' => ['Nueva edición: {name}', "$bulletin/$id"],
 			'edition_late' => ['Edición atrasada: {name}', $bulletin],
+			'edition_failed' => ['No se pudo escribir la edición de {name}: {reason}', isset($parameters['estado']) ? $admin : $bulletin],
 			'source_unreadable' => ['No se pudo leer {source}, fuente de {name}', $bulletin],
 			'source_gone' => ['Una fuente de {name} ya no está', $bulletin],
 			'acta_ready' => ['El acta está lista: {name}', $this->url->linkToRouteAbsolute('files.viewcontroller.showFile', ['fileid' => (int)($parameters['file'] ?? 0)])],
@@ -57,7 +59,7 @@ class Notifier implements INotifier {
 		};
 		$rich = [];
 		$parsed = $subject;
-		foreach (['name', 'source'] as $key) {
+		foreach (['name', 'source', 'reason'] as $key) {
 			if (str_contains($subject, '{' . $key . '}')) {
 				$value = (string)($parameters[$key] ?? '');
 				$rich[$key] = ['type' => 'highlight', 'id' => "$key-$id", 'name' => $value];
