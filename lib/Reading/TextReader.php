@@ -28,6 +28,8 @@ use ZipArchive;
  *   page headers come first, each different one once: they may hold what the body doesn't say,
  *   such as the expiry date (APS-Conecta/ia#71). The page count is the larger of the file's own
  *   statistics and CHARS_PER_PAGE characters a page.
+ * - **JSON** only as an IntraVox page (APS-Conecta/ia#148): its title, then its text, heading,
+ *   news and links widgets' words, row by row; a heading starts a section.
  * - A file that won't open, or holds no text, is refused in Spanish; why is logged by its class
  *   and the file's id only, never its text.
  */
@@ -38,7 +40,7 @@ class TextReader {
 	/** Letters below which a PDF page is a scanned image, not text; a PDF is a scan when most pages are. */
 	private const SCAN_LETTERS = 40;
 
-	private const READS = ['txt', 'md', 'pdf', 'docx', 'odt'];
+	private const READS = ['txt', 'md', 'pdf', 'docx', 'odt', 'json'];
 	private const FORMATS = 'Por ahora «IA» revisa archivos PDF, DOCX, ODT, TXT y MD.';
 	private const UNREADABLE = 'No se pudo leer el archivo: puede estar dañado o protegido con contraseña.';
 	private const SCANNED = 'Es un documento escaneado: «IA» todavía no lee escaneos. Sube una versión con texto (PDF de texto, DOCX u ODT).';
@@ -68,6 +70,7 @@ class TextReader {
 			$document = match ($format) {
 				'txt' => self::plain($content, []),
 				'md' => self::markdown($content),
+				'json' => self::page($content),
 				'pdf' => self::pdf($content),
 				'docx' => $this->zipped($content, 'word/document.xml', 'docProps/app.xml', self::docx(...), '~<Pages>(\d+)</Pages>~', '~^word/header\d+\.xml$~'),
 				'odt' => $this->zipped($content, 'content.xml', 'meta.xml', self::odt(...), '~meta:page-count="(\d+)"~', null),
@@ -97,6 +100,48 @@ class TextReader {
 		foreach ($headings[1] as $i => [$title]) {
 			$marks[$headings[0][$i][1]] = Document::heading($title);
 		}
+		return new Document($text, self::pagesOf($text), $marks);
+	}
+
+	/**
+	 * An IntraVox page: the header row's widgets, each row's, then the side columns', each area's
+	 * by column and order. Text may be HTML: its tags go, a block's end being a line's.
+	 *
+	 * @throws Refused when the JSON is no page
+	 * @throws Blank when its widgets hold no text
+	 */
+	private static function page(string $content): Document {
+		$page = json_decode(self::utf8($content), true);
+		if (!is_array($page['layout']['rows'] ?? null)) {
+			throw new Refused(self::FORMATS);
+		}
+		$layout = $page['layout'];
+		$areas = [$layout['headerRow'] ?? [], ...$layout['rows'], $layout['sideColumns']['left'] ?? [], $layout['sideColumns']['right'] ?? []];
+		[$text, $marks] = self::paragraph('', [], (string)($page['title'] ?? ''), true);
+		$titled = strlen($text);
+		foreach ($areas as $area) {
+			$widgets = $area['widgets'] ?? [];
+			usort($widgets, static fn (array $a, array $b): int => [$a['column'] ?? 1, $a['order'] ?? 1] <=> [$b['column'] ?? 1, $b['order'] ?? 1]);
+			foreach ($widgets as $widget) {
+				$type = $widget['type'] ?? null;
+				$words = match ($type) {
+					'text', 'heading' => [$widget['content'] ?? ''],
+					'news' => [$widget['title'] ?? ''],
+					'links' => array_merge([$widget['title'] ?? ''], ...array_map(static fn (array $link): array => [$link['title'] ?? '', $link['text'] ?? ''], $widget['items'] ?? [])),
+					default => [],
+				};
+				foreach ($words as $html) {
+					$line = html_entity_decode(strip_tags((string)preg_replace('~<(br|/p|/li|/h[1-6]|/tr|/div)\b[^>]*>~i', "$0\n", $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+					if (trim($line) !== '') {
+						[$text, $marks] = self::paragraph($text, $marks, $line, $type === 'heading');
+					}
+				}
+			}
+		}
+		if (strlen($text) === $titled) {
+			throw new Blank(self::NO_TEXT);
+		}
+		$text = rtrim($text);
 		return new Document($text, self::pagesOf($text), $marks);
 	}
 

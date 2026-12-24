@@ -8,7 +8,7 @@ namespace OCA\Ia\Reading;
 
 /**
  * A file version as TextReader read it: its text, its length in pages, and where each part of
- * the text stands: a page of a PDF, a section of a DOCX, ODT or MD (its heading), otherwise the
+ * the text stands: a page of a PDF, a section of a DOCX, ODT, MD or IntraVox page (its heading), otherwise the
  * line.
  */
 final class Document {
