@@ -1,8 +1,8 @@
 <template>
 	<div>
 		<NcSettingsSection
-			name="Modelo"
-			:description="`«IA» pide todo a través de la IA de Nextcloud y su conector estándar (Administración › Inteligencia artificial): el texto al modelo y el audio de las reuniones al modelo de voz. Si uno de ellos no responde durante ${ALERT_MINUTES} minutos seguidos, los administradores reciben un aviso; si es el modelo, la página de información general muestra además una advertencia. El respaldo nocturno no cuenta como caída.`">
+			name="Modelos"
+			:description="`Si uno no responde durante ${ALERT_MINUTES} minutos seguidos, los administradores reciben un aviso.`">
 			<NcLoadingIcon v-if="!estado" :size="32" />
 			<template v-else>
 				<NcNoteCard v-if="!estado.model.provider" type="error">
@@ -27,8 +27,24 @@
 		</NcSettingsSection>
 
 		<NcSettingsSection
-			name="Trabajo pendiente"
-			description="Lo que espera al modelo o al modelo de voz, o está en curso. Los boletines y las acciones automáticas corren fuera de horario.">
+			name="Espacio para grabaciones"
+			:description="`Con menos de ${MIN_FREE_GB} GB libres no se puede comenzar una reunión; con menos de ${LOW_FREE_GB} GB, los administradores reciben un aviso.`">
+			<template v-if="estado">
+				<NcNoteCard type="warning">
+					Las grabaciones no entran en las copias de seguridad.
+				</NcNoteCard>
+				<dl class="work">
+					<dt>Usado por las grabaciones</dt>
+					<dd>{{ formatFileSize(estado.disk.used) }}</dd>
+					<dt>Libre</dt>
+					<dd>{{ estado.disk.free === null ? 'No se sabe' : formatFileSize(estado.disk.free) }}</dd>
+				</dl>
+			</template>
+		</NcSettingsSection>
+
+		<NcSettingsSection
+			name="En la fila"
+			description="Los boletines y las acciones automáticas corren fuera de horario.">
 			<dl v-if="estado" class="work">
 				<dt>Revisiones pedidas a mano</dt>
 				<dd>{{ estado.waiting.manual }}</dd>
@@ -50,28 +66,12 @@
 		</NcSettingsSection>
 
 		<NcSettingsSection
-			name="Grabaciones"
-			:description="`El disco donde «Escriba Virtual» guarda las grabaciones y sus transcripciones. Con menos de ${MIN_FREE_GB} GB libres no se puede comenzar una reunión; con menos de ${LOW_FREE_GB} GB, los administradores reciben un aviso.`">
-			<template v-if="estado">
-				<NcNoteCard type="warning">
-					Las grabaciones no entran en las copias de seguridad.
-				</NcNoteCard>
-				<dl class="work">
-					<dt>Usado por las grabaciones</dt>
-					<dd>{{ formatFileSize(estado.disk.used) }}</dd>
-					<dt>Libre</dt>
-					<dd>{{ estado.disk.free === null ? 'No se sabe' : formatFileSize(estado.disk.free) }}</dd>
-				</dl>
-			</template>
-		</NcSettingsSection>
-
-		<NcSettingsSection
-			name="Reuniones interrumpidas"
-			description="Reuniones de «Escriba Virtual» cuya grabación se cortó y que nadie ha continuado ni terminado. Aquí no se muestra nada de lo grabado. Puedes terminarlas, y se escribe el acta con lo que alcanzó a grabarse, o borrar su grabación.">
-			<p v-if="estado && estado.interrupted.length === 0" class="muted">
-				Ninguna.
+			name="Requieren tu atención"
+			description="Reuniones interrumpidas y trabajos que fallaron. De lo grabado no se muestra nada.">
+			<p v-if="estado && estado.interrupted.length === 0 && estado.failed.length === 0" class="muted">
+				Nada requiere tu atención.
 			</p>
-			<ul v-else-if="estado" class="failures" aria-label="Reuniones interrumpidas">
+			<ul v-if="estado && estado.interrupted.length > 0" class="failures" aria-label="Reuniones interrumpidas">
 				<li v-for="meeting in estado.interrupted" :key="meeting.id">
 					<div class="failure">
 						<strong>{{ meeting.title }}</strong>
@@ -107,15 +107,7 @@
 				:message="`Se escribe el acta de «${confirming.meeting.title}» con lo que alcanzó a grabarse y se guarda en su carpeta de actas.`"
 				:buttons="[{ label: 'Cancelar' }, { label: 'Terminar y escribir el acta', variant: 'primary', callback: () => act(confirming.meeting, false) }]"
 				@closing="confirming = null" />
-		</NcSettingsSection>
-
-		<NcSettingsSection
-			name="Fallas"
-			description="Trabajos que no se pudieron terminar, con su último error. «Reintentar» los pone de nuevo en la fila, desde el último paso terminado; los de fuera de horario esperan a ese horario.">
-			<p v-if="estado && estado.failed.length === 0" class="muted">
-				Ninguna.
-			</p>
-			<ul v-else-if="estado" class="failures">
+			<ul v-if="estado && estado.failed.length > 0" class="failures" aria-label="Fallas">
 				<li v-for="run in estado.failed" :key="run.id">
 					<div class="failure">
 						<strong>{{ runName(run) }}</strong>
@@ -217,8 +209,8 @@ function runName({ kind, name, date }) {
 }
 
 /**
- * «Estado», at the top of the «IA» admin page: the Model and the Speech model, the work in line,
- * the Recordings' disk, the Interrumpida Meetings and the failures. While an action on an
+ * «Configuración»'s «Estado»: the Model and the Speech model, the Recordings' disk, the work in
+ * line, and what needs attention, the Interrumpida Meetings and the failures. While an action on an
  * Interrumpida Meeting waits for its answer, no other one starts.
  */
 export default {

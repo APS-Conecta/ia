@@ -63,6 +63,18 @@ class Settings {
 		return array_values($this->appConfig->getValueArray(Application::APP_ID, self::ESCRIBA_GROUPS));
 	}
 
+	/**
+	 * The names of the Model and the Speech model in use, as the connector is configured, read as it
+	 * reads them; '' when unset. The Model's tag without the «-aps» of the one the suite builds with
+	 * the server's CPUs (APS-Conecta/ia#134).
+	 *
+	 * @return array{model: string, speech: string}
+	 */
+	public function models(): array {
+		$named = fn (string $key): string => $this->appConfig->getValueString('integration_openai', $key, lazy: true);
+		return ['model' => (string)preg_replace('/-aps$/', '', $named('default_completion_model_id')), 'speech' => $named('default_stt_model_id')];
+	}
+
 	/** @return array{start: string, end: string} */
 	public function offHours(): array {
 		return $this->appConfig->getValueArray(Application::APP_ID, self::HOURS) + self::OFF_HOURS;

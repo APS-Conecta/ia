@@ -57,6 +57,7 @@ final class ModelDownAlertTest extends SeamTestCase {
 		self::later(106);
 		self::assertTrue(self::health(self::$admin, 'model')['alerted']);
 		self::assertCount(1, self::notified(self::$admin, self::ALERT));
+		self::assertStringEndsWith('#configuracion/estado', self::notified(self::$admin, self::ALERT)[0]['link']);
 		self::assertSame('warning', self::setupCheck());
 		self::later(111);
 		self::assertCount(1, self::notified(self::$admin, self::ALERT), 'told once, however many ticks');
