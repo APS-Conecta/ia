@@ -243,6 +243,21 @@ abstract class SeamTestCase extends TestCase {
 		return $created['data']['bulletin']['id'];
 	}
 
+	/** @return array{documents: list<array<string, mixed>>, counts: array<string, int>} «Documentos» as $person sees it */
+	protected static function watchedDocuments(string $person, string $filter = 'all'): array {
+		$answer = self::ocs($person, 'GET', "/apps/ia/api/v1/documents?filter=$filter");
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data'];
+	}
+
+	/** @return array<string, mixed> the watched document $name, as $person opens it */
+	protected static function watchedDocument(string $person, string $name): array {
+		$row = array_column(self::watchedDocuments($person)['documents'], null, 'name')[$name];
+		$answer = self::ocs($person, 'GET', '/apps/ia/api/v1/documents/' . $row['fileId']);
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data']['document'];
+	}
+
 	/** A DOCX whose page header is $header and whose body is $body's lines. */
 	protected static function docx(string $header, string $body): string {
 		$w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
