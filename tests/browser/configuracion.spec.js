@@ -7,10 +7,13 @@
 
 const { expect, test: base } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
+const { changeAnswer, refused } = require('./escriba')
 const { login, occ, open, person, remove } = require('./instance')
 
-/** The save of «General»'s Editor groups and Off hours. */
+/** The read and the save of «General»'s Editor groups and Off hours. */
 const SAVE = /\/api\/v1\/admin\/settings$/
+/** «Estado»'s answer. */
+const ESTADO = /\/api\/v1\/admin\/estado$/
 
 /** Each test's admin: a fresh account in the admin group, removed afterwards. */
 const test = base.extend({
@@ -96,4 +99,36 @@ test('«Configuración»\'s tabs work with the arrow keys and at 390 px', async 
 		await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
 		expect(await fits(), `${heading} at 390 px`).toBe(true)
 	}
+})
+
+test('«Configuración» says when a Model is not set, when the server refuses and when nothing needs attention', async ({ page, admin }) => {
+	await login(page, admin)
+
+	await test.step('no Model or Speech model set, and a refused save says why', async () => {
+		await changeAnswer(page, SAVE, (data) => ({ ...data, models: { model: '', speech: '' } }))
+		await open(page, '#configuracion')
+		await expect(page.getByText('Sin configurar', { exact: true })).toHaveCount(2)
+		await page.unroute(SAVE)
+		await page.route(SAVE, (route) => route.fulfill({ status: 422, json: refused('Motivo de prueba del rechazo.') }))
+		const save = saved(page)
+		await page.getByLabel('Desde').fill('21:00')
+		expect(await save).toBe(422)
+		await expect(page.getByText('Motivo de prueba del rechazo.', { exact: true })).toBeVisible()
+		await page.unroute(SAVE)
+	})
+
+	await test.step('a tab the hash does not name is «General», whose refused load says so', async () => {
+		await page.route(SAVE, (route) => route.fulfill({ status: 500, body: '' }))
+		await open(page, '#configuracion/otra')
+		await expect(page.getByRole('tab', { name: 'General', exact: true })).toHaveAttribute('aria-selected', 'true')
+		await expect(page.getByText('No se pudo cargar «Configuración». Recarga la página.', { exact: true })).toBeVisible()
+		await page.unroute(SAVE)
+	})
+
+	await test.step('with no Interrumpida Meeting and no failure, nothing needs attention', async () => {
+		await changeAnswer(page, ESTADO, (data) => ({ ...data, interrupted: [], failed: [] }))
+		await open(page, '#configuracion/estado')
+		await expect(page.getByText('Nada requiere tu atención.', { exact: true })).toBeVisible()
+		await page.unroute(ESTADO)
+	})
 })
