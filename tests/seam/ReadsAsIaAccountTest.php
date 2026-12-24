@@ -114,7 +114,9 @@ final class ReadsAsIaAccountTest extends SeamTestCase {
 		self::assertSame('read', $documents[0]['status'], 'the IA account took its Reading');
 		self::assertNotSame('', trim($edition['resumen']), 'the Resumen came from the Reading');
 		self::assertSame([], self::logsHolding(self::$sentinel), 'the document text reached a log');
-		self::assertSame([], self::notified(self::$ana, ''), 'nobody is told of the failures');
+		self::tick();
+		self::assertSame(['No se pudo escribir la edición de ' . self::$twinName . ': Nadie del grupo editor puede abrir todas las fuentes del boletín.'],
+			array_column(self::notified(self::$ana, 'No se pudo escribir la edición de ' . self::$twinName), 'subject'), 'the Editor is told of the failure, once');
 	}
 
 	/** @depends testAMarkedBulletinReadsAFolderItsEditorGroupCanNoLongerOpen */

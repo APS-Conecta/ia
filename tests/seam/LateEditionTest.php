@@ -23,14 +23,16 @@ final class LateEditionTest extends SeamTestCase {
 	private static string $ana;
 	private static string $carla;
 	private static int $bulletin;
+	private static string $editors;
+	private static string $readers;
 
 	public static function setUpBeforeClass(): void {
 		self::timezone('Pacific/Pago_Pago');
 		self::offHoursNow();
 		self::$ana = self::person();
 		self::$carla = self::person();
-		$editors = self::group(self::$ana);
-		$readers = self::group(self::$carla);
+		$editors = self::$editors = self::group(self::$ana);
+		$readers = self::$readers = self::group(self::$carla);
 		self::editorGroups($editors);
 		$folder = self::folder(self::$ana, 'Normas');
 		self::upload(self::$ana, 'Normas/uno.txt', "Norma de higiene de manos: el lavado clínico dura 40 a 60 segundos.\n");
@@ -101,6 +103,60 @@ final class LateEditionTest extends SeamTestCase {
 		self::assertNull(self::writing());
 		self::assertTrue(self::ocs(self::$carla, 'GET', self::API . '/editions/' . $editions[0]['id'])['data']['edition']['late']);
 		self::assertCount(1, self::notified(self::$ana, 'Una fuente de Boletín de normas ya no está'), 'the gone Source is told once');
+	}
+
+	/**
+	 * A Run that fails (APS-Conecta/ia#150): no Editor can open the Source any more, so it fails
+	 * without the Model, as does its retry. Its Bulletin reads an empty folder, so a good Edition
+	 * needs no Model either.
+	 */
+	public function testAFailedRunTellsEditorsAndAdminsAndTheWidgetSaysItIsLate(): void {
+		self::timezone('Pacific/Pago_Pago');
+		self::offHoursNow();
+		$admin = self::admin();
+		$folder = self::folder(self::$carla, 'Avisos');
+		$share = self::shareWithGroup(self::$carla, '/Avisos', self::$editors);
+		$name = 'Boletín fallido ' . bin2hex(random_bytes(3));
+		$created = self::ocs(self::$ana, 'POST', self::API . '/bulletins', [
+			'name' => $name,
+			'editorGroup' => self::$editors,
+			'sources' => [['type' => 'folder', 'id' => (string)$folder]],
+			'readers' => [self::$readers],
+			'schedule' => ['kind' => 'daily'],
+		]);
+		self::assertSame(201, $created['status'], json_encode($created['data']));
+		$bulletin = $created['data']['bulletin']['id'];
+		self::published(self::$carla, $bulletin, 1, self::STEP);
+		$subtitle = static fn (): string => array_column(self::widgetItems(self::$carla), 'subtitle', 'title')[$name];
+		self::assertStringStartsWith('Escrito por IA · ', $subtitle());
+
+		self::assertSame(200, self::ocs(self::$carla, 'DELETE', '/apps/files_sharing/api/v1/shares/' . $share)['status']);
+		self::timezone('Pacific/Kiritimati');
+		self::offHoursNow();
+		self::tick();
+		self::tick();
+		self::tick();
+		$told = 'No se pudo escribir la edición de ' . $name . ': Nadie del grupo editor puede abrir todas las fuentes del boletín.';
+		foreach ([self::$ana => '#boletines/' . $bulletin, $admin => '/settings/admin/ia'] as $person => $link) {
+			$notifications = self::notified($person, 'No se pudo escribir la edición de ' . $name);
+			self::assertSame([$told], array_column($notifications, 'subject'), 'told once, however many ticks');
+			self::assertStringEndsWith($link, $notifications[0]['link']);
+		}
+		self::assertSame([], self::notified(self::$carla, 'No se pudo escribir'), 'its Readers are not');
+		self::assertCount(1, self::editions(self::$carla, $bulletin), 'the last Edition stays published');
+		self::assertStringStartsWith('Edición atrasada · Escrito por IA · ', $subtitle());
+
+		$run = array_column(self::estado($admin)['failed'], 'id', 'name')[$name];
+		$retry = static fn (): array => self::ocs($admin, 'POST', self::API . "/admin/runs/$run/retry");
+		self::assertSame(200, $retry()['status']);
+		self::tick();
+		self::tick();
+		self::assertCount(2, self::notified(self::$ana, 'No se pudo escribir la edición de ' . $name), 'a retry that fails is told too');
+
+		self::shareWithGroup(self::$carla, '/Avisos', self::$editors);
+		self::assertSame(200, $retry()['status']);
+		self::published(self::$carla, $bulletin, 2, self::STEP);
+		self::assertStringStartsWith('Escrito por IA · ', $subtitle(), 'the next good Edition clears the mark');
 	}
 
 	/** @return array<string, mixed>|null the Edition being written, as the Bulletin's Editor sees it */
