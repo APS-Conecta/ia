@@ -101,7 +101,7 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await option(page, `Reunión de sector ${tag}`).click()
 		await expect(page.getByLabel('Título o tipo de reunión', { exact: true })).toHaveValue(`Reunión de sector ${tag}`)
 		await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
-		await expect(page.getByText(notice)).toBeVisible()
+		await expect(page.getByText(notice, { exact: true })).toBeVisible()
 		await expect(offered).toHaveCount(0)
 	})
 
@@ -111,13 +111,13 @@ test('choosing an Acta anterior copies its header and offers its corrected Pendi
 		await page.route(CARRY_OVER, (route) => route.fulfill({ status: 422, json: refused(message) }), { times: 1 })
 		await picker.click()
 		await option(page, `Consejo técnico ${tag}`).click()
-		await expect(page.getByText(message)).toBeVisible()
+		await expect(page.getByText(message, { exact: true })).toBeVisible()
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue('Otra sala')
 
 		await page.route(CARRY_OVER, (route) => route.fulfill({ status: 500 }), { times: 1 })
 		await picker.click()
 		await option(page, `Consejo técnico ${tag}`).click()
-		await expect(page.getByText('No se pudo leer el acta anterior. Vuelve a intentarlo en un momento.')).toBeVisible()
+		await expect(page.getByText('No se pudo leer el acta anterior. Vuelve a intentarlo en un momento.', { exact: true })).toBeVisible()
 		await expect(page.getByLabel('Lugar', { exact: true })).toHaveValue('Otra sala')
 	})
 

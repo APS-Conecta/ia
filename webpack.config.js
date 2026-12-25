@@ -7,7 +7,6 @@ const webpack = require('webpack')
 // AudioWorklet module «Escriba Virtual»'s capture loads (escriba.js).
 webpackConfig.entry = {
 	main: path.join(__dirname, 'src', 'main.js'),
-	admin: path.join(__dirname, 'src', 'admin.js'),
 	files: path.join(__dirname, 'src', 'files.js'),
 	flow: path.join(__dirname, 'src', 'flow.js'),
 	'escriba-worklet': path.join(__dirname, 'src', 'escriba-worklet.js'),

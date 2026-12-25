@@ -60,7 +60,7 @@ async function pauseHeld(page, status = null) {
 	await asked.until
 	await expect(back(page)).toContainText('Grabando')
 	await expect(page.getByText('Grabando', { exact: true })).toBeVisible()
-	await expect(page.getByText(PAUSED_NOTE)).toBeHidden()
+	await expect(page.getByText(PAUSED_NOTE, { exact: false })).toBeHidden()
 	await expect(page.getByRole('button', { name: 'Pausar' })).toBeDisabled()
 	return answer.release
 }
@@ -101,7 +101,7 @@ test('«Pausar» stops the capture, «Reanudar» restarts it where it left off, 
 		await loud(page, 100)
 		await expect(timer(page)).toHaveText(held)
 		answer()
-		await expect(page.getByText(PAUSED_NOTE)).toBeVisible()
+		await expect(page.getByText(PAUSED_NOTE, { exact: false })).toBeVisible()
 		await expect(back(page)).toContainText('En pausa')
 		await expect.poll(() => sent.length).toBe(2)
 		await expect.poll(() => switches).toEqual([['pause', 200]])
@@ -219,7 +219,7 @@ test('a second start is refused with a link to the Meeting recording in another 
 	await fill(page, 'Segunda reunión')
 	const button = page.getByRole('button', { name: 'Comenzar grabación' })
 	await button.click()
-	await expect(page.getByText('Ya estás grabando «En otra pestaña». Termínala antes de comenzar otra.')).toBeVisible()
+	await expect(page.getByText('Ya estás grabando «En otra pestaña». Termínala antes de comenzar otra.', { exact: false })).toBeVisible()
 	await expect(button).toBeEnabled()
 	await expect(page).toHaveURL(/#escriba\/nueva$/)
 	await expect(back(page)).toBeHidden()
@@ -386,7 +386,7 @@ for (const [api, offer] of Object.entries(LOCKS)) {
 		await page.addInitScript(offer)
 		await login(page, who, '#escriba')
 		await start(page, `Pantalla ${api}`)
-		const warning = page.getByText(LOCK_WARNING)
+		const warning = page.getByText(LOCK_WARNING, { exact: true })
 		await expect(warning).toBeHidden()
 		await page.setViewportSize(PHONE)
 		await expect(warning).toBeVisible()

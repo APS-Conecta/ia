@@ -41,8 +41,21 @@ final class AdminSettingsTest extends SeamTestCase {
 		$head = self::person();
 		$delegated = self::group($head);
 		$groups = '/apps/ia/api/v1/admin/groups?search=' . $delegated;
-		self::asDelegatedAdmin($delegated, static function () use ($head, $delegated, $groups): void {
-			self::assertSame(200, self::ocs($head, 'GET', self::SETTINGS)['status']);
+		$other = self::group();
+		$meeting = '/apps/ia/api/v1/admin/meetings/' . PHP_INT_MAX;
+		$retry = '/apps/ia/api/v1/admin/runs/' . PHP_INT_MAX . '/retry';
+		self::asDelegatedAdmin($delegated, static function () use ($head, $delegated, $groups, $other, $meeting, $retry): void {
+			$read = self::ocs($head, 'GET', self::SETTINGS);
+			self::assertSame(200, $read['status']);
+			$administrators = array_column($read['data']['administrators'], 'id');
+			self::assertContains('admin', $administrators);
+			self::assertContains($delegated, $administrators);
+			self::assertNotContains($other, $administrators);
+			// «Estado»'s actions are theirs too: past the authorization, there is no such Run or Meeting.
+			self::assertSame(200, self::ocs($head, 'GET', '/apps/ia/api/v1/admin/estado')['status']);
+			self::assertSame(404, self::ocs($head, 'POST', $retry)['status']);
+			self::assertSame(404, self::ocs($head, 'POST', "$meeting/end")['status']);
+			self::assertSame(404, self::ocs($head, 'DELETE', $meeting)['status']);
 			self::assertContains($delegated, array_column(self::ocs($head, 'GET', $groups)['data']['groups'], 'id'));
 			self::assertSame(200, self::ocs($head, 'PUT', self::SETTINGS, ['editorGroups' => [], 'offHours' => ['start' => '22:00', 'end' => '06:00']])['status']);
 			self::assertSame(200, self::ocs($head, 'PUT', self::ESCRIBA, ['enabled' => true, 'groups' => []])['status']);
@@ -51,7 +64,37 @@ final class AdminSettingsTest extends SeamTestCase {
 			self::assertSame(403, self::ocs($someone, 'PUT', self::SETTINGS, ['editorGroups' => [], 'offHours' => ['start' => '22:00', 'end' => '06:00']])['status']);
 			self::assertSame(403, self::ocs($someone, 'GET', $groups)['status']);
 			self::assertSame(403, self::ocs($someone, 'PUT', self::ESCRIBA, ['enabled' => false, 'groups' => []])['status']);
+			self::assertSame(403, self::ocs($someone, 'GET', '/apps/ia/api/v1/admin/estado')['status']);
+			self::assertSame(403, self::ocs($someone, 'POST', $retry)['status']);
+			self::assertSame(403, self::ocs($someone, 'POST', "$meeting/end")['status']);
+			self::assertSame(403, self::ocs($someone, 'DELETE', $meeting)['status']);
 		});
+	}
+
+	public function testTheSettingsNameTheModelAndTheSpeechModelInUse(): void {
+		$key = ['integration_openai', 'default_completion_model_id'];
+		$pinned = trim(self::occ('config:app:get', ...$key));
+		$tag = 'modelo-' . bin2hex(random_bytes(3)) . ':e2b';
+		try {
+			// The suite builds its Model with the server's CPUs under the pin's tag and «-aps» (APS-Conecta/ia#134).
+			self::occ('config:app:set', '--value=' . $tag . '-aps', ...$key);
+			// The web server keeps app config in APCu for 3 s (AppConfig::LOCAL_CACHE_TTL), which occ can't clear.
+			$admin = self::admin();
+			$until = time() + 30;
+			do {
+				$models = self::ocs($admin, 'GET', self::SETTINGS)['data']['models'];
+				if ($models['model'] === $tag) {
+					break;
+				}
+				sleep(1);
+			} while (time() < $until);
+			// The Speech model's id is the one the Makefile's SETTINGS give the connector.
+			self::assertSame(['model' => $tag, 'speech' => 'parakeet'], $models);
+		} finally {
+			self::occ('config:app:set', '--value=' . $pinned, ...$key);
+			// TaskProcessing's worker keeps app config from its start: one that read the other tag has ended by then.
+			sleep(self::WORKER_RUN);
+		}
 	}
 
 	public function testTheCallerKnowsTheirEditorGroupsAndARemovedGroupStopsCountingAtOnce(): void {

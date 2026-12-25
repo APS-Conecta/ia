@@ -192,6 +192,11 @@ _Avoid_: alerta as a separate kind, incidente
 The nightly window in which «IA» does its unattended work.
 _Avoid_: maintenance window, night batch
 
+**«Configuración»**:
+Where those who administer «IA» set it up and see how it is doing, at the foot of its menu: Nextcloud's admins and
+the groups «IA»'s page in Nextcloud's administration is delegated to. Its tabs are «General» and «Estado».
+_Avoid_: ajustes, settings page
+
 **«Estado»**:
 The admin's view of how «IA» is doing: whether the Model answers, the work in line, the work that failed and the
 Interrumpida Meetings, without their content.

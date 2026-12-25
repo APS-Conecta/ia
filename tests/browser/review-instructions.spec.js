@@ -6,6 +6,7 @@
 // what else to check and send it as `instructions`.
 
 const { expect } = require('@playwright/test')
+const { act } = require('./escriba')
 const { IA, login, ocsAnswer, put, test } = require('./instance')
 
 /** The Reviews' route: a Review asked for. */
@@ -29,7 +30,7 @@ for (const [origin, line] of [
 		await page.route(REVIEW, (route) => route.fulfill(ocsAnswer({ review: { ...DONE_REVIEW, origin } })))
 		await login(page, who)
 		await page.goto(IA + `#revisiones/${DONE_REVIEW.id}`)
-		await expect(page.getByText(line)).toBeVisible()
+		await expect(page.getByText(line, { exact: true })).toBeVisible()
 	})
 }
 
@@ -55,8 +56,7 @@ test('«Revisar con IA» in Files sends what the person typed, nothing on cancel
 	await page.goto('/apps/files/')
 	const row = page.locator(`tr[data-cy-files-list-row-name="${NAME}"]`)
 	const openDialog = async () => {
-		await row.getByRole('button', { name: 'Acciones' }).click()
-		await page.getByRole('menuitem', { name: 'Revisar con IA' }).click()
+		await act(row.getByRole('button', { name: 'Acciones' }), 'Revisar con IA')
 		return page.getByRole('dialog', { name: 'Revisar con IA' })
 	}
 

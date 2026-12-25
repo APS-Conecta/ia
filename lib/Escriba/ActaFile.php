@@ -59,7 +59,7 @@ class ActaFile {
 	}
 
 	/**
-	 * The Letterhead as an Acta takes it from theming now, for the admin page's preview: the
+	 * The Letterhead as an Acta takes it from theming now, for «Configuración»'s preview: the
 	 * establishment's name and the address of the raster logo content() embeds.
 	 *
 	 * @return IaLetterhead

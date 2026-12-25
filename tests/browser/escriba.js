@@ -140,13 +140,13 @@ async function pick(page, name) {
 async function fill(page, title, microphone = null) {
 	await page.getByRole('link', { name: 'Nueva acta' }).or(page.getByRole('button', { name: 'Nueva acta' })).click()
 	await page.getByLabel('Título o tipo de reunión').fill(title)
-	await expect(page.getByText(`/${DESTINATION}`)).toBeVisible()
+	await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
 	if (microphone !== null) {
 		await page.getByRole('combobox', { name: 'Micrófono' }).click()
 		// NcSelect cuts a long name in two, so the option's name is not the microphone's: its title is.
 		await page.getByRole('option').getByTitle(microphone, { exact: true }).click()
 	}
-	await page.getByText('Informé a los asistentes que la reunión será grabada.').click()
+	await page.getByText('Informé a los asistentes que la reunión será grabada.', { exact: true }).click()
 }
 
 /** From «Escriba Virtual»'s home, fills «Nueva acta» as fill() does and starts recording. */
@@ -180,6 +180,26 @@ async function shows(page, text, timeout = 5_000) {
 	const toast = page.getByText(text, { exact: true })
 	await expect(toast).toBeVisible({ timeout })
 	await expect(toast).toBeHidden({ timeout: 15_000 })
+}
+
+/** Opens the actions menu of $button, unless it is open, and answers the menu once it is. */
+async function openMenu(button) {
+	// A removal the server refuses leaves the Destination and its menu open (aria-expanded true, one visible «Quitar destino», measured in ia#196): a click on the button would shut it.
+	if ((await button.getAttribute('aria-expanded')) !== 'true') {
+		await button.click()
+	}
+	await expect(button).toHaveAttribute('aria-expanded', 'true')
+	return button.page().locator(`[id="${await button.getAttribute('aria-controls')}"]`)
+}
+
+/** Opens the actions menu of $button and asks $action in it. */
+async function act(button, action) {
+	await (await openMenu(button)).getByRole('menuitem', { name: action }).click()
+}
+
+/** The entries of the actions menu of $button, once it is open. */
+async function menuItems(button) {
+	return (await openMenu(button)).getByRole('menuitem')
 }
 
 /** Makes the browser refuse the microphone, keeping the real getUserMedia in window.getUserMedia. */
@@ -231,4 +251,4 @@ const DESTINATIONS = /\/api\/v1\/destinations$/
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, SWITCH_FAILED, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, menuItems, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }

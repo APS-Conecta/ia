@@ -67,7 +67,7 @@ STYLE := status=0; \
 	exit $$status
 
 style: deps
-	npm run lint-js; status=$$?; \
+	npm run lint-js && node --test tests/lint/browser-specs.test.mjs; status=$$?; \
 	$(DOCKER) sh -c '$(STYLE)' || status=1; \
 	exit $$status
 
@@ -79,7 +79,7 @@ format: deps
 # js/ is built, not committed: the release builds it before packing. This asserts the bundle
 # and its licence file exist, the failure pack-app itself cannot see. The capture worklet bundles
 # no library, so it has no licence file.
-BUNDLES := main.js main.js.LICENSE.txt admin.js admin.js.LICENSE.txt files.js files.js.LICENSE.txt flow.js flow.js.LICENSE.txt \
+BUNDLES := main.js main.js.LICENSE.txt files.js files.js.LICENSE.txt flow.js flow.js.LICENSE.txt \
 	escriba-worklet.js
 
 bundles:

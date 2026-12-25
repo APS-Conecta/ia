@@ -21,7 +21,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUserManager;
 
 /**
- * «Estado» (APS-Conecta/ia#8, #65): the health of «IA» on its admin page. It shows whether the Model
+ * «Estado» (APS-Conecta/ia#8, #65): the health of «IA», a tab of «Configuración». It shows whether the Model
  * and the Speech model answer, the work in line by kind with the Pieces being transcribed, the last
  * Run that ended well, the failed ones with their last error, the space the Recordings take and
  * that is free on their disk, and the Interrumpida Meetings (#66). «Reintentar» puts a failed one

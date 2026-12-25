@@ -1,6 +1,30 @@
 <template>
 	<div>
-		<AdminEstado />
+		<NcSettingsSection name="Quién administra «IA»">
+			<NcLoadingIcon v-if="!settings" :size="32" />
+			<ul v-else aria-label="Quién administra «IA»">
+				<li v-for="group in settings.administrators" :key="group.id">
+					{{ group.name }}
+				</li>
+			</ul>
+		</NcSettingsSection>
+
+		<NcSettingsSection
+			name="Grupos editores"
+			description="Sus miembros crean boletines y acciones automáticas.">
+			<NcSelect
+				v-if="settings"
+				v-model="settings.editorGroups"
+				inputLabel="Grupos editores"
+				placeholder="Agregar un grupo…"
+				label="name"
+				:options="found"
+				:loading="searching"
+				:filterable="false"
+				multiple
+				@search="search"
+				@update:modelValue="save" />
+		</NcSettingsSection>
 
 		<NcSettingsSection
 			name="Fuera de horario"
@@ -25,21 +49,14 @@
 			</div>
 		</NcSettingsSection>
 
-		<NcSettingsSection
-			name="Grupos editores"
-			description="Sus miembros crean boletines y acciones automáticas. Esta página se puede delegar a un grupo que no sea administrador.">
-			<NcSelect
-				v-if="settings"
-				v-model="settings.editorGroups"
-				inputLabel="Grupos editores"
-				placeholder="Agregar un grupo…"
-				label="name"
-				:options="found"
-				:loading="searching"
-				:filterable="false"
-				multiple
-				@search="search"
-				@update:modelValue="save" />
+		<NcSettingsSection name="Modelo">
+			<NcLoadingIcon v-if="!settings" :size="32" />
+			<dl v-else class="models">
+				<dt>Modelo</dt>
+				<dd>{{ settings.models.model || 'Sin configurar' }}</dd>
+				<dt>Modelo de voz</dt>
+				<dd>{{ settings.models.speech || 'Sin configurar' }}</dd>
+			</dl>
 		</NcSettingsSection>
 
 		<NcSettingsSection
@@ -89,7 +106,6 @@ import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNa
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
-import AdminEstado from './AdminEstado.vue'
 import { ocsGet, ocsPut, refusal } from './api.js'
 
 import '@nextcloud/dialogs/style.css'
@@ -108,10 +124,10 @@ const asTime = (date) => date?.toTimeString().slice(0, 5) ?? ''
 /** Where an admin changes the establishment's name and logo, which the Actas' Letterhead takes. */
 const theming = generateUrl('/settings/admin/theming')
 
-/** The «IA» admin page, for admins and the group it is delegated to: «Estado», Off hours, the Editor groups and «Escriba Virtual». */
+/** «Configuración»'s «General»: who administers «IA», the Editor groups, Off hours, the Models' names and «Escriba Virtual». */
 export default {
 	name: 'AdminSettings',
-	components: { AdminEstado, NcButton, NcCheckboxRadioSwitch, NcDateTimePickerNative, NcLoadingIcon, NcSelect, NcSettingsSection },
+	components: { NcButton, NcCheckboxRadioSwitch, NcDateTimePickerNative, NcLoadingIcon, NcSelect, NcSettingsSection },
 	setup: () => ({ asDate, asTime, theming }),
 	data: () => ({ settings: null, found: [], searching: false }),
 	computed: {
@@ -125,7 +141,7 @@ export default {
 			this.settings = await ocsGet('admin/settings')
 		} catch (error) {
 			console.error('ia: the admin settings did not load', error)
-			showError('No se pudo cargar la página de «IA». Recarga la página.')
+			showError('No se pudo cargar «Configuración». Recarga la página.')
 		}
 		this.search('')
 	},
@@ -172,6 +188,17 @@ export default {
 </script>
 
 <style scoped>
+.models {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 4);
+}
+
+.models dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
 .hours {
 	display: flex;
 	flex-wrap: wrap;

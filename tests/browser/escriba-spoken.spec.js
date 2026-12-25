@@ -40,7 +40,7 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 	await login(page, who)
 	await page.getByRole('link', { name: 'Escriba Virtual' }).click()
 	await expect(page.getByRole('heading', { name: 'Escriba Virtual', level: 2 })).toBeVisible()
-	await expect(page.getByText('Todavía no grabas ninguna reunión')).toBeVisible()
+	await expect(page.getByText('Todavía no grabas ninguna reunión', { exact: true })).toBeVisible()
 
 	await start(page, 'Consejo técnico')
 	await expect(page.getByRole('heading', { name: 'Consejo técnico', level: 2 })).toBeVisible()
@@ -51,7 +51,7 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 
 	await test.step('the first Piece waits as «procesando…», then its text appears', async () => {
 		await expect.poll(() => sent.length, { timeout: 40_000 }).toBeGreaterThanOrEqual(1)
-		await expect(transcript(page).getByText('procesando…')).toBeVisible()
+		await expect(transcript(page).getByText('procesando…', { exact: true })).toBeVisible()
 		await expect(transcript(page).getByRole('listitem').first()).toHaveText(/^\s*00:00\s*\S/, { timeout: 180_000 })
 		await expect.poll(() => sent.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2)
 	})
@@ -61,7 +61,7 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 		await expect(page.getByRole('list', { name: 'Ahora' }).getByRole('listitem').filter({ hasText: 'Consejo técnico' })).toContainText('Grabando')
 		await go(page, '#escriba/nueva')
 		await expect(page.getByText('Ya estás grabando «Consejo técnico»', { exact: false })).toBeVisible()
-		await expect(page.getByText('Termina la grabación en curso para comenzar otra.')).toBeVisible()
+		await expect(page.getByText('Termina la grabación en curso para comenzar otra.', { exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Comenzar grabación' })).toBeDisabled()
 		await page.getByRole('link', { name: 'Ir a la grabación' }).click()
 		await expect(recorded).toBeVisible()
@@ -151,7 +151,7 @@ test('a refused Piece is dropped, a failed or throttled upload is sent again in 
 
 	await test.step('the refused Piece waits for no text', async () => {
 		await expect.poll(() => sent.length, { timeout: 40_000 }).toBe(1)
-		await expect(transcript(page).getByText('procesando…')).toBeHidden()
+		await expect(transcript(page).getByText('procesando…', { exact: true })).toBeHidden()
 		await expect(transcript(page).getByRole('listitem')).toHaveCount(0)
 	})
 
@@ -199,23 +199,23 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 
 	await test.step('a Meeting that is not the person\'s is not found, and an address that names none is the home', async () => {
 		await go(page, '#escriba/999999')
-		await expect(page.getByText('No encontramos esa reunión.')).toBeVisible()
+		await expect(page.getByText('No encontramos esa reunión.', { exact: true })).toBeVisible()
 		await go(page, '#escriba/abc')
-		await expect(page.getByText('Graba una reunión en la sala y recibe su acta en tu carpeta de actas.')).toBeVisible()
+		await expect(page.getByText('Graba una reunión en la sala y recibe su acta en tu carpeta de actas.', { exact: true })).toBeVisible()
 	})
 
 	const button = page.getByRole('button', { name: 'Comenzar grabación' })
 	await test.step('«Comenzar grabación» waits for the title and the consent, the default Destination chosen', async () => {
 		await go(page, '#escriba/nueva')
 		await expect(button).toBeDisabled()
-		await expect(page.getByText('Falta el título.')).toBeVisible()
-		await expect(page.getByText(`/${DESTINATION}`)).toBeVisible()
+		await expect(page.getByText('Falta el título.', { exact: true })).toBeVisible()
+		await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
 		await page.getByLabel('Título o tipo de reunión').fill('Comité de calidad')
-		await expect(page.getByText('Falta confirmar que informaste la grabación.')).toBeVisible()
+		await expect(page.getByText('Falta confirmar que informaste la grabación.', { exact: true })).toBeVisible()
 		await expect(button).toBeDisabled()
-		const consent = page.getByText('Informé a los asistentes que la reunión será grabada.')
+		const consent = page.getByText('Informé a los asistentes que la reunión será grabada.', { exact: true })
 		await consent.click()
-		await expect(page.getByText('Listo para grabar.')).toBeVisible()
+		await expect(page.getByText('Listo para grabar.', { exact: true })).toBeVisible()
 		await expect(button).toBeEnabled()
 		await consent.click()
 		await expect(button).toBeDisabled()
@@ -272,5 +272,5 @@ test('what «Escriba Virtual» cannot do is said plainly, and no Meeting starts'
 	})
 
 	await go(page, '#escriba')
-	await expect(page.getByText('Todavía no grabas ninguna reunión')).toBeVisible()
+	await expect(page.getByText('Todavía no grabas ninguna reunión', { exact: true })).toBeVisible()
 })
