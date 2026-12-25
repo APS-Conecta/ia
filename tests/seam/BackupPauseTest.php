@@ -28,6 +28,8 @@ final class BackupPauseTest extends SeamTestCase {
 	public static function setUpBeforeClass(): void {
 		self::settle();
 		self::timezone('America/Santiago');
+		// None during the short Review's ticks, so that no other class's Run starts.
+		self::offHoursLater();
 	}
 
 	public function testAShortReviewWaitsUntil20MinutesAfterTheBackup(): void {

@@ -195,7 +195,8 @@ _Avoid_: alerta as a separate kind, incidente
 ### Operations
 
 **Off hours** (fuera de horario):
-The nightly window in which «IA» does its unattended work.
+The nightly window in which «IA» does its unattended work. That work pauses for the suite's nightly backup, and goes
+on once the Model answers after it.
 _Avoid_: maintenance window, night batch
 
 **«Configuración»**:

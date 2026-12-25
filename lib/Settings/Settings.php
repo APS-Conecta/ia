@@ -46,6 +46,8 @@ class Settings {
 	private const MODELS = 'models';
 	private const OFF_LIST_MODEL = 'off_list_model';
 	private const HOURS = 'off_hours';
+	/** The «IA» contract's time of the suite's nightly backup, HH:MM in UTC, written by the installer once the install is done. */
+	private const BACKUP_TIME = 'backup_time';
 	private const ESCRIBA_ENABLED = 'escriba_enabled';
 	private const ESCRIBA_GROUPS = 'escriba_groups';
 	private const HH_MM = '/^([01]\d|2[0-3]):[0-5]\d$/';
@@ -164,6 +166,21 @@ class Settings {
 		['start' => $start, 'end' => $end] = $this->offHours();
 		$time = DateTimeImmutable::createFromInterface($now)->setTimezone(new DateTimeZone($this->timezone()))->format('H:i');
 		return $start < $end ? $start <= $time && $time < $end : $time >= $start || $time < $end;
+	}
+
+	/**
+	 * When the suite's last nightly backup due at $time or before was due, both Unix times, read afresh as
+	 * isOffHours; null on a server whose contract gives no time.
+	 */
+	public function backupBy(int $time): ?int {
+		$this->appConfig->clearCache();
+		$at = $this->appConfig->getValueString(Application::APP_ID, self::BACKUP_TIME);
+		if (preg_match(self::HH_MM, $at) !== 1) {
+			return null;
+		}
+		$backup = (new DateTimeImmutable("@$time"))->setTime(...array_map(intval(...), explode(':', $at)))->getTimestamp();
+		// In UTC every day lasts the same.
+		return $backup > $time ? $backup - 24 * 60 * 60 : $backup;
 	}
 
 	/**

@@ -299,8 +299,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		}
 		if ($error !== null) {
 			$this->model->forget($task);
-			$run->retry($error);
-			$this->runs->save($run);
+			$this->steps->failed($run, $error);
 			return;
 		}
 		$source = $this->source($run);

@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('model-down')]
 final class BackupEngineStopTest extends SeamTestCase {
 	public function testAnAttemptThatFailsAsTheBackupStopsTheEngineIsNotCounted(): void {
+		self::offHoursLater();
 		$start = intdiv(time(), 60) * 60;
 		// Paused while it is asked for, so that its first attempt is a tick's.
 		self::backupTime(gmdate('H:i', $start));
