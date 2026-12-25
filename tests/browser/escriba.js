@@ -5,11 +5,11 @@
 // Chromium takes its microphone at launch, so each meeting WAV has its own spec file (or, in the
 // Acta quality check, its own project).
 
-const { expect, test: base } = require('@playwright/test')
+const { expect } = require('@playwright/test')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { destination, folder, ocs, person, remove } = require('./instance')
+const { destination, folder, ocs, test: shared } = require('./instance')
 const { played } = require('./microphone')
 
 /** The rate of the WAVs microphone() writes from tone() and silence(). */
@@ -27,13 +27,11 @@ const MEETINGS = /\/api\/v1\/meetings$/
 /** What the page says when the browser refuses the microphone or the capture. */
 const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
 
-/** Each test's Secretario de actas: a fresh account whose one Destination is the folder DESTINATION, removed afterwards. */
-const test = base.extend({
-	who: async ({}, use) => {
-		const who = person()
+/** Each test's Secretario de actas: the shared `who`, whose one Destination is the folder DESTINATION. */
+const test = shared.extend({
+	who: async ({ who }, use) => {
 		await destination(who, await folder(who, DESTINATION))
 		await use(who)
-		remove(who.uid)
 	},
 })
 

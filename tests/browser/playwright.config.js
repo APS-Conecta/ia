@@ -11,6 +11,7 @@ module.exports = defineConfig({
 	testDir: '.',
 	// Beside this file, where CI collects a failed test's trace from.
 	outputDir: 'test-results',
+	globalSetup: './failed-sign-ins.js',
 	timeout: 5 * 60_000,
 	workers: 1,
 	reporter: [['list']],

@@ -32,6 +32,12 @@ function tick(minutes) {
 	occ(['background-job:execute', '--force-execute', String(job.id)], { LD_PRELOAD: FAKETIME, FAKETIME: `@${at}`, FAKETIME_DONT_FAKE_MONOTONIC: '1', TZ: 'UTC' })
 }
 
+/** The failed sign-ins Nextcloud's brute-force protection recorded from the Unix time $start on, each as `action|time|account`. */
+function failedSignIns(start) {
+	const query = `SELECT action, to_timestamp(occurred), substring(metadata FROM '"user":"([^"]*)"') FROM oc_bruteforce_attempts WHERE occurred >= ${start} ORDER BY id`
+	return execFileSync('docker', [...COMPOSE, 'exec', '-T', 'db', 'psql', '-U', 'nextcloud', '-d', 'nextcloud', '-tA', '-c', query], { encoding: 'utf8' }).split('\n').filter(Boolean)
+}
+
 /**
  * A fresh account, as { uid, password }, its display name $name when given. Nextcloud's welcome
  * wizard covers the page of an account until it has seen the wizard's version: these accounts have
@@ -51,20 +57,29 @@ function remove(uid) {
 }
 
 /**
+ * Closes $context's pages, then removes their account $uid. An open page goes on asking, and for up to
+ * 10 seconds after occ removes the account Nextcloud records each request of its session as a failed sign-in.
+ */
+async function closeAndRemove(context, uid) {
+	await Promise.all(context.pages().map((page) => page.close()))
+	remove(uid)
+}
+
+/**
  * Playwright's test, with each test's person as `who`, a fresh account made by person(), and its
- * admin as `admin`, one in the admin group; each removed afterwards.
+ * admin as `admin`, one in the admin group; each removed afterwards, once the test's pages are closed.
  */
 const test = base.extend({
-	who: async ({}, use) => {
+	who: async ({ context }, use) => {
 		const who = person()
 		await use(who)
-		remove(who.uid)
+		await closeAndRemove(context, who.uid)
 	},
-	admin: async ({}, use) => {
+	admin: async ({ context }, use) => {
 		const admin = person()
 		occ(['group:adduser', 'admin', admin.uid])
 		await use(admin)
-		remove(admin.uid)
+		await closeAndRemove(context, admin.uid)
 	},
 })
 
@@ -150,4 +165,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, test, tick }
