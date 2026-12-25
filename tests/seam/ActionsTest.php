@@ -93,6 +93,18 @@ final class ActionsTest extends SeamTestCase {
 	}
 
 	/** @depends testAnEditorPutsAnActionOnAFolderAndAnotherChangesIt */
+	public function testItsInstructionsReachThePromptWithoutTheMarksThatDivideIt(int $id): void {
+		self::offHoursNow();
+		self::settle();
+		$changed = self::ocs(self::$ana, 'PUT', self::API . "/actions/$id", ['name' => 'Revisar normas', 'folder' => (string)self::$folder, 'instructions' => self::MARKED]);
+		self::assertSame([200, self::MARKED], [$changed['status'], $changed['data']['action']['instructions'] ?? null], 'stored as typed');
+		self::upload(self::$ana, 'Normas/marcas.txt', "Norma de residuos.\n");
+		$prompt = self::heldPrompt();
+		self::remove(self::$ana, 'Normas/marcas.txt');
+		self::assertQuotesMarked($prompt);
+	}
+
+	/** @depends testAnEditorPutsAnActionOnAFolderAndAnotherChangesIt */
 	public function testAFileMovedOrCopiedIntoTheFolderIsLinedUpAndOneOutsideIsNot(int $id): void {
 		self::offHoursLater();
 		self::upload(self::$ana, 'movida.txt', "Norma de residuos.\n");

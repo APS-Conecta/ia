@@ -187,11 +187,16 @@ final class ShortReviewTest extends SeamTestCase {
 		self::assertSame($tag . '-B', $other['data']['review']['instructions']);
 		self::assertTrue(self::promptCarries($tag . '-B'), 'the restarted Review asks the Model with the new instructions');
 
-		// Still under way, other instructions again: one Review, on the last ones.
-		$last = $ask($tag . '-C');
+		// Marks in them are kept as typed, and out of the prompt.
+		self::assertSame(self::MARKED, $ask(self::MARKED)['data']['review']['instructions']);
+		self::assertQuotesMarked(self::lastPrompt());
+
+		// Still under way, other instructions again: one Review, on the last ones; of marks alone, they ask nothing.
+		$last = $ask('<<<');
 		self::assertSame($id, $last['data']['review']['id']);
+		self::assertStringNotContainsString('Además, se pide', self::lastPrompt());
 		$review = self::waitFor($person, $id, ['done', 'failed'], self::WAIT);
-		self::assertSame($tag . '-C', $review['instructions']);
+		self::assertSame('<<<', $review['instructions']);
 		self::assertCount(1, self::ocs($person, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews']);
 	}
 
@@ -204,6 +209,13 @@ final class ShortReviewTest extends SeamTestCase {
 	/** Whether a task of the app holds $instructions in its input: the prompt the Model is asked, put there when the step starts. */
 	private static function promptCarries(string $instructions): bool {
 		return str_contains((string)json_encode(self::tasks(), JSON_UNESCAPED_UNICODE), $instructions);
+	}
+
+	/** The prompt of the newest task of the app. */
+	private static function lastPrompt(): string {
+		$inputs = array_column(self::tasks(), 'input', 'id');
+		self::assertNotSame([], $inputs, 'the step\'s task waits for the Model');
+		return $inputs[max(array_keys($inputs))]['input'];
 	}
 
 	/** $person gets 404 on the manual report and on «Revisar de nuevo», and does not find it in «Revisiones». */

@@ -231,7 +231,7 @@ final class ActaTest extends SeamTestCase {
 
 	public function testATypedTablaIsCopiedNumberedAndTheModelWritesTheDesarrolloOfEachOfItsItems(): void {
 		$tag = bin2hex(random_bytes(3));
-		$tabla = ["Campaña de influenza $tag", "Lista de espera cardiovascular $tag", "Refrigerador de vacunas $tag"];
+		$tabla = ["Campaña de influenza $tag", "Lista de espera cardiovascular $tag", "Refrigerador >>> de vacunas $tag"];
 		$folder = self::folder(self::$secretary, 'Con tabla');
 		$id = self::startMeeting(self::$secretary, ['title' => 'Consejo técnico', 'folder' => $folder, 'consent' => true, 'tabla' => " \n{$tabla[0]}\n\n  {$tabla[1]}\n{$tabla[2]}\n"])['data']['meeting']['id'];
 		self::putPiece(self::$secretary, $id, 0, 0, 7_080, (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav'));
@@ -242,6 +242,7 @@ final class ActaTest extends SeamTestCase {
 		[$ready, $asked] = self::written(self::$secretary, $id, self::WAIT);
 		self::assertSame('ready', $ready['state'], 'the Acta was not saved after ' . self::WAIT . ' s');
 		self::assertCount(1, $asked, 'one chunk, one ask');
+		self::assertStringContainsString("3. Refrigerador de vacunas $tag", (string)reset($asked), 'an item names its topic without the marks around the Transcript');
 
 		[$lines] = self::odt(self::$secretary, 'Con tabla/Actas', $ready['acta']['name']);
 		$numbered = ["1. {$tabla[0]}", "2. {$tabla[1]}", "3. {$tabla[2]}"];
