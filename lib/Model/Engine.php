@@ -39,8 +39,14 @@ class Engine {
 	 * @throws Unavailable
 	 */
 	public function pull(string $model, callable $progress): void {
-		// Streamed, so that its progress comes as it goes: PHP's own HTTP stream, which speaks HTTP/1.1.
-		$answer = $this->ask('POST', 'pull', ['model' => $model], ['stream' => true, 'version' => '1.1', 'timeout' => 0, 'read_timeout' => self::SILENCE])->getBody();
+		// PHP's own HTTP stream, so that its progress comes as it goes: Nextcloud's client only hands over a whole answer.
+		$answer = @fopen($this->url('pull'), 'r', false, stream_context_create(['http' => [
+			'method' => 'POST', 'header' => 'Content-Type: application/json', 'content' => json_encode(['model' => $model]),
+			'ignore_errors' => true, 'timeout' => self::SILENCE,
+		]]));
+		if ($answer === false) {
+			throw $this->silent('pull', (string)(error_get_last()['message'] ?? ''));
+		}
 		$held = [];
 		while (($line = fgets($answer)) !== false) {
 			$said = (array)json_decode($line, true);
@@ -87,11 +93,19 @@ class Engine {
 	/** @throws Unavailable when the Engine doesn't answer at all */
 	private function ask(string $method, string $path, array $body, array $options = []): IResponse {
 		try {
-			return $this->clients->newClient()->request($method, $this->settings->engineUrl() . "api/$path", $options
+			return $this->clients->newClient()->request($method, $this->url($path), $options
 				+ ['json' => $body, 'http_errors' => false, 'nextcloud' => ['allow_local_address' => true]]);
 		} catch (Throwable $e) {
-			$this->logger->warning('The Engine did not answer {path}: {error}', ['path' => $path, 'error' => $e::class]);
-			throw new Unavailable('El motor no responde.');
+			throw $this->silent($path, $e::class);
 		}
+	}
+
+	private function url(string $path): string {
+		return $this->settings->engineUrl() . "api/$path";
+	}
+
+	private function silent(string $path, string $error): Unavailable {
+		$this->logger->warning('The Engine did not answer {path}: {error}', ['path' => $path, 'error' => $error]);
+		return new Unavailable('El motor no responde.');
 	}
 }

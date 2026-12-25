@@ -59,13 +59,13 @@ final class ModelSwitchTest extends SeamTestCase {
 		}
 		self::$dir = sys_get_temp_dir() . '/ia-engine-' . bin2hex(random_bytes(4));
 		mkdir(self::$dir);
-		self::$engine = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . self::PORT, __DIR__ . '/fixtures/engine.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes,
+		self::$engine = proc_open(['setsid', PHP_BINARY, '-S', '127.0.0.1:' . self::PORT, __DIR__ . '/fixtures/engine.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes,
 			null, ['ENGINE_DIR' => self::$dir, 'PHP_CLI_SERVER_WORKERS' => '4'] + getenv());
 		self::until(static fn (): bool => @fsockopen('127.0.0.1', self::PORT) !== false, 'the stand-in engine listens');
 	}
 
 	protected function setUp(): void {
-		@unlink(self::$dir . '/calls');
+		array_map(unlink(...), glob(self::$dir . '/*'));
 		self::forget();
 	}
 
@@ -77,8 +77,8 @@ final class ModelSwitchTest extends SeamTestCase {
 		foreach (self::CONTRACT as $key) {
 			self::occ('config:app:delete', 'ia', $key);
 		}
-		// SIGINT: the built-in server ends its workers too.
-		proc_terminate(self::$engine, 2);
+		// Its whole process group (setsid): the built-in server doesn't end its workers.
+		posix_kill(-proc_get_status(self::$engine)['pid'], SIGTERM);
 		array_map(unlink(...), glob(self::$dir . '/*'));
 		rmdir(self::$dir);
 		// TaskProcessing's worker keeps app config from its start: one that read the stand-in's address has ended by then.
@@ -236,19 +236,22 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::switchTo(self::NEW);
 		$job = proc_open([PHP_BINARY, '/var/www/html/occ', 'background-job:execute', '--force-execute', self::jobId(self::SWITCH_JOB)], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
 		$half = ['model' => self::NEW, 'name' => 'Modelo nuevo', 'step' => 'download', 'progress' => 33, 'error' => null];
-		self::until(static fn (): bool => self::view()['switch'] === $half, 'the progress of the download shows');
+		try {
+			self::until(static fn (): bool => self::view()['switch'] === $half, 'the progress of the download shows');
 
-		$second = self::switchTo('otro:e4b', self::admin());
-		self::assertSame([422, 'Ya hay un cambio de modelo en curso. Espera a que termine.'], [$second['status'], $second['data']['message']]);
-		// The scheduler's next tick asks for the job again: the one at work has it.
-		self::tick();
-		self::switchJob();
-		self::assertSame(['/api/pull ' . self::NEW], self::calls());
-		self::assertSame($half, self::view()['switch']);
-
-		// Nextcloud restarts half-way: the job dies with it, and the next tick's goes on.
-		proc_terminate($job, 9);
-		proc_close($job);
+			$second = self::switchTo('otro:e4b', self::admin());
+			self::assertSame([422, 'Ya hay un cambio de modelo en curso. Espera a que termine.'], [$second['status'], $second['data']['message']]);
+			// The scheduler's next tick asks for the job again: the one at work has it.
+			self::tick();
+			self::switchJob();
+			self::assertSame(['/api/pull ' . self::NEW], self::calls());
+			self::assertSame($half, self::view()['switch']);
+		} finally {
+			// Nextcloud restarts half-way: the job dies with it, and the next tick's goes on. Also when this
+			// test fails: a job left at work keeps the switch from every later test and moves the connector.
+			proc_terminate($job, 9);
+			proc_close($job);
+		}
 		self::assertUnchanged();
 		unlink(self::$dir . '/hold');
 		self::tick();
