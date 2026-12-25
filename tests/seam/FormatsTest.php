@@ -17,17 +17,19 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class FormatsTest extends SeamTestCase {
 	private const WAIT = 900;
 
-	/** @return iterable<string, array{0: string, 1: string}> each format's fixture, and how its findings say where they are */
+	/** @return iterable<string, array{0: string, 1: string, 2?: string}> each format's fixture, how its findings say where they are, and the Review's instructions */
 	public static function formats(): iterable {
 		yield 'PDF' => ['protocolo.pdf', '/^Página [12]$/'];
 		yield 'DOCX' => ['protocolo.docx', '/^Sección «.+»$/'];
 		yield 'ODT' => ['protocolo.odt', '/^Sección «.+»$/'];
+		// The Model splits a finding over two lines now and then, and often when asked to (APS-Conecta/ia#190).
+		yield 'findings on two lines' => ['protocolo.pdf', '/^Página [12]$/', 'Separa el PROBLEMA y el ARREGLO de cada hallazgo con un salto de línea.'];
 	}
 
 	#[DataProvider('formats')]
-	public function testAFormatGivesAReportThatSaysWhereEachFindingIs(string $name, string $where): void {
+	public function testAFormatGivesAReportThatSaysWhereEachFindingIs(string $name, string $where, string $instructions = ''): void {
 		$owner = self::person();
-		$created = self::ocs($owner, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload($owner, $name, self::fixture($name))]);
+		$created = self::ocs($owner, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload($owner, $name, self::fixture($name)), 'instructions' => $instructions]);
 		self::assertSame(201, $created['status'], json_encode($created['data']));
 		self::assertSame('now', $created['data']['start']);
 		$review = self::waitFor($owner, $created['data']['review']['id'], ['done', 'failed'], self::WAIT);
