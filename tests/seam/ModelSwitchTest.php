@@ -12,9 +12,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * «Modelo» (APS-Conecta/ia#134): Nextcloud's admins switch the Model to another the «IA» contract
  * (gestion-aio's CONTEXT.md) offers. The new Model downloads, answers, is pointed at and only then
- * is the replaced one deleted; a failure at any step leaves the old one in use and says why. The
- * harness's own engine proves the switch with real Models, small ones; the outcomes it can't be made
- * to have come from fixtures/engine.php, on the connector's address too, as on the suite.
+ * is the replaced one deleted; a failure at any step leaves the old one in use, says why and deletes
+ * what the switch downloaded (APS-Conecta/ia#251). The harness's own engine proves the switch with
+ * real Models, small ones; the outcomes it can't be made to have come from fixtures/engine.php, on
+ * the connector's address too, as on the suite.
  */
 final class ModelSwitchTest extends SeamTestCase {
 	private const SETTINGS = '/apps/ia/api/v1/admin/settings';
@@ -143,7 +144,7 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::assertSame(self::OLD . '-aps', self::pointed(), 'the request itself moves nothing');
 
 		self::switchJob();
-		self::assertSame(['/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
+		self::assertSame(['/api/show ' . self::NEW, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
 		self::assertSame([self::NEW, ''], [self::pointed(), self::extra()], 'the new Model, with none of the old one\'s settings');
 		self::assertSame(['switch' => null, 'replaced' => [self::OLD]], array_intersect_key(self::view(), ['switch' => 0, 'replaced' => 0]));
 
@@ -189,7 +190,7 @@ final class ModelSwitchTest extends SeamTestCase {
 	/** @return array<string, array{string, string, list<string>}> the Model, the reason and the engine's calls */
 	public static function failures(): array {
 		return [
-			'the disk is full' => ['lleno:e4b', 'No hay espacio en el disco del servidor para descargarlo.', ['/api/pull']],
+			'the disk is full' => ['lleno:e4b', 'No hay espacio en el disco del servidor para descargarlo. Lo que alcanzó a bajar se borra cuando el motor se reinicie, si ya pasó una hora.', ['/api/pull']],
 			'the engine stops half-way' => ['cortado:e4b', 'El motor se detuvo a mitad de la descarga.', ['/api/pull']],
 			'the new Model does not answer' => ['mudo:e4b', 'Se descargó, pero no respondió a la prueba.', ['/api/pull', '/api/generate']],
 		];
@@ -202,13 +203,42 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::assertSame(200, self::switchTo($model)['status']);
 		self::switchJob();
 		self::assertSame($reason, self::view()['switch']['error']);
-		self::assertUnchanged();
-		self::assertSame(array_map(static fn (string $path): string => "$path $model", $paths), self::calls());
+		self::assertUnchanged($model);
+		self::assertSame(array_map(static fn (string $path): string => "$path $model", ['/api/show', ...$paths]), array_slice(self::calls(), 0, 1 + count($paths)));
+		self::assertSame([], self::view()['replaced']);
 
 		// It ended: nothing goes on by itself, and the admin may try again.
 		self::tick();
 		self::assertSame([], self::switchJobs());
 		self::assertSame(200, self::switchTo($model)['status']);
+	}
+
+	/** @return array<string, array{string}> what the Engine holds before the switch, after the Model's tag */
+	public static function heldBefore(): array {
+		return ['the Model itself' => [''], 'the one the suite built from it' => ['-aps']];
+	}
+
+	#[DataProvider('heldBefore')]
+	public function testAFailureDeletesNoModelTheEngineHeldBeforeTheSwitch(string $built): void {
+		self::standIn('mudo:e4b');
+		file_put_contents(self::$dir . '/held', "mudo:e4b$built\n");
+		self::switchTo('mudo:e4b');
+		self::switchJob();
+		self::assertSame('Se descargó, pero no respondió a la prueba.', self::view()['switch']['error']);
+		self::assertUnchanged();
+		self::tick();
+		self::assertSame([], self::switchJobs(), 'nothing is left to delete');
+	}
+
+	public function testADownloadInVainTheEngineCannotDeleteYetIsTriedAgain(): void {
+		self::standIn('mudo:fijo');
+		self::switchTo('mudo:fijo');
+		self::switchJob();
+		self::assertSame(['mudo:fijo'], self::deleted());
+		self::assertSame([], self::view()['replaced'], 'no work ever began with it');
+		self::tick();
+		self::listedJob();
+		self::assertSame(['mudo:fijo', 'mudo:fijo'], self::deleted());
 	}
 
 	public function testAModelTheListLosesBeforeItsTurnIsNotDownloaded(): void {
@@ -240,15 +270,29 @@ final class ModelSwitchTest extends SeamTestCase {
 			// The scheduler's next tick asks for the job again: the one at work has it.
 			self::tick();
 			self::switchJob();
-			self::assertSame(['/api/pull ' . self::NEW], self::calls());
+			self::assertSame(['/api/show ' . self::NEW, '/api/pull ' . self::NEW], self::calls());
+			self::assertSame([], self::view()['replaced']);
 			self::assertSame(self::HALF, self::view()['switch']);
 		});
 		self::assertUnchanged();
 		unlink(self::$dir . '/hold');
 		self::tick();
 		self::switchJob();
-		self::assertSame(['/api/pull ' . self::NEW, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
+		self::assertSame(['/api/show ' . self::NEW, '/api/pull ' . self::NEW, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
 		self::assertSame(self::NEW, self::pointed());
+	}
+
+	public function testADownloadInVainIsDeletedAlsoWhenARestartCutTheSwitch(): void {
+		self::standIn(self::NEW);
+		self::halfWay(static function (): void {
+		});
+		// The engine ended the download, and the suite's list changed, before the job goes on.
+		file_put_contents(self::$dir . '/held', self::NEW . "\n");
+		self::contractOf([self::model(self::OLD)]);
+		self::tick();
+		self::switchJob();
+		self::assertSame('Ya no está en la lista de este servidor.', self::view()['switch']['error']);
+		self::assertUnchanged(self::NEW);
 	}
 
 	public function testAModelTheServerStopsOfferingDuringItsDownloadIsNotPutInUse(): void {
@@ -260,10 +304,8 @@ final class ModelSwitchTest extends SeamTestCase {
 		});
 		self::assertSame('Ya no está en la lista de este servidor.', self::view()['switch']['error'] ?? null);
 		self::assertSame([], self::view()['replaced']);
-		self::assertUnchanged();
-		self::assertSame(['/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
-		self::drained();
-		self::assertSame([], self::deleted());
+		self::assertUnchanged(self::NEW);
+		self::assertSame(['/api/show ' . self::NEW, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], array_slice(self::calls(), 0, 3));
 	}
 
 	public function testOfTwoAdminsWhoSwitchAtOnceOneIsRefused(): void {
@@ -340,7 +382,14 @@ final class ModelSwitchTest extends SeamTestCase {
 				self::assertSame($reason, self::view()['switch']['error']);
 				self::assertSame(self::PINNED, self::pointed());
 				self::assertArrayHasKey(self::PINNED, self::held());
+				self::assertArrayNotHasKey($model, self::held(), 'what the switch downloaded in vain');
 			}
+			// One it held before the switch stays.
+			self::ollama('POST', 'pull', ['model' => self::EMBEDS, 'stream' => false]);
+			self::switchTo(self::EMBEDS);
+			self::switchJob();
+			self::assertSame('Se descargó, pero no respondió a la prueba.', self::view()['switch']['error']);
+			self::assertArrayHasKey(self::EMBEDS, self::held());
 		} finally {
 			self::drop(self::EMBEDS);
 		}
@@ -413,10 +462,10 @@ final class ModelSwitchTest extends SeamTestCase {
 		return trim(self::occ('config:app:get', self::CONNECTOR, 'llm_extra_params'));
 	}
 
-	/** The connector is as it was and no Model was deleted. */
-	private static function assertUnchanged(): void {
+	/** The connector is as it was and no Model was deleted but $vain, which the switch downloaded, both its tags. */
+	private static function assertUnchanged(string ...$vain): void {
 		self::assertSame([self::$inUse, self::NO_THINKING], [self::pointed(), self::extra()]);
-		self::assertSame([], self::deleted());
+		self::assertSame(array_merge(...array_map(static fn (string $model): array => [$model, "$model-aps"], $vain)), self::deleted());
 	}
 
 	/** @return list<string> the calls to the stand-in's own API, each «path model»; not the connector's */
