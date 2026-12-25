@@ -35,6 +35,8 @@ final class ModelSwitchTest extends SeamTestCase {
 	/** The Model in use on the stand-in, and one to switch to. */
 	private const OLD = 'viejo:e2b';
 	private const NEW = 'nuevo:e4b';
+	/** The switch to NEW while the stand-in holds its download half-way. */
+	private const HALF = ['model' => self::NEW, 'name' => 'Modelo nuevo', 'step' => 'download', 'progress' => 33, 'error' => null];
 	/** Minutes just under and just over 20: a worker's run, 5, and its last task's longest, 15, after which nothing can still ask the replaced Model. */
 	private const DRAINING = 18;
 	private const DRAINED = 21;
@@ -81,8 +83,7 @@ final class ModelSwitchTest extends SeamTestCase {
 		posix_kill(-proc_get_status(self::$engine)['pid'], SIGTERM);
 		array_map(unlink(...), glob(self::$dir . '/*'));
 		rmdir(self::$dir);
-		// TaskProcessing's worker keeps app config from its start: one that read the stand-in's address has ended by then.
-		sleep(self::WORKER_RUN);
+		self::workerRenewed();
 		self::settle();
 		parent::tearDownAfterClass();
 	}
@@ -232,32 +233,37 @@ final class ModelSwitchTest extends SeamTestCase {
 
 	public function testTheDownloadShowsItsProgressAloneAndGoesOnAfterARestart(): void {
 		self::standIn(self::NEW, self::OLD, self::model('otro:e4b'));
-		touch(self::$dir . '/hold');
-		self::switchTo(self::NEW);
-		$job = proc_open([PHP_BINARY, '/var/www/html/occ', 'background-job:execute', '--force-execute', self::jobId(self::SWITCH_JOB)], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
-		$half = ['model' => self::NEW, 'name' => 'Modelo nuevo', 'step' => 'download', 'progress' => 33, 'error' => null];
-		try {
-			self::until(static fn (): bool => self::view()['switch'] === $half, 'the progress of the download shows');
-
+		// Nextcloud restarts half-way: the job dies with it, and the next tick's goes on.
+		self::halfWay(static function (): void {
 			$second = self::switchTo('otro:e4b', self::admin());
 			self::assertSame([422, 'Ya hay un cambio de modelo en curso. Espera a que termine.'], [$second['status'], $second['data']['message']]);
 			// The scheduler's next tick asks for the job again: the one at work has it.
 			self::tick();
 			self::switchJob();
 			self::assertSame(['/api/pull ' . self::NEW], self::calls());
-			self::assertSame($half, self::view()['switch']);
-		} finally {
-			// Nextcloud restarts half-way: the job dies with it, and the next tick's goes on. Also when this
-			// test fails: a job left at work keeps the switch from every later test and moves the connector.
-			proc_terminate($job, 9);
-			proc_close($job);
-		}
+			self::assertSame(self::HALF, self::view()['switch']);
+		});
 		self::assertUnchanged();
 		unlink(self::$dir . '/hold');
 		self::tick();
 		self::switchJob();
 		self::assertSame(['/api/pull ' . self::NEW, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
 		self::assertSame(self::NEW, self::pointed());
+	}
+
+	public function testAModelTheServerStopsOfferingDuringItsDownloadIsNotPutInUse(): void {
+		self::standIn(self::NEW);
+		self::halfWay(static function ($job): void {
+			self::connector('http://otra-maquina:11434/v1', self::OLD . '-aps');
+			unlink(self::$dir . '/hold');
+			proc_close($job);
+		});
+		self::assertSame('Ya no está en la lista de este servidor.', self::view()['switch']['error'] ?? null);
+		self::assertSame([], self::view()['replaced']);
+		self::assertUnchanged();
+		self::assertSame(['/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
+		self::drained();
+		self::assertSame([], self::deleted());
 	}
 
 	public function testOfTwoAdminsWhoSwitchAtOnceOneIsRefused(): void {
@@ -299,8 +305,7 @@ final class ModelSwitchTest extends SeamTestCase {
 		}
 		self::contractOf([self::model($old), self::model(self::SMALL, 'SmolLM 135M', 0.1)], self::OLLAMA);
 		self::connector(self::OLLAMA . 'v1', "$old-aps");
-		// TaskProcessing's worker keeps app config from its start: one that read another Model has ended by then.
-		sleep(self::WORKER_RUN);
+		self::workerRenewed();
 		try {
 			$owner = self::person();
 			$created = self::ocs($owner, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload($owner, 'curacion.txt', (string)file_get_contents(__DIR__ . '/fixtures/curacion-corto.txt'))]);
@@ -313,7 +318,7 @@ final class ModelSwitchTest extends SeamTestCase {
 			self::assertSame([self::SMALL, ''], [self::pointed(), self::extra()]);
 			self::reviewed($owner, $created['data']['review']['id'], 900);
 
-			sleep(self::WORKER_RUN);
+			self::workerRenewed();
 			exec('php scripts/model-check.php ' . self::SMALL . ' sha256:' . self::held()[self::SMALL] . ' 2>&1', $said, $status);
 			self::assertSame(0, $status, 'the new Model answers through TaskProcessing and the connector: ' . implode("\n", $said));
 
@@ -349,6 +354,28 @@ final class ModelSwitchTest extends SeamTestCase {
 	/** @return array{status: int, data: mixed} $person's answer to switching to $model */
 	private static function switchTo(string $model, ?string $person = null): array {
 		return self::ocs($person ?? self::$admin, 'POST', self::MODEL, ['model' => $model]);
+	}
+
+	/**
+	 * Runs $then with the process of the job that switches to NEW, once its download is held half-way. A job
+	 * $then leaves at work is killed, also when the test fails: it would keep the switch from every later
+	 * test and move the connector.
+	 *
+	 * @param callable(resource): void $then
+	 */
+	private static function halfWay(callable $then): void {
+		touch(self::$dir . '/hold');
+		self::switchTo(self::NEW);
+		$job = proc_open([PHP_BINARY, '/var/www/html/occ', 'background-job:execute', '--force-execute', self::jobId(self::SWITCH_JOB)], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+		try {
+			self::until(static fn (): bool => self::view()['switch'] === self::HALF, 'the progress of the download shows');
+			$then($job);
+		} finally {
+			if (is_resource($job)) {
+				proc_terminate($job, 9);
+				proc_close($job);
+			}
+		}
 	}
 
 	/** A Model as the «IA» contract carries it, which needs no connector setting of its own. */
@@ -402,12 +429,12 @@ final class ModelSwitchTest extends SeamTestCase {
 		return array_values(array_map(static fn (string $call): string => explode(' ', $call)[1], array_filter(self::calls(), static fn (string $call): bool => str_starts_with($call, '/api/delete'))));
 	}
 
-	/** The scheduler's tick in $minutes and the job it asks for: by default once nothing can still ask the replaced Model. */
+	/** The scheduler's tick in $minutes and the job it asks for, if any: by default once nothing can still ask the replaced Model. */
 	private static function drained(int $minutes = self::DRAINED): void {
 		$minute = self::tickIn($minutes);
 		// A health probe the tick sent ends here, not 21 minutes on.
 		self::work($minute);
-		self::switchJob($minute);
+		self::listedJob($minute);
 	}
 
 	/** @return list<array<string, mixed>> the switch's jobs in the scheduler's list */
@@ -420,9 +447,14 @@ final class ModelSwitchTest extends SeamTestCase {
 		foreach (['model_switch', 'model_replaced'] as $key) {
 			self::occ('config:app:delete', 'ia', $key);
 		}
+		// With nothing to do, it runs and leaves the list.
+		self::listedJob();
+	}
+
+	/** The switch's job, when it is in the scheduler's list; at $minutes on the moved clock when given. */
+	private static function listedJob(int $minutes = 0): void {
 		if (self::switchJobs() !== []) {
-			// With nothing to do, it runs and leaves the list.
-			self::switchJob();
+			self::switchJob($minutes);
 		}
 	}
 

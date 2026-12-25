@@ -251,6 +251,7 @@ test('an admin switches the Model from the keyboard at 390 px and follows it to 
 	await page.keyboard.press('Enter')
 	await expect(page.getByText('Cambiando a Gemma 4 E4B', { exact: true })).toBeVisible()
 	await expect(page.getByText('Empieza en menos de 5 minutos.', { exact: true })).toBeVisible()
+	await expect(page.getByText('El modelo en uso sigue trabajando hasta que el nuevo responda. Mientras se comprueba, el trabajo en fila puede esperar unos minutos. Puedes cerrar esta página.', { exact: true })).toBeVisible()
 	expect(sent).toEqual([{ model: 'gemma4:e4b' }])
 	await expect(use).toBeDisabled()
 

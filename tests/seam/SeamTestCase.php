@@ -94,6 +94,14 @@ abstract class SeamTestCase extends TestCase {
 		sleep(self::WORKER_RUN + 5);
 	}
 
+	/**
+	 * Waits until a run of TaskProcessing's worker that read other settings has ended: the worker keeps
+	 * app config from its start, and shows nothing to poll.
+	 */
+	protected static function workerRenewed(): void {
+		sleep(self::WORKER_RUN);
+	}
+
 	/** A fresh account, unique to this run, and its login name; its display name is $displayName when given. */
 	protected static function person(?string $displayName = null): string {
 		$name = 'person-' . bin2hex(random_bytes(4));
