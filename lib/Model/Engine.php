@@ -16,7 +16,7 @@ use Throwable;
 
 /**
  * The Engine that serves the Model, Ollama, which only the Model switch calls (ADR 0006): it
- * downloads, tries and deletes Models. No document's text goes here: what the Model writes is asked
+ * looks up, downloads, tries and deletes Models. No document's text goes here: what the Model writes is asked
  * through ModelGateway. Every failure is an Unavailable with its reason in Spanish.
  */
 class Engine {
@@ -30,6 +30,15 @@ class Engine {
 		private Settings $settings,
 		private LoggerInterface $logger,
 	) {
+	}
+
+	/**
+	 * Whether the Engine holds the tag $model; only its «not found» says it doesn't.
+	 *
+	 * @throws Unavailable
+	 */
+	public function holds(string $model): bool {
+		return $this->ask('POST', 'show', ['model' => $model])->getStatusCode() !== 404;
 	}
 
 	/**
@@ -53,7 +62,8 @@ class Engine {
 			if (isset($said['error'])) {
 				$this->logger->warning('The Engine could not download a Model: {error}', ['error' => $said['error']]);
 				throw new Unavailable(str_contains((string)$said['error'], 'no space left')
-					? 'No hay espacio en el disco del servidor para descargarlo.'
+					// Its API deletes no partial download; its start does, an hour after the last write.
+					? 'No hay espacio en el disco del servidor para descargarlo. Lo que alcanzó a bajar se borra cuando el motor se reinicie, si ya pasó una hora.'
 					: 'El motor no pudo descargarlo. Revisa que el servidor tenga conexión a internet.');
 			}
 			if (($said['status'] ?? null) === 'success') {
