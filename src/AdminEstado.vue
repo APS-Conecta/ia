@@ -290,7 +290,8 @@ export default {
 
 .work {
 	display: grid;
-	grid-template-columns: auto 1fr;
+	/* Half at most for the terms: a value that may break anywhere claims no width of its own. */
+	grid-template-columns: fit-content(50%) 1fr;
 	gap: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 4);
 }
 
@@ -302,6 +303,7 @@ export default {
 
 .work dd {
 	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 .failures li {
