@@ -17,17 +17,19 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class FormatsTest extends SeamTestCase {
 	private const WAIT = 900;
 
-	/** @return iterable<string, array{0: string, 1: string, 2?: string}> each format's fixture, how its findings say where they are, and the Review's instructions */
+	/** @return iterable<string, array{0: string, 1: string, 2?: string, 3?: string}> each format's fixture, how its findings say where they are, the Review's instructions, and a kind the report must hold */
 	public static function formats(): iterable {
 		yield 'PDF' => ['protocolo.pdf', '/^Página [12]$/'];
 		yield 'DOCX' => ['protocolo.docx', '/^Sección «.+»$/'];
 		yield 'ODT' => ['protocolo.odt', '/^Sección «.+»$/'];
 		// The Model splits a finding over two lines now and then, and often when asked to (APS-Conecta/ia#190).
 		yield 'findings on two lines' => ['protocolo.pdf', '/^Página [12]$/', 'Separa el PROBLEMA y el ARREGLO de cada hallazgo con un salto de línea.'];
+		// The Model writes a Falta short of its essential fields unless the prompt gives its whole line (APS-Conecta/ia#243).
+		yield 'a Falta' => ['protocolo.pdf', '/^Página [12]$/', 'Di al menos una Falta: algo que el documento debería tener y no tiene.', 'missing'];
 	}
 
 	#[DataProvider('formats')]
-	public function testAFormatGivesAReportThatSaysWhereEachFindingIs(string $name, string $where, string $instructions = ''): void {
+	public function testAFormatGivesAReportThatSaysWhereEachFindingIs(string $name, string $where, string $instructions = '', string $kind = ''): void {
 		$owner = self::person();
 		$created = self::ocs($owner, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload($owner, $name, self::fixture($name)), 'instructions' => $instructions]);
 		self::assertSame(201, $created['status'], json_encode($created['data']));
@@ -38,6 +40,9 @@ final class FormatsTest extends SeamTestCase {
 		self::assertNotEmpty($quoted, 'a protocol with a contradiction got no quoted finding');
 		foreach ($quoted as $finding) {
 			self::assertMatchesRegularExpression($where, $finding['where']);
+		}
+		if ($kind !== '') {
+			self::assertContains($kind, array_column($review['findings'], 'kind'), "the report holds no finding of the kind «{$kind}»");
 		}
 	}
 
