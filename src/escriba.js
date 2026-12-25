@@ -10,9 +10,9 @@ import { when } from './reviews.js'
 // uploaded as a WAV in order. It lives in this module, not in a view, so the recording goes on
 // while the person moves around «IA». A pause stops the capture; a Meeting ends by itself at
 // LONGEST_MEETING of recording; the screen is kept awake while this page records. Each Piece also
-// waits in the browser (IndexedDB) until the server takes or refuses it, so a dropped connection or
-// a closed tab loses none; and the page sends a heartbeat, without which the server makes the
-// Meeting Interrumpida.
+// waits in the browser, sealed, until the server takes or refuses it, so a dropped connection, a
+// closed tab or a session that ends loses none; and the page sends a heartbeat, without which the
+// server makes the Meeting Interrumpida.
 
 /** The Speech model's rate: every Piece is a 16 kHz mono 16-bit WAV. */
 const RATE = 16_000
@@ -217,22 +217,28 @@ let pumping = null
 let awake = null
 /** The heartbeat's interval while this page records, or null. */
 let heart = null
-/** This browser's store of the Pieces not yet taken or refused, opened once. */
+/** The store «IA» 0.3.0 and before kept the Pieces in, opened once. */
 let store = null
+/** The key of the person's sealed Pieces, once read from the page. */
+let key = null
+/** The last change of the sealed Pieces asked for: each waits for the one before. */
+let changed = Promise.resolve()
 
 /**
- * Whether a failed request was refused outright: a 4xx other than 429, which trying again cannot pass.
+ * Whether a failed request was refused outright: a 4xx other than 429 and 401, which trying again
+ * cannot pass. A 401 says the session ended: the same person can sign in again.
  *
  * @param error
  */
 function refusedOutright(error) {
 	const status = error?.response?.status ?? 0
-	return status >= 400 && status < 500 && status !== 429
+	return status >= 400 && status < 500 && ![401, 429].includes(status)
 }
 
 /**
- * This browser's store of the person's Pieces not yet taken or refused (IndexedDB), by Meeting and
- * sequence number; one per account, so another person's on a shared computer stay theirs.
+ * The person's Pieces that «IA» 0.3.0 or before kept in this browser (IndexedDB) and did not send, by
+ * Meeting and sequence number; one store per account. shortcut: nothing is written here any more, so
+ * remove it once no suite updates from 0.3.0.
  */
 function pieces() {
 	store ??= new Promise((resolve, reject) => {
@@ -264,9 +270,53 @@ async function stored(change) {
 	}
 }
 
+/**
+ * Runs $change on this browser's sealed Pieces, with the key read, once the changes asked before it
+ * are over, and resolves with its answer. When a session ends Nextcloud's page deletes the browser's
+ * IndexedDB, not its caches: a Piece waits there encrypted, and only its person's sessions get the
+ * key (PageController), so the next person at a shared computer cannot hear it. A browser that keeps
+ * no site data refuses the cache: the Pieces then wait in this page alone.
+ *
+ * @param change
+ */
+function sealed(change) {
+	changed = changed.then(async () => {
+		key ??= await crypto.subtle.importKey('raw', Uint8Array.from(atob(document.getElementById('ia').dataset.piecesKey), (char) => char.charCodeAt(0)), 'AES-GCM', false, ['encrypt', 'decrypt'])
+		return await change(await caches.open('ia-escriba'))
+	}).catch((error) => {
+		console.error('ia: this browser keeps no Pieces', error)
+		return null
+	})
+	return changed
+}
+
+/** Where $piece waits among the sealed Pieces. */
+const place = (piece) => `/${piece.meeting}/${piece.sequence}`
+
+/** Seals $wav, the Piece $piece's audio, in this browser. */
+function seal({ wav, ...piece }) {
+	return sealed(async (all) => {
+		const iv = crypto.getRandomValues(new Uint8Array(12))
+		const audio = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await wav.arrayBuffer())
+		await all.put(place(piece), new Response(new Blob([iv, audio]), { headers: { piece: JSON.stringify(piece) } }))
+	})
+}
+
+/** The person's sealed Pieces, in the order they were cut; another person's do not open with this key. */
+function unseal() {
+	return sealed(async (all) => {
+		const pieces = await Promise.all((await all.matchAll()).map(async (waiting) => {
+			const bytes = await waiting.arrayBuffer()
+			const wav = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12)).catch(() => null)
+			return wav && { ...JSON.parse(waiting.headers.get('piece')), wav: new Blob([wav], { type: 'audio/wav' }) }
+		}))
+		return pieces.filter(Boolean)
+	})
+}
+
 /** The Pieces an earlier page of this browser kept and did not send, before it closed: sent first. */
-const kept = stored((all) => all.getAll()).then((left) => {
-	queue.unshift(...(left ?? []))
+const kept = Promise.all([stored((all) => all.getAll()), unseal()]).then((left) => {
+	queue.unshift(...left.flatMap((pieces) => pieces ?? []))
 	send()
 })
 
@@ -435,7 +485,7 @@ export async function record(meeting, title, taken = []) {
 		recording.cut++
 		const held = { meeting, ...piece }
 		queue.push(held)
-		stored((all) => all.put(held))
+		seal(held)
 		send()
 	}, async () => {
 		try {
@@ -644,7 +694,7 @@ function send() {
 
 /**
  * Uploads the waiting Pieces one at a time, in order, each one leaving this browser's store once
- * the server takes it. A refusal (a 4xx other than 429) cannot pass by trying again: that Piece is
+ * the server takes it. A refusal (refusedOutright) cannot pass by trying again: that Piece is
  * dropped and counted; any other failure holds the Pieces here (recording.held) and is tried again
  * after RETRY seconds.
  */
@@ -668,5 +718,6 @@ async function pump() {
 		}
 		queue.shift()
 		await stored((all) => all.delete([piece.meeting, piece.sequence]))
+		await sealed((all) => all.delete(place(piece)))
 	}
 }
