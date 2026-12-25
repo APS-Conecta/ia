@@ -8,7 +8,7 @@
 // none of: the Destinations answer is stubbed to give them (Seam 1's DestinationsTest reads them
 // from the server).
 
-const { DESTINATION, DESTINATIONS, expect, test } = require('./escriba')
+const { DESTINATION, DESTINATIONS, expect, select, test } = require('./escriba')
 const { destination, folder, login, ocs } = require('./instance')
 
 /** Starts and ends a Meeting titled $title of $who's in their Destination $folderId, so that it has an Acta. */
@@ -113,6 +113,9 @@ test('the list filters by team: a team covers all its Destinations, an Instancia
 	await page.getByRole('option', { name: instancia }).click()
 	await expect(titles).toHaveCount(1)
 	await expect(list.getByText(`Reunión de instancia ${tag}`, { exact: true })).toBeVisible()
+	// One Meeting, so one block and one heading, whose left edge is the content column's.
+	const column = await list.getByRole('heading', { level: 3 }).boundingBox()
+	expect((await select(page, 'Equipo').boundingBox()).x, 'the left edge of «Equipo»').toBe(column.x)
 
 	await filter.click()
 	await page.getByRole('option', { name: 'Todos los equipos' }).click()

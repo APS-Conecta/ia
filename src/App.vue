@@ -324,7 +324,9 @@ export default {
 	background: var(--color-main-background);
 }
 
-.ia-page > :not(h2) {
+/* NcSelect's own margin rule (.v-select.select) outranks the first selector. */
+.ia-page > :not(h2),
+.ia-page > .v-select.select {
 	margin-inline: calc(var(--default-grid-baseline) * 6);
 }
 

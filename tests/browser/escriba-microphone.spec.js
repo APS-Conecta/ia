@@ -3,7 +3,7 @@
 // «Volumen del micrófono» in the browser (APS-Conecta/ia#161): the slider and the microphone stay in
 // this browser, and the volume sets what the Cutter hears and the word for the level of the signal.
 
-const { MICROPHONE_REFUSED, allowMicrophone, answered, end, expect, fill, go, microphone, refuseMicrophone, seconds, start, test, timer, tone, shows, silence, uploads } = require('./escriba')
+const { MICROPHONE_REFUSED, allowMicrophone, answered, end, expect, fill, go, microphone, refuseMicrophone, seconds, select, start, test, timer, tone, shows, silence, uploads } = require('./escriba')
 const { login } = require('./instance')
 
 /** The slider of «Volumen del micrófono». */
@@ -29,6 +29,10 @@ test('the volume and the microphone stay in this browser, and nothing about them
 	await slider(page).fill('150')
 	await page.getByRole('combobox', { name: 'Micrófono' }).click()
 	await page.getByRole('option').getByTitle('Micrófono B', { exact: true }).click()
+	const above = await select(page, 'Micrófono').boundingBox()
+	const label = await page.getByText('Volumen del micrófono', { exact: true }).boundingBox()
+	expect(label.x, 'the left edge of «Volumen del micrófono»').toBe(above.x)
+	expect(label.y, 'the top of «Volumen del micrófono»').toBeGreaterThanOrEqual(above.y + above.height)
 
 	await page.reload()
 	await expect(slider(page)).toHaveValue('150')
