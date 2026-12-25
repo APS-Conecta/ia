@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<div class="ia-volume">
+	<div class="ia-form">
 		<NcSelect
 			v-if="!live"
 			v-model="microphone"
@@ -24,14 +24,14 @@
 				@input="setVolume(Number($event.target.value))">
 			<span aria-hidden="true">{{ recording.volume }} %</span>
 		</div>
-		<template v-if="!live">
+		<div v-if="!live" class="ia-chips">
 			<NcButton :disabled="recording.meeting !== null || recording.test !== null" @click="testMicrophone">
 				Probar
 			</NcButton>
 			<p v-if="recording.test !== null" class="ia-hint" role="status">
 				{{ recording.test === 'recording' ? `Grabando ${TEST_SECONDS} segundos de prueba: habla normalmente` : 'Reproduciendo la prueba' }}
 			</p>
-		</template>
+		</div>
 		<template v-if="live">
 			<div
 				class="ia-meter"
