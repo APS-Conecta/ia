@@ -1,0 +1,446 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Ia\Tests\Seam;
+
+/**
+ * «Buscar en documentos» (APS-Conecta/ia#210, ADR 0008): `occ ia:index` puts the suite's documents in the index, and a
+ * question answers each person with passages of what they can open now, and with no sign of the rest. What «by nobody»
+ * and «not in the index» promise is looked for in the index too, asked of Elasticsearch itself.
+ */
+final class SearchTest extends SeamTestCase {
+	private const SEARCH = '/apps/ia/api/v1/search';
+	/** 12 March 2026, noon in Chile and in UTC. */
+	private const MARCH = 1773316800;
+	/** An address nothing answers at. */
+	private const NOWHERE = '127.0.0.1:9';
+	private const READER_PORT = 8098;
+
+	/** A word that every document and question of this class holds, to look for in the logs. */
+	private static string $tag;
+	/** Two people of each test's own, so that no test spends another's questions per minute. */
+	private static string $directora;
+	private static string $medico;
+	/** The group of the directors alone, the one of everybody here, and the one «Recursos Humanos» is for. */
+	private static string $direccion;
+	private static string $personal;
+	private static string $hr;
+	/** @var array<string, int> the team folders, by name */
+	private static array $folders = [];
+	/** Elasticsearch's address and the reader's, as the instance has them. */
+	private static string $elastic;
+	private static string $reader;
+
+	public static function setUpBeforeClass(): void {
+		// Everything is logged, so that what is not in the logs is never there.
+		self::occ('log:manage', '--level=debug');
+		// The pass over every file would read Nextcloud's samples, photos among them, for minutes.
+		self::occ('config:system:set', 'skeletondirectory', '--value=');
+		foreach (['Documents', 'Nextcloud Manual.pdf', 'Nextcloud.png', 'Photos', 'Reasons to use Nextcloud.pdf', 'Templates'] as $sample) {
+			self::occExit([], 'files:delete', '--force', "/admin/files/$sample");
+		}
+		self::$elastic = trim(self::occ('config:app:get', 'fulltextsearch_elasticsearch', 'elastic_host'));
+		self::$reader = trim(self::occ('config:app:get', 'ia', 'reader_url'));
+		// What a run before this one stored.
+		self::emptied();
+		self::$tag = 'marca' . bin2hex(random_bytes(4));
+		self::$direccion = self::group();
+		self::$personal = self::group();
+		self::$hr = self::group();
+		self::teamFolder('Dirección', self::$direccion);
+		self::teamFolder('Clínica', self::$personal);
+		self::teamFolder('Unidades/Recursos Humanos', self::$hr);
+	}
+
+	public static function tearDownAfterClass(): void {
+		foreach (self::$folders as $id) {
+			self::occ('groupfolders:delete', '--force', (string)$id);
+		}
+		self::occ('config:system:delete', 'skeletondirectory');
+		self::occ('log:manage', '--level=warning');
+		parent::tearDownAfterClass();
+	}
+
+	protected function setUp(): void {
+		self::$directora = self::person();
+		self::$medico = self::person();
+		foreach ([[self::$direccion, self::$directora], [self::$hr, self::$directora], [self::$personal, self::$directora], [self::$personal, self::$medico]] as [$group, $person]) {
+			self::occ('group:adduser', $group, $person);
+		}
+	}
+
+	public function testTheSameQuestionAnswersEachPersonFromTheirOwnFoldersAlone(): void {
+		$acta = self::indexed(self::$directora, 'Dirección/acta secreta.txt', 'El comité directivo acuerda contratar dos enfermeras.', self::MARCH);
+		$clinica = self::indexed(self::$directora, 'Clínica/turnos.txt', 'Las enfermeras cambian de turno a las ocho.', self::MARCH);
+
+		$mine = self::ask(self::$directora, '¿Cuántas enfermeras acordó contratar el comité directivo?');
+		self::assertSame([
+			'quote' => 'El comité directivo acuerda contratar dos enfermeras. ' . self::$tag, 'fileId' => $acta, 'name' => 'acta secreta.txt',
+			'folder' => '/Dirección', 'place' => 'Párrafo 1', 'date' => '2026-03-12',
+		], $mine[0], 'the best first, and all that is told of it');
+		self::assertSame([$acta, $clinica], array_column($mine, 'fileId'));
+
+		$his = self::ask(self::$medico, '¿Cuántas enfermeras acordó contratar el comité directivo?');
+		self::assertSame([$clinica], array_column($his, 'fileId'), 'only what he can open');
+		// Alone, the acta gives him the same answer as words no document holds: nothing, not even how many there are.
+		$nothing = ['status' => 200, 'data' => ['passages' => []]];
+		self::assertSame($nothing, self::answer(self::$medico, '¿Qué acuerda el comité directivo?'));
+		self::assertSame($nothing, self::answer(self::$medico, 'xilófono'));
+	}
+
+	public function testASharedFileAndAPersonalOneAreFoundByWhoeverCanOpenThem(): void {
+		$propio = self::indexed(self::$directora, 'propio.txt', 'Borrador personal sobre telemedicina rural.');
+		$compartido = self::indexed(self::$directora, 'compartido.txt', 'Pauta compartida sobre telemedicina rural.');
+		self::shareWithPerson(self::$directora, '/compartido.txt', self::$medico);
+
+		self::assertEqualsCanonicalizing([$propio, $compartido], self::found(self::$directora, 'telemedicina rural'));
+		self::assertSame([$compartido], self::found(self::$medico, 'telemedicina rural'));
+		self::assertSame('/', self::ask(self::$medico, 'telemedicina rural')[0]['folder'], 'the folder as he sees it, not as its owner does');
+		self::assertSame([], self::found(self::person(), 'telemedicina rural'));
+	}
+
+	public function testAccessRemovedAfterIndexingLeavesTheFileOutAtTheNextSearch(): void {
+		$file = self::indexed(self::$directora, 'prestado.txt', 'Protocolo prestado de esterilización.');
+		$share = self::shareWithPerson(self::$directora, '/prestado.txt', self::$medico);
+		$invitados = self::group(self::$medico);
+		self::teamFolder('Invitados', self::$direccion, $invitados);
+		$team = self::indexed(self::$directora, 'Invitados/equipo.txt', 'Protocolo del equipo de esterilización.');
+		$moved = self::indexed(self::$directora, 'Invitados/movido.txt', 'Protocolo movido de esterilización.');
+		$expiring = self::indexed(self::$directora, 'por vencer.txt', 'Protocolo por vencer de esterilización.');
+		$expiry = self::shareWithPerson(self::$directora, '/por vencer.txt', self::$medico);
+		self::assertEqualsCanonicalizing([$file, $team, $moved, $expiring], self::found(self::$medico, 'esterilización'));
+
+		// No client may give a share a past day: its last one passed.
+		self::sql("UPDATE *PREFIX*share SET expiration = '2026-01-01' WHERE id = $expiry");
+		self::assertEqualsCanonicalizing([$file, $team, $moved], self::found(self::$medico, 'esterilización'), 'the share expired');
+		self::transfer(self::$directora, 'MOVE', 'Invitados/movido.txt', 'movido.txt');
+		self::assertEqualsCanonicalizing([$file, $team], self::found(self::$medico, 'esterilización'), 'moved out of what he reaches');
+		self::assertSame(200, self::ocs(self::$directora, 'DELETE', "/apps/files_sharing/api/v1/shares/$share")['status']);
+		self::assertSame([$team], self::found(self::$medico, 'esterilización'), 'the share is gone');
+		self::occ('groupfolders:group', (string)self::$folders['Invitados'], $invitados, '--delete');
+		self::assertSame([], self::found(self::$medico, 'esterilización'), 'his group left the team folder');
+		self::assertCount(4, self::stored('esterilización'), 'all of it is still in the index: nothing was indexed again');
+	}
+
+	public function testAFolderClosedInsideATeamFolderAnswersOnlyWhoCanOpenIt(): void {
+		self::folder(self::$directora, 'Clínica/Reservado');
+		$file = self::indexed(self::$directora, 'Clínica/Reservado/sumario.txt', 'Sumario administrativo por extravío.');
+		self::assertSame([$file], self::found(self::$medico, 'sumario administrativo'));
+
+		$clinica = (string)self::$folders['Clínica'];
+		$medicos = self::group(self::$medico);
+		self::occ('groupfolders:group', $clinica, $medicos, 'read');
+		self::occ('groupfolders:permissions', $clinica, '--enable');
+		self::occ('groupfolders:permissions', $clinica, '--user', self::$medico, 'Reservado', '--', '-read');
+		self::assertSame([], self::found(self::$medico, 'sumario administrativo'));
+		self::index($file);
+		self::assertSame([$file], self::found(self::$directora, 'sumario administrativo'), 'read as someone who can open it');
+		self::assertSame([], self::found(self::$medico, 'sumario administrativo'));
+	}
+
+	public function testRecursosHumanosIsFoundByNobodyAndNotInTheIndex(): void {
+		self::folder(self::$directora, 'Unidades/Recursos Humanos/Licencias');
+		self::folder(self::$directora, 'Unidades/Recursos Humanos/Vacaciones');
+		$ficha = self::indexed(self::$directora, 'Unidades/Recursos Humanos/Licencias/licencia.txt', 'Reposo psiquiátrico de siete días.', enters: false);
+		$suelta = self::indexed(self::$directora, 'Unidades/Recursos Humanos/Vacaciones/suelta.txt', 'Reposo psiquiátrico sin aviso.', enters: false);
+		self::shareWithPerson(self::$directora, '/Unidades/Recursos Humanos/Licencias', self::$medico);
+		self::shareWithPerson(self::$directora, '/Unidades/Recursos Humanos/Vacaciones/suelta.txt', self::$medico);
+		self::assertSame(207, self::dav(self::$medico, 'PROPFIND', '/remote.php/dav/files/' . self::$medico . '/Licencias/licencia.txt', ''), 'he opens the shares');
+		self::assertSame(207, self::dav(self::$medico, 'PROPFIND', '/remote.php/dav/files/' . self::$medico . '/suelta.txt', ''));
+		self::index($ficha, false);
+		self::index($suelta, false);
+		foreach ([self::$directora, self::$medico] as $person) {
+			self::assertSame([], self::found($person, 'reposo psiquiátrico'));
+		}
+		self::assertSame([], self::stored('psiquiátrico'));
+
+		// One read before it is moved there is found by nobody either, and the next reading erases it.
+		$movida = self::indexed(self::$directora, 'movida.txt', 'Reposo maternal de Ana.');
+		self::assertSame([$movida], self::found(self::$directora, 'reposo maternal'));
+		self::transfer(self::$directora, 'MOVE', 'movida.txt', 'Unidades/Recursos Humanos/movida.txt');
+		self::assertSame([], self::found(self::$directora, 'reposo maternal'));
+		self::index($movida, false);
+		self::assertSame([], self::stored('reposo maternal'));
+	}
+
+	public function testAFileThatGoesToRecursosHumanosWhileItIsReadIsNotStored(): void {
+		$file = self::upload(self::$directora, 'en lectura.txt', 'Da lo mismo: responde el lector de prueba.');
+		$dir = sys_get_temp_dir() . '/ia-reader-' . self::$tag;
+		mkdir($dir);
+		file_put_contents("$dir/answer", json_encode(['passages' => [['text' => 'Desvinculación reservada ' . self::$tag, 'place' => 'Párrafo 1']], 'pages' => 1, 'scanned' => false]));
+		$quiet = [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']];
+		$reader = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . self::READER_PORT, __DIR__ . '/fixtures/reader.php'], $quiet, $pipes, null, ['READER_DIR' => $dir] + getenv());
+		try {
+			self::readerAt('http://127.0.0.1:' . self::READER_PORT . '/');
+			$index = static function (callable $meanwhile) use (&$file, $dir): string {
+				$occ = proc_open(['php', self::OCC, 'ia:index', (string)$file], [1 => ['pipe', 'w']], $pipes);
+				self::assertTrue(self::soon(static fn (): bool => file_exists("$dir/asked")), 'the reader was asked');
+				$meanwhile();
+				unlink("$dir/asked");
+				$said = (string)stream_get_contents($pipes[1]);
+				proc_close($occ);
+				return $said;
+			};
+			$index(static fn () => null);
+			self::assertCount(1, self::stored('Desvinculación'), 'left where it was, it is stored');
+			$said = $index(static fn () => self::transfer(self::$directora, 'MOVE', 'en lectura.txt', 'Unidades/Recursos Humanos/en lectura.txt'));
+			self::assertStringContainsString('cambió mientras se leía', $said);
+			self::assertSame([], self::stored('Desvinculación'));
+
+			file_put_contents("$dir/answer", '{"reason": "otra"}');
+			$file = self::upload(self::$directora, 'otro.txt', 'Un motivo que «IA» no conoce.');
+			self::assertStringContainsString('No se pudo leer: otra.', $index(static fn () => null));
+		} finally {
+			self::readerAt(self::$reader);
+			proc_terminate($reader);
+			array_map(unlink(...), glob("$dir/*"));
+			rmdir($dir);
+		}
+	}
+
+	public function testAnOldVersionIsNeverShownNorKeptInTheIndex(): void {
+		$file = self::indexed(self::$directora, 'cambia.txt', 'La clave antigua es zafiro.');
+		self::shareWithPerson(self::$directora, '/cambia.txt', self::$medico);
+		self::assertSame([$file], self::found(self::$medico, 'zafiro'));
+		self::assertSame($file, self::upload(self::$directora, 'cambia.txt', 'La clave nueva es topacio. ' . self::$tag));
+		foreach ([self::$directora, self::$medico] as $person) {
+			self::assertSame([], self::found($person, 'zafiro'), 'what the file said before it changed');
+		}
+		self::index($file);
+		self::assertSame([$file], self::found(self::$medico, 'topacio'));
+		self::assertSame([], self::stored('zafiro'));
+	}
+
+	public function testTheNextBestTakesThePlaceOfWhatTheCheckDrops(): void {
+		// 501 passages, one more than a request stores and more than ten times what a search takes at once.
+		$articles = array_map(static fn (int $n): string => "Artículo $n.- Vacuna antirrábica, dosis $n.", range(1, 501));
+		$ley = self::indexed(self::$directora, 'reglamento.txt', implode("\n", $articles));
+		$guia = self::indexed(self::$directora, 'guía.txt', 'Entre muchas otras materias que esta guía trata con calma y detalle está también la vacuna, sin decir cuál.');
+		self::assertCount(501, self::stored('antirrábica'));
+		self::assertSame(array_fill(0, 6, $ley), self::found(self::$directora, 'vacuna antirrábica'), 'at most 6 passages');
+		self::assertSame('Artículo 501', self::ask(self::$directora, 'dosis 501 antirrábica')[0]['place']);
+
+		self::upload(self::$directora, 'reglamento.txt', 'Derogado. ' . self::$tag);
+		self::assertSame([$guia], self::found(self::$directora, 'vacuna antirrábica'));
+	}
+
+	public function testAccentsAndWordEndingsDoNotCount(): void {
+		$file = self::indexed(self::$directora, 'ficha.txt', 'El establecimiento debe conservar la ficha clínica quince años.');
+		self::assertSame([$file], self::found(self::$directora, 'conservación de fichas clinicas'));
+		foreach (['conservación', 'conservacion', 'fichas', 'clinicas', 'CLÍNICO', 'establecimientos'] as $word) {
+			self::assertSame([$file], self::found(self::$directora, $word), $word);
+		}
+	}
+
+	public function testThePassOverEveryFileReadsWhatEntersAndErasesTheRest(): void {
+		$propio = self::upload(self::$directora, 'ronda propia.txt', 'Ronda general propia. ' . self::$tag);
+		$team = self::upload(self::$directora, 'Clínica/ronda.txt', 'Ronda general del equipo. ' . self::$tag);
+		self::upload(self::$directora, 'Dirección/ronda.json', '{"texto": "Ronda general ajena al lector"}');
+		$danado = self::upload(self::$directora, 'dañado.pdf', (string)file_get_contents(__DIR__ . '/fixtures/danado.pdf'));
+		// In the trash: one read before, one never read.
+		$botado = self::indexed(self::$directora, 'botado.txt', 'Ronda general botada.');
+		self::upload(self::$directora, 'botado antes.txt', 'Ronda general botada sin leer. ' . self::$tag);
+		self::remove(self::$directora, 'botado.txt');
+		self::remove(self::$directora, 'botado antes.txt');
+		self::assertNotContains($botado, self::found(self::$directora, 'ronda general botada'));
+		// An old version, and a file shared, opened and then erased for good.
+		self::upload(self::$directora, 'versiones.txt', 'Ronda general vieja. ' . self::$tag);
+		self::upload(self::$directora, 'versiones.txt', 'Ronda general vigente. ' . self::$tag);
+		$owner = self::person();
+		self::upload($owner, 'borrado.txt', 'Ronda general borrada. ' . self::$tag);
+		self::shareWithPerson($owner, '/borrado.txt', self::$medico);
+		self::file(self::$medico, 'borrado.txt');
+		self::remove($owner, 'borrado.txt');
+		self::occ('trashbin:cleanup', $owner);
+		self::upload(self::$directora, 'Unidades/Recursos Humanos/ronda.txt', 'Ronda general reservada. ' . self::$tag);
+		[, $meeting] = self::freshMeeting();
+		self::assertTrue(is_dir(self::recordings() . "/$meeting") || mkdir(self::recordings() . "/$meeting", 0770, true));
+		self::transcriptOnDisk($meeting, 'Ronda general transcrita. ' . self::$tag);
+
+		$said = self::occ('ia:index');
+		self::assertStringContainsString("No se pudo leer el archivo $danado: archivo dañado.", $said);
+		self::assertStringNotContainsString('dañado.pdf', $said, 'files go by their id');
+		$texts = self::stored('Ronda general');
+		sort($texts);
+		self::assertSame(['Ronda general del equipo. ' . self::$tag, 'Ronda general propia. ' . self::$tag, 'Ronda general vigente. ' . self::$tag], $texts);
+		self::assertSame([$team], self::found(self::$medico, 'ronda general'));
+		self::assertContains($propio, self::found(self::$directora, 'ronda general'));
+	}
+
+	public function testAFileThatCannotBeReadOnlyLosesItsPassagesAndSaysWhy(): void {
+		$file = self::indexed(self::$directora, 'plan.txt', 'Plan de emergencia ante marejadas.');
+		self::assertCount(1, self::stored('marejadas'));
+		self::upload(self::$directora, 'plan.txt', '');
+		self::assertSame([1, 'No se pudo leer: sin texto.'], self::failed($file));
+		self::assertSame([], self::stored('marejadas'));
+
+		$perdido = self::upload(self::$directora, 'perdido.txt', 'Se pierde en el disco.');
+		unlink(self::home(self::$directora) . '/perdido.txt');
+		self::assertSame([1, 'No se pudo leer: no se pudo abrir.'], self::failed($perdido));
+		self::indexed(self::$directora, 'pagina.json', 'Una página de IntraVox.', enters: false);
+	}
+
+	public function testAnIndexThatIsMissingOrOfAnotherFormatIsBuiltAgain(): void {
+		$file = self::indexed(self::$directora, 'copia.txt', 'El índice es una copia.');
+		self::emptied();
+		self::elastic('PUT', 'ia-passages-0');
+		$answer = self::answer(self::$directora, 'copia del índice');
+		self::assertSame([503, '«IA» todavía no ha leído los documentos. Prueba de nuevo más tarde.'], [$answer['status'], $answer['data']['message']]);
+		self::index($file);
+		self::assertSame([$file], self::found(self::$directora, 'copia del índice'));
+		self::assertCount(1, self::elastic('GET', 'ia-passages-*'), 'the one of another format is gone');
+
+		// One that refuses what «IA» stores, as Elasticsearch does with a full disk: said without the passage.
+		self::elastic('DELETE', 'ia-passages-1');
+		self::elastic('PUT', 'ia-passages-1', ['mappings' => ['dynamic' => 'strict', 'properties' => ['file' => ['type' => 'long']]]]);
+		try {
+			self::assertSame([1, 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.'], self::failed($file));
+			self::assertNotSame([], self::logsHolding("did not store every passage of the file $file"));
+		} finally {
+			self::elastic('DELETE', 'ia-passages-1');
+		}
+	}
+
+	public function testAQuestionIsWrittenAndHasAtMostAThousandCharacters(): void {
+		self::indexed(self::$directora, 'pregunta.txt', 'La pregunta más larga.');
+		self::assertSame(200, self::answer(self::$directora, str_repeat('ñ ', 500))['status']);
+		$answer = self::answer(self::$directora, str_repeat('ñ ', 500) . 'ñ');
+		self::assertSame([422, 'Tu pregunta puede tener hasta 1000 caracteres.'], [$answer['status'], $answer['data']['message']]);
+		$answer = self::answer(self::$directora, " \n");
+		self::assertSame([422, 'Escribe tu pregunta.'], [$answer['status'], $answer['data']['message']]);
+		self::assertSame(401, self::ocs(null, 'POST', self::SEARCH, ['question' => 'pregunta'])['status']);
+	}
+
+	public function testWithTheReaderDownTheCommandSaysSoAndTheSearchGoesOn(): void {
+		$file = self::indexed(self::$directora, 'caída.txt', 'Qué hacer ante una caída del sistema.');
+		$down = [1, 'El lector de documentos de la suite no responde. Prueba de nuevo más tarde.'];
+		self::readerAt('http://' . self::NOWHERE . '/');
+		try {
+			self::assertSame($down, self::failed($file));
+			self::assertSame($down, self::failed());
+			self::assertSame([$file], self::found(self::$directora, 'caída del sistema'), 'what was read is still found');
+		} finally {
+			self::readerAt(self::$reader);
+		}
+	}
+
+	public function testWithElasticsearchDownItSaysSoAndTheRestWorks(): void {
+		$file = self::indexed(self::$directora, 'corte.txt', 'Qué hacer ante un corte de luz.');
+		$down = 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.';
+		$password = 'clave' . bin2hex(random_bytes(4));
+		try {
+			// Nobody answers; it refuses the password; the suite gave no address.
+			foreach (['http://elastic:' . $password . '@' . self::NOWHERE, str_replace(':' . parse_url(self::$elastic, PHP_URL_PASS) . '@', ":$password@", self::$elastic), ''] as $host) {
+				self::elasticAt($host);
+				$person = self::person();
+				// The web server keeps app config for some seconds.
+				self::assertTrue(self::soon(static fn (): bool => self::answer($person, 'corte ' . self::$tag) === ['status' => 503, 'data' => ['message' => $down]]), 'a search says that Elasticsearch is down');
+				self::assertSame([1, $down], self::failed($file));
+				self::assertSame(200, self::ocs(self::$directora, 'GET', '/apps/ia/api/v1/reviews')['status'], 'the rest of «IA» works');
+				self::elasticAt(self::$elastic);
+				self::assertTrue(self::soon(static fn (): bool => self::answer($person, 'corte')['status'] === 200), 'it is back');
+			}
+		} finally {
+			self::elasticAt(self::$elastic);
+		}
+		self::assertSame([], self::logsHolding($password), 'the password is in no log');
+		self::assertNotSame([], self::logsHolding('Elasticsearch did not answer'), 'the failure is');
+	}
+
+	/** Last: every document and every question of this class held the tag, or was asked beside one that did. */
+	public function testNoTextAndNoQuestionIsInTheLog(): void {
+		self::indexed(self::$directora, 'registro.txt', 'Nada de esto queda en el registro.');
+		self::assertNotSame([], self::ask(self::$directora, 'registro ' . self::$tag));
+		self::assertSame([], self::logsHolding(self::$tag));
+		self::assertSame([], self::logsHolding('psiquiátrico'));
+	}
+
+	/** Makes the team folder $name for $groups, once in this class; a later call only adds groups. */
+	private static function teamFolder(string $name, string ...$groups): void {
+		self::$folders[$name] ??= (int)self::occ('groupfolders:create', $name);
+		foreach ($groups as $group) {
+			self::occ('groupfolders:group', (string)self::$folders[$name], $group, 'read', 'write', 'delete', 'share');
+		}
+	}
+
+	/** Uploads $text, with the tag at its end, as $person's file $name and reads it into the index, where it enters unless told; its id. */
+	private static function indexed(string $person, string $name, string $text, ?int $modified = null, bool $enters = true): int {
+		$file = self::upload($person, $name, $text . ' ' . self::$tag, $modified);
+		self::index($file, $enters);
+		return $file;
+	}
+
+	private static function index(int $file, bool $enters = true): void {
+		self::assertMatchesRegularExpression($enters ? '/^Pasajes en el índice: [1-9]\d*\.$/' : '/^El archivo no entra en el índice\.$/', trim(self::occ('ia:index', (string)$file)));
+	}
+
+	/** @return array{int, string} the exit code and words of `occ ia:index`, which fails */
+	private static function failed(int ...$file): array {
+		[$code, $said] = self::occExit([], 'ia:index', ...array_map(strval(...), $file));
+		return [$code, trim($said)];
+	}
+
+	/** @return array{status: int, data: mixed} */
+	private static function answer(string $person, string $question): array {
+		return self::ocs($person, 'POST', self::SEARCH, ['question' => $question]);
+	}
+
+	/** @return list<array<string, mixed>> the passages $question gives $person */
+	private static function ask(string $person, string $question): array {
+		$answer = self::answer($person, $question);
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data']['passages'];
+	}
+
+	/** @return list<int> the files of the passages $question gives $person */
+	private static function found(string $person, string $question): array {
+		return array_column(self::ask($person, $question), 'fileId');
+	}
+
+	/** @return list<string> the texts in the index that hold $needle, read from Elasticsearch itself */
+	private static function stored(string $needle): array {
+		$hits = self::elastic('POST', 'ia-passages-*/_search', ['size' => 10000])['hits']['hits'];
+		return array_values(array_filter(array_column(array_column($hits, '_source'), 'text'), static fn (string $text): bool => str_contains($text, $needle)));
+	}
+
+	/** Deletes «IA»'s index, of whatever format. */
+	private static function emptied(): void {
+		foreach (array_keys(self::elastic('GET', 'ia-passages-*')) as $index) {
+			self::elastic('DELETE', $index);
+		}
+	}
+
+	/** @return array<mixed> */
+	private static function elastic(string $method, string $path, ?array $body = null): array {
+		$curl = curl_init(self::$elastic . "/$path");
+		curl_setopt_array($curl, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json']]
+			+ ($body === null ? [] : [CURLOPT_POSTFIELDS => json_encode($body)]));
+		$answer = json_decode((string)curl_exec($curl), true);
+		self::assertSame(200, curl_getinfo($curl, CURLINFO_RESPONSE_CODE), json_encode($answer));
+		return $answer;
+	}
+
+	private static function readerAt(string $url): void {
+		self::occ('config:app:set', 'ia', 'reader_url', '--value=' . $url);
+	}
+
+	private static function elasticAt(string $host): void {
+		self::occ('config:app:set', 'fulltextsearch_elasticsearch', 'elastic_host', '--value=' . $host);
+	}
+
+	/** Whether $done says yes within a minute. */
+	private static function soon(callable $done): bool {
+		$until = time() + 60;
+		do {
+			if ($done()) {
+				return true;
+			}
+			usleep(200_000);
+		} while (time() < $until);
+		return false;
+	}
+}

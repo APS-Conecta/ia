@@ -19,8 +19,8 @@ use RuntimeException;
 abstract class SeamTestCase extends TestCase {
 	private const BASE = 'http://localhost/ocs/v2.php';
 	private const DAV = 'http://localhost/remote.php/dav/files/';
-	private const OCC = '/var/www/html/occ';
-	private const LOGS = '/var/www/html/data/*.log';
+	protected const OCC = '/var/www/html/occ';
+	private const LOGS = '/var/www/html/data/*.log*';
 	/** Where a first phase leaves its state for the second, across an Ollama stop or a restart. */
 	private const HANDOVER = '/tmp/ia-seam-handover.json';
 	/** Seconds a run of the instance's TaskProcessing worker lasts (Makefile WORKER). */
