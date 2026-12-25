@@ -9,7 +9,8 @@ namespace OCA\Ia\Tests\Tools;
 /**
  * The search quality test's scoring (APS-Conecta/ia#209), through its command line, over a few
  * made-up passages and no Model: the table of words, meaning and both, the weight, the positions,
- * a run on part of the set, and the question set's own consistency with the corpus.
+ * a run on part of the set, and the question set's own consistency with the corpus; and
+ * capacity.php against a stand-in Elasticsearch, for the heap it reads.
  */
 final class SearchQualityTest extends ToolTestCase {
 	protected const TOOL = __DIR__ . '/../../tools/search-quality';
@@ -82,6 +83,35 @@ final class SearchQualityTest extends ToolTestCase {
 			self::assertSame([], array_diff($question['answers'], $ids), 'an answer of «' . $question['question'] . '» is no passage of laws.json');
 		}
 		self::assertSame(count($ids), count(array_unique($ids)));
+	}
+
+	public function testCapacityPrintsTheHeapAndRefusesAnAnswerWithoutIt(): void {
+		$mem = ['heap_used_in_bytes' => 134217728, 'heap_max_in_bytes' => 536870912];
+		[$code, $out, $err] = $this->capacity((string)json_encode(['nodes' => ['n' => ['jvm' => ['mem' => $mem]]]]));
+		self::assertSame(0, $code, $err);
+		self::assertStringContainsString('500 passages: heap  25 % of 512 MB', $out);
+		foreach (['no JSON' => 'gave no JSON', '{"nodes": {"n": {"jvm": {}}}}' => 'gave no heap'] as $stats => $why) {
+			[$code, $out, $err] = $this->capacity($stats);
+			self::assertSame(2, $code, $out);
+			self::assertStringContainsString($why, $err);
+			self::assertStringNotContainsString('heap', $out);
+		}
+	}
+
+	/** @return array{int, string, string} the exit code, stdout and stderr of capacity.php, one batch long, on a stand-in Elasticsearch whose JVM stats are $stats */
+	private function capacity(string $stats): array {
+		file_put_contents($this->dir . '/stats', $stats);
+		file_put_contents($this->dir . '/elasticsearch.php', '<?php echo str_ends_with($_SERVER["REQUEST_URI"], "/_nodes/stats/jvm") ? file_get_contents(__DIR__ . "/stats") : "{\"errors\": false}";');
+		$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:0', $this->dir . '/elasticsearch.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']], $pipes);
+		self::assertIsResource($server);
+		try {
+			// The server's first line, which comes once it listens, names its port.
+			self::assertSame(1, preg_match('#http://127\.0\.0\.1:[1-9]\d*#', (string)fgets($pipes[2]), $address));
+			return self::script('capacity.php', '--docs', '500', '--step', '500', '--es', $address[0]);
+		} finally {
+			proc_terminate($server);
+			proc_close($server);
+		}
 	}
 
 	/** @return array<mixed> a JSON file of the tool, decoded */
