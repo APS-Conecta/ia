@@ -54,9 +54,9 @@ class Health {
 	private const GAP = 15 * 60;
 	/**
 	 * Seconds no Run starts before the nightly backup's time, so that a step under way ends in time, and
-	 * after it, as the suite downloads its new images before it stops the containers.
-	 * shortcut: after a longer download a Run may have started, and the attempt then cut is counted; if
-	 * that shows, have the suite say when it stops.
+	 * after it, as the suite's nightly job may wait for its own containers before it stops the server.
+	 * shortcut: an attempt asked after that and cut by a later stop of the same night is counted; if that
+	 * shows, have the suite say when it stops.
 	 */
 	private const PAUSE = ModelGateway::STUCK;
 	/** Bytes free on the Recordings' disk under which the admins are told. */
