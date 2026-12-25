@@ -189,6 +189,8 @@ namespace OCA\Ia;
  * }
  *
  * @psalm-type IaAdminSettings = array{
+ *     administrators: list<IaGroup>,
+ *     models: array{model: string, speech: string},
  *     editorGroups: list<IaGroup>,
  *     offHours: IaOffHours,
  *     timezone: string,

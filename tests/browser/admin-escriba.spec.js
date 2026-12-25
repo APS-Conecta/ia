@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Escriba Virtual»'s section of the «IA» admin page (APS-Conecta/ia#64): an admin turns it off and
-// on and limits it to groups, and «IA»'s navigation follows; the Letterhead preview comes from
-// theming, and a refused save says why. «Estado», at the top of the same page (#65), shows the
+// «Escriba Virtual»'s section of «Configuración», under «General» (APS-Conecta/ia#64, #218): an
+// admin turns it off and on and limits it to groups, and «IA»'s navigation follows; the Letterhead
+// preview comes from theming, and a refused save says why. «Configuración»'s «Estado» (#65) shows the
 // Speech model, the Pieces waiting and the Recordings' disk, and the Interrumpida Meetings, which an
 // admin ends or deletes (#66).
 
-const { expect, test: base } = require('@playwright/test')
+const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { SPOKEN_WAV, changeAnswer, endsAlone, hold, meetingStarted, piecePut, refused, shownAt } = require('./escriba')
-const { folder, login, ocs, ocsAnswer, occ, person, remove, tick } = require('./instance')
+const { folder, login, ocs, ocsAnswer, occ, open, person, remove, shown, test: shared, tick } = require('./instance')
 
-/** The «IA» admin page. */
-const SETTINGS = '/index.php/settings/admin/ia'
-/** «IA»'s page, where the navigation is. */
-const IA = '/index.php/apps/ia/'
+/** «Configuración»'s two tabs. */
+const GENERAL = '#configuracion'
+const ESTADO_TAB = '#configuracion/estado'
+/** The footer's «Configuración», apart from «Escriba Virtual»'s own. */
+const FOOTER = 'a[href="#configuracion"]'
 /** The save of «Escriba Virtual»'s section. */
 const ESCRIBA = /\/api\/v1\/admin\/escriba$/
 /** «Estado»'s answer. */
@@ -22,13 +23,10 @@ const ESTADO = /\/api\/v1\/admin\/estado$/
 /** A gibibyte, as «Estado» counts the Recordings' disk. */
 const GIB = 1024 ** 3
 
-/** Each test's admin: a fresh account in the admin group, removed afterwards with the settings it changed. */
-const test = base.extend({
-	admin: async ({}, use) => {
-		const admin = person()
-		occ(['group:adduser', 'admin', admin.uid])
+/** The shared `admin`, with the settings a test changes reset after it. */
+const test = shared.extend({
+	admin: async ({ admin }, use) => {
 		await use(admin)
-		remove(admin.uid)
 		occ(['config:app:delete', 'ia', 'escriba_enabled'])
 		occ(['config:app:delete', 'ia', 'escriba_groups'])
 		occ(['theming:config', 'name', '--reset'])
@@ -37,11 +35,11 @@ const test = base.extend({
 
 /**
  * Opens «IA» as an admin and answers whether its navigation offers «Escriba Virtual», once it shows
- * «Estado»: both come from the same answer about the caller.
+ * the footer's «Configuración»: both come from the same answer about the caller.
  */
 async function offered(page) {
-	await page.goto(IA)
-	await expect(page.getByRole('link', { name: 'Estado' })).toBeVisible()
+	await open(page)
+	await expect(page.locator(FOOTER)).toBeVisible()
 	return page.getByRole('link', { name: 'Escriba Virtual' }).isVisible()
 }
 
@@ -70,7 +68,7 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 	occ(['group:add', group, `--display-name=${groupName}`])
 	try {
 		await login(page, admin)
-		await page.goto(SETTINGS)
+		await open(page, GENERAL)
 		const enabled = page.getByRole('checkbox', { name: SWITCH })
 
 		await test.step('the section shows it on for all staff, the letterhead from theming and the fixed facts', async () => {
@@ -96,14 +94,14 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 		await test.step('turned off, «IA»\'s navigation leaves it out; on again, it is back', async () => {
 			expect(await flip(page)).toEqual({ body: { enabled: false, groups: [] }, status: 200 })
 			expect(await offered(page)).toBe(false)
-			await page.goto(SETTINGS)
+			await open(page, GENERAL)
 			await expect(enabled).not.toBeChecked()
 			expect(await flip(page)).toEqual({ body: { enabled: true, groups: [] }, status: 200 })
 			expect(await offered(page)).toBe(true)
 		})
 
 		await test.step('limited to a group the admin is not in, their navigation leaves it out', async () => {
-			await page.goto(SETTINGS)
+			await open(page, GENERAL)
 			const save = saved(page)
 			const picker = page.getByLabel('Grupos que lo usan')
 			await picker.click()
@@ -120,20 +118,17 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 })
 
 /**
- * Opens the admin page with «Estado»'s answer changed by $change (its data, as the server sent it),
+ * Opens «Estado» with «Estado»'s answer changed by $change (its data, as the server sent it),
  * and answers the data it shows.
  */
 async function estadoAs(page, change) {
 	await changeAnswer(page, ESTADO, change)
 	const answered = page.waitForResponse(ESTADO)
-	await page.goto(SETTINGS)
+	await open(page, ESTADO_TAB)
 	const data = (await (await answered).json()).ocs.data
 	await page.unroute(ESTADO)
 	return data
 }
-
-/** What «Estado» shows beside one of its terms («Modelo de voz», «Libre» …). */
-const shown = (page, term) => page.locator('dt', { hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')
 
 test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\' disk, never naming the engine', async ({ page, admin }) => {
 	await login(page, admin)
@@ -142,7 +137,7 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 		const estado = await estadoAs(page, (data) => data)
 		await expect(shown(page, 'Modelo de voz')).toContainText(/Responde|No responde|Sin comprobar todavía/)
 		await expect(shown(page, 'Piezas de grabación por transcribir')).toHaveText(String(estado.waiting.pieces))
-		await expect(page.getByRole('heading', { name: 'Grabaciones', exact: true })).toBeVisible()
+		await expect(page.getByRole('heading', { name: 'Espacio para grabaciones', exact: true })).toBeVisible()
 		await expect(page.getByRole('note').filter({ hasText: 'Las grabaciones no entran en las copias de seguridad.' })).toBeVisible()
 		await expect(shown(page, 'Usado por las grabaciones')).toHaveText(/\d B|KB|MB|GB/)
 		await expect(page.locator('body')).not.toContainText(/parakeet|sherpa|nvidia/i)
@@ -166,11 +161,14 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 		await estadoAs(page, (data) => ({ ...data, speech: { ...data.speech, provider: false }, disk: { used: 0, free: null } }))
 		await expect(page.getByRole('alert').filter({ hasText: 'Ningún proveedor responde core:audio2text' })).toBeVisible()
 		await expect(shown(page, 'Libre')).toHaveText('No se sabe')
+		for (const name of ['Modelos', 'En la fila', 'Requieren tu atención']) {
+			await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+		}
 	})
 
 	await test.step('a refused «Estado» says so', async () => {
 		await page.route(ESTADO, (route) => route.fulfill({ status: 500, body: '' }))
-		await page.goto(SETTINGS)
+		await open(page, ESTADO_TAB)
 		await expect(page.getByText('No se pudo cargar «Estado». Recarga la página.', { exact: true })).toBeVisible()
 		await page.unroute(ESTADO)
 	})
@@ -217,7 +215,7 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 			for (const [after, ago, late] of [[3_599, 'hace menos de una hora', false], [3_600, 'hace 1 hora', false], [7_200, 'hace 2 horas', false], [DAY - 1, 'hace 23 horas', false], [DAY, 'hace 1 día', false], [DAY + 1, 'hace 1 día', true], [2 * DAY, 'hace 2 días', true]]) {
 				await page.clock.setFixedTime((cut + after) * 1000)
 				const answered = page.waitForResponse(ESTADO)
-				await page.goto(SETTINGS)
+				await open(page, ESTADO_TAB)
 				const listed = (await (await answered).json()).ocs.data.interrupted.find((meeting) => meeting.id === kept.meeting.id)
 				expect([listed.cutAt, listed.endsBy]).toEqual([cut, cut + FORGOTTEN])
 				await expect(row(kept)).toContainText(kept.name)
@@ -254,7 +252,7 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 		// A failed Run only «Estado»'s answers hold. Its «Reintentar» is held while the dialog's end, which keeps the dialog open until it answers, goes ahead of it.
 		const failed = { id: 2 ** 31 - 1, kind: 'acta', name: null, date: null, error: `Falla de prueba ${run}`, at: cut }
 		const retried = hold()
-		await test.step('a failed Run is listed in «Fallas» with its «Reintentar»', async () => {
+		await test.step('a failed Run is listed in «Requieren tu atención» with its «Reintentar»', async () => {
 			let estado = null
 			await changeAnswer(page, ESTADO, (data) => {
 				estado = { ...data, failed: [failed] }
@@ -264,7 +262,7 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 				await retried.until
 				await route.fulfill(ocsAnswer({ ...estado, failed: [] }))
 			})
-			await page.goto(SETTINGS)
+			await open(page, ESTADO_TAB)
 			await expect(page.getByText(failed.error, { exact: true })).toBeVisible()
 		})
 
@@ -295,9 +293,9 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 			await expect(page.getByText(failed.error, { exact: true })).toBeVisible()
 			await expect(row(kept)).toHaveCount(1)
 			await expect(row(ended)).toHaveCount(0)
-			// A «Reintentar» nothing came after: its answer, the stub's, is the one «Fallas» shows.
+			// A «Reintentar» nothing came after: its answer, the stub's, is the one shown.
 			await retry.click()
-			await expect(page.getByText('Ninguna.', { exact: true })).toBeVisible()
+			await expect(page.getByText(failed.error, { exact: true })).toHaveCount(0)
 			await page.unroute(ESTADO)
 			await page.unroute(RETRY)
 			// With no Piece, the Acta is saved at once.

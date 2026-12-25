@@ -40,7 +40,7 @@ class Notifier implements INotifier {
 		$parameters = $notification->getSubjectParameters();
 		$app = $this->url->linkToRouteAbsolute('ia.page.index');
 		$bulletin = $app . '#boletines/' . (int)($parameters['bulletin'] ?? 0);
-		$admin = $this->url->linkToRouteAbsolute('settings.AdminSettings.index', ['section' => Application::APP_ID]);
+		$admin = "$app#configuracion/estado";
 		[$subject, $link] = match ($notification->getApp() === Application::APP_ID ? $notification->getSubject() : null) {
 			'review_ready' => ['Revisión lista: {name}', "$app#revisiones/$id"],
 			'edition_published' => ['Nueva edición: {name}', "$bulletin/$id"],

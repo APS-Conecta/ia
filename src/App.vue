@@ -62,11 +62,11 @@
 				</template>
 			</template>
 			<template #footer>
-				<!-- For admins and the group the admin page is delegated to. -->
+				<!-- For admins and the groups Settings\Admin is delegated to. -->
 				<ul v-if="admin">
-					<NcAppNavigationItem name="Estado" :href="estadoUrl">
+					<NcAppNavigationItem name="Configuración" href="#configuracion" :active="view.name === 'configuracion'">
 						<template #icon>
-							<NcIconSvgWrapper :path="mdiPulse" />
+							<NcIconSvgWrapper :path="mdiCogOutline" />
 						</template>
 					</NcAppNavigationItem>
 				</ul>
@@ -110,6 +110,7 @@
 			<EscribaNew v-else-if="view.name === 'escriba-nueva'" />
 			<EscribaDestinations v-else-if="view.name === 'escriba-configuracion'" :admin="admin" />
 			<EscribaMeeting v-else-if="view.name === 'escriba-reunion'" :id="view.id" :key="view.id" />
+			<Configuracion v-else-if="view.name === 'configuracion'" :tab="view.tab" />
 			<ReviewReport v-else :id="view.id" :key="view.id" />
 		</NcAppContent>
 		<BulletinSidebar
@@ -146,7 +147,6 @@
 <script>
 import { getFilePickerBuilder, showError, showSuccess } from '@nextcloud/dialogs'
 import { FileType } from '@nextcloud/files'
-import { generateUrl } from '@nextcloud/router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
@@ -160,6 +160,7 @@ import ActionSidebar from './ActionSidebar.vue'
 import BulletinList from './BulletinList.vue'
 import BulletinPage from './BulletinPage.vue'
 import BulletinSidebar from './BulletinSidebar.vue'
+import Configuracion from './Configuracion.vue'
 import DocumentList from './DocumentList.vue'
 import DocumentSidebar from './DocumentSidebar.vue'
 import EscribaDestinations from './EscribaDestinations.vue'
@@ -172,23 +173,27 @@ import ReviewList from './ReviewList.vue'
 import ReviewReport from './ReviewReport.vue'
 import { ocsGet, ocsPost } from './api.js'
 import { clock, recording } from './escriba.js'
-import { mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiPulse, mdiRecordRec, mdiRobotOutline, mdiStarOutline } from './icons.js'
+import { mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline } from './icons.js'
 import { askInstructions } from './reviewInstructions.js'
 import { reads, requestedText, requestFailedText } from './reviews.js'
 
 import '@nextcloud/dialogs/style.css'
 
 /** Each place's page heading, for screen readers. */
-const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-configuracion': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual' }
+const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-configuracion': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual', configuracion: 'Configuración' }
 
 /**
  * The page's place, from the URL's hash: a section, one Bulletin or one Review in it, one of a
- * Bulletin's Editions, or «Escriba Virtual»'s «Nueva acta», «Configuración» or one Meeting.
+ * Bulletin's Editions, «Escriba Virtual»'s «Nueva acta», «Configuración» or one Meeting, or one tab
+ * of «IA»'s «Configuración».
  *
  * @param hash
  */
 function viewOf(hash) {
 	const [section, id, edition] = hash.replace(/^#\/?/, '').split('/')
+	if (section === 'configuracion') {
+		return { name: section, tab: id === 'estado' ? 'estado' : 'general' }
+	}
 	if (section === 'acciones' || section === 'documentos') {
 		return { name: section }
 	}
@@ -210,8 +215,8 @@ function viewOf(hash) {
 
 export default {
 	name: 'App',
-	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, DocumentList, DocumentSidebar, EscribaDestinations, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
-	setup: () => ({ HEADINGS, clock, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiPulse, mdiRecordRec, mdiRobotOutline, mdiStarOutline, recording, estadoUrl: generateUrl('/settings/admin/ia') }),
+	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, Configuracion, DocumentList, DocumentSidebar, EscribaDestinations, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
+	setup: () => ({ HEADINGS, clock, mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline, recording }),
 	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: false, escriba: false, bulletins: [], sidebar: null, version: 0 }),
 	async mounted() {
 		window.addEventListener('hashchange', this.follow)

@@ -6,9 +6,11 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Access;
 
+use OC\Settings\AuthorizedGroupMapper;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Reading\TextReader;
 use OCA\Ia\Refused;
+use OCA\Ia\Settings\Admin;
 use OCA\Ia\Settings\Settings;
 use OCP\Calendar\ICalendar;
 use OCP\Calendar\ICalendarIsPublic;
@@ -47,10 +49,18 @@ class Access {
 		private ICalendarManager $calendars,
 		private ISettingsManager $adminSettings,
 		private IUserMountCache $mounts,
+		private AuthorizedGroupMapper $delegations,
 	) {
 	}
 
-	/** Whether $userId may open «Estado»: an admin, or a member of a group the «IA» admin page is delegated to. */
+	/** @return list<string> the ids of the groups that administer «IA»: Nextcloud's admins and those Settings\Admin is delegated to */
+	public function administrators(): array {
+		// OCP answers this for one account only (ISettingsManager), never for the groups.
+		$delegated = array_map(static fn ($group): string => $group->getGroupId(), $this->delegations->findExistingGroupsForClass(Admin::class));
+		return array_values(array_unique(['admin', ...$delegated]));
+	}
+
+	/** Whether $userId may open «Configuración»: an admin, or a member of a group Settings\Admin is delegated to. */
 	public function admin(string $userId): bool {
 		$user = $this->users->get($userId);
 		return $user !== null && $this->adminSettings->getAllowedAdminSettings(Application::APP_ID, $user) !== [];

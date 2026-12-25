@@ -16,7 +16,7 @@ use OCP\IConfig;
 use OCP\IGroupManager;
 
 /**
- * What the admin sets on the «IA» page (gestion-aio#162, Limits): the Editor groups, Off hours,
+ * What the admin sets in «Configuración» (gestion-aio#162, Limits): the Editor groups, Off hours,
  * and whether «Escriba Virtual» is on and for which groups (spec ia#53), read from the app config
  * on every call, so a change counts at once.
  */
@@ -61,6 +61,18 @@ class Settings {
 	/** @return list<string> the ids of the groups «Escriba Virtual» is limited to, as the admin saved them; none is all staff */
 	public function escribaGroups(): array {
 		return array_values($this->appConfig->getValueArray(Application::APP_ID, self::ESCRIBA_GROUPS));
+	}
+
+	/**
+	 * The names of the Model and the Speech model in use, as the connector is configured, read as it
+	 * reads them; '' when unset. The Model's tag without the «-aps» of the one the suite builds with
+	 * the server's CPUs (APS-Conecta/ia#134).
+	 *
+	 * @return array{model: string, speech: string}
+	 */
+	public function models(): array {
+		$named = fn (string $key): string => $this->appConfig->getValueString('integration_openai', $key, lazy: true);
+		return ['model' => (string)preg_replace('/-aps$/', '', $named('default_completion_model_id')), 'speech' => $named('default_stt_model_id')];
 	}
 
 	/** @return array{start: string, end: string} */
