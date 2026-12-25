@@ -246,7 +246,7 @@ class ActaRun implements Kind {
 	 */
 	private static function format(Meeting $meeting): string {
 		$typed = ActaFile::lines($meeting->getTabla());
-		$numbered = implode('', array_map(static fn (int $i, string $item): string => ($i + 1) . ". $item\n", array_keys($typed), $typed));
+		$numbered = implode('', array_map(static fn (int $i, string $item): string => ($i + 1) . '. ' . ModelGateway::quotedLine($item) . "\n", array_keys($typed), $typed));
 		return self::ANSWER . ($typed === [] ? self::SAID : self::TYPED . $numbered . self::TYPED_TOPICS) . self::FORMAT;
 	}
 

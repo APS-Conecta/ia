@@ -57,6 +57,15 @@ final class FlowRuleTest extends SeamTestCase {
 		self::assertContains(['id' => self::$rule, 'name' => self::$name, 'instructions' => self::INSTRUCTIONS], $listed);
 	}
 
+	public function testItsInstructionsReachThePromptWithoutTheMarksThatDivideIt(): void {
+		self::rule('Marcas de flujo', '/^marcas-/', '\OCP\Files::postCreate', self::MARKED);
+		self::settle();
+		self::upload(self::$ana, 'marcas-curacion.txt', self::document());
+		$prompt = self::heldPrompt();
+		self::remove(self::$ana, 'marcas-curacion.txt');
+		self::assertQuotesMarked($prompt);
+	}
+
 	public function testAMatchingFileIsReviewedInOffHoursAsWhoeverAddedIt(): void {
 		self::upload(self::$carla, 'flujo-curacion.txt', self::document());
 		self::upload(self::$carla, 'otra-curacion.txt', self::document());
@@ -125,12 +134,12 @@ final class FlowRuleTest extends SeamTestCase {
 	}
 
 	/** Makes a Flow rule «Revisar con IA» for files whose name matches $pattern on $event; answers its id. */
-	private static function rule(string $name, string $pattern, string $event): int {
+	private static function rule(string $name, string $pattern, string $event, string $instructions = self::INSTRUCTIONS): int {
 		$created = self::ocs(self::$admin, 'POST', self::FLOW, [
 			'class' => 'OCA\Ia\Flow\ReviewOperation',
 			'name' => '',
 			'checks' => [['class' => 'OCA\WorkflowEngine\Check\FileName', 'operator' => 'matches', 'value' => $pattern]],
-			'operation' => json_encode(['name' => $name, 'instructions' => self::INSTRUCTIONS]),
+			'operation' => json_encode(['name' => $name, 'instructions' => $instructions]),
 			'entity' => 'OCA\WorkflowEngine\Entity\File',
 			'events' => [$event],
 		]);

@@ -514,9 +514,12 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		return $instruction . self::told($report) . "\n\n<<<\n" . $body . "\n>>>";
 	}
 
-	/** The instructions of the Review's Automatic action, Flow rule or requester, as the prompt adds them; '' when none. */
+	/**
+	 * The instructions of the Review's Automatic action, Flow rule or requester, as the prompt adds
+	 * them, each key of the answer's lines without its colon, so that none of theirs reads as a finding; '' when none.
+	 */
 	private static function told(Report $report): string {
-		$instructions = (string)$report->getInstructions();
+		$instructions = (string)preg_replace('/\b(TIPO|CITA|DONDE|PROBLEMA|ARREGLO|RESUMEN)(?:\h*:)+\h*/u', '$1 ', ModelGateway::quoted((string)$report->getInstructions()));
 		return $instructions === '' ? '' : "\nAdemás, se pide: «" . $instructions . '»';
 	}
 

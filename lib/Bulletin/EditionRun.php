@@ -400,7 +400,7 @@ class EditionRun implements Kind {
 			}
 		}
 		$wish = self::wish($bulletin);
-		$resumen = sprintf(self::RESUMEN, $bulletin->getName(), self::LENGTHS[$bulletin->getLength()]) . $wish;
+		$resumen = sprintf(self::RESUMEN, ModelGateway::quotedLine($bulletin->getName()), self::LENGTHS[$bulletin->getLength()]) . $wish;
 		if ($state['batches'] === null) {
 			$digest = $this->digest($edition, $state['files']);
 			$state['batches'] = $digest === '' ? [] : ModelGateway::chunks($digest, $resumen);
@@ -423,13 +423,9 @@ class EditionRun implements Kind {
 		return null;
 	}
 
-	/**
-	 * The Bulletin's instructions as the prompt adds them, '' when it has none: one line of quoted text,
-	 * without the marks and quotes that would end it or open a section of the prompt.
-	 */
+	/** The Bulletin's instructions as the prompt adds them, one line of quoted text; '' when it has none. */
 	private static function wish(Bulletin $bulletin): string {
-		$text = strtr((string)$bulletin->getInstructions(), ['«' => '"', '»' => '"']);
-		$line = trim((string)preg_replace('/(?:<{2,}|>{2,}|[\p{Z}\p{Cc}])+/u', ' ', $text));
+		$line = ModelGateway::quotedLine((string)$bulletin->getInstructions());
 		return $line === '' ? '' : sprintf(self::WISH, $line);
 	}
 
