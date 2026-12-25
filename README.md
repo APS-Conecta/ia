@@ -33,7 +33,7 @@ AGENTS.md           reglas para agentes, en inglés
 CHANGELOG.md        registro de cambios, en inglés
 CONTEXT.md          vocabulario del dominio, en inglés
 Makefile            compuertas, instancia de desarrollo y paquetes
-compose.dev.yaml    instancia desechable: Nextcloud 34, PostgreSQL 18, Ollama y el modelo de voz
+compose.dev.yaml    instancia desechable: Nextcloud 34, PostgreSQL 18, Ollama, el modelo de voz, Elasticsearch y el lector de la suite
 openapi.json        contrato de la API OCS, generado desde el controlador
 phpunit.seam.xml    clases de la primera costura, repartidas en los fragmentos de CI
 ```
@@ -43,6 +43,7 @@ phpunit.seam.xml    clases de la primera costura, repartidas en los fragmentos d
 - Nextcloud 34 y PHP 8.2 a 8.5, que declara `appinfo/info.xml`.
 - Un proveedor de generación de texto (`core:text2text`) en la inteligencia artificial de Nextcloud: el conector estándar `integration_openai` apuntando al modelo. La suite usa `gemma4:e2b`, que el `Makefile` fija en `MODEL` y `MODEL_DIGEST`.
 - Para «Escriba Virtual», además, un proveedor de voz a texto (`core:audio2text`): el mismo conector, con su dirección de voz apuntando al modelo de voz.
+- Para buscar en los documentos, además, el Elasticsearch de la suite, cuya dirección «IA» toma de `fulltextsearch_elasticsearch`, y su lector de documentos, en la clave `reader_url` de «IA». `occ ia:index` lee todos los documentos, y `occ ia:index <id>`, uno; cada persona encuentra solo lo que puede abrir ([ADR 0008](docs/adr/0008-the-indexer-reads-every-document-and-only-the-live-check-lets-a-passage-out.md)).
 - Para desarrollar: Docker con Compose, GNU Make, Node.js 20, 22 o 24 con npm (`engines` de `package.json`) y, para la segunda costura, el Chromium de Playwright 1.65.1 (`package-lock.json`).
 
 ## Instalación

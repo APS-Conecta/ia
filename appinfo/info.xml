@@ -32,6 +32,7 @@ El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que 
     </repair-steps>
     <commands>
         <command>OCA\Ia\Command\BulletinPreset</command>
+        <command>OCA\Ia\Command\Index</command>
     </commands>
     <settings>
         <admin>OCA\Ia\Settings\Admin</admin>

@@ -24,6 +24,7 @@ use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Review\Reviews;
 use OCA\Ia\Run\Estado;
+use OCA\Ia\Search\Search;
 use OCA\Ia\Settings\Admin;
 use OCA\Ia\Settings\Settings;
 use OCA\Ia\Unavailable;
@@ -72,6 +73,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaPiece from ResponseDefinitions
  * @psalm-import-type IaCarryOver from ResponseDefinitions
  * @psalm-import-type IaDestination from ResponseDefinitions
+ * @psalm-import-type IaPassage from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
 class ApiController extends OCSController {
@@ -79,6 +81,8 @@ class ApiController extends OCSController {
 	private const READ_LIMIT = 120;
 	/** Reviews asked for: each one is work for the Model. */
 	private const REVIEW_LIMIT = 30;
+	/** Questions asked: a ceiling against a runaway client. */
+	private const SEARCH_LIMIT = 30;
 	/** Settings saved: a ceiling against a runaway client. */
 	private const WRITE_LIMIT = 30;
 	/** Pieces uploaded: one every 10 to 30 s while recording, those kept offline all at once after. */
@@ -113,6 +117,7 @@ class ApiController extends OCSController {
 		private Destinations $destinations,
 		private ActaFile $actaFile,
 		private ModelSwitch $modelSwitch,
+		private Search $search,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -1128,6 +1133,25 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'DELETE', url: '/api/v1/destinations/{id}')]
 	public function removeDestination(int $id): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse(['destinations' => $this->destinations->remove($this->user(), $id)]), self::NO_DESTINATION);
+	}
+
+	/**
+	 * «Buscar en documentos»: the passages of the documents the caller can open that answer a question, best first
+	 *
+	 * At most 6. The question goes in the body, so that no access log holds it, and is not kept.
+	 *
+	 * @param string $question The question, in the caller's words, up to 1000 characters
+	 * @return DataResponse<Http::STATUS_OK, array{passages: list<IaPassage>}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: The passages, each with its text, its file as the caller sees it, its place in it and its date (YYYY-MM-DD)
+	 * 422: The question is empty or too long
+	 * 503: Elasticsearch doesn't answer, or no document was read yet
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::SEARCH_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/search')]
+	public function search(string $question): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['passages' => $this->search->ask($this->user(), $question)]));
 	}
 
 	/** @return list<IaGroup> up to GROUPS_SHOWN groups whose name or id holds $search */

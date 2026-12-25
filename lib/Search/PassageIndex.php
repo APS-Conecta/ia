@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Ia\Search;
+
+use OCA\Ia\Settings\Settings;
+use OCA\Ia\Unavailable;
+use OCP\Http\Client\IClientService;
+use Psr\Log\LoggerInterface;
+use Throwable;
+
+/**
+ * The passages of the suite's documents, in an index of «IA»'s own in the suite's Elasticsearch: a copy, which
+ * `occ ia:index` builds again (ADR 0008). It answers whatever matches: who may read it is Search's to check.
+ *
+ * What Elasticsearch says is never logged nor shown, since it can quote a passage or a question; only the call and its
+ * status are.
+ *
+ * @psalm-type Hit = array{file: int, etag: string, text: string, place: string, date: string}
+ */
+class PassageIndex {
+	private const NAME = 'ia-passages-';
+	/** The shape of what is stored: an index of another number is deleted, and this one starts empty. */
+	private const FORMAT = 1;
+	/** Passages stored per request: a request much larger than this one could fill Elasticsearch's 512 MB. */
+	private const BATCH = 500;
+	/** Seconds a call may take. */
+	private const TIMEOUT = 30;
+	private const DOWN = 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.';
+	private const EMPTY = '«IA» todavía no ha leído los documentos. Prueba de nuevo más tarde.';
+
+	/** Spanish words without their endings nor accents: «conservacion» and «conservación» are found as «conservar». */
+	private const ANALYSIS = [
+		'filter' => [
+			'stop_es' => ['type' => 'stop', 'stopwords' => '_spanish_'],
+			// The stemmer knows the ending «-ción» only with its accent.
+			'cion' => ['type' => 'pattern_replace', 'pattern' => '([cs])ion$', 'replacement' => '$1ión'],
+			'stem_es' => ['type' => 'stemmer', 'language' => 'spanish'],
+		],
+		'analyzer' => ['default' => ['tokenizer' => 'standard', 'filter' => ['lowercase', 'stop_es', 'cion', 'stem_es', 'asciifolding']]],
+	];
+
+	private const FIELDS = [
+		'file' => ['type' => 'long'],
+		'position' => ['type' => 'integer'],
+		'etag' => ['type' => 'keyword', 'index' => false, 'doc_values' => false],
+		'above' => ['type' => 'keyword'],
+		'text' => ['type' => 'text'],
+		'place' => ['type' => 'keyword', 'index' => false, 'doc_values' => false],
+		'date' => ['type' => 'date'],
+		'stored' => ['type' => 'long'],
+	];
+
+	public function __construct(
+		private IClientService $clients,
+		private Settings $settings,
+		private LoggerInterface $logger,
+	) {
+	}
+
+	/**
+	 * Stores the passages of a file, in place of those it had.
+	 *
+	 * @param list<int> $above the file's id and those of every folder above it
+	 * @param string $date Y-m-d
+	 * @param int $stored when, as a Unix time
+	 * @param list<array{text: string, place: string}> $passages
+	 * @throws Unavailable
+	 */
+	public function put(int $file, string $etag, array $above, string $date, int $stored, array $passages): void {
+		$this->exist();
+		$this->remove($file);
+		foreach (array_chunk($passages, self::BATCH, true) as $batch) {
+			$lines = '';
+			foreach ($batch as $position => ['text' => $text, 'place' => $place]) {
+				$passage = compact('file', 'position', 'etag', 'above', 'text', 'place', 'date', 'stored');
+				$lines .= json_encode(['index' => ['_id' => "$file-$position"]]) . "\n" . json_encode($passage, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) . "\n";
+			}
+			if (($this->ask('POST', self::name() . '/_bulk?refresh=true', $lines)['errors'] ?? true) !== false) {
+				$this->logger->warning('Elasticsearch did not store every passage of the file {file}', ['file' => $file]);
+				throw new Unavailable(self::DOWN);
+			}
+		}
+	}
+
+	/**
+	 * Erases the passages of the file $file.
+	 *
+	 * @throws Unavailable
+	 */
+	public function remove(int $file): void {
+		$this->erase(['term' => ['file' => $file]]);
+	}
+
+	/**
+	 * Erases the passages stored before $time, a Unix time.
+	 *
+	 * @throws Unavailable
+	 */
+	public function removeBefore(int $time): void {
+		$this->erase(['range' => ['stored' => ['lt' => $time]]]);
+	}
+
+	/**
+	 * The passages under $roots that share a word with $question, best first, read from Elasticsearch as they are taken.
+	 *
+	 * @param list<int> $roots the ids of the folders and files to look in
+	 * @return iterable<Hit>
+	 * @throws Unavailable
+	 */
+	public function search(string $question, array $roots, int $page): iterable {
+		$query = [
+			'size' => $page,
+			'query' => ['bool' => ['must' => ['match' => ['text' => $question]], 'filter' => ['terms' => ['above' => $roots]]]],
+			'sort' => [['_score' => 'desc'], ['file' => 'asc'], ['position' => 'asc']],
+			'_source' => ['file', 'etag', 'text', 'place', 'date'],
+		];
+		do {
+			$answer = $this->ask('POST', self::name() . '/_search', json_encode($query, JSON_THROW_ON_ERROR)) ?? throw new Unavailable(self::EMPTY);
+			foreach ($answer['hits']['hits'] as $hit) {
+				yield $hit['_source'];
+				$query['search_after'] = $hit['sort'];
+			}
+		} while (count($answer['hits']['hits']) === $page);
+	}
+
+	/** Makes the index when it is missing, and deletes those of another format. */
+	private function exist(): void {
+		if ($this->ask('GET', self::name()) !== null) {
+			return;
+		}
+		foreach (array_keys($this->ask('GET', self::NAME . '*') ?? []) as $old) {
+			$this->ask('DELETE', $old);
+		}
+		$this->ask('PUT', self::name(), json_encode([
+			'settings' => ['number_of_shards' => 1, 'number_of_replicas' => 0, 'analysis' => self::ANALYSIS],
+			'mappings' => ['dynamic' => 'strict', 'properties' => self::FIELDS],
+		], JSON_THROW_ON_ERROR));
+	}
+
+	/** @param array<string, mixed> $query */
+	private function erase(array $query): void {
+		// No index, nothing to erase.
+		$this->ask('POST', self::name() . '/_delete_by_query?refresh=true&conflicts=proceed', json_encode(['query' => $query], JSON_THROW_ON_ERROR));
+	}
+
+	private static function name(): string {
+		return self::NAME . self::FORMAT;
+	}
+
+	/**
+	 * @return ?array<mixed> what Elasticsearch answers, or null when there is no such index
+	 * @throws Unavailable when it answers anything else, or nothing
+	 */
+	private function ask(string $method, string $path, string $body = ''): ?array {
+		$address = parse_url($this->settings->elasticHost()) ?: [];
+		try {
+			// The password goes apart from the address, which an error could quote.
+			$answer = $this->clients->newClient()->request($method, ($address['scheme'] ?? 'http') . '://' . ($address['host'] ?? '') . ':' . ($address['port'] ?? 9200) . "/$path", [
+				'auth' => [rawurldecode($address['user'] ?? ''), rawurldecode($address['pass'] ?? '')],
+				'headers' => ['Content-Type' => 'application/json'],
+				'body' => $body,
+				'timeout' => self::TIMEOUT,
+				'http_errors' => false,
+				'nextcloud' => ['allow_local_address' => true],
+			]);
+			$status = $answer->getStatusCode();
+			if ($status === 200) {
+				return json_decode((string)$answer->getBody(), true, flags: JSON_THROW_ON_ERROR);
+			}
+		} catch (Throwable $e) {
+			$status = $e::class;
+		}
+		if ($status === 404) {
+			return null;
+		}
+		$this->logger->warning('Elasticsearch did not answer {method} {path}: {status}', ['method' => $method, 'path' => $path, 'status' => $status]);
+		throw new Unavailable(self::DOWN);
+	}
+}
