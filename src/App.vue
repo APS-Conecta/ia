@@ -39,12 +39,10 @@
 					v-if="escriba"
 					name="Escriba Virtual"
 					href="#escriba"
-					:active="view.name.startsWith('escriba') && view.name !== 'escriba-configuracion'"
-					:open="true">
+					:active="view.name.startsWith('escriba')">
 					<template #icon>
 						<NcIconSvgWrapper :path="mdiMicrophoneMessage" />
 					</template>
-					<NcAppNavigationItem name="Configuración" href="#escriba/configuracion" :active="view.name === 'escriba-configuracion'" />
 				</NcAppNavigationItem>
 				<!-- Only Editors see this part. -->
 				<template v-if="editorGroups.length > 0">
@@ -62,8 +60,8 @@
 				</template>
 			</template>
 			<template #footer>
-				<!-- For admins and the groups Settings\Admin is delegated to. -->
-				<ul v-if="admin">
+				<!-- For those who administer «IA», and for whoever uses «Escriba Virtual»: their microphone and Destinations. -->
+				<ul v-if="admin || escriba">
 					<NcAppNavigationItem name="Configuración" href="#configuracion" :active="view.name === 'configuracion'">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiCogOutline" />
@@ -108,9 +106,8 @@
 			<ReviewList v-else-if="view.name === 'revisiones'" />
 			<EscribaHome v-else-if="view.name === 'escriba'" :version="version" @open="sidebar = { kind: 'meeting', id: $event }" />
 			<EscribaNew v-else-if="view.name === 'escriba-nueva'" />
-			<EscribaDestinations v-else-if="view.name === 'escriba-configuracion'" :admin="admin" />
 			<EscribaMeeting v-else-if="view.name === 'escriba-reunion'" :id="view.id" :key="view.id" />
-			<Configuracion v-else-if="view.name === 'configuracion'" :tab="view.tab" />
+			<Configuracion v-else-if="view.name === 'configuracion'" :tab="view.tab" :admin="admin" />
 			<ReviewReport v-else :id="view.id" :key="view.id" />
 		</NcAppContent>
 		<BulletinSidebar
@@ -163,7 +160,6 @@ import BulletinSidebar from './BulletinSidebar.vue'
 import Configuracion from './Configuracion.vue'
 import DocumentList from './DocumentList.vue'
 import DocumentSidebar from './DocumentSidebar.vue'
-import EscribaDestinations from './EscribaDestinations.vue'
 import EscribaHome from './EscribaHome.vue'
 import EscribaMeeting from './EscribaMeeting.vue'
 import EscribaNew from './EscribaNew.vue'
@@ -180,26 +176,29 @@ import { reads, requestedText, requestFailedText } from './reviews.js'
 import '@nextcloud/dialogs/style.css'
 
 /** Each place's page heading, for screen readers. */
-const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-configuracion': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual', configuracion: 'Configuración' }
+const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual', configuracion: 'Configuración' }
 
 /**
  * The page's place, from the URL's hash: a section, one Bulletin or one Review in it, one of a
- * Bulletin's Editions, «Escriba Virtual»'s «Nueva acta», «Configuración» or one Meeting, or one tab
- * of «IA»'s «Configuración».
+ * Bulletin's Editions, «Escriba Virtual»'s «Nueva acta» or one Meeting, or one tab of
+ * «Configuración», where the address «Escriba Virtual»'s own had also leads.
  *
  * @param hash
  */
 function viewOf(hash) {
 	const [section, id, edition] = hash.replace(/^#\/?/, '').split('/')
+	if (section === 'escriba' && id === 'configuracion') {
+		return { name: 'configuracion', tab: 'escriba' }
+	}
 	if (section === 'configuracion') {
-		return { name: section, tab: id === 'estado' ? 'estado' : 'general' }
+		return { name: section, tab: ['escriba', 'estado'].includes(id) ? id : 'general' }
 	}
 	if (section === 'acciones' || section === 'documentos') {
 		return { name: section }
 	}
 	if (section === 'escriba') {
-		if (id === 'nueva' || id === 'configuracion') {
-			return { name: `escriba-${id}` }
+		if (id === 'nueva') {
+			return { name: 'escriba-nueva' }
 		}
 		return /^\d+$/.test(id ?? '') ? { name: 'escriba-reunion', id: Number(id) } : { name: 'escriba' }
 	}
@@ -215,9 +214,9 @@ function viewOf(hash) {
 
 export default {
 	name: 'App',
-	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, Configuracion, DocumentList, DocumentSidebar, EscribaDestinations, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
+	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, Configuracion, DocumentList, DocumentSidebar, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
 	setup: () => ({ HEADINGS, clock, mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline, recording }),
-	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: false, escriba: false, bulletins: [], sidebar: null, version: 0 }),
+	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: null, escriba: false, bulletins: [], sidebar: null, version: 0 }),
 	async mounted() {
 		window.addEventListener('hashchange', this.follow)
 		try {
@@ -227,6 +226,7 @@ export default {
 			this.escriba = me.escriba
 		} catch (error) {
 			console.error('ia: who the caller is did not load', error)
+			this.admin = false
 		}
 		this.loadBulletins()
 	},

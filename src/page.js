@@ -1,4 +1,5 @@
-import { getFilePickerBuilder } from '@nextcloud/dialogs'
+import { getFilePickerBuilder, showError } from '@nextcloud/dialogs'
+import { ocsGet } from './api.js'
 
 /**
  * NcListItem opens a link in a new tab: a plain click opens $hash here instead, while a click with
@@ -13,6 +14,17 @@ export function openHere(event, hash) {
 	}
 	event.preventDefault()
 	window.location.hash = hash
+}
+
+/** «Configuración»'s settings, for those who administer «IA»; null, with a toast that says so, when they do not load. */
+export async function adminSettings() {
+	try {
+		return await ocsGet('admin/settings')
+	} catch (error) {
+		console.error('ia: the admin settings did not load', error)
+		showError('No se pudo cargar «Configuración». Recarga la página.')
+		return null
+	}
 }
 
 /**

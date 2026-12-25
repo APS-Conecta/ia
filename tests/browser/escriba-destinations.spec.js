@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Configuración» in the browser (APS-Conecta/ia#165, #169): the Destinations are shared. A staff
-// member lists the ones whose folder they can open, with no way to change one, and «Nueva acta»
-// offers the ones they can create files in; whoever manages a Destination renames and removes it,
-// and a jefatura only the team's; an admin adds one with Nextcloud's folder picker; «Este equipo»
-// holds the microphone and volume «Nueva acta» uses; and what the pages do when the server refuses
-// or fails.
+// «Escriba Virtual»'s part of «Configuración» in the browser (APS-Conecta/ia#165, #169, #219): the
+// Destinations are shared. A staff member sees their microphone and the Destinations whose folder
+// they can open, with no way to change one, and «Nueva acta» offers the ones they can create files
+// in; whoever manages a Destination renames and removes it, and a jefatura only the team's; an admin
+// adds one with Nextcloud's folder picker; «Micrófono de este equipo» holds the microphone and volume
+// «Nueva acta» uses; and what the pages do when the server refuses or fails.
 
 const { DESTINATION, DESTINATIONS, act, expect, go, menuItems, pick, refused, shows, test } = require('./escriba')
 const { folder, login, occ, ocsAnswer } = require('./instance')
@@ -52,30 +52,42 @@ async function offered(page) {
 	return options.map((option) => option.trim())
 }
 
-test('a staff member lists their Destinations without changing one, and «Nueva acta» offers them', async ({ page, who }) => {
+test('a staff member sees in «Configuración» their microphone and their Destinations, with no tabs and nothing to change, and «Nueva acta» offers them', async ({ page, who }) => {
+	const administration = []
+	page.on('request', (request) => request.url().includes('/apps/ia/api/v1/admin/') && administration.push(request.url()))
 	await login(page, who, '#escriba')
-	await expect(page.getByRole('link', { name: 'Destinos', exact: true })).toHaveCount(0)
 	await page.getByRole('link', { name: 'Configuración', exact: true }).click()
-	await expect(page.getByRole('heading', { name: 'Configuración', level: 2 })).toBeVisible()
-	await expect(page.getByRole('heading', { name: 'Destinos del establecimiento', level: 3 })).toBeVisible()
-	await expect(page.getByRole('heading', { name: 'Instancias', level: 4 })).toBeVisible()
+	await expect(page).toHaveURL(/#configuracion$/)
+	await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Configuración', 'Micrófono de este equipo', 'Dónde se guardan las actas'])
+	await expect(page.getByRole('slider', { name: 'Volumen del micrófono' })).toBeVisible()
+	await expect(page.getByRole('button', { name: 'Probar' })).toBeEnabled()
+	await expect(page.getByRole('heading', { name: 'Instancias', level: 3 })).toBeVisible()
 	await expect(page.getByText('Quién los administra', { exact: true })).toBeVisible()
 	await expect(list(page).getByRole('listitem')).toHaveCount(1)
 	await expect(list(page).getByRole('listitem').first()).toContainText(`/${DESTINATION}`)
 	await expect(page.getByRole('button', { name: 'Agregar destino' })).toHaveCount(0)
 	await expect(page.getByRole('button', { name: `Acciones de /${DESTINATION}` })).toHaveCount(0)
 	await expect(list(page).getByText('Predeterminado', { exact: true })).toHaveCount(0)
-	await expect(page.getByRole('heading', { name: 'Este equipo', level: 3 })).toBeVisible()
+	await expect(page.getByRole('tab')).toHaveCount(0)
+	expect(administration, 'the page asks nothing of the administration').toEqual([])
 
 	await go(page, '#escriba/nueva')
 	expect(await offered(page)).toEqual([`/${DESTINATION}`])
 	await expect(page.getByText(`/${DESTINATION}`, { exact: true })).toBeVisible()
 	await page.getByRole('link', { name: 'Administrar destinos' }).click()
-	await expect(page).toHaveURL(/#escriba\/configuracion$/)
+	await expect(page).toHaveURL(/#configuracion\/escriba$/)
+	await expect(list(page).getByRole('listitem')).toHaveCount(1)
+
+	// The address this part had before leads to it too.
+	await go(page, '#escriba')
+	await expect(page.getByRole('heading', { name: 'Escriba Virtual', level: 2 })).toBeVisible()
+	await go(page, '#escriba/configuracion')
+	await expect(list(page).getByRole('listitem')).toHaveCount(1)
+	await expect(page.getByRole('tab')).toHaveCount(0)
 })
 
 test('a Destination the person can write in is offered, one they can only read is listed and not offered', async ({ page, who }) => {
-	await login(page, who, '#escriba/configuracion')
+	await login(page, who, '#configuracion/escriba')
 	await expect(list(page).getByRole('listitem')).toHaveCount(1)
 	await page.route(DESTINATIONS, async (route) => {
 		const response = await route.fetch()
@@ -84,7 +96,7 @@ test('a Destination the person can write in is offered, one they can only read i
 		await route.fulfill({ response, json })
 	})
 	await go(page, '#escriba')
-	await go(page, '#escriba/configuracion')
+	await go(page, '#configuracion/escriba')
 	await expect(list(page).getByRole('listitem')).toHaveCount(2)
 	await expect(list(page).getByRole('listitem').nth(1)).toContainText('/Solo lectura')
 	await go(page, '#escriba/nueva')
@@ -95,7 +107,7 @@ test('a Destination the person can write in is offered, one they can only read i
 test('an admin adds a Destination with the folder picker and removes one, and the server refusing or failing says so', async ({ page, who }) => {
 	occ(['group:adduser', 'admin', who.uid])
 	await folder(who, PROGRAMA)
-	await login(page, who, '#escriba/configuracion')
+	await login(page, who, '#configuracion/escriba')
 
 	await test.step('a folder picked in the folder picker is added', async () => {
 		await expect(list(page).getByRole('listitem')).toHaveCount(1)
@@ -146,7 +158,7 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 		await go(page, '#escriba/nueva')
 		await listed
 		expect(additions).toEqual([])
-		await go(page, '#escriba/configuracion')
+		await go(page, '#configuracion/escriba')
 		await expect(list(page).getByRole('listitem')).toHaveCount(2)
 	})
 
@@ -188,7 +200,7 @@ test('an admin adds a Destination with the folder picker and removes one, and th
 
 	await test.step('Destinations that do not load say so on both pages', async () => {
 		await refuse(page, DESTINATIONS, 'GET', { status: 500 })
-		await go(page, '#escriba/configuracion')
+		await go(page, '#configuracion/escriba')
 		await expect(page.getByText('No se pudieron cargar los destinos.', { exact: false })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Agregar destino' })).toHaveCount(0)
 		await go(page, '#escriba/nueva')
@@ -202,8 +214,8 @@ test('a jefatura changes only their team, the director every Destination, and th
 	const team = (id, name, kind, manages) => destinationOf(id, name, { kind, manages })
 	const jefatura = [team(1, PROGRAMA, 'programa', true), team(2, 'Sector Norte', 'sector', false), team(3, 'Dirección', 'equipo', false)]
 	await listing(page, jefatura)
-	await login(page, who, '#escriba/configuracion')
-	await expect(page.getByRole('heading', { level: 4 })).toHaveText(['Dirección y Subdirección', 'Programas', 'Sectores'])
+	await login(page, who, '#configuracion/escriba')
+	await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Dirección y Subdirección', 'Programas', 'Sectores'])
 	await expect(list(page, 'Programas').getByRole('listitem')).toHaveCount(1)
 	await expect(page.getByRole('button', { name: /^Acciones de / })).toHaveCount(1)
 	await expect(await menuItems(actionsOf(page, `/${PROGRAMA}`))).toHaveText(['Cambiar nombre', 'Quitar destino'])
@@ -218,7 +230,7 @@ test('a jefatura changes only their team, the director every Destination, and th
 	await page.unroute(DESTINATIONS)
 	await listing(page, [team(1, PROGRAMA, 'programa', true)])
 	await go(page, '#escriba')
-	await go(page, '#escriba/configuracion')
+	await go(page, '#configuracion/escriba')
 	const openedAlone = page.waitForRequest((request) => request.method() === 'PROPFIND' && decodeURIComponent(request.url()).includes(`/files/${who.uid}/${PROGRAMA}`))
 	await page.getByRole('button', { name: 'Agregar destino' }).click()
 	await openedAlone
@@ -227,31 +239,31 @@ test('a jefatura changes only their team, the director every Destination, and th
 	await page.unroute(DESTINATIONS)
 	await listing(page, jefatura.map((one) => ({ ...one, manages: true })))
 	await go(page, '#escriba')
-	await go(page, '#escriba/configuracion')
+	await go(page, '#configuracion/escriba')
 	await expect(page.getByRole('button', { name: /^Acciones de / })).toHaveCount(3)
 })
 
 test('«Agregar destino» follows what the server says the person may add, not the Destinations listed', async ({ page, who }) => {
 	await listing(page, [], true)
-	await login(page, who, '#escriba/configuracion')
-	await expect(page.getByRole('heading', { name: 'Este equipo', level: 3 })).toBeVisible()
+	await login(page, who, '#configuracion/escriba')
+	await expect(page.getByRole('heading', { name: 'Micrófono de este equipo', exact: true })).toBeVisible()
 	await expect(page.getByRole('button', { name: 'Agregar destino' })).toBeVisible()
 
 	await page.unroute(DESTINATIONS)
 	await listing(page, [destinationOf(1, 'Sala', { manages: true })], false)
 	await go(page, '#escriba')
-	await go(page, '#escriba/configuracion')
+	await go(page, '#configuracion/escriba')
 	await expect(list(page).getByRole('listitem')).toHaveCount(1)
 	await expect(page.getByRole('button', { name: 'Agregar destino' })).toHaveCount(0)
 })
 
-test('«Este equipo» changes the microphone and volume «Nueva acta» uses, and sends nothing', async ({ page, who }) => {
+test('«Micrófono de este equipo» changes the microphone and volume «Nueva acta» uses, and sends nothing', async ({ page, who }) => {
 	await page.addInitScript(() => {
 		navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: 'mic-a', label: 'Micrófono A' }]
 	})
 	const writes = []
 	page.on('request', (request) => request.method() !== 'GET' && request.url().includes('/apps/ia/') && writes.push(request.url()))
-	await login(page, who, '#escriba/configuracion')
+	await login(page, who, '#configuracion/escriba')
 	await page.getByRole('slider', { name: 'Volumen del micrófono' }).fill('150')
 	await page.getByRole('combobox', { name: 'Micrófono' }).click()
 	await page.getByRole('option').getByTitle('Micrófono A', { exact: true }).click()

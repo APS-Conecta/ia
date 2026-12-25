@@ -22,8 +22,9 @@ use OCP\IGroupManager;
 /**
  * The Destinations (spec ia#160): the folders the Actas go to, shared by everyone who can open
  * them. A person sees the ones whose folder they can open and starts a Meeting only in one they
- * can create files in; whoever manages a Destination renames and removes it, and adds one only
- * where they manage: a team's jefatura inside its team's folder, the managers of everything anywhere. A team's Destination comes from the installer's
+ * can create files in; whoever manages a Destination renames and removes it while they can open its
+ * folder, and adds one only where they manage: a team's jefatura inside its team's folder, the managers
+ * of everything anywhere. A team's Destination comes from the installer's
  * contract (Settings::escribaTeams): «IA» creates it the first time it sees the team, and a removed
  * one stays removed.
  *
@@ -118,7 +119,7 @@ class Destinations {
 		$teams = $this->settings->escribaTeams();
 		$managesAll = $this->managesAll($userId);
 		$this->mustManage($this->manages($userId, $teams[$destination->getTeam() ?? ''] ?? null, $managesAll));
-		$folder = $this->access->node($userId, $destination->getFolder(), 'folder') ?? throw new DoesNotExistException('no folder');
+		$folder = $this->folder($userId, $destination);
 		$destination->setName(Actions::name($name, 'el destino', self::NAME_MAX));
 		$this->destinations->update($destination);
 		return $this->view($userId, $destination, $folder, $teams, $managesAll);
@@ -129,12 +130,13 @@ class Destinations {
 	 *
 	 * @return list<IaDestination> the Destinations $userId sees now
 	 * @throws Forbidden unless $userId manages it
-	 * @throws DoesNotExistException when there is none
+	 * @throws DoesNotExistException when there is none, or its folder is one $userId can't open
 	 */
 	public function remove(string $userId, int $id): array {
 		$destination = $this->destinations->one($id);
 		$team = $this->settings->escribaTeams()[$destination->getTeam() ?? ''] ?? null;
 		$this->mustManage($this->manages($userId, $team, $this->managesAll($userId)));
+		$this->folder($userId, $destination);
 		$this->destinations->delete($destination);
 		return $this->visible($userId);
 	}
@@ -174,6 +176,11 @@ class Destinations {
 	 */
 	private function manages(string $userId, ?array $team, bool $managesAll): bool {
 		return $managesAll || ($team !== null && $team['jefatura'] === $userId);
+	}
+
+	/** @throws DoesNotExistException when $userId can't open the folder of $destination: to them, there is no such Destination */
+	private function folder(string $userId, Destination $destination): Node {
+		return $this->access->node($userId, $destination->getFolder(), 'folder') ?? throw new DoesNotExistException('no folder');
 	}
 
 	/** @throws Forbidden unless $manages */

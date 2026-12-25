@@ -108,11 +108,12 @@ _Avoid_: import, copia
 **Destination** (destino):
 A folder, shared by everyone who can open it, where Actas are saved, in its «Actas» folder (or in itself when it is
 named «Actas»); it has a name and, optionally, a team. A person sees the ones whose folder they can open and records
-a Meeting only in one they can create files in; whoever manages one renames and removes it, and adds one where they
-manage: a team's jefatura inside its team's folder (named «<team> · <subfolder>»), the managers of everything anywhere. Its Actas keep the folder's permissions.
+a Meeting only in one they can create files in; whoever manages one renames and removes it while they can open its
+folder, and adds one where they manage: a team's jefatura inside its team's folder (named «<team> · <subfolder>»), the
+managers of everything anywhere. Its Actas keep the folder's permissions.
 A team's Destination (sector, programa, unidad or equipo) is created from the installer's contract the first time «IA»
 sees the team, and a removed one stays removed; any other Destination is an «Instancia». The list says whether the caller
-manages each one: admins and the contract's manager groups manage all, a team's jefatura its team's.
+manages each one: those who administer «IA» and the contract's manager groups manage all, a team's jefatura its team's.
 _Avoid_: carpeta de actas, ubicación
 
 **Secretario/a de actas** (Secretary):
@@ -195,7 +196,8 @@ _Avoid_: maintenance window, night batch
 
 **«Configuración»**:
 Where those who administer «IA» set it up and see how it is doing, at the foot of its menu: Nextcloud's admins and
-the groups «IA»'s page in Nextcloud's administration is delegated to. Its tabs are «General» and «Estado».
+the groups «IA»'s page in Nextcloud's administration is delegated to. Its tabs are «General», «Escriba Virtual» and
+«Estado». The rest of the staff see only the microphone of their browser and the Destinations they can open.
 _Avoid_: ajustes, settings page
 
 **«Estado»**:
