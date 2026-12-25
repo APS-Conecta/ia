@@ -10,10 +10,13 @@ namespace OCA\Ia\Tests\Tools;
  * The search quality test's scoring (APS-Conecta/ia#209), through its command line, over a few
  * made-up passages and no Model: the table of words, meaning and both, the weight, the positions,
  * a run on part of the set, and the question set's own consistency with the corpus; and
- * capacity.php against a stand-in Elasticsearch, for the heap it reads.
+ * capacity.php against a stand-in Elasticsearch, for the heap it reads and a search
+ * answered with an error.
  */
 final class SearchQualityTest extends ToolTestCase {
 	protected const TOOL = __DIR__ . '/../../tools/search-quality';
+	/** JVM stats of a node with 128 of its 512 MB of heap in use. */
+	private const JVM_STATS = '{"nodes": {"n": {"jvm": {"mem": {"heap_used_in_bytes": 134217728, "heap_max_in_bytes": 536870912}}}}}';
 
 	public function testEachWayOfRankingCountsTheRightArticleFirstAndInTheFirstSix(): void {
 		// Question 1: words put the answer first, meaning sixth. Question 2: words seventh, meaning first.
@@ -86,8 +89,7 @@ final class SearchQualityTest extends ToolTestCase {
 	}
 
 	public function testCapacityPrintsTheHeapAndRefusesAnAnswerWithoutIt(): void {
-		$mem = ['heap_used_in_bytes' => 134217728, 'heap_max_in_bytes' => 536870912];
-		[$code, $out, $err] = $this->capacity((string)json_encode(['nodes' => ['n' => ['jvm' => ['mem' => $mem]]]]));
+		[$code, $out, $err] = $this->capacity(self::JVM_STATS);
 		self::assertSame(0, $code, $err);
 		self::assertStringContainsString('500 passages: heap  25 % of 512 MB', $out);
 		foreach (['no JSON' => 'gave no JSON', '{"nodes": {"n": {"jvm": {}}}}' => 'gave no heap'] as $stats => $why) {
@@ -98,10 +100,26 @@ final class SearchQualityTest extends ToolTestCase {
 		}
 	}
 
-	/** @return array{int, string, string} the exit code, stdout and stderr of capacity.php, one batch long, on a stand-in Elasticsearch whose JVM stats are $stats */
-	private function capacity(string $stats): array {
+	public function testCapacityRefusesASearchAnsweredWithAnError(): void {
+		[$code, $out, $err] = $this->capacity(self::JVM_STATS, 429, '{"error":{"type":"circuit_breaking_exception"},"status":429}');
+		self::assertSame(2, $code, $out);
+		self::assertStringContainsString('gave no answer to a search by words', $err);
+		self::assertStringNotContainsString('heap', $out);
+	}
+
+	/** @return array{int, string, string} the exit code, stdout and stderr of capacity.php, one batch long, on a stand-in Elasticsearch whose JVM stats are $stats and which answers a search with $status and $search */
+	private function capacity(string $stats, int $status = 200, string $search = '{"errors": false}'): array {
 		file_put_contents($this->dir . '/stats', $stats);
-		file_put_contents($this->dir . '/elasticsearch.php', '<?php echo str_ends_with($_SERVER["REQUEST_URI"], "/_nodes/stats/jvm") ? file_get_contents(__DIR__ . "/stats") : "{\"errors\": false}";');
+		file_put_contents($this->dir . '/search', $search);
+		file_put_contents($this->dir . '/elasticsearch.php', <<<PHP
+			<?php
+			if (str_ends_with(\$_SERVER['REQUEST_URI'], '/_search')) {
+				http_response_code($status);
+				readfile(__DIR__ . '/search');
+			} else {
+				echo str_ends_with(\$_SERVER['REQUEST_URI'], '/_nodes/stats/jvm') ? file_get_contents(__DIR__ . '/stats') : '{"errors": false}';
+			}
+			PHP);
 		$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:0', $this->dir . '/elasticsearch.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']], $pipes);
 		self::assertIsResource($server);
 		try {
