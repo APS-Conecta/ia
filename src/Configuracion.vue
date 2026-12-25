@@ -6,7 +6,11 @@
 	<div>
 		<div class="ia-page">
 			<h2>Configuración</h2>
-			<div role="tablist" aria-label="Configuración" class="ia-tabs">
+			<div
+				v-if="admin"
+				role="tablist"
+				aria-label="Configuración"
+				class="ia-tabs">
 				<NcButton
 					v-for="(label, name) in TABS"
 					:id="`ia-tab-${name}`"
@@ -23,8 +27,15 @@
 				</NcButton>
 			</div>
 		</div>
-		<div id="ia-panel" role="tabpanel" :aria-labelledby="`ia-tab-${tab}`">
+		<NcLoadingIcon v-if="admin === null" :size="44" />
+		<EscribaSettings v-else-if="!admin" :admin="false" />
+		<div
+			v-else
+			id="ia-panel"
+			role="tabpanel"
+			:aria-labelledby="`ia-tab-${tab}`">
 			<AdminEstado v-if="tab === 'estado'" />
+			<EscribaSettings v-else-if="tab === 'escriba'" admin />
 			<AdminSettings v-else />
 		</div>
 	</div>
@@ -32,17 +43,27 @@
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AdminEstado from './AdminEstado.vue'
 import AdminSettings from './AdminSettings.vue'
+import EscribaSettings from './EscribaSettings.vue'
 
 /** The tabs, in order, by the name the URL's hash gives each. */
-const TABS = { general: 'General', estado: 'Estado' }
+const TABS = { general: 'General', escriba: 'Escriba Virtual', estado: 'Estado' }
 
-/** «Configuración», for those who administer «IA»: its tabs, moved through with the arrow keys. */
+/**
+ * «Configuración»: for those who administer «IA», its tabs, moved through with the arrow keys; for the
+ * rest of the staff, only their part of «Escriba Virtual».
+ */
 export default {
 	name: 'IaConfiguracion',
-	components: { AdminEstado, AdminSettings, NcButton },
-	props: { tab: { type: String, required: true } },
+	components: { AdminEstado, AdminSettings, EscribaSettings, NcButton, NcLoadingIcon },
+	props: {
+		tab: { type: String, required: true },
+		/** Whether the person administers «IA»; null until the server says. */
+		admin: { type: [Boolean, null], required: true },
+	},
+
 	setup: () => ({ TABS }),
 	methods: {
 		show(name) {

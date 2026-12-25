@@ -1,10 +1,5 @@
 <template>
-	<div class="ia-page">
-		<h2>Configuración</h2>
-		<h3>Destinos del establecimiento</h3>
-		<p class="ia-lead">
-			Las carpetas donde se guardan las actas del establecimiento. Ves las que puedes abrir.
-		</p>
+	<NcSettingsSection name="Dónde se guardan las actas" description="Ves las carpetas que puedes abrir.">
 		<div v-if="canAdd" class="ia-chips">
 			<NcButton variant="primary" :disabled="state !== 'ready'" @click="add">
 				<template #icon>
@@ -31,13 +26,13 @@
 		</NcEmptyContent>
 		<template v-else>
 			<section v-for="group in groups" :key="group.title">
-				<h4>{{ group.title }}</h4>
+				<h3>{{ group.title }}</h3>
 				<ul :aria-label="group.title">
 					<NcListItem
 						v-for="destination in group.destinations"
 						:key="destination.id"
 						:name="destination.name"
-						href="#escriba/configuracion"
+						href="#configuracion/escriba"
 						:actions-aria-label="`Acciones de ${destination.path}`"
 						:active="false"
 						forceDisplayActions
@@ -67,17 +62,11 @@
 			</section>
 		</template>
 		<NcNoteCard type="info" heading="Quién los administra">
-			Quienes administran «IA», la dirección y la subdirección administran todos los destinos; la jefatura de cada equipo administra los de su equipo. Los demás ven la lista sin cambiarla.
+			Quienes administran «IA», la dirección y la subdirección administran los destinos que pueden abrir; la jefatura de cada equipo, los de su equipo. Los demás ven la lista sin cambiarla.
 		</NcNoteCard>
 		<NcNoteCard type="info" heading="Quién puede leer las actas">
 			Cada acta queda con los permisos de su carpeta: quien puede abrir la carpeta puede leer y corregir el acta. Quitar un destino no mueve ni borra las actas que ya tiene.
 		</NcNoteCard>
-
-		<h3>Este equipo</h3>
-		<p class="ia-hint">
-			El micrófono y el volumen se guardan solo en este navegador; no se envían al servidor.
-		</p>
-		<EscribaMicrophone />
 
 		<NcDialog
 			v-if="renaming !== null"
@@ -86,7 +75,7 @@
 			@closing="renaming = null">
 			<NcTextField v-model="renaming.name" label="Nombre del destino" />
 		</NcDialog>
-	</div>
+	</NcSettingsSection>
 </template>
 
 <script>
@@ -99,22 +88,21 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import EscribaMicrophone from './EscribaMicrophone.vue'
 import { ocsDelete, ocsGet, ocsPost, ocsPut, refusal } from './api.js'
 import { mdiClose, mdiFolderOutline, mdiPencilOutline, mdiPlus } from './icons.js'
 import { pickFolder } from './page.js'
 
-/** The Destinations' groups, in the order «Configuración» lists them, by the kind the server answers. */
+/** The Destinations' groups, in the order «Dónde se guardan las actas» lists them, by the kind the server answers. */
 const GROUPS = { equipo: 'Dirección y Subdirección', programa: 'Programas', sector: 'Sectores', unidad: 'Unidades', instancia: 'Instancias' }
 
 /**
- * «Configuración»: the Destinations the person can open, by kind, and «Este equipo» (the microphone and volume of this
- * browser). Whoever manages a Destination renames and removes it, and adds one with the folder picker.
+ * «Dónde se guardan las actas»: the Destinations the person can open, by kind. Whoever manages a Destination renames and removes it, and adds one with the folder picker.
  */
 export default {
 	name: 'EscribaDestinations',
-	components: { EscribaMicrophone, NcActionButton, NcButton, NcDialog, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcTextField },
+	components: { NcActionButton, NcButton, NcDialog, NcEmptyContent, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcSettingsSection, NcTextField },
 	props: { admin: { type: Boolean, default: false } },
 	setup: () => ({ mdiClose, mdiFolderOutline, mdiPencilOutline, mdiPlus }),
 	data: () => ({ state: 'loading', destinations: [], canAdd: false, renaming: null }),

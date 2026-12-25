@@ -186,6 +186,7 @@ namespace OCA\Ia;
  *     enabled: bool,
  *     groups: list<IaGroup>,
  *     letterhead: IaLetterhead,
+ *     opensTheming: bool,
  * }
  *
  * @psalm-type IaAdminSettings = array{

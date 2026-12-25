@@ -100,8 +100,8 @@ class MetadataTest extends TestCase {
 
 	/**
 	 * Every OCS route is routed by its attribute and rate-limited, and is either open to every
-	 * signed-in person, each action checking who may see what, or «Configuración»'s own, for
-	 * admins and the groups it is delegated to; never both. An attribute deleted
+	 * signed-in person, each action checking who may see what, or for those who
+	 * administer «IA» alone, admins and the groups Settings\Admin is delegated to; never both. An attribute deleted
 	 * from one method is a route that is gone, admin-only or unbounded, silently (farmacia's gate).
 	 */
 	public function testEveryOcsRouteIsRoutedRateLimitedAndOpenOrDelegated(): void {

@@ -85,7 +85,7 @@
 				<template v-if="destination !== null">
 					Su encabezado dirá «{{ header }}».
 				</template>
-				<a href="#escriba/configuracion">Administrar destinos</a>
+				<a href="#configuracion/escriba">Administrar destinos</a>
 			</p>
 			<NcNoteCard v-if="failed" type="error">
 				No se pudieron cargar tus destinos. Recarga la página; si vuelve a ocurrir, avisa al administrador.

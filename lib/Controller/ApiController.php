@@ -47,7 +47,7 @@ use OCP\IUserSession;
  * «IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send
  * `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back.
  * Every route is attribute-routed and rate-limited, and is either open to any signed-in person,
- * each action checking who may see what, or «Configuración»'s own, for admins and the groups Settings\Admin
+ * each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\Admin
  * is delegated to (MetadataTest holds all of it).
  *
  * @psalm-import-type IaAction from ResponseDefinitions
@@ -219,12 +219,12 @@ class ApiController extends OCSController {
 
 	/**
 	 * The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an
-	 * Editor, whether they may open «Configuración» (an admin, or a group Settings\Admin is delegated to),
+	 * Editor, whether they administer «IA» (an admin, or a group Settings\Admin is delegated to),
 	 * and whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)
 	 *
 	 * @return DataResponse<Http::STATUS_OK, array{editorGroups: list<IaGroup>, admin: bool, escriba: bool}, array{}>
 	 *
-	 * 200: The caller's Editor groups, whether «Configuración» is theirs and whether «Escriba Virtual» shows
+	 * 200: The caller's Editor groups, whether they administer «IA» and whether «Escriba Virtual» shows
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
@@ -238,7 +238,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Configuración»'s «General»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, and «Escriba Virtual»'s section with the Letterhead from theming
+	 * «Configuración»'s «General» and «Escriba Virtual»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>
 	 *
@@ -1097,7 +1097,7 @@ class ApiController extends OCSController {
 	 *
 	 * 200: The Destinations left that the caller can open
 	 * 403: The caller does not manage it
-	 * 404: No such Destination
+	 * 404: No such Destination, or its folder is one the caller can't open
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
@@ -1157,6 +1157,7 @@ class ApiController extends OCSController {
 				'enabled' => $this->settings->escribaEnabled(),
 				'groups' => $this->named($this->settings->escribaGroups()),
 				'letterhead' => $this->actaFile->letterhead(),
+				'opensTheming' => $this->access->opensAdministration($this->user(), 'theming'),
 			],
 		];
 	}

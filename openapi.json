@@ -890,7 +890,8 @@
                 "required": [
                     "enabled",
                     "groups",
-                    "letterhead"
+                    "letterhead",
+                    "opensTheming"
                 ],
                 "properties": {
                     "enabled": {
@@ -904,6 +905,9 @@
                     },
                     "letterhead": {
                         "$ref": "#/components/schemas/Letterhead"
+                    },
+                    "opensTheming": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -2369,7 +2373,7 @@
         "/ocs/v2.php/apps/ia/api/v1/me": {
             "get": {
                 "operationId": "api-me",
-                "summary": "The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an Editor, whether they may open «Configuración» (an admin, or a group Settings\\Admin is delegated to), and whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)",
+                "summary": "The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an Editor, whether they administer «IA» (an admin, or a group Settings\\Admin is delegated to), and whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)",
                 "tags": [
                     "api"
                 ],
@@ -2395,7 +2399,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The caller's Editor groups, whether «Configuración» is theirs and whether «Escriba Virtual» shows",
+                        "description": "The caller's Editor groups, whether they administer «IA» and whether «Escriba Virtual» shows",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2477,7 +2481,7 @@
         "/ocs/v2.php/apps/ia/api/v1/admin/settings": {
             "get": {
                 "operationId": "api-admin-settings",
-                "summary": "«Configuración»'s «General»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, and «Escriba Virtual»'s section with the Letterhead from theming",
+                "summary": "«Configuración»'s «General» and «Escriba Virtual»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming",
                 "description": "This endpoint requires admin access",
                 "tags": [
                     "api"
@@ -11434,7 +11438,7 @@
                         }
                     },
                     "404": {
-                        "description": "No such Destination",
+                        "description": "No such Destination, or its folder is one the caller can't open",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -11506,7 +11510,7 @@
     "tags": [
         {
             "name": "api",
-            "description": "«IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back. Every route is attribute-routed and rate-limited, and is either open to any signed-in person, each action checking who may see what, or «Configuración»'s own, for admins and the groups Settings\\Admin is delegated to (MetadataTest holds all of it)."
+            "description": "«IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back. Every route is attribute-routed and rate-limited, and is either open to any signed-in person, each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\\Admin is delegated to (MetadataTest holds all of it)."
         }
     ]
 }

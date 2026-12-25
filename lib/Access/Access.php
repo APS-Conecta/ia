@@ -60,10 +60,15 @@ class Access {
 		return array_values(array_unique(['admin', ...$delegated]));
 	}
 
-	/** Whether $userId may open «Configuración»: an admin, or a member of a group Settings\Admin is delegated to. */
+	/** Whether $userId administers «IA»: an admin, or a member of a group Settings\Admin is delegated to. */
 	public function admin(string $userId): bool {
+		return $this->opensAdministration($userId, Application::APP_ID);
+	}
+
+	/** Whether $userId may open the section $section of Nextcloud's administration, as Nextcloud itself decides it. */
+	public function opensAdministration(string $userId, string $section): bool {
 		$user = $this->users->get($userId);
-		return $user !== null && $this->adminSettings->getAllowedAdminSettings(Application::APP_ID, $user) !== [];
+		return $user !== null && $this->adminSettings->getAllowedAdminSettings($section, $user) !== [];
 	}
 
 	/** @return list<IUser> the group's members who can sign in now */
