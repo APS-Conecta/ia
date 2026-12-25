@@ -131,7 +131,7 @@ class TextReader {
 					default => [],
 				};
 				foreach ($words as $html) {
-					$line = html_entity_decode(strip_tags((string)preg_replace('~<(br|/p|/li|/h[1-6]|/tr|/div)\b[^>]*>~i', "$0\n", $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+					$line = html_entity_decode(strip_tags((string)preg_replace('~<(br|/p|/li|/h[1-6]|/tr|/div|/td|/th|/blockquote|/pre)\b[^>]*>~i', "$0\n", $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 					if (trim($line) !== '') {
 						[$text, $marks] = self::paragraph($text, $marks, $line, $type === 'heading');
 					}
