@@ -74,7 +74,11 @@ final class BulletinPresetTest extends SeamTestCase {
 		self::assertSame(0, $code, $out);
 		self::assertStringContainsString('Se creó el boletín «' . self::NAME . '»', $out);
 
-		$bulletins = self::bulletins(self::$editor);
+		// The web server keeps app config, where the Editor groups are, in APCu for 3 s (AppConfig::LOCAL_CACHE_TTL), which occ can't clear.
+		$until = time() + 30;
+		while (array_column($bulletins = self::bulletins(self::$editor), 'role') !== ['editor'] && time() < $until) {
+			sleep(1);
+		}
 		self::assertSame([[self::NAME, 'editor']], array_map(static fn (array $item): array => [$item['name'], $item['role']], $bulletins));
 		$made = self::one($bulletins[0]['id']);
 		self::assertSame(self::$editors, $made['editorGroup']['id']);
@@ -84,8 +88,7 @@ final class BulletinPresetTest extends SeamTestCase {
 		// An Edition for Monday is written in the Off hours that end on it: from Sunday night.
 		self::assertSame(['kind' => 'weekly', 'day' => 1], $made['schedule']);
 		self::assertSame([[self::NAME, 'reader']], array_map(static fn (array $item): array => [$item['name'], $item['role']], self::bulletins(self::$reader)));
-		$settings = self::ocs(self::admin(), 'GET', '/apps/ia/api/v1/admin/settings')['data'];
-		self::assertEqualsCanonicalizing([self::$others, self::$editors], array_column($settings['editorGroups'], 'id'));
+		self::assertSame([self::$others, self::$editors], self::storedEditorGroups());
 
 		self::assertExists(self::NAME);
 		self::assertSame($made, self::one($made['id']), 'the second run changed it');
@@ -113,8 +116,12 @@ final class BulletinPresetTest extends SeamTestCase {
 		self::assertSame(1, $code, $out);
 		self::assertStringContainsString($says, $out);
 		self::assertSame([], self::bulletins(self::$reader), 'a Bulletin was made');
-		$settings = self::ocs(self::admin(), 'GET', '/apps/ia/api/v1/admin/settings')['data'];
-		self::assertSame([self::$others], array_column($settings['editorGroups'], 'id'), 'an Editor group was added');
+		self::assertSame([self::$others], self::storedEditorGroups(), 'an Editor group was added');
+	}
+
+	/** @return list<string> the Editor groups' ids as occ reads them, past the web server's cache of app config */
+	private static function storedEditorGroups(): array {
+		return json_decode(self::occ('config:app:get', 'ia', 'editor_groups'), true, flags: JSON_THROW_ON_ERROR);
 	}
 
 	/** The command run anew says the Bulletin named $name exists. */
