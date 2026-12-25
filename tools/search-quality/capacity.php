@@ -8,9 +8,9 @@ declare(strict_types=1);
  * The search quality test's first question (APS-Conecta/ia#209): do words and vectors fit together
  * in the suite's Elasticsearch with 512 MB of heap? It stores `docs` passages (the laws' text over
  * and over, each with a made-up vector of 1024 numbers, which is all the size needs) in batches,
- * and after each `step` documents prints the heap in use, the segments' memory, the time of a search
- * by words and of one by meaning, and whether Elasticsearch still answers; it stops at the first
- * batch it does not answer and says so. Start Elasticsearch with compose.yaml.
+ * and after each `step` documents prints the heap in use, the time of a search by words and of one
+ * by meaning, and whether Elasticsearch still answers; it stops at the first batch it does not
+ * answer and says so. Start Elasticsearch with compose.yaml.
  *
  * Usage: php capacity.php [--docs 50000] [--step 5000] [--es http://localhost:9200]
  */
@@ -37,8 +37,8 @@ for ($stored = 0; $stored < (int)$o['docs']; $stored += BATCH) {
 		continue;
 	}
 	call('POST', $o['es'] . '/' . CAPACITY_INDEX . '/_refresh');
-	[, $stats] = call('GET', $o['es'] . '/_nodes/stats/jvm');
-	$heap = array_values($stats['nodes'] ?? [])[0]['jvm']['mem'] ?? ['heap_used_in_bytes' => 0, 'heap_max_in_bytes' => 1];
+	$stats = answer('GET', $o['es'] . '/_nodes/stats/jvm');
+	$heap = array_values($stats['nodes'] ?? [])[0]['jvm']['mem'] ?? refuse('Elasticsearch gave no heap in its JVM stats');
 	$times = ['words' => [], 'meaning' => []];
 	foreach (range(1, 5) as $unused) {
 		foreach (['words' => 'conservar la ficha clínica', 'meaning' => $vector()] as $kind => $what) {

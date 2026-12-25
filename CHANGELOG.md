@@ -7,10 +7,6 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
-
-- `tools/search-quality/` measures «Buscar en documentos»' search by hand: how often the right article is the first passage and among the first 6 for words, for meaning and for both, over 36 questions on 6 laws (#209).
-
 ## [0.3.0] - 2026-12-22
 
 ### Added
