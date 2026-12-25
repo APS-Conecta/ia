@@ -85,6 +85,35 @@ final class IntraVoxPageTest extends SeamTestCase {
 		self::assertIsInt($empty['readAt']);
 	}
 
+	public function testABulletinWithOnlyEmptyPagesHasNoResumen(): void {
+		// Off hours all day: the Edition is written now.
+		self::offHoursWindow('00:00', '23:59');
+		$editor = self::person();
+		$editors = self::group($editor);
+		self::editorGroups($editors);
+		$folder = self::folder($editor, 'Avisos');
+		self::shareWithGroup($editor, '/Avisos', $editors);
+		self::upload($editor, 'Avisos/Avisos.json', self::emptyPage());
+		$bulletin = self::bulletin($editor, 'Boletín sin texto', $editors, self::group(self::person()), ['folder' => $folder]);
+
+		$published = self::published($editor, $bulletin, 1, self::WAIT);
+		self::assertSame('', self::edition($editor, $published[0]['id'])['resumen']);
+	}
+
+	public function testEveryCellQuoteAndPreformattedBlockEndsALine(): void {
+		self::offHoursLater();
+		$owner = self::person();
+		// A line each, 16000 letters are 11 pages of 3000; with any one tag joined, 10, which starts now.
+		$content = '<table><tr>' . str_repeat('<td>a</td>', 4000) . str_repeat('<th>a</th>', 4000) . '</tr></table>'
+			. str_repeat('<blockquote>a</blockquote>', 4000) . str_repeat('<pre>a</pre>', 4000);
+		$page = self::page('Turnos', [['type' => 'text', 'content' => $content]]);
+
+		$created = self::ocs($owner, 'POST', self::REVIEWS, ['fileId' => self::upload($owner, 'tabla.json', $page)]);
+		self::assertSame(201, $created['status'], json_encode($created['data']));
+		self::assertSame('offHours', $created['data']['start']);
+		self::remove($owner, 'tabla.json');
+	}
+
 	/** An Avisos folder's own page, as IntraVox writes it: a news widget, and no text of its own. */
 	private static function emptyPage(): string {
 		return self::page('Avisos', [['type' => 'news', 'title' => '', 'sourcePath' => 'Avisos', 'limit' => 20]]);
