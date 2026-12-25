@@ -32,6 +32,12 @@ function tick(minutes) {
 	occ(['background-job:execute', '--force-execute', String(job.id)], { LD_PRELOAD: FAKETIME, FAKETIME: `@${at}`, FAKETIME_DONT_FAKE_MONOTONIC: '1', TZ: 'UTC' })
 }
 
+/** The failed sign-ins Nextcloud's brute-force protection recorded from the Unix time $start on, each as `action|time|account`. */
+function failedSignIns(start) {
+	const query = `SELECT action, to_timestamp(occurred), substring(metadata FROM '"user":"([^"]*)"') FROM oc_bruteforce_attempts WHERE occurred >= ${start} ORDER BY id`
+	return execFileSync('docker', [...COMPOSE, 'exec', '-T', 'db', 'psql', '-U', 'nextcloud', '-d', 'nextcloud', '-tA', '-c', query], { encoding: 'utf8' }).split('\n').filter(Boolean)
+}
+
 /**
  * A fresh account, as { uid, password }, its display name $name when given. Nextcloud's welcome
  * wizard covers the page of an account until it has seen the wizard's version: these accounts have
@@ -150,4 +156,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, test, tick }
