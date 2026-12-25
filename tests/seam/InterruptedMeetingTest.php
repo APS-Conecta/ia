@@ -135,14 +135,11 @@ final class InterruptedMeetingTest extends SeamTestCase {
 		self::assertSame('transcribing', $ended['data']['meeting']['state'], 'a Meeting whose Piece is being transcribed, its Pieces: ' . json_encode(array_column($ended['data']['meeting']['pieces'] ?? [], 'state')));
 		self::assertSame($interrupted['startedAt'], $ended['data']['meeting']['endedAt']);
 		self::assertLessThan($asked, $ended['data']['meeting']['endedAt']);
-		// Once its Piece is settled, its Acta is written from what was recorded.
+		// The folder goes once the worker has given up the answer: until then it may lock the text's file.
+		self::untakenAnswers(1);
 		self::textInTheWay($meeting, 0, false);
-		$until = time() + self::PIECE_WAIT;
+		// Once its Piece is settled, its Acta is written from what was recorded.
 		self::tick();
-		while (self::meeting($secretary, $meeting)['state'] === 'transcribing' && time() < $until) {
-			sleep(5);
-			self::tick();
-		}
 		[$written] = self::written($secretary, $meeting, self::WAIT);
 		self::assertSame(['ready', 'Actas', [0]], [$written['state'], $written['acta']['folder'] ?? null, array_column($written['pieces'], 'sequence')]);
 		self::assertSame('done', $written['pieces'][0]['state']);
