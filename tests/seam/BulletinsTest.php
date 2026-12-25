@@ -8,7 +8,8 @@ namespace OCA\Ia\Tests\Seam;
 
 /**
  * Bulletin set-up (APS-Conecta/ia#7): an Editor group's members set up its Bulletins; Sources must
- * open for the whole Editor group; the preview counts the Readers and names who is left out.
+ * open for the whole Editor group; the preview counts the Readers and names who is left out. They
+ * choose the length of its Resumen and may add instructions (APS-Conecta/ia#149).
  */
 final class BulletinsTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1/bulletins';
@@ -139,6 +140,56 @@ final class BulletinsTest extends SeamTestCase {
 		foreach ([['kind' => 'hourly'], ['kind' => 'weekly', 'day' => 8], ['kind' => 'monthly', 'day' => 31], ['kind' => 'weekly']] as $schedule) {
 			self::assertSame(422, self::ocs(self::$ana, 'POST', self::API, self::draft(self::$editors, self::$folder, $schedule))['status'], json_encode($schedule));
 		}
+	}
+
+	public function testAnEditorChoosesTheLengthAndAddsInstructions(): void {
+		$reader = self::person();
+		$editors = self::group(self::$ana);
+		self::editorGroups(self::$editors, $editors);
+		$draft = self::draft($editors, self::$folder, self::WEEKLY, [self::group($reader)]);
+		$wish = "Destaca lo de farmacia.\nTrata de «tú» a quien lee.";
+		$set = static fn (array $answer): array => [$answer['status'], $answer['data']['bulletin']['length'] ?? null, $answer['data']['bulletin']['instructions'] ?? null];
+
+		$plain = self::ocs(self::$ana, 'POST', self::API, $draft);
+		self::assertSame([201, 'normal', ''], $set($plain), 'one made without them');
+		$url = self::API . '/' . $plain['data']['bulletin']['id'];
+		self::assertSame([201, 'short', $wish], $set(self::ocs(self::$ana, 'POST', self::API, ['length' => 'short', 'instructions' => $wish] + $draft)), 'one made with them');
+
+		self::assertSame([200, 'detailed', $wish], $set(self::ocs(self::$ana, 'PUT', $url, ['length' => 'detailed', 'instructions' => "  $wish\n"] + $draft)));
+		self::assertSame([200, 'detailed', $wish], $set(self::ocs(self::$ana, 'GET', $url)), 'they are stored, the text trimmed');
+		self::assertSame([200, 'detailed', $wish], $set(self::ocs(self::$ana, 'PUT', $url, $draft)), 'a change that sends neither keeps both');
+		self::assertSame([200, 'detailed', ''], $set(self::ocs($reader, 'GET', $url)), 'a Reader does not see the instructions');
+
+		foreach ([$reader, self::$beto] as $other) {
+			$refused = self::ocs($other, 'PUT', $url, ['length' => 'short', 'instructions' => 'Otra cosa.'] + $draft);
+			self::assertSame([403, 'Solo los miembros del grupo editor de un boletín pueden verlo o cambiarlo.'], [$refused['status'], $refused['data']['message'] ?? null]);
+		}
+		foreach ([
+			'Elige el largo del boletín: breve, normal o detallado.' => ['length' => 'eterno'],
+			'Las instrucciones pueden tener hasta 1000 caracteres.' => ['instructions' => str_repeat('ñ', 1001)],
+		] as $message => $field) {
+			foreach (['POST' => self::API, 'PUT' => $url] as $method => $path) {
+				$refused = self::ocs(self::$ana, $method, $path, $field + $draft);
+				self::assertSame([422, $message], [$refused['status'], $refused['data']['message'] ?? null], $method);
+			}
+		}
+		self::assertSame([200, 'detailed', $wish], $set(self::ocs(self::$ana, 'GET', $url)), 'a refused change changes nothing');
+
+		$longest = str_repeat('ñ', 1000);
+		self::assertSame([200, 'normal', $longest], $set(self::ocs(self::$ana, 'PUT', $url, ['length' => 'normal', 'instructions' => $longest] + $draft)), 'exactly the limit');
+		self::assertSame([200, 'normal', ''], $set(self::ocs(self::$ana, 'PUT', $url, ['instructions' => ''] + $draft)), 'an empty text takes them away');
+	}
+
+	public function testABulletinMadeBeforeTheLengthIsNormalWithNoInstructions(): void {
+		self::shareWithGroup(self::$ana, '/Protocolos', self::$editors);
+		$created = self::ocs(self::$ana, 'POST', self::API, ['name' => 'Boletín anterior'] + self::draft(self::$editors, self::$folder));
+		self::assertSame(201, $created['status'], json_encode($created['data']));
+		$id = $created['data']['bulletin']['id'];
+		// The table as the release before left it, this Bulletin in it.
+		self::sql('ALTER TABLE *PREFIX*ia_bulletins DROP COLUMN IF EXISTS length, DROP COLUMN IF EXISTS instructions');
+		self::migrate('000300Date20261225000000');
+		$before = self::ocs(self::$ana, 'GET', self::API . "/$id")['data']['bulletin'];
+		self::assertSame(['Boletín anterior', 'normal', ''], [$before['name'], $before['length'] ?? null, $before['instructions'] ?? null]);
 	}
 
 	public function testDeletedIsGoneAndARemovedEditorGroupStopsEditingAtOnce(): void {

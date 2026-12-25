@@ -12,6 +12,13 @@ export const KINDS = [
 	{ kind: 'sources', label: 'Cuando cambien sus fuentes' },
 ]
 
+/** How long a Bulletin's Resumen can be. */
+export const LENGTHS = [
+	{ length: 'short', label: 'Breve' },
+	{ length: 'normal', label: 'Normal' },
+	{ length: 'detailed', label: 'Detallado' },
+]
+
 /**
  * «Cada lunes», «Cada mes, el día 15», …, from {kind, day}.
  *

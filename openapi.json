@@ -182,6 +182,8 @@
                             "sources",
                             "readers",
                             "readsAsIa",
+                            "length",
+                            "instructions",
                             "schedule",
                             "due",
                             "writing"
@@ -204,6 +206,17 @@
                             },
                             "readsAsIa": {
                                 "type": "boolean"
+                            },
+                            "length": {
+                                "type": "string",
+                                "enum": [
+                                    "short",
+                                    "normal",
+                                    "detailed"
+                                ]
+                            },
+                            "instructions": {
+                                "type": "string"
                             },
                             "schedule": {
                                 "$ref": "#/components/schemas/Schedule"
@@ -4011,6 +4024,18 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "Whether its Run reads its Sources as the IA account (ADR 0007)"
+                                    },
+                                    "length": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "How long its Resumen is: 'short', 'normal' or 'detailed'; one made without it is 'normal'"
+                                    },
+                                    "instructions": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "What its Editors ask of the Resumen besides, up to 1000 characters; '' for nothing"
                                     }
                                 }
                             }
@@ -4566,7 +4591,7 @@
             },
             "put": {
                 "operationId": "api-change-bulletin",
-                "summary": "Change a Bulletin of the caller's Editor group: its name, Sources, Readers and schedule",
+                "summary": "Change a Bulletin of the caller's Editor group: its name, Sources, Readers, schedule, length and instructions",
                 "tags": [
                     "api"
                 ],
@@ -4643,6 +4668,18 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "Whether its Run reads its Sources as the IA account (ADR 0007); a change that sends none keeps it as it is"
+                                    },
+                                    "length": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "How long its Resumen is: 'short', 'normal' or 'detailed'; a change that sends none keeps it as it is"
+                                    },
+                                    "instructions": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "What its Editors ask of the Resumen besides, up to 1000 characters, '' for nothing; a change that sends none keeps them as they are"
                                     }
                                 }
                             }

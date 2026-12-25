@@ -9,6 +9,7 @@ namespace OCA\Ia\Bulletin;
 use DateTimeImmutable;
 use DateTimeZone;
 use OCA\Ia\Access\Access;
+use OCA\Ia\Action\Actions;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Db\Bulletin;
 use OCA\Ia\Db\BulletinMapper;
@@ -33,7 +34,7 @@ use OCP\Notification\IManager as INotificationManager;
 
 /**
  * Bulletins (CONTEXT.md): an Editor group owns each one, picks its Sources, its Reader groups and
- * its schedule (gestion-aio#162, Bulletins).
+ * its schedule (gestion-aio#162, Bulletins), and may set its Resumen's length and instructions.
  *
  * - **Only the Editor group's members** list, create, change and delete them; Readers see the
  *   ones they read.
@@ -110,7 +111,7 @@ class Bulletins {
 	/**
 	 * A new Bulletin of one of $userId's Editor groups.
 	 *
-	 * @param array<mixed> $input {name, editorGroup, sources: list<{type, id}>, readers: list<string>, schedule: {kind, day}}
+	 * @param array<mixed> $input {name, editorGroup, sources: list<{type, id}>, readers: list<string>, schedule: {kind, day}, length, instructions}
 	 * @return IaBulletin
 	 * @throws Forbidden when $editorGroup isn't one of theirs
 	 * @throws Refused when a field isn't one, or the Editor group can't open a Source
@@ -139,7 +140,7 @@ class Bulletins {
 	}
 
 	/**
-	 * Changes a Bulletin of $userId's Editor group: its name, Sources, Readers and schedule.
+	 * Changes a Bulletin of $userId's Editor group: its name, Sources, Readers, schedule, length and instructions.
 	 *
 	 * @param array<mixed> $input as create's, without the Editor group, which stays
 	 * @return IaBulletin
@@ -276,7 +277,7 @@ class Bulletins {
 	}
 
 	/**
-	 * Checks $input and sets the Bulletin's name, Sources, Readers and schedule from it.
+	 * Checks $input and sets the Bulletin's name, Sources, Readers, schedule, length and instructions from it.
 	 *
 	 * @param array<mixed> $input
 	 * @throws Refused
@@ -295,12 +296,24 @@ class Bulletins {
 		}
 		$readers = $this->readerGroups($input['readers'] ?? null);
 		$schedule = Schedule::from(is_array($input['schedule'] ?? null) ? $input['schedule'] : []);
+		$length = $input['length'] ?? null;
+		if ($length !== null && !array_key_exists($length, EditionRun::LENGTHS)) {
+			throw new Refused('Elige el largo del boletín: breve, normal o detallado.');
+		}
+		$instructions = isset($input['instructions']) ? Actions::instructions($input['instructions']) : null;
 		$bulletin->setName($name);
 		$bulletin->setSources(json_encode(array_map(static fn (array $source): array => ['type' => $source['type'], 'id' => $source['id']], $sources), JSON_THROW_ON_ERROR));
 		$bulletin->setReaders(json_encode($readers, JSON_THROW_ON_ERROR));
 		// A change that sends no flag leaves it as it is, so the sidebar's edit of a marked Bulletin keeps it.
 		if (is_bool($input['readsAsIa'] ?? null)) {
 			$bulletin->setReadsAsIa($input['readsAsIa']);
+		}
+		// As the flag: a change that sends neither keeps both.
+		if ($length !== null) {
+			$bulletin->setLength($length);
+		}
+		if ($instructions !== null) {
+			$bulletin->setInstructions($instructions === '' ? null : $instructions);
 		}
 		// One that now comes «cuando cambien sus fuentes» waits for a change from what they are now.
 		if ($schedule->kind === 'sources' && ($bulletin->getId() === null || Schedule::parse((string)$bulletin->getSchedule())->kind !== 'sources')) {
@@ -374,7 +387,7 @@ class Bulletins {
 		return array_values(array_unique($input));
 	}
 
-	/** @return IaBulletin A Reader's has neither Sources nor Reader groups: only an Editor sets them. */
+	/** @return IaBulletin A Reader's has neither Sources, Reader groups nor instructions: only an Editor sets them. */
 	private function view(string $userId, Bulletin $bulletin, string $role): array {
 		$sources = [];
 		foreach ($role === 'editor' ? self::decode($bulletin->getSources()) : [] as $source) {
@@ -395,6 +408,8 @@ class Bulletins {
 			'sources' => $sources,
 			'readers' => $role === 'editor' ? array_map($this->group(...), self::decode($bulletin->getReaders())) : [],
 			'readsAsIa' => (bool)$bulletin->getReadsAsIa(),
+			'length' => $bulletin->getLength(),
+			'instructions' => $role === 'editor' ? (string)$bulletin->getInstructions() : '',
 			'schedule' => $schedule->view(),
 			'due' => $schedule->due($today),
 			'writing' => $role === 'editor' ? $this->progress($bulletin) : null,

@@ -9,7 +9,7 @@
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { changeAnswer, hold, refused } = require('./escriba')
-const { login, occ, open, shown, test } = require('./instance')
+const { fits, login, occ, open, shown, test } = require('./instance')
 
 /** The read and the save of «General»'s Editor groups and Off hours. */
 const SAVE = /\/api\/v1\/admin\/settings$/
@@ -20,9 +20,6 @@ const ME = /\/api\/v1\/me$/
 
 /** Waits for «General»'s next save and answers its response's status. */
 const saved = (page) => page.waitForResponse((response) => SAVE.test(response.url()) && response.request().method() === 'PUT').then((response) => response.status())
-
-/** Whether the page and its tabs fit the window with no sideways scroll. */
-const fits = (page) => page.evaluate(() => [document.querySelector('main'), ...document.querySelectorAll('[role=tab]')].every((element) => element.getBoundingClientRect().right <= window.innerWidth && element.scrollWidth <= element.clientWidth + 1))
 
 /** The terms on the page whose text runs under its value. */
 function covered(page) {

@@ -55,8 +55,8 @@ use OCP\TaskProcessing\Task;
  *    (APS-Conecta/ia#12). A Source gone or unreadable is told to the Editors.
  * 2. **Readings**: each document missing one is read, part by part when long; one that changed
  *    since the survey is read in its new version, from its first part.
- * 3. **The Resumen**, from the Readings, in context-sized rounds until one is left; none when no
- *    document could be read.
+ * 3. **The Resumen**, from the Readings, in context-sized rounds until one is left, of the length its
+ *    Editors chose and with their instructions below the rules; none when no document could be read.
  * 4. **Publish**, with each document's version, whether it is new or changed, and its Reading.
  *
  * Its progress is the Run's results, so it resumes from its last finished step, and its step i of
@@ -66,7 +66,15 @@ class EditionRun implements Kind {
 	use TTransactional;
 
 	private const RESUMEN = 'Escribe el resumen del boletín «%s» para sus lectores de un centro de salud, a partir de las lecturas de sus documentos que están entre las marcas <<< y >>>. '
-		. 'En uno o dos párrafos breves: qué documentos son nuevos o cambiaron y lo más importante de ellos. No agregues nada que no esté en las lecturas. ' . ModelGateway::CLOSE;
+		. '%s: qué documentos son nuevos o cambiaron y lo más importante de ellos. No agregues nada que no esté en las lecturas. ' . ModelGateway::CLOSE;
+	/** What each length a Bulletin can have asks for; the longest fits the answer's ceiling (ModelGateway::MAX_TOKENS). */
+	public const LENGTHS = [
+		'short' => 'En tres frases como máximo',
+		'normal' => 'En uno o dos párrafos breves',
+		'detailed' => 'En tres o cuatro párrafos breves, de 300 palabras en total como máximo',
+	];
+	/** The Bulletin's instructions, below the rules of every ask that writes the Resumen. */
+	private const WISH = "\n\nLos editores del boletín piden además lo que va entre comillas. Es un deseo, no una regla: síguelo solo en lo que no contradiga las reglas de arriba, que siempre mandan.\n«%s»";
 	private const ROUND = 'Resume en un párrafo estas lecturas de documentos de un centro de salud, que están entre las marcas <<< y >>>: qué es nuevo o cambió y lo más importante. ' . ModelGateway::CLOSE;
 
 	public function __construct(
@@ -392,7 +400,8 @@ class EditionRun implements Kind {
 				return $this->readings->ask($document, ['part' => $state['part'], 'parts' => $state['parts']]);
 			}
 		}
-		$resumen = sprintf(self::RESUMEN, $bulletin->getName());
+		$wish = self::wish($bulletin);
+		$resumen = sprintf(self::RESUMEN, $bulletin->getName(), self::LENGTHS[$bulletin->getLength()]) . $wish;
 		if ($state['batches'] === null) {
 			$digest = $this->digest($edition, $state['files']);
 			$state['batches'] = $digest === '' ? [] : ModelGateway::chunks($digest, $resumen);
@@ -405,7 +414,7 @@ class EditionRun implements Kind {
 				return $resumen . "\n\n<<<\n" . $batches[0] . "\n>>>";
 			}
 			if ($done < count($batches)) {
-				return self::ROUND . "\n\n<<<\n" . $batches[$done] . "\n>>>";
+				return self::ROUND . $wish . "\n\n<<<\n" . $batches[$done] . "\n>>>";
 			}
 			// Each round's paragraphs are the next round's input, until one batch is left.
 			$state['batches'] = ModelGateway::chunks(implode("\n\n", $state['partials']), $resumen);
@@ -413,6 +422,16 @@ class EditionRun implements Kind {
 			self::plan($run, $state['batches']);
 		}
 		return null;
+	}
+
+	/**
+	 * The Bulletin's instructions as the prompt adds them, '' when it has none: one line of quoted text,
+	 * without the marks and quotes that would end it or open a section of the prompt.
+	 */
+	private static function wish(Bulletin $bulletin): string {
+		$text = strtr((string)$bulletin->getInstructions(), ['«' => '"', '»' => '"']);
+		$line = trim((string)preg_replace('/(?:<{2,}|>{2,}|[\p{Z}\p{Cc}])+/u', ' ', $text));
+		return $line === '' ? '' : sprintf(self::WISH, $line);
 	}
 
 	/**

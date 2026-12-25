@@ -69,6 +69,8 @@ namespace OCA\Ia;
  *     sources: list<IaSource>,
  *     readers: list<IaGroup>,
  *     readsAsIa: bool,
+ *     length: 'short'|'normal'|'detailed',
+ *     instructions: string,
  *     schedule: IaSchedule,
  *     due: ?string,
  *     writing: ?IaWriting,
