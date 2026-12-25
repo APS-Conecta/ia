@@ -10,7 +10,7 @@ use OCP\AppFramework\Db\Entity;
 
 /**
  * An Edition (CONTEXT.md): one run of a Bulletin, for its date. Written while «writing», then
- * «published» whole. `files` holds every document of its Sources, as it found them: the version
+ * «published» whole; «failed» while its Run is. `files` holds every document of its Sources, as it found them: the version
  * (etag) and name, whether it is new or changed since the previous Edition, and its Reading's
  * status, expiry date and Cargos. The Reading's summary is not copied: it stays in the Reading,
  * which goes with its file.
@@ -34,6 +34,8 @@ use OCP\AppFramework\Db\Entity;
  */
 class Edition extends Entity {
 	public const WRITING = 'writing';
+	/** Its Run failed; «Reintentar» puts it back to writing. */
+	public const FAILED = 'failed';
 	public const PUBLISHED = 'published';
 	/** Its Editors took it back: Readers no longer see it, and its Editors can undo that. */
 	public const WITHDRAWN = 'withdrawn';
@@ -46,7 +48,7 @@ class Edition extends Entity {
 	 * for a Bulletin that comes «cuando cambien sus fuentes», a week on, then the next Edition's date.
 	 */
 	protected ?string $until = null;
-	/** Whether the Off hours of its date ended before it was published. */
+	/** Whether the Off hours of its date ended, or its Run failed, before it was published. */
 	protected ?bool $late = null;
 	protected ?string $status = null;
 	protected ?string $resumen = null;

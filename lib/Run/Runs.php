@@ -38,7 +38,8 @@ use Throwable;
  *    Run is working, the next waiting one is asked: Reviews asked for by hand first, the Readings
  *    of the action folders (ReadingRun) last, the others oldest first; at most one Off-hours task
  *    in flight.
- * 3. **Fail.** The third failed attempt in a row fails a Run with its last error (Run::retry).
+ * 3. **Fail.** The third failed attempt in a row fails a Run with its last error (Run::retry); the
+ *    next tick tells of a failed Edition (EditionRun::failed).
  *
  * A Run or a Piece that can't be moved is logged by its id and the error's class only (a message
  * may name a file), and the tick goes on with the others.
@@ -84,6 +85,11 @@ class Runs {
 			$this->meetings->remind();
 		} catch (Throwable $e) {
 			$this->logger->error('The run engine could not remind the Secretarios of their Interrumpida Meetings: {error}', ['error' => $e::class]);
+		}
+		try {
+			$this->editions->failed();
+		} catch (Throwable $e) {
+			$this->logger->error('The run engine could not tell of the failed Editions: {error}', ['error' => $e::class]);
 		}
 		try {
 			$this->editions->overdue($this->time->getDateTime());

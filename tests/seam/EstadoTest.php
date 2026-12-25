@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\Depends;
  * «Estado» (APS-Conecta/ia#8, #65), with the Model and the Speech model up: both answer, never
  * named by their engine, and the setup check says so for the Model, and a
  * probe still waiting in the queue is no failed check however long it waits; a Run with nobody to
- * act as fails into «Estado» and nobody is told; «Reintentar» puts it back in line. Its Bulletin
+ * act as fails into «Estado», which the admins are told (APS-Conecta/ia#150); «Reintentar» puts it back in line. Its Bulletin
  * reads an empty folder, so its Edition is published without the Model.
  */
 final class EstadoTest extends SeamTestCase {
@@ -91,7 +91,7 @@ final class EstadoTest extends SeamTestCase {
 		self::assertSame([], self::probes());
 	}
 
-	public function testARunWithNobodyToActAsFailsIntoEstadoAndNobodyIsTold(): int {
+	public function testARunWithNobodyToActAsFailsIntoEstadoAndTheAdminsAreTold(): int {
 		$until = time() + self::EDITION;
 		do {
 			self::tick();
@@ -105,14 +105,16 @@ final class EstadoTest extends SeamTestCase {
 		self::assertSame('edition', $failed['kind']);
 		self::assertSame('Nadie del grupo editor puede abrir todas las fuentes del boletín.', $failed['error']);
 		self::assertNotNull($failed['date']);
+		self::tick();
 		self::occ('user:enable', self::$ana);
-		foreach ([self::$ana, self::$carla, self::$admin] as $person) {
-			self::assertSame([], self::notified($person, ''), 'nobody is told');
+		self::assertCount(1, self::notified(self::$admin, 'No se pudo escribir la edición de ' . self::$name), 'the admins are told once');
+		foreach ([self::$ana, self::$carla] as $person) {
+			self::assertSame([], self::notified($person, ''), 'neither its disabled Editor nor its Reader is');
 		}
 		return $failed['id'];
 	}
 
-	#[Depends('testARunWithNobodyToActAsFailsIntoEstadoAndNobodyIsTold')]
+	#[Depends('testARunWithNobodyToActAsFailsIntoEstadoAndTheAdminsAreTold')]
 	public function testReintentarPutsItBackInLineAndItIsPublished(int $run): void {
 		$answer = self::ocs(self::$admin, 'POST', self::API . "/admin/runs/$run/retry");
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));

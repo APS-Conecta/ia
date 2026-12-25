@@ -44,7 +44,8 @@ use OCP\TaskProcessing\Task;
  *   date, and never a second while one is still being written. A Bulletin that comes «cuando
  *   cambien sus fuentes» gets one only after a Source's etag or sync token changed from the state
  *   its Editions are up to. An Edition still unpublished once the Off hours of its date are over
- *   is «atrasada»: its Editors are told once, and it continues the next night.
+ *   is «atrasada»: its Editors are told once, and it continues the next night. One whose Run
+ *   fails is «atrasada» too: its Editors and the admins are told the reason, once per failure.
  *
  * 1. **Survey**, without the Model: the Run acts as the IA account when the Bulletin is marked
  *    to read as it (ADR 0007) — a Source that account cannot open fails it — or an active member
@@ -126,6 +127,25 @@ class EditionRun implements Kind {
 		}
 	}
 
+	/** Each Edition whose Run failed is «atrasada», and its Editors and the admins are told why. */
+	public function failed(): void {
+		foreach ($this->runs->inState(Run::FAILED) as $run) {
+			$edition = $run->getKind() === Run::EDITION ? $this->editionMapper->byId((int)$run->getTarget()) : null;
+			$bulletin = $edition?->getStatus() === Edition::WRITING ? $this->bulletins->byId($edition->getBulletinId()) : null;
+			if ($bulletin === null) {
+				continue;
+			}
+			$edition->setLate(true);
+			$edition->setStatus(Edition::FAILED);
+			$this->editionMapper->update($edition);
+			$editors = $this->editorsOf($bulletin);
+			$reason = ['reason' => (string)$run->getLastError()];
+			$this->tell($editors, 'edition_failed', $bulletin, $edition, null, $reason);
+			// «estado» links an admin who is no Editor to «Estado», not to a Bulletin they may not see.
+			$this->tell(array_diff($this->uidsOf('admin'), $editors), 'edition_failed', $bulletin, $edition, null, $reason + ['estado' => '1']);
+		}
+	}
+
 	public function resume(Run $run): void {
 		[$bulletin, $edition] = $this->target($run) ?? [null, null];
 		if ($bulletin === null) {
@@ -175,7 +195,17 @@ class EditionRun implements Kind {
 			throw new Refused('Este boletín ya tiene una edición más reciente.');
 		}
 		$run->requeue();
-		return $this->runs->save($run);
+		// One transaction: no Run is in line while its Edition is still «failed».
+		return $this->atomic(function () use ($run, $edition): bool {
+			if (!$this->runs->save($run)) {
+				return false;
+			}
+			if ($edition?->getStatus() === Edition::FAILED) {
+				$edition->setStatus(Edition::WRITING);
+				$this->editionMapper->update($edition);
+			}
+			return true;
+		}, $this->db);
 	}
 
 	public function about(Run $run): array {
@@ -239,14 +269,14 @@ class EditionRun implements Kind {
 	private function survey(Run $run, Bulletin $bulletin, Edition $edition): ?array {
 		$actor = $this->setUp->actor($bulletin);
 		if ($actor === null) {
-			// It fails into «Estado» (APS-Conecta/ia#8), and nobody is told.
+			// It fails into «Estado» (APS-Conecta/ia#8); failed() tells the Editors and the admins.
 			$run->fail('Nadie del grupo editor puede abrir todas las fuentes del boletín.');
 			$this->runs->save($run);
 			return null;
 		}
 		$closed = $this->setUp->sourceClosedToTheIaAccount($bulletin, $actor);
 		if ($closed !== null) {
-			// As a missing actor: it fails into «Estado» and nobody is told, naming the Source.
+			// As a missing actor, naming the Source.
 			$run->fail('La cuenta «IA» no puede abrir la fuente «' . $closed . '».');
 			$this->runs->save($run);
 			return null;
@@ -304,7 +334,12 @@ class EditionRun implements Kind {
 
 	/** @return list<string> the Bulletin's Editors: its Editor group's active members */
 	private function editorsOf(Bulletin $bulletin): array {
-		return array_map(static fn (IUser $user): string => $user->getUID(), $this->access->members($bulletin->getEditorGroup()));
+		return $this->uidsOf($bulletin->getEditorGroup());
+	}
+
+	/** @return list<string> the group's active members */
+	private function uidsOf(string $group): array {
+		return array_map(static fn (IUser $user): string => $user->getUID(), $this->access->members($group));
 	}
 
 	/**

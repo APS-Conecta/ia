@@ -17,7 +17,10 @@ use OCP\Dashboard\Model\WidgetItem;
 use OCP\Dashboard\Model\WidgetItems;
 use OCP\IURLGenerator;
 
-/** The «Boletines» Dashboard widget (gestion-aio#162, Dashboard): the latest Editions the person can see. */
+/**
+ * The «Boletines» Dashboard widget (gestion-aio#162, Dashboard): the latest Editions the person can
+ * see, «Edición atrasada» while a newer one of its Bulletin failed or is late.
+ */
 class BulletinsWidget implements IAPIWidgetV2, IIconWidget {
 	/** Where a Resumen with no sentence end inside is cut: its last whole word before this. */
 	private const SENTENCE_LIMIT = 160;
@@ -60,7 +63,7 @@ class BulletinsWidget implements IAPIWidgetV2, IIconWidget {
 		$dates = new IntlDateFormatter('es_CL', IntlDateFormatter::FULL, IntlDateFormatter::NONE, 'UTC', null, "EEEE, d 'de' MMMM");
 		$items = array_map(fn (array $edition): WidgetItem => new WidgetItem(
 			$edition['bulletin']['name'],
-			'Escrito por IA · ' . (self::firstSentence((string)$edition['resumen'])
+			($this->editions->behind($edition['bulletin']['id']) ? 'Edición atrasada · ' : '') . 'Escrito por IA · ' . (self::firstSentence((string)$edition['resumen'])
 				?? 'Edición del ' . $dates->format(new DateTimeImmutable($edition['date'] . ' 12:00', new DateTimeZone('UTC')))),
 			$this->url->linkToRouteAbsolute('ia.page.index') . '#boletines/' . $edition['bulletin']['id'] . '/' . $edition['id'],
 			$this->getIconUrl(),

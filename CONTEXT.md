@@ -35,7 +35,8 @@ A recurring summary that the Model writes from chosen Sources for a set of Reade
 _Avoid_: informe semanal, digest, newsletter
 
 **Edition** (edición):
-One published run of a Bulletin: its Resumen plus each Reader's Personal list.
+One published run of a Bulletin: its Resumen plus each Reader's Personal list. One its Off hours couldn't finish, or
+whose Run failed, is «atrasada»; the last published one stays.
 _Avoid_: issue, número, informe
 
 **Resumen** (resumen):
