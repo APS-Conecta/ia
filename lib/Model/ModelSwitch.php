@@ -22,7 +22,7 @@ use OCP\ITempManager;
  * The Model switch (APS-Conecta/ia#134): an admin's choice of another of the Models this server
  * offers. The request only writes it down; a job of its own downloads the new Model, has it answer,
  * points the connector at it and, once nothing can still ask the old one, deletes that. A failure
- * leaves the old Model in use, with its reason.
+ * leaves the old Model in use, with its reason, and deletes the new one when this switch downloaded it.
  *
  * Its state is in the app config, so that a restart loses nothing: each run engine tick asks for the
  * job again while there is work (schedule), and the job goes on from there, also after an error of
@@ -33,7 +33,7 @@ use OCP\ITempManager;
 class ModelSwitch {
 	/** The switch under way, or the last one while it stays failed. */
 	private const SWITCH = 'model_switch';
-	/** Each replaced Model still to delete, with the Unix time it was replaced at. */
+	/** Each Model to delete once it isn't in use, with the Unix time it was replaced at; 0 for one a switch downloads, never in use yet. */
 	private const REPLACED = 'model_replaced';
 	/**
 	 * Seconds after which nothing can still ask a replaced Model: TaskProcessing's worker, which keeps the
@@ -65,7 +65,7 @@ class ModelSwitch {
 			'offered' => array_map(static fn (array $model): array => array_diff_key($model, ['extraParams' => '']), $offered),
 			'offList' => $this->settings->modelOffList(),
 			'switch' => $this->state(),
-			'replaced' => array_keys($this->replaced()),
+			'replaced' => array_keys(array_filter($this->replaced())),
 		];
 	}
 
@@ -113,6 +113,10 @@ class ModelSwitch {
 	private function go(string $tag): void {
 		try {
 			$model = $this->offered($tag);
+			// Written down before the download: a restart may cut it, and the Engine then holds the Model.
+			if ($this->state()['step'] === 'waiting' && !$this->engine->holds($tag)) {
+				$this->config->setValueArray(Application::APP_ID, self::REPLACED, $this->replaced() + [$tag => 0]);
+			}
 			$this->save($model, 'download');
 			$shown = 0;
 			$this->engine->pull($tag, function (int $bytes) use ($model, &$shown): void {
@@ -149,7 +153,7 @@ class ModelSwitch {
 		$this->config->deleteKey(Application::APP_ID, self::SWITCH);
 	}
 
-	/** Deletes each replaced Model once nothing can still ask it, never the one in use; one the Engine can't delete now waits for the next run. */
+	/** Deletes each Model of REPLACED once nothing can still ask it, never the one in use; one the Engine can't delete now waits for the next run. */
 	private function clean(): void {
 		$replaced = $this->replaced();
 		$inUse = $this->settings->models()['model'];
@@ -159,9 +163,12 @@ class ModelSwitch {
 					continue;
 				}
 				try {
-					// The two tags share the weights; the suite removes by itself one it built, should the second fail.
-					$this->engine->delete($model);
-					$this->engine->delete($model . Settings::BUILT);
+					// A download from which the suite has built its own is the suite's too: it stays.
+					if ($since !== 0 || !$this->engine->holds($model . Settings::BUILT)) {
+						// The two tags share the weights; the suite removes by itself one it built, should the second fail.
+						$this->engine->delete($model);
+						$this->engine->delete($model . Settings::BUILT);
+					}
 				} catch (Unavailable) {
 					continue;
 				}

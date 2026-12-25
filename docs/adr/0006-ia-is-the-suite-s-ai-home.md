@@ -29,7 +29,8 @@ Accepted, 2026-12-07 (owner's grill, spec [APS-Conecta/ia#110](https://github.co
   [0005](https://github.com/APS-Conecta/gestion-aio/blob/4e5d1260fda1ca387bb6fa7ee6022fc60188c594/docs/adr/0005-our-apps-reach-the-model-only-through-nextclouds-ai-layer.md)
   and [0006](https://github.com/APS-Conecta/gestion-aio/blob/4e5d1260fda1ca387bb6fa7ee6022fc60188c594/docs/adr/0006-the-suite-ai-serves-a-model-of-the-release-s-list-fitted-to-each-server.md):
   «Modelo» in «Configuración» manages Models on the Engine itself (`Engine`). It downloads one, checks that it
-  answers one fixed word, points the standard connector at it and deletes the one it replaced. All that the Model
+  answers one fixed word, points the standard connector at it and deletes the one it replaced, or the one it downloaded
+  when the switch fails (APS-Conecta/ia#251). All that the Model
   writes still goes through Nextcloud's AI layer.
 - **Buscador Documental stays a standalone product** in its own repo, outside the suite, with its own privacy gate.
   «IA»'s privacy review covers «IA» alone and is its release gate 1 (APS-Conecta/gestion-aio#164).
