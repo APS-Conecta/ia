@@ -51,6 +51,7 @@ final class AdminSettingsTest extends SeamTestCase {
 			self::assertContains('admin', $administrators);
 			self::assertContains($delegated, $administrators);
 			self::assertNotContains($other, $administrators);
+			self::assertFalse($read['data']['escriba']['opensTheming'], '«Diseño» is not delegated with «IA»');
 			// «Estado»'s actions are theirs too: past the authorization, there is no such Run or Meeting.
 			self::assertSame(200, self::ocs($head, 'GET', '/apps/ia/api/v1/admin/estado')['status']);
 			self::assertSame(404, self::ocs($head, 'POST', $retry)['status']);
@@ -139,6 +140,7 @@ final class AdminSettingsTest extends SeamTestCase {
 			self::assertTrue($escriba['enabled']);
 			self::assertSame([], $escriba['groups']);
 			self::assertSame($establishment, $escriba['letterhead']['name']);
+			self::assertTrue($escriba['opensTheming'], 'an admin opens «Diseño»');
 			[$status, $shown] = self::get($admin, $escriba['letterhead']['logo']);
 			self::assertSame(200, $status, $escriba['letterhead']['logo']);
 			self::assertSame($logo, $shown, 'the preview shows another logo than theming\'s');

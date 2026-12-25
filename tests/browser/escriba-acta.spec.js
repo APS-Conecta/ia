@@ -184,7 +184,7 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 		}
 		await page.route(MEETINGS, byRetention)
 		await page.route(MEETING, byRetention)
-		await go(page, '#escriba/configuracion')
+		await go(page, '#configuracion')
 		await go(page, '#escriba')
 		const text = /La grabación y la transcripción se borraron solas el .+, un día después de escribirse el acta\./
 		await expect(item(page, 'Finalizadas', 'Comité de calidad')).toContainText(text)
@@ -192,7 +192,7 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 		await expect(side.getByText(text, { exact: true })).toBeVisible()
 		await page.unroute(MEETINGS)
 		await page.unroute(MEETING)
-		await go(page, '#escriba/configuracion')
+		await go(page, '#configuracion')
 	})
 
 	await test.step('an Acta that cannot be loaded says so', async () => {
@@ -201,7 +201,7 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 		await item(page, 'Listas para revisar', 'Reunión de sector').getByRole('link').click()
 		await expect(page.getByText('No se pudo cargar esta acta. Recarga la página.', { exact: true })).toBeVisible()
 		await page.unroute(MEETING)
-		await go(page, '#escriba/configuracion')
+		await go(page, '#configuracion')
 	})
 
 	await go(page, '#escriba')
@@ -247,7 +247,7 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 			json.ocs.data.meeting.pieces = [{ sequence: 0, offset: 0, duration: 7080, state: 'done', text: 'Una parte.' }]
 			await route.fulfill({ response, json })
 		})
-		await go(page, '#escriba/configuracion')
+		await go(page, '#configuracion')
 		await go(page, '#escriba')
 		const reopened = await open(page, 'Listas para revisar', 'Reunión de sector')
 		await reopened.getByRole('tab', { name: 'Transcripción' }).click()
@@ -278,7 +278,7 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 		const side = sidebar(page, 'Reunión de sector')
 		const answered = page.waitForResponse(AUDIO)
 		await side.getByRole('list', { name: 'Transcripción' }).getByRole('button').click()
-		await go(page, '#escriba/configuracion')
+		await go(page, '#configuracion')
 		await expect(side).toBeHidden()
 		answer.release()
 		await answered
@@ -290,7 +290,7 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 		await piece.click()
 		await expect(piece).toHaveAttribute('aria-pressed', 'true')
 		await expect.poll(() => page.evaluate(() => window.played)).toBe(1)
-		await go(page, '#escriba/configuracion')
+		await go(page, '#configuracion')
 		await expect(reopened).toBeHidden()
 		await page.unroute(AUDIO)
 		await page.unroute(MEETING)
@@ -314,13 +314,13 @@ test('the hours left, a Finalizada Acta, the ways out of the sidebar, and what i
 	await test.step('the hours left before the Recording goes, at 5 h, 1 h and past the day', async () => {
 		for (const [left, text] of [[5 * 3600 - 1, 'en 5 horas'], [30 * 60, 'en 1 hora'], [-3600, 'en las próximas horas']]) {
 			await page.clock.setFixedTime((meeting.keptUntil - left) * 1000)
-			await go(page, '#escriba/configuracion')
+			await go(page, '#configuracion')
 			await go(page, '#escriba')
 			await expect(item(page, 'Listas para revisar', 'Reunión de sector')).toContainText(`La grabación se borra ${text} o al finalizar.`)
 			const side = await open(page, 'Listas para revisar', 'Reunión de sector')
 			await expect(side.getByText(`La grabación se borra ${text}`, { exact: true })).toBeVisible()
 			await expect(side.getByText(`Se borran ${text}, o antes, cuando finalices el acta.`, { exact: false })).toBeVisible()
-			await go(page, '#escriba/configuracion')
+			await go(page, '#configuracion')
 			await expect(side).toBeHidden()
 		}
 	})

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Escriba Virtual»'s section of «Configuración», under «General» (APS-Conecta/ia#64, #218): an
-// admin turns it off and on and limits it to groups, and «IA»'s navigation follows; the Letterhead
-// preview comes from theming, and a refused save says why. «Configuración»'s «Estado» (#65) shows the
+// «Escriba Virtual»'s tab of «Configuración» (APS-Conecta/ia#64, #219): an admin turns it off and on
+// and limits it to groups, and «IA»'s navigation follows; the Letterhead preview comes from theming,
+// with the way to «Diseño» only for who can open it, and a refused save says why. «Configuración»'s «Estado» (#65) shows the
 // Speech model, the Pieces waiting and the Recordings' disk, and the Interrumpida Meetings, which an
 // admin ends or deletes (#66).
 
@@ -11,11 +11,13 @@ const { randomBytes } = require('node:crypto')
 const { SPOKEN_WAV, changeAnswer, endsAlone, hold, meetingStarted, piecePut, refused, shownAt } = require('./escriba')
 const { folder, login, ocs, ocsAnswer, occ, open, person, remove, shown, test: shared, tick } = require('./instance')
 
-/** «Configuración»'s two tabs. */
-const GENERAL = '#configuracion'
+/** «Configuración»'s tabs for «Escriba Virtual» and «Estado». */
+const ESCRIBA_TAB = '#configuracion/escriba'
 const ESTADO_TAB = '#configuracion/estado'
-/** The footer's «Configuración», apart from «Escriba Virtual»'s own. */
+/** The footer's «Configuración». */
 const FOOTER = 'a[href="#configuracion"]'
+/** The read of the settings. */
+const SETTINGS = /\/api\/v1\/admin\/settings$/
 /** The save of «Escriba Virtual»'s section. */
 const ESCRIBA = /\/api\/v1\/admin\/escriba$/
 /** «Estado»'s answer. */
@@ -68,12 +70,13 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 	occ(['group:add', group, `--display-name=${groupName}`])
 	try {
 		await login(page, admin)
-		await open(page, GENERAL)
+		await open(page, ESCRIBA_TAB)
 		const enabled = page.getByRole('checkbox', { name: SWITCH })
 
 		await test.step('the section shows it on for all staff, the letterhead from theming and the fixed facts', async () => {
 			await expect(enabled).toBeChecked()
-			await expect(page.getByRole('heading', { name: 'Escriba Virtual', exact: true })).toBeVisible()
+			await expect(page.getByRole('tab', { name: 'Escriba Virtual', exact: true })).toHaveAttribute('aria-selected', 'true')
+			await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Configuración', 'Quién lo usa', 'Micrófono de este equipo', 'Dónde se guardan las actas', 'Membrete de las actas'])
 			await expect(page.getByText('Lo usa todo el personal.', { exact: true })).toBeVisible()
 			const letterhead = page.getByRole('figure', { name: 'Membrete de las actas' })
 			await expect(letterhead.getByText(establishment, { exact: true })).toBeVisible()
@@ -81,6 +84,14 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 			await expect(page.getByRole('link', { name: 'Cambiar en Diseño' })).toHaveAttribute('href', /\/settings\/admin\/theming$/)
 			await expect(page.getByText('La grabación y la transcripción se borran al finalizar el acta, o un día después de escrita.', { exact: true })).toBeVisible()
 			await expect(page.getByText('Idioma: español.', { exact: true })).toBeVisible()
+		})
+
+		await test.step('who cannot open «Diseño» sees the establishment\'s name and no way there', async () => {
+			await changeAnswer(page, SETTINGS, (data) => ({ ...data, escriba: { ...data.escriba, opensTheming: false } }))
+			await open(page, ESCRIBA_TAB)
+			await expect(page.getByRole('figure', { name: 'Membrete de las actas' }).getByText(establishment, { exact: true })).toBeVisible()
+			await expect(page.getByRole('link', { name: 'Cambiar en Diseño' })).toHaveCount(0)
+			await page.unroute(SETTINGS)
 		})
 
 		await test.step('a refused save says why and leaves the switch as it was', async () => {
@@ -94,14 +105,14 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 		await test.step('turned off, «IA»\'s navigation leaves it out; on again, it is back', async () => {
 			expect(await flip(page)).toEqual({ body: { enabled: false, groups: [] }, status: 200 })
 			expect(await offered(page)).toBe(false)
-			await open(page, GENERAL)
+			await open(page, ESCRIBA_TAB)
 			await expect(enabled).not.toBeChecked()
 			expect(await flip(page)).toEqual({ body: { enabled: true, groups: [] }, status: 200 })
 			expect(await offered(page)).toBe(true)
 		})
 
 		await test.step('limited to a group the admin is not in, their navigation leaves it out', async () => {
-			await open(page, GENERAL)
+			await open(page, ESCRIBA_TAB)
 			const save = saved(page)
 			const picker = page.getByLabel('Grupos que lo usan')
 			await picker.click()

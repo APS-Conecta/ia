@@ -1,19 +1,22 @@
 // SPDX-FileCopyrightText: 2026 APS Conecta
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// «Configuración», at the foot of «IA»'s menu (APS-Conecta/ia#218): an admin changes the Editor
-// groups and Off hours under «General» and both are kept; Nextcloud's administration page leads
-// there; its tabs work with the arrow keys and at a phone's width.
+// «Configuración», at the foot of «IA»'s menu (APS-Conecta/ia#218, #219): an admin changes the Editor
+// groups and Off hours under «General» and both are kept; Nextcloud's administration page and the
+// address «Escriba Virtual»'s own «Configuración» had lead there; its tabs work with the arrow keys
+// and at a phone's width; and it waits for who the person is.
 
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
-const { changeAnswer, refused } = require('./escriba')
+const { changeAnswer, hold, refused } = require('./escriba')
 const { login, occ, open, shown, test } = require('./instance')
 
 /** The read and the save of «General»'s Editor groups and Off hours. */
 const SAVE = /\/api\/v1\/admin\/settings$/
 /** «Estado»'s answer. */
 const ESTADO = /\/api\/v1\/admin\/estado$/
+/** The answer about who the person is. */
+const ME = /\/api\/v1\/me$/
 
 /** Waits for «General»'s next save and answers its response's status. */
 const saved = (page) => page.waitForResponse((response) => SAVE.test(response.url()) && response.request().method() === 'PUT').then((response) => response.status())
@@ -80,27 +83,79 @@ test('«Configuración»\'s tabs work with the arrow keys and at 390 px', async 
 	await login(page, admin)
 	await open(page, '#configuracion')
 	const general = page.getByRole('tab', { name: 'General', exact: true })
+	const escriba = page.getByRole('tab', { name: 'Escriba Virtual', exact: true })
 	const estado = page.getByRole('tab', { name: 'Estado', exact: true })
-	await expect(page.getByRole('tab')).toHaveCount(2)
+	await expect(page.getByRole('tab')).toHaveText(['General', 'Escriba Virtual', 'Estado'])
 	await expect(general).toHaveAttribute('aria-selected', 'true')
 	await expect(shown(page, 'Modelo de voz')).toBeVisible()
 	expect(await fits(page), '«General» at 390 px').toBe(true)
 	await general.focus()
 
-	for (const [key, tab, hash, term] of [
-		['ArrowRight', estado, /#configuracion\/estado$/, 'Último trabajo terminado'],
-		['ArrowRight', general, /#configuracion$/, 'Modelo de voz'],
-		['ArrowLeft', estado, /#configuracion\/estado$/, 'Último trabajo terminado'],
-		['ArrowLeft', general, /#configuracion$/, 'Modelo de voz'],
+	const voice = shown(page, 'Modelo de voz')
+	const users = page.getByText('Lo usa todo el personal.', { exact: true })
+	const last = shown(page, 'Último trabajo terminado')
+	for (const [key, tab, hash, data] of [
+		['ArrowRight', escriba, /#configuracion\/escriba$/, users],
+		['ArrowRight', estado, /#configuracion\/estado$/, last],
+		['ArrowRight', general, /#configuracion$/, voice],
+		['ArrowLeft', estado, /#configuracion\/estado$/, last],
+		['ArrowLeft', escriba, /#configuracion\/escriba$/, users],
+		['ArrowLeft', general, /#configuracion$/, voice],
 	]) {
 		await page.keyboard.press(key)
 		await expect(tab).toBeFocused()
 		await expect(tab).toHaveAttribute('aria-selected', 'true')
 		await expect(page).toHaveURL(hash)
 		// The tab's data shows: the page is as wide as it gets.
-		await expect(shown(page, term)).toBeVisible()
-		expect(await fits(page), `the tab with «${term}» at 390 px`).toBe(true)
+		await expect(data).toBeVisible()
+		expect(await fits(page), `the tab at ${hash} at 390 px`).toBe(true)
 	}
+})
+
+test('the address «Escriba Virtual»\'s «Configuración» had leads an admin to the tab', async ({ page, admin }) => {
+	await login(page, admin, '#escriba/configuracion')
+	await expect(page.getByRole('tab', { name: 'Escriba Virtual', exact: true })).toHaveAttribute('aria-selected', 'true')
+	await expect(page.getByRole('heading', { name: 'Dónde se guardan las actas', exact: true })).toBeVisible()
+	// The two addresses are one place: the other tabs work from it.
+	await page.getByRole('tab', { name: 'General', exact: true }).click()
+	await expect(shown(page, 'Modelo de voz')).toBeVisible()
+})
+
+test('«Configuración» shows its tabs once the server says the person administers «IA»', async ({ page, admin }) => {
+	const microphone = page.getByRole('heading', { name: 'Micrófono de este equipo', exact: true })
+	await login(page, admin)
+
+	await test.step('while the answer is on its way, neither the tabs nor the staff\'s part', async () => {
+		const held = hold()
+		await changeAnswer(page, ME, async (data) => {
+			await held.until
+			return data
+		})
+		await open(page, '#configuracion')
+		await expect(page.getByRole('heading', { name: 'Configuración', level: 2 })).toBeVisible()
+		await expect(page.getByRole('tab')).toHaveCount(0)
+		await expect(microphone).toHaveCount(0)
+		held.release()
+		await expect(page.getByRole('tab')).toHaveCount(3)
+		await page.unroute(ME)
+	})
+
+	await test.step('when it fails, the staff\'s part', async () => {
+		await page.route(ME, (route) => route.fulfill({ status: 500, body: '' }))
+		await open(page, '#configuracion')
+		await expect(microphone).toBeVisible()
+		await expect(page.getByRole('tab')).toHaveCount(0)
+		await page.unroute(ME)
+	})
+
+	await test.step('staff for whom «Escriba Virtual» is off have nothing in it, and no way in', async () => {
+		await changeAnswer(page, ME, (data) => ({ ...data, admin: false, escriba: false, editorGroups: [{ id: 'editores', name: 'Editores' }] }))
+		await open(page)
+		// «Documentos» comes from the same answer.
+		await expect(page.getByRole('link', { name: 'Documentos', exact: true })).toBeVisible()
+		await expect(page.locator('a[href="#configuracion"]')).toHaveCount(0)
+		await page.unroute(ME)
+	})
 })
 
 for (const width of [390, 1280]) {

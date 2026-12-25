@@ -271,21 +271,43 @@ final class DestinationsTest extends SeamTestCase {
 		self::assertSame([], self::ocs($manager, 'DELETE', self::API . "/$id")['data']['destinations']);
 	}
 
-	public function testADelegatedAdminOfIaManagesEveryDestination(): void {
+	public function testAJefaturaWithTheDelegationManagesEveryDestinationTheyCanOpenAndNoneTheyCannot(): void {
 		$director = self::admin();
 		$head = self::person();
 		$jefe = self::person();
 		$group = self::group($director, $head, $jefe);
-		self::contract([self::team('unidad', 'Imagenes', 'Unidades', $group, $jefe)]);
-		$id = self::destinations($director)[0]['id'];
+		self::contract([
+			self::team('programa', 'Respiratorio', 'Programas', $group, $head),
+			self::team('unidad', 'Imagenes', 'Unidades', $group, $jefe),
+			self::team('equipo', 'Dirección', 'Unidades', self::group($director, $jefe), $jefe),
+		]);
+		$listed = self::destinations($director);
+		$id = array_column($listed, 'id', 'name');
+		$closed = array_column($listed, 'folder', 'name')['Dirección'];
 		$instancia = self::folder($head, 'Delegada ' . bin2hex(random_bytes(3)));
-		$delegated = self::group($head);
-		self::asDelegatedAdmin($delegated, static function () use ($head, $instancia, $id): void {
+		$names = static fn (array $destinations): array => array_map(static fn (string $name): string => explode(' ', $name)[0], array_column($destinations, 'name'));
+		self::asDelegatedAdmin(self::group($head), static function () use ($head, $instancia, $id, $closed, $names): void {
 			$added = self::ocs($head, 'POST', self::API, ['folder' => $instancia]);
 			self::assertSame([201, 'instancia'], [$added['status'], $added['data']['destination']['kind']]);
-			self::assertSame(200, self::ocs($head, 'PUT', self::API . "/$id", ['name' => 'Imagenología'])['status']);
-			self::assertSame(['Delegada'], array_map(static fn (string $name): string => explode(' ', $name)[0], array_column(self::ocs($head, 'DELETE', self::API . "/$id")['data']['destinations'], 'name')));
+			self::assertSame(200, self::ocs($head, 'PUT', self::API . "/{$id['Imagenes']}", ['name' => 'Imagenología'])['status']);
+			self::assertSame(['Respiratorio', 'Imagenología', 'Delegada'], $names(self::destinations($head)), 'the one whose folder they cannot open is not listed');
+
+			$hidden = [
+				'renamed' => self::ocs($head, 'PUT', self::API . "/{$id['Dirección']}", ['name' => 'Mío']),
+				'removed' => self::ocs($head, 'DELETE', self::API . "/{$id['Dirección']}"),
+			];
+			foreach ($hidden as $what => $answer) {
+				self::assertSame([404, 'No encontramos ese destino.'], self::statusAndMessage($answer), "one they cannot open, $what");
+			}
+			self::assertSame([422, 'Elige una carpeta que puedas abrir.'], self::statusAndMessage(self::ocs($head, 'POST', self::API, ['folder' => $closed])));
+			self::assertSame(['Respiratorio', 'Delegada'], $names(self::ocs($head, 'DELETE', self::API . "/{$id['Imagenes']}")['data']['destinations']));
 		});
+		self::assertSame(['Respiratorio', 'Dirección'], $names(self::destinations($director)), 'the one they cannot open stays as it was');
+
+		// Without the delegation, a jefatura manages only their own team's (APS-Conecta/ia#160) and changes nothing for all.
+		self::assertSame(['Respiratorio' => true], array_filter(array_column(self::destinations($head), 'manages', 'name')));
+		self::assertSame([403, self::NOT_MANAGER], self::statusAndMessage(self::ocs($jefe, 'DELETE', self::API . "/{$id['Respiratorio']}")));
+		self::assertSame(403, self::ocs($head, 'PUT', '/apps/ia/api/v1/admin/escriba', ['enabled' => false, 'groups' => []])['status']);
 	}
 
 	public function testANameIsTrimmedAndRefusedWhenEmptyOrOver255Characters(): void {
