@@ -21,6 +21,7 @@
             <file>tests/seam/ActaTest.php</file>
             <file>tests/seam/ActionsTest.php</file>
             <file>tests/seam/AdminSettingsTest.php</file>
+            <file>tests/seam/BulletinPresetTest.php</file>
             <file>tests/seam/BulletinsTest.php</file>
             <file>tests/seam/DestinationsTest.php</file>
             <file>tests/seam/DocumentsTest.php</file>
