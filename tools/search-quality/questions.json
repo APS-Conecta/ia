@@ -1,0 +1,260 @@
+[
+	{
+		"question": "¿cuántos años hay que guardar la ficha clínica?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 13",
+			"Decreto 41 de 2012, Artículo 11"
+		]
+	},
+	{
+		"question": "¿quién puede pedir una copia de la ficha de un paciente?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 13",
+			"Decreto 41 de 2012, Artículo 10"
+		]
+	},
+	{
+		"question": "un paciente se quiere ir de alta contra la indicación del médico, ¿qué hacemos?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 18"
+		]
+	},
+	{
+		"question": "atención preferente para adultos mayores",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 5 bis",
+			"Ley 20.584, Artículo 5 ter"
+		]
+	},
+	{
+		"question": "un usuario agredió a una funcionaria, ¿qué derechos tiene ella?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 35 bis"
+		]
+	},
+	{
+		"question": "¿puede la familia acompañar a un hospitalizado?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 6"
+		]
+	},
+	{
+		"question": "¿tenemos que andar con credencial con el nombre?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 9"
+		]
+	},
+	{
+		"question": "¿cómo puede un usuario poner un reclamo y quién le responde?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 30",
+			"Ley 20.584, Artículo 37"
+		]
+	},
+	{
+		"question": "¿cuándo no hace falta el consentimiento informado?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 15"
+		]
+	},
+	{
+		"question": "paciente en etapa final que no quiere más tratamiento",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 16"
+		]
+	},
+	{
+		"question": "atención con pertinencia cultural para pacientes mapuche",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 7"
+		]
+	},
+	{
+		"question": "¿se cobra la caja completa de remedios o solo lo que usó?",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 32"
+		]
+	},
+	{
+		"question": "¿qué datos mínimos lleva la ficha?",
+		"group": "staff",
+		"answers": [
+			"Decreto 41 de 2012, Artículo 6"
+		]
+	},
+	{
+		"question": "¿cómo se botan las fichas antiguas?",
+		"group": "staff",
+		"answers": [
+			"Decreto 41 de 2012, Artículo 12"
+		]
+	},
+	{
+		"question": "¿qué plazo hay para demandar a un hospital por un daño?",
+		"group": "staff",
+		"answers": [
+			"Ley 19.966, Artículo 40"
+		]
+	},
+	{
+		"question": "¿cuánto dura la mediación?",
+		"group": "staff",
+		"answers": [
+			"Ley 19.966, Artículo 45"
+		]
+	},
+	{
+		"question": "¿es secreto lo que se habla en la mediación?",
+		"group": "staff",
+		"answers": [
+			"Ley 19.966, Artículo 51"
+		]
+	},
+	{
+		"question": "requisitos para ser mediador",
+		"group": "staff",
+		"answers": [
+			"Ley 19.966, Artículo 54"
+		]
+	},
+	{
+		"question": "¿qué es la garantía de oportunidad del GES?",
+		"group": "staff",
+		"answers": [
+			"Ley 19.966, Artículo 4",
+			"Ley 19.966, Artículo 2"
+		]
+	},
+	{
+		"question": "¿el paciente puede elegir al doctor dentro del consultorio?",
+		"group": "staff",
+		"answers": [
+			"Ley 19.966, Artículo 26"
+		]
+	},
+	{
+		"question": "los funcionarios que manejan datos personales, ¿deben guardar confidencialidad?",
+		"group": "staff",
+		"answers": [
+			"Ley 19.628, Artículo 7"
+		]
+	},
+	{
+		"question": "¿se pueden usar datos de salud de alguien sin su permiso?",
+		"group": "staff",
+		"answers": [
+			"Ley 19.628, Artículo 10"
+		]
+	},
+	{
+		"question": "¿en cuántos días hay que contestar si alguien pide borrar sus datos?",
+		"group": "staff",
+		"answers": [
+			"Ley 19.628, Artículo 16"
+		]
+	},
+	{
+		"question": "permiso para participar en un estudio clínico",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 21",
+			"Ley 20.584, Artículo 28"
+		]
+	},
+	{
+		"question": "explicarle al paciente su diagnóstico en palabras simples",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 10"
+		]
+	},
+	{
+		"question": "papel que se entrega al salir de la hospitalización",
+		"group": "staff",
+		"answers": [
+			"Ley 20.584, Artículo 11"
+		]
+	},
+	{
+		"question": "artículo 35 bis de la Ley 20.584",
+		"group": "exact",
+		"answers": [
+			"Ley 20.584, Artículo 35 bis"
+		]
+	},
+	{
+		"question": "Ley 19.966 artículo 40",
+		"group": "exact",
+		"answers": [
+			"Ley 19.966, Artículo 40"
+		]
+	},
+	{
+		"question": "artículo 11 del Decreto 41 de 2012",
+		"group": "exact",
+		"answers": [
+			"Decreto 41 de 2012, Artículo 11"
+		]
+	},
+	{
+		"question": "artículo 16 de la Ley 19.628",
+		"group": "exact",
+		"answers": [
+			"Ley 19.628, Artículo 16"
+		]
+	},
+	{
+		"question": "qué dice el artículo 13 de la Ley 20.584",
+		"group": "exact",
+		"answers": [
+			"Ley 20.584, Artículo 13"
+		]
+	},
+	{
+		"question": "Decreto 41 de 2012, artículo 6",
+		"group": "exact",
+		"answers": [
+			"Decreto 41 de 2012, Artículo 6"
+		]
+	},
+	{
+		"question": "artículo 54 de la Ley 19.966",
+		"group": "exact",
+		"answers": [
+			"Ley 19.966, Artículo 54"
+		]
+	},
+	{
+		"question": "Ley 19.628 artículo 10",
+		"group": "exact",
+		"answers": [
+			"Ley 19.628, Artículo 10"
+		]
+	},
+	{
+		"question": "artículo 15 Ley 20.584",
+		"group": "exact",
+		"answers": [
+			"Ley 20.584, Artículo 15"
+		]
+	},
+	{
+		"question": "artículo 45 de la ley 19.966",
+		"group": "exact",
+		"answers": [
+			"Ley 19.966, Artículo 45"
+		]
+	}
+]

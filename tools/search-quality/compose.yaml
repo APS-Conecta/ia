@@ -1,0 +1,29 @@
+# The search quality test's servers (APS-Conecta/ia#209), for a run by hand: Elasticsearch with the
+# heap gestion-aio's fulltextsearch container gives it (ES_JAVA_OPTS in its Dockerfile), at the
+# digest of its base image elasticsearch:9.5.5, and the suite's Ollama, at the digest of compose.dev.yaml's, which
+# lets the Model and bge-m3 stay loaded together. Both have a memory ceiling.
+#
+#   docker compose -f tools/search-quality/compose.yaml up -d
+#   docker compose -f tools/search-quality/compose.yaml exec ollama sh -c 'ollama pull bge-m3 && ollama pull gemma4:e2b'
+#   docker compose -f tools/search-quality/compose.yaml down -v
+name: ia-search-quality
+services:
+  elasticsearch:
+    image: elasticsearch@sha256:8baa90f33c54cbe3c964401d8263c696e7ce2f2a74b12143d7e9e51d5e931168
+    mem_limit: 1g
+    ports: ["127.0.0.1:9200:9200"]
+    environment:
+      ES_JAVA_OPTS: -Xms512M -Xmx512M
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+  ollama:
+    image: ollama/ollama@sha256:910d0d8107b538fb0894e63163eb195de0cc7aefcbc666dc62d3b18f71124592
+    mem_limit: 8g
+    ports: ["127.0.0.1:11434:11434"]
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_CONTEXT_LENGTH: "8192"
+    volumes:
+      - ${IA_OLLAMA_MODELS:-${HOME}/.cache/ia-ollama}:/root/.ollama/models

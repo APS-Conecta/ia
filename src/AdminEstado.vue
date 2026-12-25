@@ -290,8 +290,14 @@ export default {
 
 .work {
 	display: grid;
-	grid-template-columns: max-content 1fr;
+	grid-template-columns: auto 1fr;
 	gap: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 4);
+}
+
+/* Nextcloud gives every term 130 px and one line, so a long one runs under its value. */
+.work dt {
+	width: auto;
+	white-space: normal;
 }
 
 .work dd {
