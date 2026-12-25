@@ -19,6 +19,25 @@ function held(page) {
 	})
 }
 
+/** The key that seals the Pieces of the person signed in on $page, as «IA»'s page gives it. */
+const pagesKey = (page) => page.locator('#ia').getAttribute('data-pieces-key')
+
+/** Asks $method ('put' or 'count') of the IndexedDB store «IA» 0.3.0 kept $who's Pieces in, with $piece, its WAV in base64; answers the result. */
+function oldStore(page, who, method, piece) {
+	return page.evaluate(([name, method, piece]) => new Promise((resolve, reject) => {
+		if (piece) {
+			piece.wav = new Blob([Uint8Array.from(atob(piece.wav), (char) => char.charCodeAt(0))], { type: 'audio/wav' })
+		}
+		const opening = indexedDB.open(name, 1)
+		opening.onerror = reject
+		opening.onsuccess = () => {
+			const asked = opening.result.transaction('pieces', 'readwrite').objectStore('pieces')[method](piece)
+			asked.onerror = reject
+			asked.onsuccess = () => resolve(asked.result)
+		}
+	}), [`ia-escriba-${who.uid}`, method, piece])
+}
+
 /** Ways a session ends from outside the page that records: $who's, in $context's browser. */
 const ENDS = {
 	'their account is disabled': (context, who) => occ(['user:disable', who.uid]),
@@ -47,6 +66,7 @@ for (const [way, endSession] of Object.entries(ENDS)) {
 		await login(page, who, '#escriba')
 		await start(page, 'Sesión cortada')
 		const id = shown(page)
+		const key = await pagesKey(page)
 		await expect.poll(() => answered(sent), { timeout: 40_000 }).toEqual(['0:201'])
 
 		await test.step('the session ends while a Piece waits: Nextcloud empties IndexedDB and opens the login form', async () => {
@@ -80,6 +100,10 @@ for (const [way, endSession] of Object.entries(ENDS)) {
 			expect.soft(sealed, 'the Piece waits in the browser').toHaveLength(1)
 			expect(sealed.join('')).not.toContain('WAVE')
 			expect(sent).toEqual([])
+			// The list's answer does not show that the page is done with the sealed Pieces: its key, another one, opens none.
+			const nextKey = await pagesKey(page)
+			expect(nextKey).toBeTruthy()
+			expect(nextKey).not.toBe(key)
 			await page.goto('about:blank')
 			await context.clearCookies()
 			remove(next.uid)
@@ -99,23 +123,8 @@ test('a Piece «IA» 0.3.0 kept in IndexedDB is sent by the next page, and leave
 	const { id } = await meetingStarted(who, 'Antes de actualizar', await folder(who, 'Otras actas'))
 	const sent = uploads(page)
 	await login(page, who, '#escriba')
-	await page.evaluate(async ([name, meeting, wav]) => {
-		const bytes = new Blob([Uint8Array.from(atob(wav), (char) => char.charCodeAt(0))], { type: 'audio/wav' })
-		await new Promise((resolve, reject) => {
-			const opening = indexedDB.open(name, 1)
-			opening.onerror = reject
-			opening.onsuccess = () => {
-				const put = opening.result.transaction('pieces', 'readwrite').objectStore('pieces').put({ meeting, sequence: 0, offset: 0, duration: 7080, wav: bytes })
-				put.onerror = reject
-				put.onsuccess = resolve
-			}
-		})
-	}, [`ia-escriba-${who.uid}`, id, SPOKEN_WAV.toString('base64')])
+	await oldStore(page, who, 'put', { meeting: id, sequence: 0, offset: 0, duration: 7080, wav: SPOKEN_WAV.toString('base64') })
 	await page.reload()
 	await expect.poll(() => answered(sent), { timeout: 15_000 }).toEqual(['0:201'])
-	sent.length = 0
-	const [listed] = await Promise.all([page.waitForResponse(/\/api\/v1\/meetings$/), page.reload()])
-	expect(listed.ok()).toBe(true)
-	await page.waitForLoadState('networkidle')
-	expect(sent, 'nothing is left to send').toEqual([])
+	await expect.poll(() => oldStore(page, who, 'count')).toBe(0)
 })

@@ -252,7 +252,7 @@ function pieces() {
 
 /**
  * Runs $change on the store's Pieces and resolves with what it asks for. A browser that keeps no
- * site data refuses the store: the Pieces then wait in this page alone.
+ * site data refuses the store, and so has no Pieces of 0.3.0 or before to send.
  *
  * @param change
  */
