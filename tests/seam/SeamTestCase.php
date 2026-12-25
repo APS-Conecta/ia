@@ -950,7 +950,7 @@ abstract class SeamTestCase extends TestCase {
 
 	/**
 	 * Waits until the Speech model has answered $count Pieces' tasks that «IA» has not taken, or fails
-	 * after PIECE_WAIT; then waits out the worker's hand-over of those answers.
+	 * after PIECE_WAIT; then until the worker has handed each one to «IA», which holds no file lock by then.
 	 */
 	protected static function untakenAnswers(int $count): void {
 		$until = time() + self::PIECE_WAIT;
@@ -958,8 +958,14 @@ abstract class SeamTestCase extends TestCase {
 			sleep(2);
 		}
 		self::assertSame(array_fill(0, $count, 'STATUS_SUCCESSFUL'), self::pieceTasks(), 'the Speech model did not answer');
-		// The worker hands an answer to «IA» right after it marks the task successful.
-		sleep(5);
+		// The worker marks a task successful before it hands «IA» the answer; TaskListener logs the one it could not take.
+		foreach (preg_grep('/^piece:/', array_column(self::tasks(), 'customId')) as $task) {
+			$untaken = "Taking the result of the task $task failed";
+			while (self::logsHolding($untaken) === [] && time() < $until) {
+				usleep(200_000);
+			}
+			self::assertNotSame([], self::logsHolding($untaken), "the worker did not hand over the answer of $task");
+		}
 	}
 
 	/** Writes $text as the Transcript of the Meeting $meeting: its Piece 0's text, on disk as an operator could. */
