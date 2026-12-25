@@ -25,6 +25,8 @@ abstract class SeamTestCase extends TestCase {
 	private const HANDOVER = '/tmp/ia-seam-handover.json';
 	/** Seconds a run of the instance's TaskProcessing worker lasts (Makefile WORKER). */
 	protected const WORKER_RUN = 30;
+	/** Seconds a health probe may take to be answered and taken (settle). */
+	private const SETTLED = 300;
 	/** Seconds TaskProcessing caches the task types it can take (Manager::getAvailableTaskTypes, 60), and a margin. */
 	private const TASK_TYPES_CACHED = 65;
 	/** The Recordings account, as ADR 0005 names it. */
@@ -230,14 +232,16 @@ abstract class SeamTestCase extends TestCase {
 	 * Sources $sources, and its id.
 	 *
 	 * @param array<string, int> $sources by a name: «folder» for the folder, anything else for a document
+	 * @param array<string, mixed> $settings what else its body holds
 	 */
-	protected static function bulletin(string $person, string $name, string $editors, string $readers, array $sources): int {
+	protected static function bulletin(string $person, string $name, string $editors, string $readers, array $sources, array $settings = []): int {
 		$created = self::ocs($person, 'POST', '/apps/ia/api/v1/bulletins', [
 			'name' => $name,
 			'editorGroup' => $editors,
 			'sources' => array_map(static fn (string $key, int $id): array => ['type' => $key === 'folder' ? 'folder' : 'file', 'id' => (string)$id], array_keys($sources), $sources),
 			'readers' => [$readers],
 			'schedule' => ['kind' => 'daily'],
+			...$settings,
 		]);
 		self::assertSame(201, $created['status'], json_encode($created['data']));
 		return $created['data']['bulletin']['id'];
@@ -306,11 +310,13 @@ abstract class SeamTestCase extends TestCase {
 	/**
 	 * The run engine's tick on the clock tick() moves, $minutes from now or less than a minute
 	 * before: what this class did a minute before the call is at least $minutes - 1 old at the tick,
-	 * and what it did since is under $minutes old.
+	 * and what it did since is under $minutes old. Answers the tick's minute of the moved clock.
 	 */
-	protected static function tickIn(int $minutes): void {
+	protected static function tickIn(int $minutes): int {
 		self::$clockStart ??= time();
-		self::tick(intdiv(time() - self::$clockStart, 60) + $minutes);
+		$minute = intdiv(time() - self::$clockStart, 60) + $minutes;
+		self::tick($minute);
+		return $minute;
 	}
 
 	/**
@@ -388,6 +394,32 @@ abstract class SeamTestCase extends TestCase {
 	 */
 	private static function at(int $time): array {
 		return ['LD_PRELOAD' => self::FAKETIME, 'FAKETIME' => '@' . gmdate('Y-m-d H:i:s', $time), 'FAKETIME_DONT_FAKE_MONOTONIC' => '1', 'TZ' => 'UTC'];
+	}
+
+	/** Ticks on the real clock until TaskProcessing holds none of «IA»'s tasks, the health probes included. */
+	protected static function settle(): void {
+		$until = time() + self::SETTLED;
+		do {
+			self::tick();
+			$tasks = self::appTasks();
+		} while ($tasks !== [] && sleep(1) === 0 && time() < $until);
+		self::assertSame([], $tasks, '«IA» still waits for a task');
+	}
+
+	/**
+	 * The prompt of the one step a tick asks the Model, which never gets it: the tick runs 5 minutes
+	 * ahead, so the instance's worker, on the real clock, leaves the step's task waiting, and it is
+	 * deleted here. Call settle() first, as a worker already busy would take the task next, and remove
+	 * what the Run is about before any other tick, which would ask the step anew.
+	 */
+	protected static function heldPrompt(): string {
+		$minute = self::tickIn(5);
+		$held = self::tasks();
+		self::assertSame(['STATUS_SCHEDULED'], array_column($held, 'status'), 'the tick asks one step, and it waits');
+		self::sql('DELETE FROM *PREFIX*taskprocessing_tasks WHERE id = ' . (int)$held[0]['id']);
+		// A health probe the tick sent ends here, not 5 minutes on.
+		self::work($minute);
+		return $held[0]['input']['input'];
 	}
 
 	/** @return list<array<string, mixed>> the tasks of «IA»'s Runs and Pieces in TaskProcessing now: not the health probes of the Model or the Speech model */
@@ -1010,9 +1042,25 @@ abstract class SeamTestCase extends TestCase {
 
 	/** @return list<array<string, mixed>> the rows of the instance's table $table (without its prefix) that $where matches */
 	protected static function rows(string $table, string $where = 'TRUE'): array {
+		return self::sql("SELECT * FROM *PREFIX*$table WHERE $where");
+	}
+
+	/** @return list<array<string, mixed>> the rows $sql answers, *PREFIX* standing for the instance's table prefix */
+	protected static function sql(string $sql): array {
 		$config = static fn (string $key): string => trim(self::occ('config:system:get', $key));
 		$db = new PDO('pgsql:host=' . $config('dbhost') . ';dbname=' . $config('dbname'), $config('dbuser'), $config('dbpassword'));
-		return $db->query('SELECT * FROM ' . $config('dbtableprefix') . "$table WHERE $where")->fetchAll(PDO::FETCH_ASSOC);
+		return $db->query(str_replace('*PREFIX*', $config('dbtableprefix'), $sql))->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	/** Runs «IA»'s migration $version anew, as an upgrade does. */
+	protected static function migrate(string $version): void {
+		// Nextcloud registers migrations:execute only in debug mode.
+		self::occ('config:system:set', 'debug', '--type=boolean', '--value=true');
+		try {
+			self::occ('migrations:execute', 'ia', $version);
+		} finally {
+			self::occ('config:system:delete', 'debug');
+		}
 	}
 
 	/** The Nextcloud log files that hold $needle. @return list<string> */

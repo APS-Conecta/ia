@@ -152,6 +152,9 @@ async function open(page, hash = '') {
 	await page.goto(IA + hash)
 }
 
+/** Whether the part of the page $selector names and the page's tabs fit the window with no sideways scroll. */
+const fits = (page, selector = 'main') => page.evaluate((selector) => [document.querySelector(selector), ...document.querySelectorAll('[role=tab]')].every((element) => element.getBoundingClientRect().right <= window.innerWidth && element.scrollWidth <= element.clientWidth + 1), selector)
+
 /** What «Estado» and «General» show beside one of their terms («Modelo de voz», «Libre» …). */
 const shown = (page, term) => page.locator('dt', { hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')
 
@@ -165,4 +168,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, fits, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, test, tick }
