@@ -18,8 +18,8 @@ The IA account, `ia-lectura`, is created by «IA» when it is installed or upgra
 (`IaAccount::run`, a repair step in `appinfo/info.xml`): disabled for login, with no quota and a password nobody
 knows, like the Recordings account (ADR 0005). Where «Todo el personal» does not exist, on a Nextcloud without the
 suite, the account is still made, in no group. An account already there is left as it is, never re-enabled and
-never regrouped. A Bulletin's Run acts as its actor (`Bulletins::actor`); the weekly Bulletin preset change of
-APS-Conecta/IntraVox#34 reads its Sources as this account.
+never regrouped. A Bulletin's Run acts as its actor (`Bulletins::actor`); the Bulletin
+`occ ia:bulletin:preset` makes reads its Sources as this account.
 
 ## Considered Options
 
@@ -33,7 +33,7 @@ APS-Conecta/IntraVox#34 reads its Sources as this account.
 - One more disabled account, `ia-lectura`, shows in the admin's list of accounts.
 - A Bulletin marked to read as the IA account has its Run act as it (`Bulletins::actor`), and a Source the account
   cannot open fails the Run, naming it, as a missing actor does.
-- The weekly Bulletin preset change of APS-Conecta/IntraVox#34 reads the Bulletin's Sources as this account, and a
-  Source it cannot open is not read.
+- `occ ia:bulletin:preset` (`BulletinPreset::execute`) finds the folders it is given in this account's Files and
+  marks the Bulletin it makes to read as it; a folder the account does not see is named and nothing is made.
 - The Directorio the spec adds to «Inicio» hides the account with the service-account group gestion-aio keeps
   (APS-Conecta/IntraVox#34).

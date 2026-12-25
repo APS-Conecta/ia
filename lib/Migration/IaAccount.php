@@ -20,7 +20,8 @@ use OCP\Security\ISecureRandom;
 class IaAccount implements IRepairStep {
 	/** The IA account's uid, the one source of it (ADR 0007): `Bulletins::actor` reads it too. */
 	public const ACCOUNT = 'ia-lectura';
-	private const STAFF = 'all-staff';
+	/** «Todo el personal»: the preset Bulletin's Readers too. */
+	public const STAFF = 'all-staff';
 
 	public function __construct(
 		private IUserManager $users,
