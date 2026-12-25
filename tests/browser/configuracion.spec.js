@@ -18,6 +18,18 @@ const ESTADO = /\/api\/v1\/admin\/estado$/
 /** Waits for «General»'s next save and answers its response's status. */
 const saved = (page) => page.waitForResponse((response) => SAVE.test(response.url()) && response.request().method() === 'PUT').then((response) => response.status())
 
+/** Whether the page and its tabs fit the window with no sideways scroll. */
+const fits = (page) => page.evaluate(() => [document.querySelector('main'), ...document.querySelectorAll('[role=tab]')].every((element) => element.getBoundingClientRect().right <= window.innerWidth && element.scrollWidth <= element.clientWidth + 1))
+
+/** The terms on the page whose text runs under its value. */
+function covered(page) {
+	return page.evaluate(() => [...document.querySelectorAll('dt')].filter((term) => {
+		const text = document.createRange()
+		text.selectNodeContents(term)
+		return text.getBoundingClientRect().right > term.nextElementSibling.getBoundingClientRect().left
+	}).map((term) => term.textContent))
+}
+
 test('an admin changes the Editor groups and Off hours in «Configuración», and both are kept after a reload', async ({ page, admin }) => {
 	const suffix = randomBytes(3).toString('hex')
 	const group = `editores-${suffix}`
@@ -69,27 +81,37 @@ test('«Configuración»\'s tabs work with the arrow keys and at 390 px', async 
 	await open(page, '#configuracion')
 	const general = page.getByRole('tab', { name: 'General', exact: true })
 	const estado = page.getByRole('tab', { name: 'Estado', exact: true })
-	const fits = () => page.evaluate(() => [document.querySelector('main'), ...document.querySelectorAll('[role=tab]')].every((element) => element.getBoundingClientRect().right <= window.innerWidth && element.scrollWidth <= element.clientWidth + 1))
 	await expect(page.getByRole('tab')).toHaveCount(2)
 	await expect(general).toHaveAttribute('aria-selected', 'true')
-	await expect(page.getByRole('heading', { name: 'Grupos editores', exact: true })).toBeVisible()
-	expect(await fits(), '«General» at 390 px').toBe(true)
+	await expect(shown(page, 'Modelo de voz')).toBeVisible()
+	expect(await fits(page), '«General» at 390 px').toBe(true)
 	await general.focus()
 
-	for (const [key, tab, hash, heading] of [
-		['ArrowRight', estado, /#configuracion\/estado$/, 'Modelos'],
-		['ArrowRight', general, /#configuracion$/, 'Grupos editores'],
-		['ArrowLeft', estado, /#configuracion\/estado$/, 'Modelos'],
-		['ArrowLeft', general, /#configuracion$/, 'Grupos editores'],
+	for (const [key, tab, hash, term] of [
+		['ArrowRight', estado, /#configuracion\/estado$/, 'Último trabajo terminado'],
+		['ArrowRight', general, /#configuracion$/, 'Modelo de voz'],
+		['ArrowLeft', estado, /#configuracion\/estado$/, 'Último trabajo terminado'],
+		['ArrowLeft', general, /#configuracion$/, 'Modelo de voz'],
 	]) {
 		await page.keyboard.press(key)
 		await expect(tab).toBeFocused()
 		await expect(tab).toHaveAttribute('aria-selected', 'true')
 		await expect(page).toHaveURL(hash)
-		await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
-		expect(await fits(), `${heading} at 390 px`).toBe(true)
+		// The tab's data shows: the page is as wide as it gets.
+		await expect(shown(page, term)).toBeVisible()
+		expect(await fits(page), `the tab with «${term}» at 390 px`).toBe(true)
 	}
 })
+
+for (const width of [390, 1280]) {
+	test(`«Estado» with its data fits ${width} px, and no term runs under its value`, async ({ page, admin }) => {
+		await page.setViewportSize({ width, height: 844 })
+		await login(page, admin, '#configuracion/estado')
+		await expect(shown(page, 'Último trabajo terminado')).toBeVisible()
+		expect(await covered(page)).toEqual([])
+		expect(await fits(page)).toBe(true)
+	})
+}
 
 test('«Configuración» says when a Model is not set, when the server refuses and when nothing needs attention', async ({ page, admin }) => {
 	await login(page, admin)
