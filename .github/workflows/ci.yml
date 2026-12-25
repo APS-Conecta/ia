@@ -105,10 +105,16 @@ jobs:
     steps:
       - run: test "${{ needs.seam.result }}" = success
 
+  # Seam 2 in shards by spec file, each on an instance of its own: Playwright deals the files of
+  # tests/browser, so a new one is in a shard without a list. Another shard is another number here.
   browser:
-    name: Browser (Nextcloud 34 + the Speech model + headless Chromium)
+    name: Browser ${{ matrix.shard }} (Nextcloud 34 + the Speech model + headless Chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -134,13 +140,13 @@ jobs:
       - name: The throwaway instance (Nextcloud 34, PostgreSQL 18, Ollama, the Speech model, Elasticsearch, the suite's reader)
         run: make instance-up
       - name: Seam 2, after the Speech model answers through TaskProcessing
-        run: make test-browser
+        run: make test-browser SHARD=${{ matrix.shard }}/${{ strategy.job-total }}
       # Traces of the synthetic meetings only: no person's data is in the instance.
       - name: The failed tests' traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-traces
+          name: browser-traces-${{ matrix.shard }}
           path: tests/browser/test-results/
           retention-days: 7
       - name: Tear down

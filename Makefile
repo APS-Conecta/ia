@@ -183,9 +183,9 @@ test-seam-phases: model-check speech-check
 	$(PHPUNIT) --group forgotten
 
 # Seam 2, after the Speech model answers: Playwright's Chromium (npx playwright install chromium)
-# records through its fake microphone on the instance's page.
+# records through its fake microphone on the instance's page. SHARD=1/3 runs one shard of three, as CI does.
 test-browser: speech-check
-	npx playwright test -c tests/browser
+	npx playwright test -c tests/browser $(if $(SHARD),--shard=$(SHARD))
 
 # tools/acta-quality/generate.py in a throwaway Python container with Piper, at the versions its
 # voices were checked with (#67).
