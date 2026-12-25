@@ -101,11 +101,11 @@ function store(string $es, string $index, array $documents): void {
 	answer('POST', "$es/$index/_bulk", bulkBody($documents))['errors'] === false || refuse('Elasticsearch refused a document');
 }
 
-/** @return array{float, ?list<string>} the seconds a search took, and the passage ids it found, best first (null when Elasticsearch gave no answer) */
+/** @return array{float, ?list<string>} the seconds a search took, and the passage ids it found, best first (null when Elasticsearch gave no answer, or answered with an error) */
 function search(string $es, string $index, string $kind, array|string $question): array {
 	$body = ['size' => 50, '_source' => ['id']] + ($kind === 'words'
 		? ['query' => ['match' => ['text' => $question]]]
 		: ['knn' => ['field' => 'vec', 'query_vector' => $question, 'k' => 50, 'num_candidates' => 100]]);
 	[$seconds, $hits] = call('POST', "$es/$index/_search", $body);
-	return [$seconds, $hits === null ? null : array_column(array_column($hits['hits']['hits'] ?? [], '_source'), 'id')];
+	return [$seconds, $hits === null || isset($hits['error']) ? null : array_column(array_column($hits['hits']['hits'] ?? [], '_source'), 'id')];
 }
