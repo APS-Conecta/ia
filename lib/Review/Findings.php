@@ -33,8 +33,17 @@ final class Findings {
 	 * @return list<IaFinding>
 	 */
 	public static function from(array $lines, Document $document, array $kinds): array {
-		$findings = [];
+		$records = [];
 		foreach ($lines as $fields) {
+			// The Model may split a finding over lines: one without a TIPO goes on with the finding above.
+			if (isset($fields['TIPO']) || $records === []) {
+				$records[] = $fields;
+			} else {
+				$records[array_key_last($records)] += $fields;
+			}
+		}
+		$findings = [];
+		foreach ($records as $fields) {
 			$kind = self::KINDS[ModelGateway::fold($fields['TIPO'] ?? '')] ?? null;
 			$problem = trim($fields['PROBLEMA'] ?? '');
 			$fix = trim($fields['ARREGLO'] ?? '');
