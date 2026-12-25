@@ -155,6 +155,9 @@ async function start(page, title, microphone = null) {
 	await begin(page)
 }
 
+/** The whole NcSelect whose combobox is named $name: its label and its field. */
+const select = (page, name) => page.locator('.v-select').filter({ has: page.getByRole('combobox', { name }) })
+
 /** The time the page has recorded, shown while it records. */
 const timer = (page) => page.getByRole('timer', { name: 'Tiempo grabado' })
 
@@ -251,4 +254,4 @@ const DESTINATIONS = /\/api\/v1\/destinations$/
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, menuItems, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, menuItems, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, select, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
