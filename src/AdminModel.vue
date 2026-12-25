@@ -87,7 +87,7 @@ export default {
 
 	emits: ['changed'],
 	setup: () => ({ gb }),
-	data: () => ({ starting: false, timer: null, gone: false }),
+	data: () => ({ starting: false, timer: null, asked: 0 }),
 	computed: {
 		inUse() {
 			return this.modelSwitch.offered.find(({ model }) => model === this.models.model)
@@ -110,6 +110,7 @@ export default {
 		pending: {
 			immediate: true,
 			handler(pending) {
+				clearTimeout(this.timer)
 				if (pending) {
 					this.timer = setTimeout(this.follow, EVERY)
 				}
@@ -118,13 +119,14 @@ export default {
 	},
 
 	beforeUnmount() {
-		this.gone = true
+		++this.asked
 		clearTimeout(this.timer)
 	},
 
 	methods: {
 		async start(model) {
 			this.starting = true
+			++this.asked
 			try {
 				this.$emit('changed', await ocsPost('admin/model', { model }))
 			} catch (error) {
@@ -136,6 +138,7 @@ export default {
 
 		async follow() {
 			const { model, name } = this.change
+			const mine = ++this.asked
 			let settings = null
 			try {
 				settings = await ocsGet('admin/settings')
@@ -143,7 +146,7 @@ export default {
 				// The next look may work: Nextcloud itself may be restarting.
 				console.error('ia: the Model switch did not load', error)
 			}
-			if (this.gone) {
+			if (mine !== this.asked) {
 				return
 			}
 			if (settings) {

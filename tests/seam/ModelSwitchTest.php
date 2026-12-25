@@ -35,7 +35,8 @@ final class ModelSwitchTest extends SeamTestCase {
 	/** The Model in use on the stand-in, and one to switch to. */
 	private const OLD = 'viejo:e2b';
 	private const NEW = 'nuevo:e4b';
-	/** Minutes after which nothing can still ask the replaced Model: the worker's run, 5, and one request's timeout, 15. */
+	/** Minutes just under and just over 20: a worker's run, 5, and its last task's longest, 15, after which nothing can still ask the replaced Model. */
+	private const DRAINING = 18;
 	private const DRAINED = 21;
 	/** Seconds a state may take to show. */
 	private const SOON = 60;
@@ -93,7 +94,7 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::assertSame(['allowed' => true, 'offered' => [], 'offList' => false, 'switch' => null, 'replaced' => []], self::view(), 'a server with no contract');
 		self::assertSame(422, self::switchTo(self::NEW)['status']);
 
-		self::contractOf([self::model(self::OLD), self::model('grande:12b', 'Modelo grande', 7.7)]);
+		self::contractOf([self::model(self::OLD), self::model('grande:12b', 'Modelo grande', 7.7), ['model' => 'sin-nombre:1b']]);
 		self::connector(self::STAND_IN . 'v1', self::OLD . '-aps');
 		self::assertSame([
 			['model' => self::OLD, 'name' => 'Modelo viejo', 'downloadGb' => 1.5],
@@ -146,9 +147,9 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::assertSame(['switch' => null, 'replaced' => [self::OLD]], array_intersect_key(self::view(), ['switch' => 0, 'replaced' => 0]));
 
 		// A worker that started before the switch may still ask the old one.
-		self::tick();
-		self::switchJob();
+		self::drained(self::DRAINING);
 		self::assertSame([], self::deleted());
+		self::assertSame([self::OLD], self::view()['replaced']);
 
 		self::drained();
 		self::assertSame([self::OLD, self::OLD . '-aps'], self::deleted());
@@ -162,6 +163,16 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::connector(self::STAND_IN . 'v1', self::OLD);
 		self::drained();
 		self::assertSame([], self::deleted());
+		self::assertSame([], self::view()['replaced']);
+	}
+
+	public function testTheNewModelsOwnSettingGoesWithItAndWithNoneInUseNothingIsReplaced(): void {
+		$setting = '{"reasoning_effort": "low"}';
+		self::contractOf([self::model(self::OLD), ['settings' => ['llm_extra_params' => $setting]] + self::model(self::NEW)]);
+		self::connector(self::STAND_IN . 'v1', '');
+		self::switchTo(self::NEW);
+		self::switchJob();
+		self::assertSame([self::NEW, $setting], [self::pointed(), self::extra()]);
 		self::assertSame([], self::view()['replaced']);
 	}
 
@@ -197,6 +208,16 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::tick();
 		self::assertSame([], self::switchJobs());
 		self::assertSame(200, self::switchTo($model)['status']);
+	}
+
+	public function testAModelTheListLosesBeforeItsTurnIsNotDownloaded(): void {
+		self::standIn(self::NEW);
+		self::switchTo(self::NEW);
+		self::contractOf([self::model(self::OLD)]);
+		self::switchJob();
+		self::assertSame('Ya no está en la lista de este servidor.', self::view()['switch']['error']);
+		self::assertSame([], self::calls());
+		self::assertUnchanged();
 	}
 
 	public function testAnEngineThatDoesNotAnswerLeavesTheOldModelInUse(): void {
@@ -378,9 +399,9 @@ final class ModelSwitchTest extends SeamTestCase {
 		return array_values(array_map(static fn (string $call): string => explode(' ', $call)[1], array_filter(self::calls(), static fn (string $call): bool => str_starts_with($call, '/api/delete'))));
 	}
 
-	/** The scheduler's tick and the job it asks for, once nothing can still ask the replaced Model. */
-	private static function drained(): void {
-		$minute = self::tickIn(self::DRAINED);
+	/** The scheduler's tick in $minutes and the job it asks for: by default once nothing can still ask the replaced Model. */
+	private static function drained(int $minutes = self::DRAINED): void {
+		$minute = self::tickIn($minutes);
 		// A health probe the tick sent ends here, not 21 minutes on.
 		self::work($minute);
 		self::switchJob($minute);

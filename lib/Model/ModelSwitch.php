@@ -17,8 +17,6 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\IAppConfig;
 use OCP\ITempManager;
-use Psr\Log\LoggerInterface;
-use Throwable;
 
 /**
  * The Model switch (APS-Conecta/ia#134): an admin's choice of another of the Models this server
@@ -27,7 +25,8 @@ use Throwable;
  * leaves the old Model in use, with its reason.
  *
  * Its state is in the app config, so that a restart loses nothing: each run engine tick asks for the
- * job again while there is work (schedule), and the job goes on from there.
+ * job again while there is work (schedule), and the job goes on from there, also after an error of
+ * Nextcloud's own that ended it.
  *
  * @psalm-import-type IaModelSwitch from ResponseDefinitions
  */
@@ -50,7 +49,6 @@ class ModelSwitch {
 		private IJobList $jobs,
 		private ITempManager $temp,
 		private ITimeFactory $time,
-		private LoggerInterface $logger,
 	) {
 	}
 
@@ -132,9 +130,6 @@ class ModelSwitch {
 			$this->replaceBy($model);
 		} catch (Unavailable $e) {
 			$this->fail($e->getMessage());
-		} catch (Throwable $e) {
-			$this->logger->error('The Model switch stopped: {error}', ['error' => $e::class]);
-			$this->fail('Ocurrió un error inesperado.');
 		}
 	}
 
@@ -142,12 +137,9 @@ class ModelSwitch {
 	private function replaceBy(array $model): void {
 		// What this switch replaces is what the connector holds now: the download takes long, and the suite may have moved it.
 		$old = $this->settings->models()['model'];
-		$replaced = $this->replaced();
-		unset($replaced[$model['model']]);
-		if ($old !== '' && $old !== $model['model']) {
-			$replaced[$old] = $this->time->getTime();
+		if ($old !== '') {
+			$this->config->setValueArray(Application::APP_ID, self::REPLACED, [$old => $this->time->getTime()] + $this->replaced());
 		}
-		$this->config->setValueArray(Application::APP_ID, self::REPLACED, $replaced);
 		$this->settings->useModel($model['model'], $model['extraParams']);
 		$this->config->deleteKey(Application::APP_ID, self::SWITCH);
 	}
@@ -211,6 +203,6 @@ class ModelSwitch {
 	 */
 	private function lock() {
 		$file = fopen($this->temp->getTempBaseDir() . '/ia-model-switch', 'c');
-		return $file !== false && flock($file, LOCK_EX | LOCK_NB) ? $file : null;
+		return flock($file, LOCK_EX | LOCK_NB) ? $file : null;
 	}
 }

@@ -256,6 +256,14 @@ test('an admin switches the Model from the keyboard at 390 px and follows it to 
 
 	await then({ switch: switching('download', 50) }, 'Descargando: 3,3 de 6,6 GB')
 	await expect(page.getByRole('progressbar', { name: 'Descargando: 3,3 de 6,6 GB' })).toHaveAttribute('value', '50')
+	// Nextcloud doesn't answer once: the page asks again.
+	let lost = false
+	await page.route(SAVE, (route) => {
+		lost = true
+		return route.abort()
+	}, { times: 1 })
+	await page.clock.runFor(5_000)
+	await expect.poll(() => lost, { timeout: 15_000 }).toBe(true)
 	await then({ switch: switching('check', 100) }, 'Comprobando que responde…')
 	await then({ model: E4B.model, replaced: [E2B.model] }, 'Listo: «IA» usa Gemma 4 E4B.')
 	await expect(row(page, E4B)).toContainText('En uso')

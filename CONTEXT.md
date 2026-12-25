@@ -206,7 +206,7 @@ _Avoid_: ajustes, settings page
 
 **Engine** (motor):
 The server of the suite that holds the Models and runs the one in use. «IA» calls it only for a Model switch.
-_Avoid_: backend, model server
+_Avoid_: backend, runtime
 
 **Model switch** (cambio de modelo):
 A Nextcloud admin's change of the Model in use for another that the server offers, in «Modelo» under «General»: the new
