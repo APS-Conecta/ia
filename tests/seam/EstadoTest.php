@@ -105,8 +105,8 @@ final class EstadoTest extends SeamTestCase {
 		self::assertSame('edition', $failed['kind']);
 		self::assertSame('Nadie del grupo editor puede abrir todas las fuentes del boletín.', $failed['error']);
 		self::assertNotNull($failed['date']);
-		self::occ('user:enable', self::$ana);
 		self::tick();
+		self::occ('user:enable', self::$ana);
 		self::assertCount(1, self::notified(self::$admin, 'No se pudo escribir la edición de ' . self::$name), 'the admins are told once');
 		foreach ([self::$ana, self::$carla] as $person) {
 			self::assertSame([], self::notified($person, ''), 'neither its disabled Editor nor its Reader is');

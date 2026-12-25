@@ -119,15 +119,7 @@ final class LateEditionTest extends SeamTestCase {
 		$folder = self::folder(self::$carla, 'Avisos');
 		$share = self::shareWithGroup(self::$carla, '/Avisos', self::$editors);
 		$name = 'Boletín fallido ' . bin2hex(random_bytes(3));
-		$created = self::ocs(self::$ana, 'POST', self::API . '/bulletins', [
-			'name' => $name,
-			'editorGroup' => self::$editors,
-			'sources' => [['type' => 'folder', 'id' => (string)$folder]],
-			'readers' => [self::$readers],
-			'schedule' => ['kind' => 'daily'],
-		]);
-		self::assertSame(201, $created['status'], json_encode($created['data']));
-		$bulletin = $created['data']['bulletin']['id'];
+		$bulletin = self::bulletin(self::$ana, $name, self::$editors, self::$readers, ['folder' => $folder]);
 		self::published(self::$carla, $bulletin, 1, self::STEP);
 		$subtitle = static fn (): string => array_column(self::widgetItems(self::$carla), 'subtitle', 'title')[$name];
 		self::assertStringStartsWith('Escrito por IA · ', $subtitle());

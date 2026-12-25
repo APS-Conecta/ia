@@ -195,14 +195,17 @@ class EditionRun implements Kind {
 			throw new Refused('Este boletín ya tiene una edición más reciente.');
 		}
 		$run->requeue();
-		if (!$this->runs->save($run)) {
-			return false;
-		}
-		if ($edition?->getStatus() === Edition::FAILED) {
-			$edition->setStatus(Edition::WRITING);
-			$this->editionMapper->update($edition);
-		}
-		return true;
+		// One transaction: no Run is in line while its Edition is still «failed».
+		return $this->atomic(function () use ($run, $edition): bool {
+			if (!$this->runs->save($run)) {
+				return false;
+			}
+			if ($edition?->getStatus() === Edition::FAILED) {
+				$edition->setStatus(Edition::WRITING);
+				$this->editionMapper->update($edition);
+			}
+			return true;
+		}, $this->db);
 	}
 
 	public function about(Run $run): array {

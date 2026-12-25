@@ -48,7 +48,7 @@ class Edition extends Entity {
 	 * for a Bulletin that comes «cuando cambien sus fuentes», a week on, then the next Edition's date.
 	 */
 	protected ?string $until = null;
-	/** Whether the Off hours of its date ended before it was published. */
+	/** Whether the Off hours of its date ended, or its Run failed, before it was published. */
 	protected ?bool $late = null;
 	protected ?string $status = null;
 	protected ?string $resumen = null;
