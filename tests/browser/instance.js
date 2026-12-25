@@ -50,12 +50,21 @@ function remove(uid) {
 	occ(['user:delete', uid])
 }
 
-/** Playwright's test, with each test's person as `who`: a fresh account made by person(), removed afterwards. */
+/**
+ * Playwright's test, with each test's person as `who`, a fresh account made by person(), and its
+ * admin as `admin`, one in the admin group; each removed afterwards.
+ */
 const test = base.extend({
 	who: async ({}, use) => {
 		const who = person()
 		await use(who)
 		remove(who.uid)
+	},
+	admin: async ({}, use) => {
+		const admin = person()
+		occ(['group:adduser', 'admin', admin.uid])
+		await use(admin)
+		remove(admin.uid)
 	},
 })
 
@@ -122,6 +131,15 @@ async function destination(who, id) {
 	expect([200, 201], 'adding a Destination').toContain(added.status)
 }
 
+/** Opens «IA» at $hash afresh: a goto that only changes the hash keeps the page and asks nothing again. */
+async function open(page, hash = '') {
+	await page.goto('about:blank')
+	await page.goto(IA + hash)
+}
+
+/** What «Estado» and «General» show beside one of their terms («Modelo de voz», «Libre» …). */
+const shown = (page, term) => page.locator('dt', { hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')
+
 /** Logs $who in through the login form and opens «IA» at $hash. */
 async function login(page, who, hash = '') {
 	await page.goto('/login')
@@ -132,4 +150,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, person, put, remove, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, test, tick }

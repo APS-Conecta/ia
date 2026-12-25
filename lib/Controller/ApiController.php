@@ -47,7 +47,7 @@ use OCP\IUserSession;
  * «IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send
  * `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back.
  * Every route is attribute-routed and rate-limited, and is either open to any signed-in person,
- * each action checking who may see what, or the admin page's own, for admins and the groups it
+ * each action checking who may see what, or «Configuración»'s own, for admins and the groups Settings\Admin
  * is delegated to (MetadataTest holds all of it).
  *
  * @psalm-import-type IaAction from ResponseDefinitions
@@ -82,7 +82,7 @@ class ApiController extends OCSController {
 	private const WRITE_LIMIT = 30;
 	/** Pieces uploaded: one every 10 to 30 s while recording, those kept offline all at once after. */
 	private const PIECE_LIMIT = 120;
-	/** Groups the admin page's picker offers per search. */
+	/** Groups «Configuración»'s picker offers per search. */
 	private const GROUPS_SHOWN = 20;
 	private const PERIOD = 60;
 	private const NOT_FOUND = 'No encontramos ese documento, o ya no puedes abrirlo.';
@@ -219,12 +219,12 @@ class ApiController extends OCSController {
 
 	/**
 	 * The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an
-	 * Editor, whether they may open «Estado» (an admin, or a group the admin page is delegated to),
+	 * Editor, whether they may open «Configuración» (an admin, or a group Settings\Admin is delegated to),
 	 * and whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)
 	 *
 	 * @return DataResponse<Http::STATUS_OK, array{editorGroups: list<IaGroup>, admin: bool, escriba: bool}, array{}>
 	 *
-	 * 200: The caller's Editor groups, whether «Estado» is theirs and whether «Escriba Virtual» shows
+	 * 200: The caller's Editor groups, whether «Configuración» is theirs and whether «Escriba Virtual» shows
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
@@ -238,7 +238,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * The «IA» admin page: the Editor groups, Off hours and the timezone they are read in, and «Escriba Virtual»'s section with the Letterhead from theming
+	 * «Configuración»'s «General»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, and «Escriba Virtual»'s section with the Letterhead from theming
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>
 	 *
@@ -361,7 +361,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * The groups whose name or id holds the search, for the admin page's group picker
+	 * The groups whose name or id holds the search, for «Configuración»'s group picker
 	 *
 	 * @param string $search What the admin typed
 	 * @return DataResponse<Http::STATUS_OK, array{groups: list<IaGroup>}, array{}>
@@ -1148,6 +1148,8 @@ class ApiController extends OCSController {
 	/** @return IaAdminSettings */
 	private function adminView(): array {
 		return [
+			'administrators' => $this->named($this->access->administrators()),
+			'models' => $this->settings->models(),
 			'editorGroups' => $this->named($this->settings->editorGroups()),
 			'offHours' => $this->settings->offHours(),
 			'timezone' => $this->settings->timezone(),

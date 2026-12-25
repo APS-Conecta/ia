@@ -87,13 +87,13 @@ final class DocumentsTest extends SeamTestCase {
 	}
 
 	public function testItListsWhatTheGroupWatchesThatEachEditorCanOpenBeforeAnyReading(): void {
-		$listed = self::documents(self::$ana);
+		$listed = self::watchedDocuments(self::$ana);
 		self::assertSame(self::WATCHED, self::names($listed['documents']),
 			'the Sources and the action folder, a document Source whatever its format; no fotos.png, no suelto.txt');
 		self::assertSame(['unread'], array_values(array_unique(array_column($listed['documents'], 'status'))), 'no Edition read them yet');
 		$folders = array_column($listed['documents'], 'folder', 'name');
 		self::assertSame(['/Protocolos', '/', '/Normas'], [$folders['curaciones.txt'], $folders['turnos.xlsx'], $folders['norma.txt']], 'where each is, in her Files');
-		self::assertSame(array_values(array_diff(self::WATCHED, ['privado.txt'])), self::names(self::documents(self::$bea)['documents']),
+		self::assertSame(array_values(array_diff(self::WATCHED, ['privado.txt'])), self::names(self::watchedDocuments(self::$bea)['documents']),
 			'Bea, an Editor of the same group, no longer opens privado.txt');
 		self::assertSame(404, self::ocs(self::$bea, 'GET', self::API . '/documents/' . self::$private)['status']);
 		self::assertSame(404, self::ocs(self::$ana, 'GET', self::API . '/documents/' . self::$loose)['status'], 'a document nothing watches');
@@ -108,7 +108,7 @@ final class DocumentsTest extends SeamTestCase {
 		self::assertCount(1, $norma, "the action's Review of norma.txt");
 		$review = self::reviewed(self::$ana, $norma[0]['id'], self::REVIEWING);
 
-		$rows = array_column(self::documents(self::$ana)['documents'], null, 'name');
+		$rows = array_column(self::watchedDocuments(self::$ana)['documents'], null, 'name');
 		self::assertSame(['read', 'read', 'read', 'scan', 'unread', 'read', 'failed'], array_column(array_values($rows), 'status'),
 			'norma.txt is in no Bulletin: no Edition reads it');
 		self::assertSame([self::$expires, '2031-03-01', null], [$rows['curaciones.txt']['expires'], $rows['agresiones.txt']['expires'], $rows['antiguo.txt']['expires']]);
@@ -122,47 +122,32 @@ final class DocumentsTest extends SeamTestCase {
 
 	/** @depends testEachRowShowsItsReadingAndItsLatestReview */
 	public function testTheFiltersKeepWhatTheySay(): void {
-		$all = self::documents(self::$ana);
+		$all = self::watchedDocuments(self::$ana);
 		self::assertSame(['agresiones.txt', 'curaciones.txt', 'escaneado.pdf', 'norma.txt', 'privado.txt', 'turnos.xlsx'],
-			self::names(self::documents(self::$ana, 'changed')['documents']), 'antiguo.txt last changed a month ago');
-		self::assertSame(['antiguo.txt', 'curaciones.txt', 'privado.txt'], self::names(self::documents(self::$ana, 'expiring')['documents']),
+			self::names(self::watchedDocuments(self::$ana, 'changed')['documents']), 'antiguo.txt last changed a month ago');
+		self::assertSame(['antiguo.txt', 'curaciones.txt', 'privado.txt'], self::names(self::watchedDocuments(self::$ana, 'expiring')['documents']),
 			'within 30 days, or read without a date; never the unreadable');
 		$found = array_values(array_filter($all['documents'], static fn (array $row): bool => ($row['review']['findings'] ?? 0) > 0));
-		self::assertSame(self::names($found), self::names(self::documents(self::$ana, 'findings')['documents']));
+		self::assertSame(self::names($found), self::names(self::watchedDocuments(self::$ana, 'findings')['documents']));
 		self::assertSame(['all' => 7, 'changed' => 6, 'expiring' => 3, 'findings' => count($found)], $all['counts'], 'no Cargo count (#51)');
-		self::assertSame(6, self::documents(self::$bea)['counts']['all']);
+		self::assertSame(6, self::watchedDocuments(self::$bea)['counts']['all']);
 	}
 
 	/** @depends testEachRowShowsItsReadingAndItsLatestReview */
 	public function testADocumentShowsItsReadingAndTheEditionsItAppearsIn(int $edition): void {
-		$document = self::document(self::$ana, 'curaciones.txt');
+		$document = self::watchedDocument(self::$ana, 'curaciones.txt');
 		self::assertNotSame('', trim((string)$document['summary']));
 		self::assertIsInt($document['readAt']);
 		self::assertSame([['bulletin' => ['id' => self::$bulletin, 'name' => 'Boletín de protocolos'], 'edition' => ['id' => $edition, 'date' => self::edition(self::$ana, $edition)['date']]]],
 			$document['appearsIn']);
 		self::assertNull($document['latestReview'], 'nobody reviewed it');
 		self::assertArrayNotHasKey('cargos', $document, 'its Reading shows no Cargos (#51)');
-		$norma = self::document(self::$ana, 'norma.txt');
+		$norma = self::watchedDocument(self::$ana, 'norma.txt');
 		self::assertSame([null, null, []], [$norma['summary'], $norma['readAt'], $norma['appearsIn']]);
 		$review = self::ocs(self::$ana, 'GET', self::API . '/reviews/' . $norma['review']['id'])['data']['review'];
 		self::assertSame([$review['id'], 'action', $review['findings']], [$norma['latestReview']['id'], $norma['latestReview']['origin'], $norma['latestReview']['findings']],
 			"the action's Review, whole");
-		self::assertSame([], self::document(self::$bea, 'curaciones.txt')['appearsIn'], 'Bea edits the Bulletin but cannot see its Edition: she no longer opens privado.txt');
-	}
-
-	/** @return array{documents: list<array<string, mixed>>, counts: array<string, int>} */
-	private static function documents(string $person, string $filter = 'all'): array {
-		$answer = self::ocs($person, 'GET', self::API . "/documents?filter=$filter");
-		self::assertSame(200, $answer['status'], json_encode($answer['data']));
-		return $answer['data'];
-	}
-
-	/** @return array<string, mixed> the watched document $name, as $person opens it */
-	private static function document(string $person, string $name): array {
-		$row = array_column(self::documents($person)['documents'], null, 'name')[$name];
-		$answer = self::ocs($person, 'GET', self::API . '/documents/' . $row['fileId']);
-		self::assertSame(200, $answer['status'], json_encode($answer['data']));
-		return $answer['data']['document'];
+		self::assertSame([], self::watchedDocument(self::$bea, 'curaciones.txt')['appearsIn'], 'Bea edits the Bulletin but cannot see its Edition: she no longer opens privado.txt');
 	}
 
 	/** @param list<array<string, mixed>> $rows */

@@ -55,12 +55,15 @@ class Readings {
 	}
 
 	/**
-	 * The file's text, to read; a scan, or a file «IA» can't read, gets its Reading at once, as its
-	 * current version, and null comes back.
+	 * The file's text, to read; a scan, a page with no text, or a file «IA» can't read, gets its
+	 * Reading at once, as its current version, and null comes back.
 	 */
 	public function text(File $file): ?Document {
 		try {
 			return $this->reader->read($file);
+		} catch (Blank) {
+			// A page with no text: an empty Reading, with nothing to ask the Model.
+			$this->store($file->getId(), $file->getEtag(), Reading::READ);
 		} catch (Scanned) {
 			$this->store($file->getId(), $file->getEtag(), Reading::SCAN);
 		} catch (Refused) {

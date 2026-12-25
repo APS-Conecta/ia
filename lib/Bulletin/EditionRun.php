@@ -481,7 +481,8 @@ class EditionRun implements Kind {
 	}
 
 	/**
-	 * The Readings the Resumen is written from, one line each, marked new, changed or unchanged.
+	 * The Readings the Resumen is written from, one line each, marked new, changed or unchanged; an
+	 * empty Reading has none.
 	 *
 	 * @param list<array{fileId: int, etag: string, name: string}> $files
 	 */
@@ -490,7 +491,7 @@ class EditionRun implements Kind {
 		$lines = [];
 		foreach ($files as $entry) {
 			$reading = $this->readings->of($entry['fileId'], $entry['etag']);
-			if ($reading?->getStatus() === Reading::READ) {
+			if ($reading?->getStatus() === Reading::READ && $reading->getSummary() !== null) {
 				$change = match ($previous[$entry['fileId']] ?? null) {
 					null => 'nuevo',
 					$entry['etag'] => 'sin cambios',

@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
-/** The «IA» admin page's host: its section renders inside this mount point (Settings\Admin). */
+/** Nextcloud's admin page for «IA» (Settings\Admin): the way to «Configuración». */
 ?>
-<div id="ia-admin">Si este mensaje no desaparece, la página de «IA» no pudo cargar.</div>
+<div class="section">
+	<h2>IA</h2>
+	<p><a class="button" href="<?php p($_['url']); ?>">Ir a «Configuración»</a></p>
+</div>

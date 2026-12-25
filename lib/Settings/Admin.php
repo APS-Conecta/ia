@@ -8,18 +8,23 @@ namespace OCA\Ia\Settings;
 
 use OCA\Ia\AppInfo\Application;
 use OCP\AppFramework\Http\TemplateResponse;
+use OCP\IURLGenerator;
 use OCP\Settings\IDelegatedSettings;
-use OCP\Util;
 
 /**
- * The «IA» admin page: «Estado», the Editor groups, Off hours and «Escriba Virtual». An admin can
- * delegate it to a group (for example a head of unit) under Administration privileges; the routes
- * it calls carry #[AuthorizedAdminSetting] for this class.
+ * The «IA» admin page: a link to «Configuración», inside «IA». An admin can delegate it to a group
+ * (for example a head of unit) under Administration privileges: that group then administers «IA»,
+ * as every administration route carries #[AuthorizedAdminSetting] for this class.
  */
 class Admin implements IDelegatedSettings {
+	public function __construct(
+		private IURLGenerator $url,
+	) {
+	}
+
 	public function getForm(): TemplateResponse {
-		Util::addScript(Application::APP_ID, Application::APP_ID . '-admin');
-		return new TemplateResponse(Application::APP_ID, 'admin', [], TemplateResponse::RENDER_AS_BLANK);
+		$page = $this->url->linkToRoute('ia.page.index') . '#configuracion';
+		return new TemplateResponse(Application::APP_ID, 'admin', ['url' => $page], TemplateResponse::RENDER_AS_BLANK);
 	}
 
 	public function getSection(): string {

@@ -131,7 +131,7 @@ final class LateEditionTest extends SeamTestCase {
 		self::tick();
 		self::tick();
 		$told = 'No se pudo escribir la edición de ' . $name . ': Nadie del grupo editor puede abrir todas las fuentes del boletín.';
-		foreach ([self::$ana => '#boletines/' . $bulletin, $admin => '/settings/admin/ia', $both => '#boletines/' . $bulletin] as $person => $link) {
+		foreach ([self::$ana => '#boletines/' . $bulletin, $admin => '#configuracion/estado', $both => '#boletines/' . $bulletin] as $person => $link) {
 			$notifications = self::notified($person, 'No se pudo escribir la edición de ' . $name);
 			self::assertSame([$told], array_column($notifications, 'subject'), 'told once, however many ticks');
 			self::assertStringEndsWith($link, $notifications[0]['link']);

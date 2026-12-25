@@ -33,7 +33,7 @@ class EscribaCheck implements ISetupCheck {
 
 	public function run(): SetupResult {
 		if (!$this->settings->escribaEnabled()) {
-			return SetupResult::info('«Escriba Virtual» está apagado en la página de administración de «IA».');
+			return SetupResult::info('«Escriba Virtual» está apagado en «Configuración» de «IA».');
 		}
 		if (!$this->model->speechAvailable()) {
 			return SetupResult::warning('«Escriba Virtual» está encendido, pero ningún proveedor responde core:audio2text, así que no aparece en «IA». Revisa el conector y su dirección de voz en Administración › Inteligencia artificial.');

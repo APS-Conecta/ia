@@ -2,7 +2,10 @@
 
 import { refusal } from './api.js'
 
-/** The extensions «IA» reads, as TextReader::READS has them: a file's type alone isn't enough (.conf is text/plain). */
+/**
+ * The extensions «IA» reads, as TextReader::READS has them, but JSON: only an IntraVox page is read,
+ * which its name can't tell. A file's type alone isn't enough (.conf is text/plain).
+ */
 const READS = ['pdf', 'docx', 'odt', 'txt', 'md']
 
 /**

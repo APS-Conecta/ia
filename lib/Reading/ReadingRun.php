@@ -40,7 +40,8 @@ use Throwable;
  *   the Run fails into «Estado» and nobody is told; a file deleted meanwhile just ends it, as an
  *   Edition drops it.
  * - **Steps.** Those of any Reading (Readings::ask): each part of a long document, then their
- *   merge. A scan or a file «IA» can't read gets its Reading at once, without the Model. A version
+ *   merge. A scan, a page with no text or a file «IA» can't read gets its Reading at once, without
+ *   the Model. A version
  *   read meanwhile, by an Edition, ends the Run; one that changed since the ask starts over.
  *
  * Its progress is the Run's results: the version it reads and Readings' progress.
@@ -181,7 +182,7 @@ class ReadingRun implements Kind {
 
 	/**
 	 * Its next ask; none once the version is read, by this Run or meanwhile by an Edition, or when
-	 * it can't be (a scan, a file «IA» can't read): it is done. Its first ask, or one of a new
+	 * it has nothing to ask (a scan, a page with no text, a file «IA» can't read): it is done. Its first ask, or one of a new
 	 * version, is of the first part.
 	 *
 	 * @param ?array{etag: string, progress: IaReadingProgress} $state

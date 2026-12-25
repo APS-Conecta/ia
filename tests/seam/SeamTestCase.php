@@ -24,7 +24,7 @@ abstract class SeamTestCase extends TestCase {
 	/** Where a first phase leaves its state for the second, across an Ollama stop or a restart. */
 	private const HANDOVER = '/tmp/ia-seam-handover.json';
 	/** Seconds a run of the instance's TaskProcessing worker lasts (Makefile WORKER). */
-	private const WORKER_RUN = 30;
+	protected const WORKER_RUN = 30;
 	/** Seconds TaskProcessing caches the task types it can take (Manager::getAvailableTaskTypes, 60), and a margin. */
 	private const TASK_TYPES_CACHED = 65;
 	/** The Recordings account, as ADR 0005 names it. */
@@ -241,6 +241,21 @@ abstract class SeamTestCase extends TestCase {
 		]);
 		self::assertSame(201, $created['status'], json_encode($created['data']));
 		return $created['data']['bulletin']['id'];
+	}
+
+	/** @return array{documents: list<array<string, mixed>>, counts: array<string, int>} «Documentos» as $person sees it */
+	protected static function watchedDocuments(string $person, string $filter = 'all'): array {
+		$answer = self::ocs($person, 'GET', "/apps/ia/api/v1/documents?filter=$filter");
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data'];
+	}
+
+	/** @return array<string, mixed> the watched document $name, as $person opens it */
+	protected static function watchedDocument(string $person, string $name): array {
+		$row = array_column(self::watchedDocuments($person)['documents'], null, 'name')[$name];
+		$answer = self::ocs($person, 'GET', '/apps/ia/api/v1/documents/' . $row['fileId']);
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data']['document'];
 	}
 
 	/** A DOCX whose page header is $header and whose body is $body's lines. */
