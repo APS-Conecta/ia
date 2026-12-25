@@ -24,6 +24,8 @@ const PIECE = /\/api\/v1\/meetings\/\d+\/pieces\/(\d+)\?/
 const END = /\/api\/v1\/meetings\/\d+\/end$/
 /** «IA»'s Meetings: the person's list, and the start of a Meeting. */
 const MEETINGS = /\/api\/v1\/meetings$/
+/** What the page says while Pieces wait in this browser because their upload failed. */
+const OFFLINE = 'Sin conexión: guardando en este equipo'
 /** What the page says when the browser refuses the microphone or the capture. */
 const MICROPHONE_REFUSED = 'No se pudo usar el micrófono. Permite que esta página lo use y vuelve a intentarlo.'
 
@@ -252,4 +254,4 @@ const DESTINATIONS = /\/api\/v1\/destinations$/
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, menuItems, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, select, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, OFFLINE, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, menuItems, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, select, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }

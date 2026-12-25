@@ -15,10 +15,15 @@ use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\FeaturePolicy;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IRequest;
+use OCP\Security\ICrypto;
 use OCP\Util;
 
 class PageController extends Controller {
-	public function __construct(IRequest $request) {
+	public function __construct(
+		IRequest $request,
+		private ICrypto $crypto,
+		private ?string $userId,
+	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
 
@@ -29,7 +34,9 @@ class PageController extends Controller {
 	#[FrontpageRoute(verb: 'GET', url: '/')]
 	public function index(): TemplateResponse {
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-main');
-		$response = new TemplateResponse(Application::APP_ID, 'index');
+		// Seals the person's Pieces that wait in the browser (escriba.js): the same in each of their sessions, and no one else's.
+		$key = substr($this->crypto->calculateHMAC('ia-escriba-pieces:' . $this->userId), 0, 32);
+		$response = new TemplateResponse(Application::APP_ID, 'index', ['piecesKey' => base64_encode($key)]);
 		// «Escriba Virtual» records the Meeting from this page: Nextcloud's own policy denies the microphone.
 		$policy = new FeaturePolicy();
 		$policy->addAllowedMicrophoneDomain('\'self\'');

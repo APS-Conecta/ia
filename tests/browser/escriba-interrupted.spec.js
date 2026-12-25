@@ -5,7 +5,7 @@
 // leaves the Meeting Interrumpida and «Continuar grabación» records on into it; «Terminar y escribir
 // el acta» ends it; and a page whose Meeting turned Interrumpida while it still recorded goes on.
 
-const { END, MICROPHONE_REFUSED, allowMicrophone, answered, back, end, endsAlone, expect, go, microphone, refuseMicrophone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, MICROPHONE_REFUSED, OFFLINE, allowMicrophone, answered, back, end, endsAlone, expect, go, microphone, refuseMicrophone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
 const { IA, login, ocs, tick } = require('./instance')
 
 /** The page's heartbeat, and «Continuar grabación». */
@@ -15,7 +15,6 @@ const CONTINUE = /\/api\/v1\/meetings\/\d+\/continue$/
 const BEAT = 45_000
 /** Minutes after which the run engine's tick finds a silent page's Meeting Interrumpida (Meetings::SILENT is 2), and one more. */
 const SILENT = 3
-const OFFLINE = 'Sin conexión: guardando en este equipo'
 
 /** The line under the Meeting's title, which says its state. */
 const lead = (page, state) => page.getByText(new RegExp(`^\\s*Comenzó el .* · ${state}\\s*$`))
@@ -23,12 +22,12 @@ const lead = (page, state) => page.getByText(new RegExp(`^\\s*Comenzó el .* · 
 // Pieces cut on a pause about every 11.5 s, then a minute of tone.
 test.use(microphone('interrupted', [tone(11), silence(1), tone(11), silence(1), tone(11), silence(1), tone(11), silence(1), tone(60)]))
 
-for (const store of ['IndexedDB', 'no IndexedDB']) {
+for (const store of ['its site data', 'no site data']) {
 	test(`a dropped connection keeps the Pieces in this browser (${store}), says so, and sends them in order once it is back`, async ({ context, page, who }) => {
-		if (store === 'no IndexedDB') {
+		if (store === 'no site data') {
 			// A browser that keeps no site data: the Pieces wait in the page alone.
 			await page.addInitScript(() => {
-				IDBFactory.prototype.open = () => {
+				IDBFactory.prototype.open = CacheStorage.prototype.open = () => {
 					throw new DOMException('The operation is insecure.', 'SecurityError')
 				}
 			})

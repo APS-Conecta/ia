@@ -4,4 +4,4 @@ declare(strict_types=1);
  * by the app on a clean boot and left standing when the bundle never mounts (farmacia's shape).
  */
 ?>
-<div id="ia">Si este mensaje no desaparece, «IA» no pudo cargar: avisa al administrador.</div>
+<div id="ia" data-pieces-key="<?php p($_['piecesKey']); ?>">Si este mensaje no desaparece, «IA» no pudo cargar: avisa al administrador.</div>
