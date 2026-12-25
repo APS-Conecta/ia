@@ -35,6 +35,7 @@
             <file>tests/seam/FormatsTest.php</file>
             <file>tests/seam/IaAccountTest.php</file>
             <file>tests/seam/InterruptedMeetingTest.php</file>
+            <file>tests/seam/IntraVoxPageTest.php</file>
             <file>tests/seam/LateEditionTest.php</file>
         </testsuite>
         <testsuite name="suite-3">

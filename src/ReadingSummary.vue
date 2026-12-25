@@ -5,7 +5,7 @@
 				<WrittenByAi />
 				<span class="ia-hint">Leído el {{ when(document.readAt) }}</span>
 			</div>
-			<p>{{ document.summary ?? GONE }}</p>
+			<p>{{ document.summary ?? (document.readAt === null ? GONE : 'Esta página no tiene texto que leer.') }}</p>
 			<p>{{ document.expires === null ? 'No encontró fecha de vigencia.' : `Vence el ${fullDate(document.expires)}.` }}</p>
 		</template>
 		<NcNoteCard v-else :type="document.status === 'unread' ? 'info' : 'warning'">
