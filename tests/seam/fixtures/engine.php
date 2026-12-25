@@ -8,9 +8,10 @@ declare(strict_types=1);
 /*
  * A stand-in for the engine (Ollama's API) where the harness's own can't be made to fail or wait on
  * demand (ModelSwitchTest): PHP's built-in server runs it with ENGINE_DIR, the folder where it logs
- * each call as «path model», one per line, and holds a download half-way while the file `hold` is there.
+ * each call as «path model», one per line, holds a download half-way while the file `hold` is there, and
+ * holds from the start the Models that the file `held` lists, one per line.
  * The Model's tag says how it behaves: `lleno:` finds the disk full, `cortado:` stops half-way,
- * `mudo:` downloads and doesn't answer, `fijo:` can't be deleted; any other works.
+ * `mudo:` downloads and doesn't answer; any other works. One with `fijo` in it can't be deleted.
  */
 
 $path = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -27,6 +28,9 @@ function say(array $line): void {
 $behaviour = strstr($model, ':', true);
 header('Content-Type: application/json');
 switch ($path) {
+	case '/api/show':
+		http_response_code(in_array($model, @file("$dir/held", FILE_IGNORE_NEW_LINES) ?: [], true) ? 200 : 404);
+		break;
 	case '/api/pull':
 		say(['status' => 'pulling manifest']);
 		if ($behaviour === 'lleno') {
@@ -51,7 +55,7 @@ switch ($path) {
 		say(['model' => $model, 'response' => 'Hola', 'done' => true]);
 		break;
 	case '/api/delete':
-		http_response_code($behaviour === 'fijo' ? 500 : 200);
+		http_response_code(str_contains($model, 'fijo') ? 500 : 200);
 		break;
 	case '/v1/chat/completions':
 		say(['id' => 'uno', 'object' => 'chat.completion', 'model' => $model, 'usage' => ['prompt_tokens' => 1, 'completion_tokens' => 1, 'total_tokens' => 2],
