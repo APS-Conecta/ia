@@ -25,7 +25,8 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
 
 - **Standards:** the org's code rules are the docs site's [«Estándares de código»](https://aps-conecta.github.io/documentation/desarrollo/estandares-de-codigo.html) page.
 - **One path to the Model:** «IA» reaches it only through TaskProcessing and the standard connector, never by calling
-  the model server (gestion-aio#ADR-0005). Never `runTask` inside a web request.
+  the model server (gestion-aio#ADR-0005), but for `Engine`, with which the Model switch downloads, checks and deletes
+  Models (ADR 0006). Never `runTask` inside a web request.
 - **Tests at two seams** (APS-Conecta/gestion-aio#162 and spec ia#53, Testing Decisions). Seam 1, `tests/seam/`, reaches the app
   only through its OCS API and occ, against the throwaway instance with the real Model and Speech model. Seam 2,
   `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic

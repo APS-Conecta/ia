@@ -33,7 +33,8 @@ use Throwable;
  * Speech model is not probed and is not down.
  *
  * Each tick also reads the free space on the Recordings' disk: the admins get one notification when
- * it falls under LOW_FREE, and one more each time it falls under it again.
+ * it falls under LOW_FREE, and one more each time it falls under it again. The same goes for a Model
+ * in use that left the suite's Model list.
  *
  * Its state is a few app config values, so that it survives a restart.
  *
@@ -58,6 +59,7 @@ class Health {
 	private const ANSWERED = 'answered';
 	private const ALERTED = 'alerted';
 	private const DISK_LOW_KEY = 'disk_low';
+	private const OFF_LIST_KEY = 'off_list';
 
 	public function __construct(
 		private ModelGateway $model,
@@ -78,7 +80,9 @@ class Health {
 		foreach (self::WATCHED as $watched => $prefix) {
 			$this->checkOne($watched, $prefix, $now, $ticked);
 		}
-		$this->checkDisk();
+		$free = $this->recordings->space()['free'];
+		$this->tellOnce(self::DISK_LOW_KEY, $free !== null && $free < self::LOW_FREE, 'disk', 'low');
+		$this->tellOnce(self::OFF_LIST_KEY, $this->settings->modelOffList(), 'model', 'off_list');
 	}
 
 	/** The probes it waits for. @return list<int> */
@@ -155,16 +159,14 @@ class Health {
 		}
 	}
 
-	/** Tells the admins once each time the free space on the Recordings' disk falls under LOW_FREE. */
-	private function checkDisk(): void {
-		$free = $this->recordings->space()['free'];
-		$low = $free !== null && $free < self::LOW_FREE;
-		if ($low === $this->config->getValueBool(Application::APP_ID, self::DISK_LOW_KEY, false, true)) {
+	/** Tells the admins that $what happened to $object, once each time $holds turns true; $key keeps what it was. */
+	private function tellOnce(string $key, bool $holds, string $object, string $what): void {
+		if ($holds === $this->config->getValueBool(Application::APP_ID, $key, false, true)) {
 			return;
 		}
-		$this->config->setValueBool(Application::APP_ID, self::DISK_LOW_KEY, $low, true);
-		if ($low) {
-			$this->tell('disk', 'low');
+		$this->config->setValueBool(Application::APP_ID, $key, $holds, true);
+		if ($holds) {
+			$this->tell($object, $what);
 		}
 	}
 

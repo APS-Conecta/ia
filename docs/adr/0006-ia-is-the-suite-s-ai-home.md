@@ -25,7 +25,12 @@ Accepted, 2026-12-07 (owner's grill, spec [APS-Conecta/ia#110](https://github.co
   ([0005](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0005-our-apps-reach-the-model-only-through-nextclouds-ai-layer.md)
   for the Model,
   [0004](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0004-speech-to-text-runs-parakeet-in-its-own-container.md)
-  for the Speech model).
+  for the Speech model). One exception, amended 2026-12-25 (APS-Conecta/ia#134) with the installer's ADRs
+  [0005](https://github.com/APS-Conecta/gestion-aio/blob/4e5d1260fda1ca387bb6fa7ee6022fc60188c594/docs/adr/0005-our-apps-reach-the-model-only-through-nextclouds-ai-layer.md)
+  and [0006](https://github.com/APS-Conecta/gestion-aio/blob/4e5d1260fda1ca387bb6fa7ee6022fc60188c594/docs/adr/0006-the-suite-ai-serves-a-model-of-the-release-s-list-fitted-to-each-server.md):
+  «Modelo» in «Configuración» manages Models on the engine itself (`Engine`). It downloads one, checks that it
+  answers one fixed word, points the standard connector at it and deletes the one it replaced. All that the Model
+  writes still goes through Nextcloud's AI layer.
 - **Buscador Documental stays a standalone product** in its own repo, outside the suite, with its own privacy gate.
   «IA»'s privacy review covers «IA» alone and is its release gate 1 (APS-Conecta/gestion-aio#164).
 
@@ -45,7 +50,8 @@ Every «IA» section follows the org's
 
 ## Consequences
 
-- The admin changes the Model, or points it at another machine, in Nextcloud's AI settings, with no app release
-  (gestion-aio ADR 0005).
+- A Nextcloud admin changes the Model in «Configuración» › «General» › «Modelo», among those the installer's contract
+  offers for the server, and points it at another machine in Nextcloud's AI settings, both with no app release. While
+  it points at another machine, «Modelo» offers no switch.
 - Only a Suite release moves the model server, the Model pin or the Speech model container (gestion-aio ADR 0001,
   0004); «IA»'s own pins follow the suite's (`AGENTS.md`).

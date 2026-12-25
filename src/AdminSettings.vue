@@ -43,12 +43,11 @@
 
 		<NcSettingsSection name="Modelo">
 			<NcLoadingIcon v-if="!settings" :size="32" />
-			<dl v-else class="models">
-				<dt>Modelo</dt>
-				<dd>{{ settings.models.model || 'Sin configurar' }}</dd>
-				<dt>Modelo de voz</dt>
-				<dd>{{ settings.models.speech || 'Sin configurar' }}</dd>
-			</dl>
+			<AdminModel
+				v-else
+				:models="settings.models"
+				:modelSwitch="settings.modelSwitch"
+				@changed="({ models, modelSwitch }) => Object.assign(settings, { models, modelSwitch })" />
 		</NcSettingsSection>
 	</div>
 </template>
@@ -58,6 +57,7 @@ import { showError, showSuccess } from '@nextcloud/dialogs'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import AdminModel from './AdminModel.vue'
 import GroupPicker from './GroupPicker.vue'
 import { ocsPut, refusal } from './api.js'
 import { adminSettings } from './page.js'
@@ -75,10 +75,10 @@ const CHILE = ['America/Santiago', 'America/Punta_Arenas', 'Pacific/Easter']
 const asDate = (time) => (time ? new Date(`1970-01-01T${time}`) : null)
 const asTime = (date) => date?.toTimeString().slice(0, 5) ?? ''
 
-/** «Configuración»'s «General»: who administers «IA», the Editor groups, Off hours and the Models' names. */
+/** «Configuración»'s «General»: who administers «IA», the Editor groups, Off hours and the Model. */
 export default {
 	name: 'AdminSettings',
-	components: { GroupPicker, NcDateTimePickerNative, NcLoadingIcon, NcSettingsSection },
+	components: { AdminModel, GroupPicker, NcDateTimePickerNative, NcLoadingIcon, NcSettingsSection },
 	setup: () => ({ asDate, asTime }),
 	data: () => ({ settings: null }),
 	computed: {
@@ -108,17 +108,6 @@ export default {
 </script>
 
 <style scoped>
-.models {
-	display: grid;
-	grid-template-columns: max-content 1fr;
-	gap: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 4);
-}
-
-.models dd {
-	margin: 0;
-	overflow-wrap: anywhere;
-}
-
 .hours {
 	display: flex;
 	flex-wrap: wrap;

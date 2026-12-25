@@ -191,9 +191,18 @@ namespace OCA\Ia;
  *     opensTheming: bool,
  * }
  *
+ * @psalm-type IaModelSwitch = array{
+ *     allowed: bool,
+ *     offered: list<array{model: string, name: string, downloadGb: float}>,
+ *     offList: bool,
+ *     switch: ?array{model: string, name: string, step: 'waiting'|'download'|'check', progress: int, error: ?string},
+ *     replaced: list<string>,
+ * }
+ *
  * @psalm-type IaAdminSettings = array{
  *     administrators: list<IaGroup>,
  *     models: array{model: string, speech: string},
+ *     modelSwitch: IaModelSwitch,
  *     editorGroups: list<IaGroup>,
  *     offHours: IaOffHours,
  *     timezone: string,

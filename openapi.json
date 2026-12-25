@@ -85,6 +85,7 @@
                 "required": [
                     "administrators",
                     "models",
+                    "modelSwitch",
                     "editorGroups",
                     "offHours",
                     "timezone",
@@ -111,6 +112,9 @@
                                 "type": "string"
                             }
                         }
+                    },
+                    "modelSwitch": {
+                        "$ref": "#/components/schemas/ModelSwitch"
                     },
                     "editorGroups": {
                         "type": "array",
@@ -1206,6 +1210,88 @@
                     },
                     "provider": {
                         "type": "boolean"
+                    }
+                }
+            },
+            "ModelSwitch": {
+                "type": "object",
+                "required": [
+                    "allowed",
+                    "offered",
+                    "offList",
+                    "switch",
+                    "replaced"
+                ],
+                "properties": {
+                    "allowed": {
+                        "type": "boolean"
+                    },
+                    "offered": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "model",
+                                "name",
+                                "downloadGb"
+                            ],
+                            "properties": {
+                                "model": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "downloadGb": {
+                                    "type": "number",
+                                    "format": "double"
+                                }
+                            }
+                        }
+                    },
+                    "offList": {
+                        "type": "boolean"
+                    },
+                    "switch": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "model",
+                            "name",
+                            "step",
+                            "progress",
+                            "error"
+                        ],
+                        "properties": {
+                            "model": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "step": {
+                                "type": "string",
+                                "enum": [
+                                    "waiting",
+                                    "download",
+                                    "check"
+                                ]
+                            },
+                            "progress": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "error": {
+                                "type": "string",
+                                "nullable": true
+                            }
+                        }
+                    },
+                    "replaced": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 }
             },
@@ -2494,7 +2580,7 @@
         "/ocs/v2.php/apps/ia/api/v1/admin/settings": {
             "get": {
                 "operationId": "api-admin-settings",
-                "summary": "«Configuración»'s «General» and «Escriba Virtual»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming",
+                "summary": "«Configuración»'s «General» and «Escriba Virtual»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, the Models this server offers and the switch between them, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming",
                 "description": "This endpoint requires admin access",
                 "tags": [
                     "api"
@@ -2695,6 +2781,181 @@
                     },
                     "422": {
                         "description": "A group doesn't exist or an hour isn't one",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Logged in account must be an admin",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/ia/api/v1/admin/model": {
+            "post": {
+                "operationId": "api-switch-model",
+                "summary": "Switch the Model to another this server offers: a background job downloads it, has it answer and points «IA» at it, and the replaced one is deleted once nothing asks it. For Nextcloud's admins alone",
+                "description": "This endpoint requires admin access",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "model"
+                                ],
+                                "properties": {
+                                    "model": {
+                                        "type": "string",
+                                        "description": "The tag of one of the Models offered"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The settings, with the switch waiting to start",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AdminSettings"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "This server doesn't offer that Model, it is in use, or another switch is under way",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -11547,7 +11808,7 @@
     "tags": [
         {
             "name": "api",
-            "description": "«IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back. Every route is attribute-routed and rate-limited, and is either open to any signed-in person, each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\\Admin is delegated to (MetadataTest holds all of it)."
+            "description": "«IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back. Every route is attribute-routed and rate-limited, and is either open to any signed-in person, each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\\Admin is delegated to, but for the Model switch, for admins alone (MetadataTest holds all of it)."
         }
     ]
 }
