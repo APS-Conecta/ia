@@ -43,6 +43,7 @@
             <file>tests/seam/LongReviewTest.php</file>
             <file>tests/seam/MeetingPiecesTest.php</file>
             <file>tests/seam/MenuTest.php</file>
+            <file>tests/seam/ModelSwitchTest.php</file>
             <file>tests/seam/ParaTiTest.php</file>
             <file>tests/seam/ReadingRunTest.php</file>
             <file>tests/seam/ReadyActaTest.php</file>

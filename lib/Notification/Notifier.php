@@ -20,7 +20,8 @@ use OCP\Notification\UnknownNotificationException;
  * «El acta está lista» to a Meeting's Secretario de actas, with a link to the Acta's file, or that it
  * could not be saved, with a link to the Meeting; and to the admins, with a link to «Estado», that
  * the Model or the Speech model has been down for Health::ALERT or that the Recordings' disk has
- * less than Health::LOW_FREE free.
+ * less than Health::LOW_FREE free, and, with a link to «General», that the Model in use left the
+ * suite's Model list.
  */
 class Notifier implements INotifier {
 	public function __construct(
@@ -55,6 +56,7 @@ class Notifier implements INotifier {
 			'model_down' => ['El modelo de «IA» no responde desde hace ' . intdiv(Health::ALERT, 60) . ' minutos', $admin],
 			'speech_down' => ['El modelo de voz de «IA» no responde desde hace ' . intdiv(Health::ALERT, 60) . ' minutos', $admin],
 			'disk_low' => ['Quedan menos de ' . intdiv(Health::LOW_FREE, 1024 ** 3) . ' GB libres para las grabaciones de «Escriba Virtual»', $admin],
+			'model_off_list' => ['El modelo que usa «IA» ya no está en la lista de modelos aprobados', "$app#configuracion"],
 			default => throw new UnknownNotificationException(),
 		};
 		$rich = [];

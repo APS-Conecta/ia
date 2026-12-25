@@ -101,12 +101,14 @@ class MetadataTest extends TestCase {
 	/**
 	 * Every OCS route is routed by its attribute and rate-limited, and is either open to every
 	 * signed-in person, each action checking who may see what, or for those who
-	 * administer «IA» alone, admins and the groups Settings\Admin is delegated to; never both. An attribute deleted
+	 * administer «IA» alone, admins and the groups Settings\Admin is delegated to; never both. The Model switch is
+	 * for Nextcloud's admins alone, so it carries neither (APS-Conecta/ia#134). An attribute deleted
 	 * from one method is a route that is gone, admin-only or unbounded, silently (farmacia's gate).
 	 */
 	public function testEveryOcsRouteIsRoutedRateLimitedAndOpenOrDelegated(): void {
 		$actions = $this->actions(ApiController::class);
 		self::assertNotEmpty($actions);
+		$adminOnly = [];
 
 		foreach ($actions as $method) {
 			$name = ApiController::class . '::' . $method->getName();
@@ -114,9 +116,14 @@ class MetadataTest extends TestCase {
 			self::assertCount(1, $method->getAttributes(UserRateLimit::class), "$name must carry #[UserRateLimit]");
 			$open = count($method->getAttributes(NoAdminRequired::class));
 			$delegated = array_map(static fn ($attribute) => $attribute->getArguments()['settings'] ?? null, $method->getAttributes(AuthorizedAdminSetting::class));
+			if ($open === 0 && $delegated === []) {
+				$adminOnly[] = $method->getName();
+				continue;
+			}
 			self::assertTrue($open === 1 xor $delegated === [Admin::class],
 				"$name must be either #[NoAdminRequired] or #[AuthorizedAdminSetting(settings: Admin::class)]");
 		}
+		self::assertSame(['switchModel'], $adminOnly, "the routes for Nextcloud's admins alone");
 	}
 
 	/**

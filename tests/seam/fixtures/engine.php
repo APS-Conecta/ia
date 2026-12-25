@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/*
+ * A stand-in for the engine (Ollama's API) where the harness's own can't be made to fail or wait on
+ * demand (ModelSwitchTest): PHP's built-in server runs it with ENGINE_DIR, the folder where it logs
+ * each call as «path model», one per line, and holds a download half-way while the file `hold` is there.
+ * The Model's tag says how it behaves: `lleno:` finds the disk full, `cortado:` stops half-way,
+ * `mudo:` downloads and doesn't answer, `fijo:` can't be deleted; any other works.
+ */
+
+$path = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$model = (string)(json_decode((string)file_get_contents('php://input'), true)['model'] ?? '');
+$dir = getenv('ENGINE_DIR');
+file_put_contents("$dir/calls", "$path $model\n", FILE_APPEND | LOCK_EX);
+
+/** One line of the engine's answer, sent at once. */
+function say(array $line): void {
+	echo json_encode($line), "\n";
+	flush();
+}
+
+$behaviour = strstr($model, ':', true);
+header('Content-Type: application/json');
+switch ($path) {
+	case '/api/pull':
+		say(['status' => 'pulling manifest']);
+		if ($behaviour === 'lleno') {
+			say(['error' => 'write /root/.ollama/models/blobs/sha256-0-partial: no space left on device']);
+			break;
+		}
+		say(['status' => 'pulling 0', 'digest' => 'sha256:0', 'total' => 1_000_000_000, 'completed' => 500_000_000]);
+		while (file_exists("$dir/hold")) {
+			usleep(100_000);
+			clearstatcache();
+		}
+		if ($behaviour !== 'cortado') {
+			say(['status' => 'success']);
+		}
+		break;
+	case '/api/generate':
+		if ($behaviour === 'mudo') {
+			http_response_code(500);
+			say(['error' => 'llama runner process has terminated']);
+			break;
+		}
+		say(['model' => $model, 'response' => 'Hola', 'done' => true]);
+		break;
+	case '/api/delete':
+		http_response_code($behaviour === 'fijo' ? 500 : 200);
+		break;
+	case '/v1/chat/completions':
+		say(['id' => 'uno', 'object' => 'chat.completion', 'model' => $model, 'usage' => ['prompt_tokens' => 1, 'completion_tokens' => 1, 'total_tokens' => 2],
+			'choices' => [['index' => 0, 'message' => ['role' => 'assistant', 'content' => 'OK'], 'finish_reason' => 'stop']]]);
+		break;
+	default:
+		http_response_code(404);
+}

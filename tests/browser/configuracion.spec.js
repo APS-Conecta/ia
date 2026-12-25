@@ -4,22 +4,45 @@
 // «Configuración», at the foot of «IA»'s menu (APS-Conecta/ia#218, #219): an admin changes the Editor
 // groups and Off hours under «General» and both are kept; Nextcloud's administration page and the
 // address «Escriba Virtual»'s own «Configuración» had lead there; its tabs work with the arrow keys
-// and at a phone's width; and it waits for who the person is.
+// and at a phone's width; and it waits for who the person is. «Modelo» (APS-Conecta/ia#134): an admin follows
+// a switch of the Model, reads why one failed, and a delegated administrator sees it all and switches nothing.
 
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { changeAnswer, hold, refused } = require('./escriba')
-const { fits, login, occ, open, shown, test } = require('./instance')
+const { fits, login, occ, ocsAnswer, open, shown, test } = require('./instance')
 
 /** The read and the save of «General»'s Editor groups and Off hours. */
 const SAVE = /\/api\/v1\/admin\/settings$/
 /** «Estado»'s answer. */
 const ESTADO = /\/api\/v1\/admin\/estado$/
+/** The start of a switch of the Model. */
+const SWITCH = /\/api\/v1\/admin\/model$/
 /** The answer about who the person is. */
 const ME = /\/api\/v1\/me$/
 
 /** Waits for «General»'s next save and answers its response's status. */
 const saved = (page) => page.waitForResponse((response) => SAVE.test(response.url()) && response.request().method() === 'PUT').then((response) => response.status())
+
+/** Two Models as the server offers them. */
+const E2B = { model: 'gemma4:e2b', name: 'Gemma 4 E2B', downloadGb: 4.6 }
+const E4B = { model: 'gemma4:e4b', name: 'Gemma 4 E4B', downloadGb: 6.6 }
+
+/** «General»'s answer $data on a server that offers both, with $model in use and «Modelo» as $rest says. */
+function withModelo(data, { model = E2B.model, ...rest } = {}) {
+	return {
+		...data,
+		models: { model, speech: 'parakeet' },
+		modelSwitch: { allowed: true, offered: [E2B, E4B], offList: false, switch: null, replaced: [], ...rest },
+	}
+}
+
+/** A switch to Gemma 4 E4B at $step, with $progress percent downloaded. */
+const switching = (step, progress = 0, error = null) => ({ model: E4B.model, name: E4B.name, step, progress, error })
+
+/** The list of Models «Modelo» offers, and one's row in it. */
+const offered = (page) => page.getByRole('list', { name: 'Modelos para este servidor' }).getByRole('listitem')
+const row = (page, { name }) => offered(page).filter({ hasText: name })
 
 /** The terms on the page whose text runs under its value. */
 function covered(page) {
@@ -195,4 +218,114 @@ test('«Configuración» says when a Model is not set, when the server refuses a
 		await expect(page.getByText('Nada requiere tu atención.', { exact: true })).toBeVisible()
 		await page.unroute(ESTADO)
 	})
+})
+
+test('an admin switches the Model from the keyboard at 390 px and follows it to the end', async ({ page, admin }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.clock.install()
+	let now = {}
+	await changeAnswer(page, SAVE, (data) => withModelo(data, now))
+	const sent = []
+	await page.route(SWITCH, (route) => {
+		sent.push(route.request().postDataJSON())
+		now = { switch: switching('waiting') }
+		return route.fulfill(ocsAnswer(withModelo({}, now)))
+	})
+	/** What the page says once it asks again, with the server as $next says. */
+	const then = async (next, text) => {
+		now = next
+		await page.clock.runFor(5_000)
+		await expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 })
+		expect(await fits(page), `«Modelo» at 390 px: ${text}`).toBe(true)
+	}
+	await login(page, admin, '#configuracion')
+	await expect(offered(page)).toHaveCount(2)
+	await expect(shown(page, 'Modelo')).toHaveText('Gemma 4 E2B (gemma4:e2b)')
+	await expect(row(page, E2B)).toContainText('En uso')
+	await expect(row(page, E2B).getByRole('button')).toHaveCount(0)
+	await expect(row(page, E4B)).toContainText('gemma4:e4b · 6,6 GB de descarga')
+	expect(await fits(page), '«Modelo» at 390 px').toBe(true)
+
+	const use = page.getByRole('button', { name: 'Usar este modelo: Gemma 4 E4B', exact: true })
+	await use.focus()
+	await page.keyboard.press('Enter')
+	await expect(page.getByText('Cambiando a Gemma 4 E4B', { exact: true })).toBeVisible()
+	await expect(page.getByText('Empieza en menos de 5 minutos.', { exact: true })).toBeVisible()
+	await expect(page.getByText('El modelo en uso sigue trabajando hasta que el nuevo responda. Mientras se comprueba, el trabajo en fila puede esperar unos minutos. Puedes cerrar esta página.', { exact: true })).toBeVisible()
+	expect(sent).toEqual([{ model: 'gemma4:e4b' }])
+	await expect(use).toBeDisabled()
+
+	await then({ switch: switching('download', 50) }, 'Descargando: 3,3 de 6,6 GB')
+	await expect(page.getByRole('progressbar', { name: 'Descargando: 3,3 de 6,6 GB' })).toHaveAttribute('value', '50')
+	// Nextcloud doesn't answer once: the page asks again.
+	let lost = false
+	await page.route(SAVE, (route) => {
+		lost = true
+		return route.abort()
+	}, { times: 1 })
+	await page.clock.runFor(5_000)
+	await expect.poll(() => lost, { timeout: 15_000 }).toBe(true)
+	await then({ switch: switching('check', 100) }, 'Comprobando que responde…')
+	await then({ model: E4B.model, replaced: [E2B.model] }, 'Listo: «IA» usa Gemma 4 E4B.')
+	await expect(row(page, E4B)).toContainText('En uso')
+	await expect(page.getByText('Cambiando a Gemma 4 E4B', { exact: true })).toHaveCount(0)
+	await expect(page.getByText('gemma4:e2b se borra cuando termine el trabajo que ya empezó con él.', { exact: true })).toBeVisible()
+})
+
+test('«Modelo» says why a switch failed or was refused, and that the Model left the list', async ({ page, admin }) => {
+	await login(page, admin)
+
+	await test.step('a failed switch says why and what stays in use, and may be tried again', async () => {
+		await changeAnswer(page, SAVE, (data) => withModelo(data, { switch: switching('download', 40, 'El motor se detuvo a mitad de la descarga.') }))
+		await open(page, '#configuracion')
+		await expect(page.getByText('No se cambió el modelo', { exact: true })).toBeVisible()
+		await expect(page.getByText('Gemma 4 E4B: El motor se detuvo a mitad de la descarga. Sigue en uso Gemma 4 E2B.', { exact: true })).toBeVisible()
+		await page.route(SWITCH, (route) => route.fulfill({ status: 422, json: refused('Motivo de prueba del rechazo.') }))
+		await row(page, E4B).getByRole('button').click()
+		await expect(page.getByText('Motivo de prueba del rechazo.', { exact: true })).toBeVisible()
+		await page.unroute(SAVE)
+	})
+
+	await test.step('a Model that left the list', async () => {
+		await changeAnswer(page, SAVE, (data) => withModelo(data, { model: 'viejo:7b', offList: true }))
+		await open(page, '#configuracion')
+		await expect(page.getByText('viejo:7b ya no está en la lista de modelos aprobados. Sigue respondiendo, pero elige otro de la lista.', { exact: true })).toBeVisible()
+		await expect(shown(page, 'Modelo')).toHaveText('viejo:7b')
+		await expect(offered(page).getByRole('button')).toHaveCount(2)
+		await page.unroute(SAVE)
+	})
+
+	await test.step('a delegated administrator sees it all and switches nothing', async () => {
+		await changeAnswer(page, SAVE, (data) => withModelo(data, { model: 'viejo:7b', offList: true, allowed: false }))
+		await open(page, '#configuracion')
+		await expect(page.getByText('Solo los administradores de Nextcloud cambian el modelo.', { exact: true })).toBeVisible()
+		await expect(page.getByText('viejo:7b ya no está en la lista de modelos aprobados. Sigue respondiendo, pero pide a un administrador de Nextcloud que elija otro.', { exact: true })).toBeVisible()
+		await expect(offered(page)).toHaveCount(2)
+		await expect(offered(page).getByRole('button')).toHaveCount(0)
+		await page.unroute(SAVE)
+	})
+})
+
+test('«Modelo» stops asking once the person leaves it', async ({ page, admin }) => {
+	await page.clock.install()
+	let asked = 0
+	let held = { until: null }
+	await changeAnswer(page, SAVE, async (data) => {
+		asked++
+		await held.until
+		return withModelo(data, { switch: switching('download', 50) })
+	})
+	await login(page, admin, '#configuracion')
+	await expect(page.getByText('Descargando: 3,3 de 6,6 GB', { exact: true })).toBeVisible()
+	held = hold()
+	const before = asked
+	await page.clock.runFor(5_000)
+	await expect.poll(() => asked, { timeout: 15_000 }).toBe(before + 1)
+	const last = page.waitForResponse(SAVE)
+	await page.getByRole('tab', { name: 'Estado', exact: true }).click()
+	await expect(shown(page, 'Último trabajo terminado')).toBeVisible()
+	held.release()
+	await (await last).finished()
+	await page.clock.runFor(60_000)
+	expect(asked).toBe(before + 1)
 })

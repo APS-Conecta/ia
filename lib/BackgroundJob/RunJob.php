@@ -6,23 +6,26 @@ declare(strict_types=1);
 
 namespace OCA\Ia\BackgroundJob;
 
+use OCA\Ia\Model\ModelSwitch;
 use OCA\Ia\Run\Runs;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 
-/** The run engine's tick, every scheduler interval: 5 minutes (gestion-aio#162, Limits). */
+/** The run engine's tick, every scheduler interval: 5 minutes (gestion-aio#162, Limits). It asks for the Model switch's job too while that has work left. */
 class RunJob extends TimedJob {
 	public const INTERVAL = 5 * 60;
 
 	public function __construct(
 		ITimeFactory $time,
 		private Runs $runs,
+		private ModelSwitch $switch,
 	) {
 		parent::__construct($time);
 		$this->setInterval(self::INTERVAL);
 	}
 
 	protected function run($argument): void {
+		$this->switch->schedule();
 		$this->runs->tick();
 	}
 }

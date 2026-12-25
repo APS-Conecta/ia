@@ -204,6 +204,16 @@ the groups «IA»'s page in Nextcloud's administration is delegated to. Its tabs
 «Estado». The rest of the staff see only the microphone of their browser and the Destinations they can open.
 _Avoid_: ajustes, settings page
 
+**Engine** (motor):
+The server of the suite that holds the Models and runs the one in use. «IA» calls it only for a Model switch.
+_Avoid_: backend, runtime
+
+**Model switch** (cambio de modelo):
+A Nextcloud admin's change of the Model in use for another that the server offers, in «Modelo» under «General»: the new
+one is downloaded, answers a check and takes over, and then the replaced one is deleted. If a step fails, the old one
+stays in use.
+_Avoid_: migration, model update
+
 **«Estado»**:
 The admin's view of how «IA» is doing: whether the Model answers, the work in line, the work that failed and the
 Interrumpida Meetings, without their content.

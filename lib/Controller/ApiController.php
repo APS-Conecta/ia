@@ -19,6 +19,7 @@ use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Escriba\StillRecording;
 use OCA\Ia\Flow\FlowRules;
 use OCA\Ia\Forbidden;
+use OCA\Ia\Model\ModelSwitch;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Review\Reviews;
@@ -48,7 +49,7 @@ use OCP\IUserSession;
  * `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back.
  * Every route is attribute-routed and rate-limited, and is either open to any signed-in person,
  * each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\Admin
- * is delegated to (MetadataTest holds all of it).
+ * is delegated to, but for the Model switch, for admins alone (MetadataTest holds all of it).
  *
  * @psalm-import-type IaAction from ResponseDefinitions
  * @psalm-import-type IaDocument from ResponseDefinitions
@@ -111,6 +112,7 @@ class ApiController extends OCSController {
 		private Meetings $meetings,
 		private Destinations $destinations,
 		private ActaFile $actaFile,
+		private ModelSwitch $modelSwitch,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -238,7 +240,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Configuración»'s «General» and «Escriba Virtual»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming
+	 * «Configuración»'s «General» and «Escriba Virtual»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, the Models this server offers and the switch between them, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>
 	 *
@@ -271,6 +273,24 @@ class ApiController extends OCSController {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
 		return new DataResponse($this->adminView());
+	}
+
+	/**
+	 * Switch the Model to another this server offers: a background job downloads it, has it answer and points «IA» at it, and the replaced one is deleted once nothing asks it. For Nextcloud's admins alone
+	 *
+	 * @param string $model The tag of one of the Models offered
+	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The settings, with the switch waiting to start
+	 * 422: This server doesn't offer that Model, it is in use, or another switch is under way
+	 */
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/admin/model')]
+	public function switchModel(string $model): DataResponse {
+		return $this->refusable(function () use ($model): DataResponse {
+			$this->modelSwitch->start($model);
+			return new DataResponse($this->adminView());
+		});
 	}
 
 	/**
@@ -1154,6 +1174,7 @@ class ApiController extends OCSController {
 		return [
 			'administrators' => $this->named($this->access->administrators()),
 			'models' => $this->settings->models(),
+			'modelSwitch' => $this->modelSwitch->view($this->groups->isAdmin($this->user())),
 			'editorGroups' => $this->named($this->settings->editorGroups()),
 			'offHours' => $this->settings->offHours(),
 			'timezone' => $this->settings->timezone(),

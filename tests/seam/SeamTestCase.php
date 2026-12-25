@@ -43,6 +43,8 @@ abstract class SeamTestCase extends TestCase {
 	protected const FORGOTTEN = 7 * 24 * 60 * 60;
 	/** How long a Recording and its Transcript are kept once the Acta is ready (Meetings::KEEP): a day. */
 	protected const KEEP = 24 * 60 * 60;
+	/** The job that downloads, checks and points at another Model, and deletes the replaced one (APS-Conecta/ia#134). */
+	protected const SWITCH_JOB = 'OCA\\Ia\\BackgroundJob\\ModelSwitchJob';
 	/** What runs an occ command with its clock moved on (Makefile, instance-up). */
 	private const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1';
 
@@ -90,6 +92,14 @@ abstract class SeamTestCase extends TestCase {
 		}
 		self::occ('config:system:set', 'default_timezone', '--value=' . $zone);
 		sleep(self::WORKER_RUN + 5);
+	}
+
+	/**
+	 * Waits until a run of TaskProcessing's worker that read other settings has ended: the worker keeps
+	 * app config from its start, and shows nothing to poll.
+	 */
+	protected static function workerRenewed(): void {
+		sleep(self::WORKER_RUN);
 	}
 
 	/** A fresh account, unique to this run, and its login name; its display name is $displayName when given. */
@@ -346,15 +356,25 @@ abstract class SeamTestCase extends TestCase {
 		self::job('OCA\\Ia\\BackgroundJob\\RetentionJob', self::at($time));
 	}
 
+	/** The job of the Model switch, as the scheduler would run it; at clock($minutes) when given. */
+	protected static function switchJob(int $minutes = 0): void {
+		self::job(self::SWITCH_JOB, self::clock($minutes));
+	}
+
 	/**
 	 * One of «IA»'s jobs, as the scheduler would run it, in the environment $env (clock, at).
 	 *
 	 * @param array<string, string> $env
 	 */
 	private static function job(string $class, array $env): void {
+		self::occWithEnv($env, 'background-job:execute', '--force-execute', self::jobId($class));
+	}
+
+	/** The id of the one job of $class that is registered. */
+	protected static function jobId(string $class): string {
 		$jobs = json_decode(self::occ('background-job:list', '--class=' . $class, '--output=json'), true);
 		self::assertCount(1, $jobs, "$class is registered once");
-		self::occWithEnv($env, 'background-job:execute', '--force-execute', (string)$jobs[0]['id']);
+		return (string)$jobs[0]['id'];
 	}
 
 	/**
@@ -1084,6 +1104,37 @@ abstract class SeamTestCase extends TestCase {
 	 * @return array{0: int, 1: string, 2: string} status, body and media type
 	 */
 	private static function http(?string $person, string $method, string $url, array $headers, ?string $body = null): array {
+		$curl = self::request($person, $method, $url, $headers, $body);
+		$text = curl_exec($curl);
+		if ($text === false) {
+			throw new RuntimeException("$method $url: " . curl_error($curl));
+		}
+		return [(int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE), (string)$text, (string)curl_getinfo($curl, CURLINFO_CONTENT_TYPE)];
+	}
+
+	/**
+	 * The statuses of one POST of $body to $path by each of $people, all sent at once.
+	 *
+	 * @param list<string> $people
+	 * @param array<string, mixed> $body
+	 * @return list<int>
+	 */
+	protected static function postedAtOnce(array $people, string $path, array $body): array {
+		$all = curl_multi_init();
+		$requests = array_map(static fn (string $person): \CurlHandle => self::request($person, 'POST', self::BASE . $path,
+			['OCS-APIRequest: true', 'Accept: application/json', 'Content-Type: application/json'], json_encode($body)), $people);
+		foreach ($requests as $request) {
+			curl_multi_add_handle($all, $request);
+		}
+		do {
+			curl_multi_exec($all, $running);
+			curl_multi_select($all);
+		} while ($running > 0);
+		return array_map(static fn (\CurlHandle $request): int => (int)curl_getinfo($request, CURLINFO_RESPONSE_CODE), $requests);
+	}
+
+	/** @param list<string> $headers */
+	private static function request(?string $person, string $method, string $url, array $headers, ?string $body): \CurlHandle {
 		$curl = curl_init($url);
 		curl_setopt_array($curl, [
 			CURLOPT_CUSTOMREQUEST => $method,
@@ -1097,10 +1148,6 @@ abstract class SeamTestCase extends TestCase {
 		if ($person !== null) {
 			curl_setopt($curl, CURLOPT_USERPWD, $person . ':' . self::$people[$person]);
 		}
-		$text = curl_exec($curl);
-		if ($text === false) {
-			throw new RuntimeException("$method $url: " . curl_error($curl));
-		}
-		return [(int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE), (string)$text, (string)curl_getinfo($curl, CURLINFO_CONTENT_TYPE)];
+		return $curl;
 	}
 }

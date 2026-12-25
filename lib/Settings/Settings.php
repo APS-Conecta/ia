@@ -17,10 +17,13 @@ use OCP\IGroupManager;
 
 /**
  * What the admin sets in «Configuración» (gestion-aio#162, Limits): the Editor groups, Off hours,
- * and whether «Escriba Virtual» is on and for which groups (spec ia#53), read from the app config
+ * the Model, and whether «Escriba Virtual» is on and for which groups (spec ia#53), read from the app config
  * on every call, so a change counts at once.
  */
 class Settings {
+	/** What the suite adds to the tag of the Model it builds with the server's CPUs. */
+	public const BUILT = '-aps';
+	private const CONNECTOR = 'integration_openai';
 	/** Off hours until an admin changes them: 22:00 to 06:00, in the server's timezone. */
 	private const OFF_HOURS = ['start' => '22:00', 'end' => '06:00'];
 
@@ -38,6 +41,10 @@ class Settings {
 	private const ESCRIBA_MANAGERS = 'escriba_managers';
 	/** The ids of the teams whose Destination «IA» has created once, so a removed one stays removed. */
 	private const TEAMS_SEEN = 'escriba_teams_seen';
+	/** The «IA» contract's keys «Modelo» reads (gestion-aio's CONTEXT.md), written by the installer at every run; a server may have none yet. */
+	private const ENGINE_URL = 'engine_url';
+	private const MODELS = 'models';
+	private const OFF_LIST_MODEL = 'off_list_model';
 	private const HOURS = 'off_hours';
 	private const ESCRIBA_ENABLED = 'escriba_enabled';
 	private const ESCRIBA_GROUPS = 'escriba_groups';
@@ -86,15 +93,60 @@ class Settings {
 	}
 
 	/**
-	 * The names of the Model and the Speech model in use, as the connector is configured, read as it
-	 * reads them; '' when unset. The Model's tag without the «-aps» of the one the suite builds with
+	 * The names of the Model and the Speech model in use, as the connector is configured, read afresh
+	 * and as it reads them; '' when unset. The Model's tag without the BUILT of the one the suite builds with
 	 * the server's CPUs (APS-Conecta/ia#134).
 	 *
 	 * @return array{model: string, speech: string}
 	 */
 	public function models(): array {
-		$named = fn (string $key): string => $this->appConfig->getValueString('integration_openai', $key, lazy: true);
-		return ['model' => (string)preg_replace('/-aps$/', '', $named('default_completion_model_id')), 'speech' => $named('default_stt_model_id')];
+		$this->appConfig->clearCache();
+		return ['model' => (string)preg_replace('/' . self::BUILT . '$/', '', $this->connector('default_completion_model_id')), 'speech' => $this->connector('default_stt_model_id')];
+	}
+
+	/** Points the connector at the Model $model, with $extraParams, its own setting, or '' to clear the last one's. */
+	public function useModel(string $model, string $extraParams): void {
+		// The Model last: a failure before it leaves the old one in use.
+		$this->appConfig->setValueString(self::CONNECTOR, 'llm_extra_params', $extraParams, lazy: true);
+		$this->appConfig->setValueString(self::CONNECTOR, 'default_completion_model_id', $model, lazy: true);
+	}
+
+	/** The Engine's base address with its final slash, from the «IA» contract; '' on a server without one. */
+	public function engineUrl(): string {
+		return $this->appConfig->getValueString(Application::APP_ID, self::ENGINE_URL);
+	}
+
+	/**
+	 * The Models this server offers, by tag, read afresh: the «IA» contract's, in its order. None
+	 * without a contract, or while the connector points elsewhere than at the Engine, whose Models
+	 * then answer nobody. An entry that lacks a field is left out.
+	 *
+	 * @return array<string, array{model: string, name: string, downloadGb: float, extraParams: string}>
+	 */
+	public function offeredModels(): array {
+		$this->appConfig->clearCache();
+		$engine = $this->engineUrl();
+		if ($engine === '' || rtrim($this->connector('url'), '/') !== $engine . 'v1') {
+			return [];
+		}
+		$models = [];
+		foreach ($this->appConfig->getValueArray(Application::APP_ID, self::MODELS) as $entry) {
+			['model' => $model, 'name' => $name, 'download_gb' => $gb, 'settings' => $settings] = (is_array($entry) ? $entry : []) + ['model' => null, 'name' => null, 'download_gb' => null, 'settings' => []];
+			if (is_string($model) && is_string($name) && is_numeric($gb) && $gb > 0) {
+				$models[$model] = ['model' => $model, 'name' => $name, 'downloadGb' => (float)$gb, 'extraParams' => (string)($settings['llm_extra_params'] ?? '')];
+			}
+		}
+		return $models;
+	}
+
+	/** Whether the Model in use left the suite's Model list: the «IA» contract names it, and until its next run also after a switch away from it. */
+	public function modelOffList(): bool {
+		$model = $this->models()['model'];
+		return $model !== '' && $model === $this->appConfig->getValueString(Application::APP_ID, self::OFF_LIST_MODEL);
+	}
+
+	private function connector(string $key): string {
+		return $this->appConfig->getValueString(self::CONNECTOR, $key, lazy: true);
 	}
 
 	/** @return array{start: string, end: string} */
