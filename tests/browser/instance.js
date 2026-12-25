@@ -57,20 +57,29 @@ function remove(uid) {
 }
 
 /**
+ * Closes $context's pages, then removes their account $uid. An open page goes on asking, and for up to
+ * 10 seconds after occ removes the account Nextcloud records each request of its session as a failed sign-in.
+ */
+async function closeAndRemove(context, uid) {
+	await Promise.all(context.pages().map((page) => page.close()))
+	remove(uid)
+}
+
+/**
  * Playwright's test, with each test's person as `who`, a fresh account made by person(), and its
- * admin as `admin`, one in the admin group; each removed afterwards.
+ * admin as `admin`, one in the admin group; each removed afterwards, once the test's pages are closed.
  */
 const test = base.extend({
-	who: async ({}, use) => {
+	who: async ({ context }, use) => {
 		const who = person()
 		await use(who)
-		remove(who.uid)
+		await closeAndRemove(context, who.uid)
 	},
-	admin: async ({}, use) => {
+	admin: async ({ context }, use) => {
 		const admin = person()
 		occ(['group:adduser', 'admin', admin.uid])
 		await use(admin)
-		remove(admin.uid)
+		await closeAndRemove(context, admin.uid)
 	},
 })
 
