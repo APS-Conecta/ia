@@ -30,6 +30,9 @@ El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que 
             <step>OCA\Ia\Migration\IaAccount</step>
         </post-migration>
     </repair-steps>
+    <commands>
+        <command>OCA\Ia\Command\BulletinPreset</command>
+    </commands>
     <settings>
         <admin>OCA\Ia\Settings\Admin</admin>
         <admin-section>OCA\Ia\Settings\AdminSection</admin-section>

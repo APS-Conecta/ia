@@ -120,13 +120,22 @@ class Bulletins {
 		if (!is_string($group) || !in_array($group, $this->access->editorGroups($userId), true)) {
 			throw new Forbidden('Solo creas boletines para un grupo editor tuyo.');
 		}
+		return $this->view($userId, $this->add($userId, $group, $input), 'editor');
+	}
+
+	/**
+	 * A new Bulletin of the Editor group $group, whose Sources $userId opens; who may ask for it is the caller's to check.
+	 *
+	 * @param array<mixed> $input as create's
+	 * @throws Refused when a field isn't one, or the Editor group can't open a Source
+	 */
+	public function add(string $userId, string $group, array $input): Bulletin {
 		$bulletin = new Bulletin();
 		$bulletin->setEditorGroup($group);
 		// Its first Edition is for its first date from the coming Off hours on.
 		$bulletin->setNext($this->settings->offHoursDate($this->time->getDateTime()));
 		$this->fill($userId, $bulletin, $input);
-		$this->bulletins->insert($bulletin);
-		return $this->view($userId, $bulletin, 'editor');
+		return $this->bulletins->insert($bulletin);
 	}
 
 	/**

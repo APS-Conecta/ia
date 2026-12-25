@@ -574,7 +574,7 @@ abstract class SeamTestCase extends TestCase {
 	 * @param array<string, string> $env extra environment for occ
 	 * @return array{int, string} occ's exit code and output
 	 */
-	private static function occExit(array $env, string ...$args): array {
+	protected static function occExit(array $env, string ...$args): array {
 		$process = proc_open(['php', self::OCC, '--no-interaction', ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env + getenv());
 		if ($process === false) {
 			throw new RuntimeException('occ did not start');

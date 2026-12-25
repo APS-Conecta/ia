@@ -25,6 +25,8 @@ class Settings {
 	private const OFF_HOURS = ['start' => '22:00', 'end' => '06:00'];
 
 	private const GROUPS = 'editor_groups';
+	/** The id of the preset Bulletin `occ ia:bulletin:preset` made last, whatever its Editors name it. */
+	private const PRESET = 'preset_bulletin';
 	/** The establishment's Cargo list: an array-typed key of the Cargo groups' ids, written by «IA local» (gestion-aio#167). */
 	private const CARGOS = 'cargos';
 	/** The teams the installer lists, each `{id, kind, name, folder, jefatura}` (spec ia#160). */
@@ -51,6 +53,26 @@ class Settings {
 	/** @return list<string> the Editor groups' ids, of groups that still exist */
 	public function editorGroups(): array {
 		return array_values(array_filter($this->appConfig->getValueArray(Application::APP_ID, self::GROUPS), $this->groups->groupExists(...)));
+	}
+
+	/**
+	 * Makes $group an Editor group too, beside those the admin chose.
+	 *
+	 * @throws Refused when it doesn't exist
+	 */
+	public function addEditorGroup(string $group): void {
+		$this->existing([$group]);
+		$groups = $this->appConfig->getValueArray(Application::APP_ID, self::GROUPS);
+		$this->appConfig->setValueArray(Application::APP_ID, self::GROUPS, array_values(array_unique([...$groups, $group])));
+	}
+
+	/** The preset Bulletin's id, 0 when none was made; its Editors may have deleted it since. */
+	public function preset(): int {
+		return $this->appConfig->getValueInt(Application::APP_ID, self::PRESET);
+	}
+
+	public function setPreset(int $id): void {
+		$this->appConfig->setValueInt(Application::APP_ID, self::PRESET, $id);
 	}
 
 	/** Whether «Escriba Virtual» is on: it is until an admin turns it off. */

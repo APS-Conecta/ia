@@ -34,6 +34,10 @@ _Avoid_: workflow, flujo, automation
 A recurring summary that the Model writes from chosen Sources for a set of Readers.
 _Avoid_: informe semanal, digest, newsletter
 
+**Preset Bulletin** (boletín «Resumen del establecimiento»):
+The weekly Bulletin `occ ia:bulletin:preset` makes once: for «Todo el personal», read as the IA account, and changed
+by its Editors like any other.
+
 **Edition** (edición):
 One published run of a Bulletin: its Resumen plus each Reader's Personal list. One its Off hours couldn't finish, or
 whose Run failed, is «atrasada»; the last published one stays.
