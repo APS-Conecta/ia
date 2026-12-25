@@ -33,9 +33,9 @@ test('an Editor chooses the length and adds instructions with the keyboard at 39
 		/** Opens the sidebar of the Bulletin on the page and goes to «Redacción» with the arrow keys. */
 		const openTab = async () => {
 			await page.getByRole('button', { name: 'Editar', exact: true }).click()
-			await page.getByRole('tab', { name: 'Fuentes' }).focus()
 			// The Bulletin's Source shows: the sidebar holds what the server sent.
 			await expect(page.getByRole('button', { name: 'Quitar Protocolos' })).toBeVisible()
+			await page.getByRole('tab', { name: 'Fuentes' }).focus()
 			const tab = page.getByRole('tab', { name: 'Redacción' })
 			for (let presses = 0; presses < 3; presses++) {
 				await page.keyboard.press('ArrowRight')

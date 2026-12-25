@@ -398,6 +398,8 @@ class ApiController extends OCSController {
 	 * @param list<string> $readers The Reader groups' ids
 	 * @param array{kind: string, day?: ?int} $schedule When its Editions are due
 	 * @param ?bool $readsAsIa Whether its Run reads its Sources as the IA account (ADR 0007)
+	 * @param ?string $length How long its Resumen is: 'short', 'normal' or 'detailed'; one made without it is 'normal'
+	 * @param ?string $instructions What its Editors ask of the Resumen besides, up to 1000 characters; '' for nothing
 	 * @return DataResponse<Http::STATUS_CREATED, array{bulletin: IaBulletin}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 201: The Bulletin
@@ -407,9 +409,9 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/bulletins')]
-	public function createBulletin(string $name, string $editorGroup, array $sources, array $readers, array $schedule, ?bool $readsAsIa = null): DataResponse {
+	public function createBulletin(string $name, string $editorGroup, array $sources, array $readers, array $schedule, ?bool $readsAsIa = null, ?string $length = null, ?string $instructions = null): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse([
-			'bulletin' => $this->bulletins->create($this->user(), ['name' => $name, 'editorGroup' => $editorGroup, 'sources' => $sources, 'readers' => $readers, 'schedule' => $schedule, 'readsAsIa' => $readsAsIa]),
+			'bulletin' => $this->bulletins->create($this->user(), ['name' => $name, 'editorGroup' => $editorGroup, 'sources' => $sources, 'readers' => $readers, 'schedule' => $schedule, 'readsAsIa' => $readsAsIa, 'length' => $length, 'instructions' => $instructions]),
 		], Http::STATUS_CREATED));
 	}
 
@@ -449,7 +451,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Change a Bulletin of the caller's Editor group: its name, Sources, Readers and schedule
+	 * Change a Bulletin of the caller's Editor group: its name, Sources, Readers, schedule, length and instructions
 	 *
 	 * @param int $id The Bulletin's id
 	 * @param string $name The Bulletin's name
@@ -457,6 +459,8 @@ class ApiController extends OCSController {
 	 * @param list<string> $readers The Reader groups' ids
 	 * @param array{kind: string, day?: ?int} $schedule When its Editions are due
 	 * @param ?bool $readsAsIa Whether its Run reads its Sources as the IA account (ADR 0007); a change that sends none keeps it as it is
+	 * @param ?string $length How long its Resumen is: 'short', 'normal' or 'detailed'; a change that sends none keeps it as it is
+	 * @param ?string $instructions What its Editors ask of the Resumen besides, up to 1000 characters, '' for nothing; a change that sends none keeps them as they are
 	 * @return DataResponse<Http::STATUS_OK, array{bulletin: IaBulletin}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 200: The Bulletin, changed
@@ -467,9 +471,9 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/bulletins/{id}')]
-	public function changeBulletin(int $id, string $name, array $sources, array $readers, array $schedule, ?bool $readsAsIa = null): DataResponse {
+	public function changeBulletin(int $id, string $name, array $sources, array $readers, array $schedule, ?bool $readsAsIa = null, ?string $length = null, ?string $instructions = null): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse([
-			'bulletin' => $this->bulletins->change($this->user(), $id, ['name' => $name, 'sources' => $sources, 'readers' => $readers, 'schedule' => $schedule, 'readsAsIa' => $readsAsIa]),
+			'bulletin' => $this->bulletins->change($this->user(), $id, ['name' => $name, 'sources' => $sources, 'readers' => $readers, 'schedule' => $schedule, 'readsAsIa' => $readsAsIa, 'length' => $length, 'instructions' => $instructions]),
 		]));
 	}
 

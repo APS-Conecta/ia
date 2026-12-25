@@ -195,7 +195,7 @@ class Actions {
 	}
 
 	/**
-	 * The instructions of an Automatic action or a Flow rule, trimmed: what else its Reviews check.
+	 * The instructions of a Review, an Automatic action, a Flow rule or a Bulletin, trimmed.
 	 *
 	 * @throws Refused when they are too long
 	 */

@@ -29,6 +29,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setNext(string $next)
  * @method string|null getFingerprint()
  * @method void setFingerprint(?string $fingerprint)
+ * @method string getLength()
+ * @method void setLength(string $length)
+ * @method string|null getInstructions()
+ * @method void setInstructions(?string $instructions)
  */
 class Bulletin extends Entity {
 	// Null until set: Entity writes only the fields a setter changed.
@@ -43,6 +47,10 @@ class Bulletin extends Entity {
 	protected ?string $next = null;
 	/** The Sources' state its Editions are up to (Db\Changes), when it comes «cuando cambien sus fuentes». */
 	protected ?string $fingerprint = null;
+	/** Its Resumen's length, a key of EditionRun::LENGTHS; the column's default until an Editor chooses. */
+	protected string $length = 'normal';
+	/** What its Editors ask of the Resumen besides, null for nothing. */
+	protected ?string $instructions = null;
 
 	public function __construct() {
 		$this->addType('readsAsIa', 'boolean');
