@@ -64,7 +64,7 @@ abstract class SeamTestCase extends TestCase {
 		foreach (self::$groups as $group) {
 			self::occ('group:delete', $group);
 		}
-		foreach (['escriba_teams', 'escriba_managers', 'escriba_teams_seen'] as $key) {
+		foreach (['escriba_teams', 'escriba_managers', 'escriba_teams_seen', 'backup_time'] as $key) {
 			self::occ('config:app:delete', 'ia', $key);
 		}
 		self::$people = [];
@@ -382,9 +382,19 @@ abstract class SeamTestCase extends TestCase {
 	 * due then, so the instance's own worker, on the real clock, leaves it waiting.
 	 */
 	protected static function work(int $minutes): void {
+		self::worker(self::clock($minutes));
+	}
+
+	/** TaskProcessing's worker, once, as work(), with its clock starting at the Unix time $time. */
+	protected static function workAt(int $time): void {
+		self::worker(self::at($time));
+	}
+
+	/** @param array<string, string> $env the clock it runs on (clock, at) */
+	private static function worker(array $env): void {
 		$jobs = json_decode(self::occ('background-job:list', '--class=OC\\TaskProcessing\\SynchronousBackgroundJob', '--output=json'), true);
 		foreach ($jobs as $job) {
-			[$code, $out] = self::occExit(self::clock($minutes), 'background-job:execute', '--force-execute', (string)$job['id']);
+			[$code, $out] = self::occExit($env, 'background-job:execute', '--force-execute', (string)$job['id']);
 			// The instance's own worker may have run it, and removed it, since it was listed.
 			if ($code !== 0 && !str_contains($out, 'could not be found')) {
 				throw new RuntimeException("occ background-job:execute exited $code: $out");
@@ -436,10 +446,27 @@ abstract class SeamTestCase extends TestCase {
 		$minute = self::tickIn(5);
 		$held = self::tasks();
 		self::assertSame(['STATUS_SCHEDULED'], array_column($held, 'status'), 'the tick asks one step, and it waits');
-		self::sql('DELETE FROM *PREFIX*taskprocessing_tasks WHERE id = ' . (int)$held[0]['id']);
+		self::loseTask();
 		// A health probe the tick sent ends here, not 5 minutes on.
 		self::work($minute);
 		return $held[0]['input']['input'];
+	}
+
+	/** Deletes the one task of a Run or a Piece that TaskProcessing holds, as if it had lost it. */
+	protected static function loseTask(): void {
+		$tasks = self::tasks();
+		self::assertCount(1, $tasks);
+		self::sql('DELETE FROM *PREFIX*taskprocessing_tasks WHERE id = ' . (int)$tasks[0]['id']);
+	}
+
+	/** Writes the time of the nightly backup into the «IA» contract, as the installer does: HH:MM in UTC. The class's end removes it. */
+	protected static function backupTime(string $time): void {
+		self::occ('config:app:set', 'ia', 'backup_time', '--type=string', '--value=' . $time);
+	}
+
+	/** @return string the state of the Review $id, as $person sees it */
+	protected static function state(string $person, int $id): string {
+		return self::ocs($person, 'GET', "/apps/ia/api/v1/reviews/$id")['data']['review']['state'];
 	}
 
 	/** @return list<array<string, mixed>> the tasks of «IA»'s Runs and Pieces in TaskProcessing now: not the health probes of the Model or the Speech model */

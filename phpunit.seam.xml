@@ -21,6 +21,7 @@
             <file>tests/seam/ActaTest.php</file>
             <file>tests/seam/ActionsTest.php</file>
             <file>tests/seam/AdminSettingsTest.php</file>
+            <file>tests/seam/BackupPauseTest.php</file>
             <file>tests/seam/BulletinPresetTest.php</file>
             <file>tests/seam/BulletinsTest.php</file>
             <file>tests/seam/DestinationsTest.php</file>
@@ -63,6 +64,7 @@
             <file>tests/seam/SpeechDownAlertTest.php</file>
             <file>tests/seam/ModelDownTest.php</file>
             <file>tests/seam/ModelDownAlertTest.php</file>
+            <file>tests/seam/BackupEngineStopTest.php</file>
             <file>tests/seam/ForgottenMeetingTest.php</file>
         </testsuite>
     </testsuites>

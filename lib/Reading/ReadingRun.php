@@ -102,8 +102,7 @@ class ReadingRun implements Kind {
 			return;
 		}
 		if ($error !== null) {
-			$run->retry($error);
-			$this->runs->save($run);
+			$this->steps->failed($run, $error);
 			return;
 		}
 		$file = $this->source($run);
@@ -119,8 +118,7 @@ class ReadingRun implements Kind {
 		}
 		$taken = $this->readings->take((string)($task->getOutput()['output'] ?? ''), $document, $file->getId(), $state['etag'], $state['progress']);
 		if ($taken === Taken::Empty) {
-			$run->retry('El modelo respondió vacío.');
-			$this->runs->save($run);
+			$this->steps->failed($run, 'El modelo respondió vacío.');
 			return;
 		}
 		$run->setAttempts(0);

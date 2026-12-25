@@ -32,6 +32,11 @@ use Throwable;
  * moves on by it. While no provider takes the Speech model's tasks or «Escriba Virtual» is off, the
  * Speech model is not probed and is not down.
  *
+ * It also says when the Runs pause for the nightly backup, which stops the Engine and Nextcloud
+ * (paused): from PAUSE before the backup's time to PAUSE after it, and an Off-hours Run until the
+ * Model has answered since, however long the backup takes. A new probe goes out on the first tick
+ * after those PAUSE seconds.
+ *
  * Each tick also reads the free space on the Recordings' disk: the admins get one notification when
  * it falls under LOW_FREE, and one more each time it falls under it again. The same goes for a Model
  * in use that left the suite's Model list.
@@ -47,6 +52,13 @@ class Health {
 	public const ALERT = 30 * 60;
 	/** Seconds between two ticks that mean the server was stopped in between. */
 	private const GAP = 15 * 60;
+	/**
+	 * Seconds no Run starts before the nightly backup's time, so that a step under way ends in time, and
+	 * after it, as the suite's nightly job may wait for its own containers before it stops the server.
+	 * shortcut: an attempt asked after that and cut by a later stop of the same night is counted; if that
+	 * shows, have the suite say when it stops.
+	 */
+	private const PAUSE = ModelGateway::STUCK;
 	/** Bytes free on the Recordings' disk under which the admins are told. */
 	public const LOW_FREE = 5 * 1024 ** 3;
 
@@ -107,6 +119,23 @@ class Health {
 		];
 	}
 
+	/** Whether no Run may start now, for the nightly backup; an Off-hours Run ($offHours) also waits for the Model's first answer after it. */
+	public function paused(bool $offHours): bool {
+		$over = $this->pauseOver();
+		return $this->time->getTime() < $over || ($offHours && $this->int(self::WATCHED['model'] . self::ANSWERED) < $over);
+	}
+
+	/** Whether the nightly backup explains that a step asked at $asked failed now: its pause began since. */
+	public function interrupted(int $asked): bool {
+		return $asked < $this->pauseOver();
+	}
+
+	/** When the last pause that began is over, PAUSE after its backup; 0 on a server without a backup time. */
+	private function pauseOver(): int {
+		$backup = $this->settings->backupBy($this->time->getTime() + self::PAUSE);
+		return $backup === null ? 0 : $backup + self::PAUSE;
+	}
+
 	private function checkOne(string $watched, string $prefix, int $now, int $ticked): void {
 		if ($watched === 'speech' && (!$this->model->speechAvailable() || !$this->settings->escribaEnabled())) {
 			$this->config->setValueInt(Application::APP_ID, $prefix . self::DOWN, 0, true);
@@ -128,11 +157,14 @@ class Health {
 				$this->model->forget($task);
 			}
 			$this->config->setValueInt(Application::APP_ID, $prefix . self::PROBE, 0, true);
-			$this->record($watched, $prefix, $task !== false, $now);
+			// An answer counts from when it came: this tick may be the first one after the backup.
+			$this->record($watched, $prefix, $task !== false, $task === false ? $now : min($now, $task->getEndedAt() ?? $now));
 		}
-		// An answer later than now means the clock went back: no reason to wait.
+		// An answer later than now means the clock went back, and one from before the last backup's pause
+		// ended says nothing of now: no reason to wait.
 		$answered = $this->int($prefix . self::ANSWERED);
-		if ($this->int($prefix . self::DOWN) === 0 && $now >= $answered && $now - $answered < self::EVERY) {
+		$over = $this->pauseOver();
+		if ($this->int($prefix . self::DOWN) === 0 && $now >= $answered && $now - $answered < self::EVERY && ($answered >= $over || $now < $over)) {
 			return;
 		}
 		try {

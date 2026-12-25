@@ -174,8 +174,7 @@ class ActaRun implements Kind {
 		$answer = (string)($task->getOutput()['output'] ?? '');
 		$acta = self::acta($answer);
 		if ($error !== null || $acta['tabla'] === []) {
-			$run->retry($error ?? 'El modelo respondió vacío.');
-			$this->runs->save($run);
+			$this->steps->failed($run, $error ?? 'El modelo respondió vacío.');
 			if ($run->getState() === Run::FAILED) {
 				$this->keep($meeting);
 			}

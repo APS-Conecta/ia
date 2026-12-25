@@ -41,7 +41,7 @@ final class OffHoursBeforeRestartTest extends SeamTestCase {
 		self::assertSame(['waiting'], array_column(self::ocs($owner, 'GET', '/apps/ia/api/v1/reviews')['data']['reviews'], 'state'));
 
 		self::tick();
-		self::assertSame('waiting', self::ocs($owner, 'GET', "/apps/ia/api/v1/reviews/$id")['data']['review']['state'], 'nothing starts outside Off hours');
+		self::assertSame('waiting', self::state($owner, $id), 'nothing starts outside Off hours');
 		self::assertSame([], self::tasks());
 
 		$other = self::person();
@@ -52,8 +52,8 @@ final class OffHoursBeforeRestartTest extends SeamTestCase {
 		self::tick();
 		self::tick();
 		self::assertSame($changed, self::ocs($owner, 'GET', "/apps/ia/api/v1/reviews/$id")['data']['review']['etag'], 'a Run whose file changed starts over from the new version');
-		self::assertSame('working', self::ocs($owner, 'GET', "/apps/ia/api/v1/reviews/$id")['data']['review']['state'], 'the oldest Run starts first');
-		self::assertSame('waiting', self::ocs($other, 'GET', "/apps/ia/api/v1/reviews/$second")['data']['review']['state']);
+		self::assertSame('working', self::state($owner, $id), 'the oldest Run starts first');
+		self::assertSame('waiting', self::state($other, $second));
 		self::assertCount(1, self::tasks(), 'never more than one Off-hours task in flight');
 
 		self::offHoursLater();

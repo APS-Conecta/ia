@@ -176,8 +176,7 @@ class EditionRun implements Kind {
 		}
 		$state = self::state($run);
 		if ($error !== null || $state === null || !$this->take($run, $state, (string)($task->getOutput()['output'] ?? ''))) {
-			$run->retry($error ?? 'El modelo respondió vacío.');
-			$this->runs->save($run);
+			$this->steps->failed($run, $error ?? 'El modelo respondió vacío.');
 			return;
 		}
 		$run->setAttempts(0);
