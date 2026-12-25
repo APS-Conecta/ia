@@ -40,8 +40,6 @@ final class ModelSwitchTest extends SeamTestCase {
 	/** Minutes just under and just over 20: a worker's run, 5, and its last task's longest, 15, after which nothing can still ask the replaced Model. */
 	private const DRAINING = 18;
 	private const DRAINED = 21;
-	/** Seconds a state may take to show. */
-	private const SOON = 60;
 	private const OFF_LIST = 'El modelo que usa «IA» ya no está en la lista de modelos aprobados';
 
 	private static string $admin;
@@ -455,14 +453,6 @@ final class ModelSwitchTest extends SeamTestCase {
 	private static function listedJob(int $minutes = 0): void {
 		if (self::switchJobs() !== []) {
 			self::switchJob($minutes);
-		}
-	}
-
-	private static function until(callable $done, string $what, int $seconds = self::SOON): void {
-		$until = time() + $seconds;
-		while (!$done()) {
-			self::assertLessThan($until, time(), "not in $seconds s: $what");
-			sleep(1);
 		}
 	}
 

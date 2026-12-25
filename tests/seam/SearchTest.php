@@ -18,7 +18,10 @@ final class SearchTest extends SeamTestCase {
 	private const MARCH = 1773316800;
 	/** An address nothing answers at. */
 	private const NOWHERE = '127.0.0.1:9';
-	private const READER_PORT = 8098;
+	/** Where a stand-in for the reader or for Elasticsearch listens. */
+	private const STAND_IN = '127.0.0.1:8098';
+	/** What a group may do in a team folder of this class. */
+	private const PERMISSIONS = ['read', 'write', 'delete', 'share'];
 
 	/** A word that every document and question of this class holds, to look for in the logs. */
 	private static string $tag;
@@ -172,13 +175,12 @@ final class SearchTest extends SeamTestCase {
 		$dir = sys_get_temp_dir() . '/ia-reader-' . self::$tag;
 		mkdir($dir);
 		file_put_contents("$dir/answer", json_encode(['passages' => [['text' => 'Desvinculación reservada ' . self::$tag, 'place' => 'Párrafo 1']], 'pages' => 1, 'scanned' => false]));
-		$quiet = [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']];
-		$reader = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . self::READER_PORT, __DIR__ . '/fixtures/reader.php'], $quiet, $pipes, null, ['READER_DIR' => $dir] + getenv());
+		$reader = self::standIn(['READER_DIR' => $dir], __DIR__ . '/fixtures/reader.php');
 		try {
-			self::readerAt('http://127.0.0.1:' . self::READER_PORT . '/');
+			self::readerAt('http://' . self::STAND_IN . '/');
 			$index = static function (callable $meanwhile) use (&$file, $dir): string {
 				$occ = proc_open(['php', self::OCC, 'ia:index', (string)$file], [1 => ['pipe', 'w']], $pipes);
-				self::assertTrue(self::soon(static fn (): bool => file_exists("$dir/asked")), 'the reader was asked');
+				self::until(static fn (): bool => file_exists("$dir/asked"), 'the reader was asked');
 				$meanwhile();
 				unlink("$dir/asked");
 				$said = (string)stream_get_contents($pipes[1]);
@@ -310,8 +312,10 @@ final class SearchTest extends SeamTestCase {
 		self::assertSame(200, self::answer(self::$directora, str_repeat('ñ ', 500))['status']);
 		$answer = self::answer(self::$directora, str_repeat('ñ ', 500) . 'ñ');
 		self::assertSame([422, 'Tu pregunta puede tener hasta 1000 caracteres.'], [$answer['status'], $answer['data']['message']]);
-		$answer = self::answer(self::$directora, " \n");
-		self::assertSame([422, 'Escribe tu pregunta.'], [$answer['status'], $answer['data']['message']]);
+		$notText = self::ocsBody(self::$directora, 'POST', self::SEARCH, 'question=%FF', 'application/x-www-form-urlencoded');
+		foreach ([self::answer(self::$directora, " \n"), $notText] as $answer) {
+			self::assertSame([422, 'Escribe tu pregunta.'], [$answer['status'], $answer['data']['message'] ?? null]);
+		}
 		self::assertSame(401, self::ocs(null, 'POST', self::SEARCH, ['question' => 'pregunta'])['status']);
 	}
 
@@ -338,17 +342,40 @@ final class SearchTest extends SeamTestCase {
 				self::elasticAt($host);
 				$person = self::person();
 				// The web server keeps app config for some seconds.
-				self::assertTrue(self::soon(static fn (): bool => self::answer($person, 'corte ' . self::$tag) === ['status' => 503, 'data' => ['message' => $down]]), 'a search says that Elasticsearch is down');
+				self::until(static fn (): bool => self::answer($person, 'corte ' . self::$tag) === ['status' => 503, 'data' => ['message' => $down]], 'a search says that Elasticsearch is down');
 				self::assertSame([1, $down], self::failed($file));
 				self::assertSame(200, self::ocs(self::$directora, 'GET', '/apps/ia/api/v1/reviews')['status'], 'the rest of «IA» works');
 				self::elasticAt(self::$elastic);
-				self::assertTrue(self::soon(static fn (): bool => self::answer($person, 'corte')['status'] === 200), 'it is back');
+				self::until(static fn (): bool => self::answer($person, 'corte')['status'] === 200, 'it is back');
 			}
 		} finally {
 			self::elasticAt(self::$elastic);
 		}
 		self::assertSame([], self::logsHolding($password), 'the password is in no log');
 		self::assertNotSame([], self::logsHolding('Elasticsearch did not answer'), 'the failure is');
+	}
+
+	public function testAnErrorInsideASearchIsLoggedWithoutTheQuestion(): void {
+		self::indexed(self::$directora, 'avería.txt', 'Qué hacer ante una avería.');
+		$status = static fn (): int => self::answer(self::$directora, 'avería ' . self::$tag)['status'];
+		$dir = sys_get_temp_dir() . '/ia-elastic-' . self::$tag;
+		mkdir($dir);
+		// PHP's built-in server answers any path with it: a 200 that is not Elasticsearch's.
+		file_put_contents("$dir/index.html", '{}');
+		$elastic = self::standIn([], '-t', $dir);
+		try {
+			self::elasticAt('http://' . self::STAND_IN);
+			self::until(static fn (): bool => $status() === 500, 'the search fails inside');
+		} finally {
+			self::elasticAt(self::$elastic);
+			proc_terminate($elastic);
+			unlink("$dir/index.html");
+			rmdir($dir);
+		}
+		self::until(static fn (): bool => $status() === 200, 'Elasticsearch is back');
+		// The class as a logged trace writes it: a PHP warning names only the file.
+		self::assertNotSame([], self::logsHolding('Search\\\\PassageIndex'), 'the exception is in the log, with its trace');
+		self::assertSame([], self::logsHolding(self::$tag), 'the question is not');
 	}
 
 	/** Last: every document and every question of this class held the tag, or was asked beside one that did. */
@@ -361,9 +388,9 @@ final class SearchTest extends SeamTestCase {
 
 	/** Makes the team folder $name for $groups, once in this class; a later call only adds groups. */
 	private static function teamFolder(string $name, string ...$groups): void {
-		self::$folders[$name] ??= (int)self::occ('groupfolders:create', $name);
+		self::$folders[$name] ??= self::newTeamFolder($name, array_shift($groups), ...self::PERMISSIONS);
 		foreach ($groups as $group) {
-			self::occ('groupfolders:group', (string)self::$folders[$name], $group, 'read', 'write', 'delete', 'share');
+			self::occ('groupfolders:group', (string)self::$folders[$name], $group, ...self::PERMISSIONS);
 		}
 	}
 
@@ -424,23 +451,21 @@ final class SearchTest extends SeamTestCase {
 		return $answer;
 	}
 
+	/**
+	 * PHP's built-in server at STAND_IN, run with $args.
+	 *
+	 * @param array<string, string> $env extra environment for it
+	 * @return resource
+	 */
+	private static function standIn(array $env, string ...$args) {
+		return proc_open([PHP_BINARY, '-S', self::STAND_IN, ...$args], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, $env + getenv());
+	}
+
 	private static function readerAt(string $url): void {
 		self::occ('config:app:set', 'ia', 'reader_url', '--value=' . $url);
 	}
 
 	private static function elasticAt(string $host): void {
 		self::occ('config:app:set', 'fulltextsearch_elasticsearch', 'elastic_host', '--value=' . $host);
-	}
-
-	/** Whether $done says yes within a minute. */
-	private static function soon(callable $done): bool {
-		$until = time() + 60;
-		do {
-			if ($done()) {
-				return true;
-			}
-			usleep(200_000);
-		} while (time() < $until);
-		return false;
 	}
 }

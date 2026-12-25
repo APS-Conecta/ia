@@ -429,8 +429,7 @@ final class ActaTest extends SeamTestCase {
 		// A team folder the Secretario can create files in when the Meeting starts, and only read when its Acta is saved.
 		$team = self::group(self::$secretary);
 		$name = 'Sector ' . bin2hex(random_bytes(3));
-		self::$teamFolder = (int)self::occ('groupfolders:create', $name);
-		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read', 'write', 'delete');
+		self::$teamFolder = self::newTeamFolder($name, $team, 'read', 'write', 'delete');
 		$id = self::startMeeting(self::$secretary, ['title' => 'Reunión de sector', 'folder' => self::file(self::$secretary, $name)['fileId'], 'consent' => true])['data']['meeting']['id'];
 		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read');
 		$before = self::failedActas(self::$admin);
