@@ -38,7 +38,8 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   CI runs all of both on every PR (`ci.yml`'s `seam` and `browser` jobs). `seam` runs in shards, each on an
   instance of its own: the testsuites of `phpunit.seam.xml` (`suite-1`, `suite-2`, `suite-3`, `phases`), which list
   their classes. A new seam class must go into one shard, as that file's header says; `MetadataTest` fails on a class in
-  no shard or in two. `tests/unit/` holds the static gates,
+  no shard or in two. `browser` runs in shards too: Playwright deals the spec files, each file whole, so a spec file must
+  pass on a fresh instance and after any other. `tests/unit/` holds the static gates,
   nothing else, and `tests/tools/` tests the scripts in `tools/` through their command line. A PR names the seam
   its test lives at; a test at any other seam is a review finding.
 - **Gate before opening a PR**, what `ci.yml`, `release.yml`, `aps-agent-rules.yml` and `aps-voice-check.yml` run:

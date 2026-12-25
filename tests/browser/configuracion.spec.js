@@ -44,6 +44,9 @@ const switching = (step, progress = 0, error = null) => ({ model: E4B.model, nam
 const offered = (page) => page.getByRole('list', { name: 'Modelos para este servidor' }).getByRole('listitem')
 const row = (page, { name }) => offered(page).filter({ hasText: name })
 
+/** A name of 48 characters without a space, as a person may give an Automatic action. */
+const LONG_NAME = 'protocolo_'.repeat(4) + 'urgencia'
+
 /** The terms on the page whose text runs under its value. */
 function covered(page) {
 	return page.evaluate(() => [...document.querySelectorAll('dt')].filter((term) => {
@@ -185,6 +188,18 @@ for (const width of [390, 1280]) {
 		await expect(shown(page, 'Último trabajo terminado')).toBeVisible()
 		expect(await covered(page)).toEqual([])
 		expect(await fits(page)).toBe(true)
+
+		await test.step('a 48-character name without spaces breaks inside its value', async () => {
+			await changeAnswer(page, ESTADO, (data) => ({ ...data, lastDone: { id: 1, kind: 'action', name: LONG_NAME, date: null, error: null, at: 1_798_200_000 } }))
+			await open(page, '#configuracion/estado')
+			const last = shown(page, 'Último trabajo terminado')
+			await expect(last).toContainText(LONG_NAME)
+			expect(await fits(page), 'the page with the long name').toBe(true)
+			expect(await covered(page)).toEqual([])
+			// A name that may break at any letter must not leave its column a letter wide.
+			expect(await last.evaluate((value) => value.offsetWidth / value.parentElement.offsetWidth), 'the value\'s share of the list').toBeGreaterThan(1 / 3)
+			await page.unroute(ESTADO)
+		})
 	})
 }
 
