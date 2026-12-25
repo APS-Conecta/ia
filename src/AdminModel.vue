@@ -19,7 +19,7 @@
 				{{ change.step === 'check' ? 'Comprobando que responde…' : 'Empieza en menos de 5 minutos.' }}
 			</p>
 			<p class="muted">
-				El modelo en uso sigue trabajando hasta que el nuevo responda. Puedes cerrar esta página.
+				El modelo en uso sigue trabajando hasta que el nuevo responda. Mientras se comprueba, el trabajo en fila puede esperar unos minutos. Puedes cerrar esta página.
 			</p>
 		</NcNoteCard>
 		<NcNoteCard

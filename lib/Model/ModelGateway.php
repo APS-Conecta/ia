@@ -42,8 +42,10 @@ class ModelGateway {
 	public const PIECE = 'piece:';
 	/** The language every Piece is in: the connector has no admin-wide one (spec ia#53). */
 	private const LANGUAGE = 'es';
-	/** Seconds a task may run: the connector's request timeout, as the suite sets it (gestion-aio#167), plus 5 minutes. */
-	public const STUCK = 900 + 5 * 60;
+	/** The connector's request timeout in seconds, as the suite sets it (gestion-aio#167). */
+	public const REQUEST_TIMEOUT = 900;
+	/** Seconds a task may run: the connector's request timeout plus 5 minutes. */
+	public const STUCK = self::REQUEST_TIMEOUT + 5 * 60;
 
 	public function __construct(
 		private IManager $taskProcessing,

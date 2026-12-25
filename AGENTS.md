@@ -28,8 +28,10 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   the model server (gestion-aio#ADR-0005), but for `Engine`, with which the Model switch downloads, checks and deletes
   Models (ADR 0006). Never `runTask` inside a web request.
 - **Tests at two seams** (APS-Conecta/gestion-aio#162 and spec ia#53, Testing Decisions). Seam 1, `tests/seam/`, reaches the app
-  only through its OCS API and occ, against the throwaway instance with the real Model and Speech model. Seam 2,
-  `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
+  only through its OCS API and occ, against the throwaway instance with the real Model and Speech model. The
+  Engine outcomes that the harness's own can't be made to give (a full disk, a stop half-way) come from the
+  stand-in `tests/seam/fixtures/engine.php`. Seam 2, `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the
+  same kind of instance, a synthetic
   meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it
   sends; a server answer or browser API it needs outside the instance's control is stubbed in the test
   (`page.route`, `page.evaluate`). Neither asserts the Model's or the Speech model's wording beyond «not empty».

@@ -37,10 +37,10 @@ class ModelSwitch {
 	private const REPLACED = 'model_replaced';
 	/**
 	 * Seconds after which nothing can still ask a replaced Model: TaskProcessing's worker, which keeps the
-	 * connector's settings from its start, lasts 5 minutes in the suite, and its last task as long as a
-	 * task may run.
+	 * connector's settings from its start, lasts 5 minutes in the suite, and its last task at most the
+	 * connector's request timeout.
 	 */
-	private const DRAIN = 5 * 60 + 900;
+	private const DRAIN = 5 * 60 + ModelGateway::REQUEST_TIMEOUT;
 
 	public function __construct(
 		private Settings $settings,
@@ -111,12 +111,8 @@ class ModelSwitch {
 	}
 
 	private function go(string $tag): void {
-		$model = $this->settings->offeredModels()[$tag] ?? null;
-		if ($model === null) {
-			$this->fail('Ya no está en la lista de este servidor.');
-			return;
-		}
 		try {
+			$model = $this->offered($tag);
 			$this->save($model, 'download');
 			$shown = 0;
 			$this->engine->pull($tag, function (int $bytes) use ($model, &$shown): void {
@@ -127,15 +123,24 @@ class ModelSwitch {
 			});
 			$this->save($model, 'check', 100);
 			$this->engine->tryOut($tag);
-			$this->replaceBy($model);
+			// The download can take an hour: the suite may have changed its list, or somebody moved the connector, since.
+			$this->replaceBy($this->offered($tag));
 		} catch (Unavailable $e) {
 			$this->fail($e->getMessage());
 		}
 	}
 
+	/**
+	 * @return array{model: string, name: string, downloadGb: float, extraParams: string}
+	 * @throws Unavailable when this server doesn't offer $tag
+	 */
+	private function offered(string $tag): array {
+		return $this->settings->offeredModels()[$tag] ?? throw new Unavailable('Ya no está en la lista de este servidor.');
+	}
+
 	/** @param array{model: string, extraParams: string} $model */
 	private function replaceBy(array $model): void {
-		// What this switch replaces is what the connector holds now: the download takes long, and the suite may have moved it.
+		// What this switch replaces is what the connector holds now, not at its start.
 		$old = $this->settings->models()['model'];
 		if ($old !== '') {
 			$this->config->setValueArray(Application::APP_ID, self::REPLACED, [$old => $this->time->getTime()] + $this->replaced());
