@@ -79,8 +79,15 @@ final class AdminSettingsTest extends SeamTestCase {
 			// The suite builds its Model with the server's CPUs under the pin's tag and «-aps» (APS-Conecta/ia#134).
 			self::occ('config:app:set', '--value=' . $tag . '-aps', ...$key);
 			// The web server keeps app config in APCu for 3 s (AppConfig::LOCAL_CACHE_TTL), which occ can't clear.
-			sleep(4);
-			$models = self::ocs(self::admin(), 'GET', self::SETTINGS)['data']['models'];
+			$admin = self::admin();
+			$until = time() + 30;
+			do {
+				$models = self::ocs($admin, 'GET', self::SETTINGS)['data']['models'];
+				if ($models['model'] === $tag) {
+					break;
+				}
+				sleep(1);
+			} while (time() < $until);
 			// The Speech model's id is the one the Makefile's SETTINGS give the connector.
 			self::assertSame(['model' => $tag, 'speech' => 'parakeet'], $models);
 		} finally {

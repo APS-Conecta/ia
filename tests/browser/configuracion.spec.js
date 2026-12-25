@@ -5,25 +5,15 @@
 // groups and Off hours under «General» and both are kept; Nextcloud's administration page leads
 // there; its tabs work with the arrow keys and at a phone's width.
 
-const { expect, test: base } = require('@playwright/test')
+const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { changeAnswer, refused } = require('./escriba')
-const { login, occ, open, person, remove } = require('./instance')
+const { login, occ, open, shown, test } = require('./instance')
 
 /** The read and the save of «General»'s Editor groups and Off hours. */
 const SAVE = /\/api\/v1\/admin\/settings$/
 /** «Estado»'s answer. */
 const ESTADO = /\/api\/v1\/admin\/estado$/
-
-/** Each test's admin: a fresh account in the admin group, removed afterwards. */
-const test = base.extend({
-	admin: async ({}, use) => {
-		const admin = person()
-		occ(['group:adduser', 'admin', admin.uid])
-		await use(admin)
-		remove(admin.uid)
-	},
-})
 
 /** Waits for «General»'s next save and answers its response's status. */
 const saved = (page) => page.waitForResponse((response) => SAVE.test(response.url()) && response.request().method() === 'PUT').then((response) => response.status())
@@ -39,7 +29,7 @@ test('an admin changes the Editor groups and Off hours in «Configuración», an
 		await expect(page.getByRole('heading', { name: 'Configuración', level: 2 })).toBeVisible()
 		await expect(page.getByRole('list', { name: 'Quién administra «IA»' }).getByRole('listitem').filter({ hasText: 'admin' })).toBeVisible()
 		await expect(page.getByRole('heading', { name: 'Modelo', exact: true })).toBeVisible()
-		await expect(page.locator('dt', { hasText: /^Modelo de voz$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText('parakeet')
+		await expect(shown(page, 'Modelo de voz')).toHaveText('parakeet')
 
 		const picker = page.getByLabel('Grupos editores')
 		await picker.click()
@@ -47,7 +37,7 @@ test('an admin changes the Editor groups and Off hours in «Configuración», an
 		let save = saved(page)
 		await page.getByRole('option').filter({ hasText: groupName }).click()
 		expect(await save).toBe(200)
-		await expect(page.getByText('Guardado', { exact: true }).last()).toBeVisible()
+		await expect(page.getByText('Guardado', { exact: true })).toBeVisible()
 		for (const [label, time] of [['Desde', '21:30'], ['Hasta', '05:15']]) {
 			save = saved(page)
 			await page.getByLabel(label).fill(time)

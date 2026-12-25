@@ -6,10 +6,10 @@
 // Speech model, the Pieces waiting and the Recordings' disk, and the Interrumpida Meetings, which an
 // admin ends or deletes (#66).
 
-const { expect, test: base } = require('@playwright/test')
+const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { SPOKEN_WAV, changeAnswer, endsAlone, hold, meetingStarted, piecePut, refused, shownAt } = require('./escriba')
-const { folder, login, ocs, ocsAnswer, occ, open, person, remove, tick } = require('./instance')
+const { folder, login, ocs, ocsAnswer, occ, open, person, remove, shown, test: shared, tick } = require('./instance')
 
 /** «Configuración»'s two tabs. */
 const GENERAL = '#configuracion'
@@ -23,13 +23,10 @@ const ESTADO = /\/api\/v1\/admin\/estado$/
 /** A gibibyte, as «Estado» counts the Recordings' disk. */
 const GIB = 1024 ** 3
 
-/** Each test's admin: a fresh account in the admin group, removed afterwards with the settings it changed. */
-const test = base.extend({
-	admin: async ({}, use) => {
-		const admin = person()
-		occ(['group:adduser', 'admin', admin.uid])
+/** The shared `admin`, with the settings a test changes reset after it. */
+const test = shared.extend({
+	admin: async ({ admin }, use) => {
 		await use(admin)
-		remove(admin.uid)
 		occ(['config:app:delete', 'ia', 'escriba_enabled'])
 		occ(['config:app:delete', 'ia', 'escriba_groups'])
 		occ(['theming:config', 'name', '--reset'])
@@ -132,9 +129,6 @@ async function estadoAs(page, change) {
 	await page.unroute(ESTADO)
 	return data
 }
-
-/** What «Estado» shows beside one of its terms («Modelo de voz», «Libre» …). */
-const shown = (page, term) => page.locator('dt', { hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')
 
 test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\' disk, never naming the engine', async ({ page, admin }) => {
 	await login(page, admin)

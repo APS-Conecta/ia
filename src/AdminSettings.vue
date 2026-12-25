@@ -10,6 +10,23 @@
 		</NcSettingsSection>
 
 		<NcSettingsSection
+			name="Grupos editores"
+			description="Sus miembros crean boletines y acciones automáticas.">
+			<NcSelect
+				v-if="settings"
+				v-model="settings.editorGroups"
+				inputLabel="Grupos editores"
+				placeholder="Agregar un grupo…"
+				label="name"
+				:options="found"
+				:loading="searching"
+				:filterable="false"
+				multiple
+				@search="search"
+				@update:modelValue="save" />
+		</NcSettingsSection>
+
+		<NcSettingsSection
 			name="Fuera de horario"
 			description="Los boletines y las acciones automáticas corren solo en este horario, para no hacer esperar a quienes usan «IA» de día. Si el servidor se apaga de noche, muévelo, por ejemplo a 13:00–14:00.">
 			<NcLoadingIcon v-if="!settings" :size="32" />
@@ -30,23 +47,6 @@
 					@change="save" />
 				<span class="zone">{{ zone }}</span>
 			</div>
-		</NcSettingsSection>
-
-		<NcSettingsSection
-			name="Grupos editores"
-			description="Sus miembros crean boletines y acciones automáticas.">
-			<NcSelect
-				v-if="settings"
-				v-model="settings.editorGroups"
-				inputLabel="Grupos editores"
-				placeholder="Agregar un grupo…"
-				label="name"
-				:options="found"
-				:loading="searching"
-				:filterable="false"
-				multiple
-				@search="search"
-				@update:modelValue="save" />
 		</NcSettingsSection>
 
 		<NcSettingsSection name="Modelo">

@@ -16,7 +16,7 @@ use OCP\IConfig;
 use OCP\IGroupManager;
 
 /**
- * What the admin sets on the «IA» page (gestion-aio#162, Limits): the Editor groups, Off hours,
+ * What the admin sets in «Configuración» (gestion-aio#162, Limits): the Editor groups, Off hours,
  * and whether «Escriba Virtual» is on and for which groups (spec ia#53), read from the app config
  * on every call, so a change counts at once.
  */
