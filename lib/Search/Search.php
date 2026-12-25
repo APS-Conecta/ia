@@ -35,11 +35,11 @@ class Search {
 
 	/**
 	 * @return list<IaPassage> the best first
-	 * @throws Refused when $question is empty or too long
+	 * @throws Refused when $question is empty, no text in UTF-8, or too long
 	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
 	 */
-	public function ask(string $userId, string $question): array {
-		if (trim($question) === '') {
+	public function ask(string $userId, #[\SensitiveParameter] string $question): array {
+		if (!mb_check_encoding($question, 'UTF-8') || trim($question) === '') {
 			throw new Refused('Escribe tu pregunta.');
 		}
 		if (mb_strlen($question) > self::LONGEST) {

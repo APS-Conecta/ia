@@ -5,7 +5,7 @@
     <summary>Revisa documentos y escribe boletines con el modelo local de la suite.</summary>
     <description><![CDATA[«IA» revisa los documentos que el personal le pide, o los que llegan a una carpeta con acción automática, y escribe boletines a partir de las fuentes que elige un grupo editor.
 
-El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que la persona para la que trabaja puede abrir.]]></description>
+El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que la persona para la que trabaja puede abrir. Para las búsquedas en los documentos lee en un índice los de todas las personas, menos los de la carpeta Recursos Humanos, y cada una recibe solo pasajes de lo que puede abrir en ese momento.]]></description>
     <version>0.3.0</version>
     <licence>AGPL-3.0-or-later</licence>
     <author>APS Conecta</author>

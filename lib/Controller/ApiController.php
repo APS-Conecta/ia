@@ -1150,7 +1150,7 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::SEARCH_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/search')]
-	public function search(string $question): DataResponse {
+	public function search(#[\SensitiveParameter] string $question): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse(['passages' => $this->search->ask($this->user(), $question)]));
 	}
 

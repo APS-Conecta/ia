@@ -30,8 +30,9 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
 - **Tests at two seams** (APS-Conecta/gestion-aio#162 and spec ia#53, Testing Decisions). Seam 1, `tests/seam/`, reaches the app
   only through its OCS API and occ, against the throwaway instance with the real Model and Speech model. The
   Engine outcomes that the harness's own can't be made to give (a full disk, a stop half-way) come from the
-  stand-in `tests/seam/fixtures/engine.php`. Seam 2, `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the
-  same kind of instance, a synthetic
+  stand-in `tests/seam/fixtures/engine.php`. A suite's reader that takes its time on demand comes from
+  `tests/seam/fixtures/reader.php`. SearchTest also asks Elasticsearch itself, for what must not be in the index. Seam 2,
+  `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
   meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it
   sends; a server answer or browser API it needs outside the instance's control is stubbed in the test
   (`page.route`, `page.evaluate`). Neither asserts the Model's or the Speech model's wording beyond «not empty».
@@ -59,5 +60,5 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
 - **Code style:** one per language, each language's standard tool as shipped (rule 13 of «Estándares de código»):
   `make style`, the first step of `make test`, checks it, and `make format` writes what the tools fix. Vendored
   code (`lib/Vendor/`) stays out.
-- **The Model pin** (`MODEL`, `MODEL_DIGEST` in the Makefile) and the Ollama and Speech model images in
-  `compose.dev.yaml` follow the suite's pins in gestion-aio; move them only when the suite moves.
+- **The Model pin** (`MODEL`, `MODEL_DIGEST` in the Makefile) and the Ollama, Speech model, Elasticsearch and
+  reader images in `compose.dev.yaml` follow the suite's pins in gestion-aio; move them only when the suite moves.

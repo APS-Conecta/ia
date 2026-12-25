@@ -18,7 +18,7 @@ use Throwable;
  * `occ ia:index` builds again (ADR 0008). It answers whatever matches: who may read it is Search's to check.
  *
  * What Elasticsearch says is never logged nor shown, since it can quote a passage or a question; only the call and its
- * status are.
+ * status are. Nextcloud logs an exception's trace with its arguments: those that carry either are SensitiveParameter.
  *
  * @psalm-type Hit = array{file: int, etag: string, text: string, place: string, date: string}
  */
@@ -71,7 +71,7 @@ class PassageIndex {
 	 * @param list<array{text: string, place: string}> $passages
 	 * @throws Unavailable
 	 */
-	public function put(int $file, string $etag, array $above, string $date, int $stored, array $passages): void {
+	public function put(int $file, string $etag, array $above, string $date, int $stored, #[\SensitiveParameter] array $passages): void {
 		$this->exist();
 		$this->remove($file);
 		foreach (array_chunk($passages, self::BATCH, true) as $batch) {
@@ -112,7 +112,7 @@ class PassageIndex {
 	 * @return iterable<Hit>
 	 * @throws Unavailable
 	 */
-	public function search(string $question, array $roots, int $page): iterable {
+	public function search(#[\SensitiveParameter] string $question, array $roots, int $page): iterable {
 		$query = [
 			'size' => $page,
 			'query' => ['bool' => ['must' => ['match' => ['text' => $question]], 'filter' => ['terms' => ['above' => $roots]]]],
@@ -156,7 +156,7 @@ class PassageIndex {
 	 * @return ?array<mixed> what Elasticsearch answers, or null when there is no such index
 	 * @throws Unavailable when it answers anything else, or nothing
 	 */
-	private function ask(string $method, string $path, string $body = ''): ?array {
+	private function ask(string $method, string $path, #[\SensitiveParameter] string $body = ''): ?array {
 		$address = parse_url($this->settings->elasticHost()) ?: [];
 		try {
 			// The password goes apart from the address, which an error could quote.
