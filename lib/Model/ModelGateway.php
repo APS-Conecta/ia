@@ -192,6 +192,21 @@ class ModelGateway {
 	}
 
 	/**
+	 * What a person typed, as every prompt quotes it: its lines and words, without the marks that
+	 * divide a prompt. A run of < or > becomes a space, « and » become ", blank lines go, and the
+	 * END word on a line of its own joins the line above.
+	 */
+	public static function quoted(string $typed): string {
+		$end = '[\h*.#]*' . self::END . '[\h*.#]*$';
+		return trim((string)preg_replace(['/<{2,}|>{2,}/', '/(?:\h*\R)+/u', "/\n(?=$end)/imu"], [' ', "\n", ' '], strtr($typed, ['«' => '"', '»' => '"'])));
+	}
+
+	/** quoted() in one line: a name, or what a prompt lists line by line. */
+	public static function quotedLine(string $typed): string {
+		return trim((string)preg_replace('/[\p{Z}\p{Cc}]+/u', ' ', self::quoted($typed)));
+	}
+
+	/**
 	 * The Model's line-formatted answer, read leniently: one map per line of `KEY: value` fields
 	 * split by `|`, keys upper-cased without accents, list marks dropped. What follows the END
 	 * line is ignored; an answer without it was cut, so its last line is dropped.
