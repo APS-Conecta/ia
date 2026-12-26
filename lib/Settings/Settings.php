@@ -48,6 +48,8 @@ class Settings {
 	private const HOURS = 'off_hours';
 	/** The «IA» contract's address of the suite's reader. */
 	private const READER_URL = 'reader_url';
+	/** The «IA» contract's embedding model: the Engine's `url` and the `model`'s tag, or nothing where the suite runs none. */
+	private const EMBEDDINGS = 'embeddings';
 	/** The suite's full-text search app, which holds Elasticsearch's address. */
 	private const FULL_TEXT = 'fulltextsearch_elasticsearch';
 	/** The «IA» contract's time of the suite's nightly backup, HH:MM in UTC, written by the installer once the install is done. */
@@ -125,6 +127,12 @@ class Settings {
 	/** The address of the suite's reader with its final slash, from the «IA» contract; '' on a server without one. */
 	public function readerUrl(): string {
 		return $this->appConfig->getValueString(Application::APP_ID, self::READER_URL);
+	}
+
+	/** @return ?array{url: string, model: string} the Engine that makes vectors and its embedding model, from the «IA» contract; null on a server without them */
+	public function embeddings(): ?array {
+		['url' => $url, 'model' => $model] = $this->appConfig->getValueArray(Application::APP_ID, self::EMBEDDINGS) + ['url' => '', 'model' => ''];
+		return $url === '' || $model === '' ? null : ['url' => $url, 'model' => $model];
 	}
 
 	/** Elasticsearch's address as the suite gave it to its full-text search, '' without one. It holds a password: never log, show or copy it. */

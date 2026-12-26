@@ -14,30 +14,37 @@ use OCA\Ia\Unavailable;
 use OCP\AppFramework\Db\DoesNotExistException;
 
 /**
- * A question answered with passages of the documents its person can open (ADR 0008): the index is asked only for what is
- * under their Files, and each file is then checked live, as them, before any of its text leaves. What the check drops
- * is not told, and the next best takes its place.
+ * A question answered with passages of the documents its person can open (ADR 0008), found by its words and by its
+ * meaning: the index is asked only for what is under their Files, and each file is then checked live, as them, before any
+ * of its text leaves. What the check drops is not told, and the next best takes its place. Without the question's vector
+ * the words alone answer, and nobody is told.
  *
  * @psalm-import-type IaPassage from ResponseDefinitions
  * @psalm-import-type IaPassageText from ResponseDefinitions
+ * @psalm-import-type Hit from PassageIndex
  */
 class Search {
 	/** The passages an answer holds at most (spec ia#208). */
 	private const PASSAGES = 6;
-	/** Passages asked of the index at a time: some of them are dropped. */
-	private const PAGE = 50;
+	/** What meaning weighs against words, from 0 to 1, as measured (APS-Conecta/ia#209). */
+	public const MEANING = 0.8;
+	/** The constant of reciprocal rank fusion: how fast a rank's share falls (Cormack et al., 2009). */
+	private const FUSION = 60;
 	/** Characters a question may have. */
 	private const LONGEST = 1000;
 	/** Passages shown on each side of a quote. */
 	private const AROUND = 2;
 	/** Bytes at a passage's end within which the reader takes what the next one repeats: up to 52 tokens. */
 	private const REPEATED = 600;
+	/** An article's number, as a question names it and as a passage opens with it: «artículo 35 bis». */
+	private const NUMBER = 'art[íi]culo\s+(\d+)\s*[º°]?(?:\s+(bis|ter|qu[áa]ter|quinquies))?\b';
 	/** The name of its article that a passage opens with, as the reader writes it: «Artículo 13.-», «Artículo 5 bis.-». */
 	private const ARTICLE = '(?:Art[íi]culo|ART[ÍI]CULO)\s[^\n.\-–]+(?:\.º[^\n.\-–]*)?[.\-–]+';
 
 	public function __construct(
 		private Access $access,
 		private PassageIndex $index,
+		private Embeddings $embeddings,
 	) {
 	}
 
@@ -53,30 +60,76 @@ class Search {
 		if (mb_strlen($question) > self::LONGEST) {
 			throw new Refused('Tu pregunta puede tener hasta ' . self::LONGEST . ' caracteres.');
 		}
+		$roots = $this->access->roots($userId);
+		$vector = $this->embeddings->ofQuestion($question);
 		$files = [];
-		$passages = [];
-		foreach ($this->index->search($question, $this->access->roots($userId), self::PAGE) as $hit) {
-			$file = $files[$hit['file']] ??= $this->access->file($userId, $hit['file']) ?? false;
-			// A file changed since it was read may no longer say this.
-			if ($file === false || $file->getEtag() !== $hit['etag']) {
-				continue;
+		do {
+			$passages = [];
+			$dropped = array_keys($files, false, true);
+			foreach (self::namedFirst($question, self::joined(
+				$this->index->byWords($question, $roots, $dropped),
+				$vector === null ? [] : $this->index->byMeaning($vector, (string)$this->embeddings->model(), $roots, $dropped),
+			)) as $hit) {
+				$file = $files[$hit['file']] ??= $this->access->file($userId, $hit['file']) ?? false;
+				// A file changed since it was read may no longer say this.
+				if ($file === false || $file->getEtag() !== $hit['etag']) {
+					$files[$hit['file']] = false;
+					continue;
+				}
+				$passages[] = [
+					'quote' => $hit['text'],
+					'fileId' => $hit['file'],
+					'position' => $hit['position'],
+					'etag' => $hit['etag'],
+					'name' => $file->getName(),
+					'folder' => $this->access->path($userId, $file->getParent()),
+					'place' => $hit['place'],
+					'scanned' => $hit['scanned'],
+					'date' => $hit['date'],
+				];
+				if (count($passages) === self::PASSAGES) {
+					return $passages;
+				}
 			}
-			$passages[] = [
-				'quote' => $hit['text'],
-				'fileId' => $hit['file'],
-				'position' => $hit['position'],
-				'etag' => $hit['etag'],
-				'name' => $file->getName(),
-				'folder' => $this->access->path($userId, $file->getParent()),
-				'place' => $hit['place'],
-				'scanned' => $hit['scanned'],
-				'date' => $hit['date'],
-			];
-			if (count($passages) === self::PASSAGES) {
-				break;
+			// Too few: again, without the files that were dropped.
+		} while ($dropped !== array_keys($files, false, true));
+		return $passages;
+	}
+
+	/**
+	 * $ranking with the articles whose number $question names before the rest: to a vector, «35» and «35 bis» are the same.
+	 *
+	 * @param array<string, Hit> $ranking
+	 * @return list<Hit>
+	 */
+	private static function namedFirst(#[\SensitiveParameter] string $question, #[\SensitiveParameter] array $ranking): array {
+		$numbers = static function (string $pattern, string $text): array {
+			preg_match_all("/$pattern/iu", $text, $found, PREG_SET_ORDER);
+			return array_map(static fn (array $one): string => $one[1] . mb_strtolower($one[2] ?? ''), $found);
+		};
+		$asked = $numbers(self::NUMBER, $question);
+		$named = array_filter($ranking, static fn (array $hit): bool => array_intersect($numbers('^' . self::NUMBER, $hit['text']), $asked) !== []);
+		return array_values($named + $ranking);
+	}
+
+	/**
+	 * Two rankings of passages joined by reciprocal rank fusion, «IA»'s own as Elasticsearch's is not in its free licence.
+	 *
+	 * @template T
+	 * @param array<string, T> $words by the passage's id, the best first
+	 * @param array<string, T> $meaning the same
+	 * @param float $weight the meaning's, from 0 to 1; the words' is the rest
+	 * @return array<string, T> the same
+	 */
+	public static function joined(#[\SensitiveParameter] array $words, #[\SensitiveParameter] array $meaning, float $weight = self::MEANING): array {
+		$scores = [];
+		foreach ([[$words, 1 - $weight], [$meaning, $weight]] as [$ranking, $share]) {
+			foreach (array_keys($ranking) as $rank => $id) {
+				$scores[$id] = ($scores[$id] ?? 0) + $share / (self::FUSION + $rank + 1);
 			}
 		}
-		return $passages;
+		arsort($scores);
+		return array_replace($scores, $words + $meaning);
 	}
 
 	/**

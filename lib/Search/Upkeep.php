@@ -34,14 +34,19 @@ use Throwable;
  *    that was lost are this too. What it finds waits for Off hours.
  * 3. **Reads** the files in line one at a time, behind all other work of «IA» (Runs::busy), by day only those that were
  *    noted and no scan of over SCANNED_BY_DAY pages. No file is begun during the nightly backup's pause (Health::paused).
+ * 4. **Embeds**, with no file left to read and under the same rules, the passages that lack their vector, one at a time;
+ *    by day only when they are few. Until then their words find them.
  *
- * When Elasticsearch or the reader doesn't answer the turn ends, and the next one goes on. A server without them does nothing.
+ * When Elasticsearch, the reader or the Engine doesn't answer the turn ends, and the next one goes on. A server
+ * without the first two does nothing, and one without an embedding model only leaves out the last step.
  */
 class Upkeep {
 	/** Seconds in which a turn begins to read files: it ends before the next one. */
 	private const TURN = RunJob::INTERVAL - 60;
 	/** Pages with no text layer that a file read by day may have; the reader takes 3 to 5 seconds for each. */
 	private const SCANNED_BY_DAY = 5;
+	/** Passages without a vector that wait for Off hours when there are more: a day's documents have less, a first pass and another model more. */
+	private const EMBEDDED_BY_DAY = 100;
 	/** Files erased per request: Elasticsearch takes up to 65,536 ids in one. */
 	private const ERASED = 10_000;
 	/** The date of the last night whose comparison ended, as Settings::offHoursDate gives it. */
@@ -51,6 +56,7 @@ class Upkeep {
 		private Access $access,
 		private Indexer $indexer,
 		private PassageIndex $index,
+		private Embeddings $embeddings,
 		private IndexFileMapper $files,
 		private Runs $runs,
 		private Health $health,
@@ -71,7 +77,7 @@ class Upkeep {
 		try {
 			do {
 				$this->look();
-			} while ($this->read() && $this->time->getTime() < $until);
+			} while (($this->read() || $this->embed()) && $this->time->getTime() < $until);
 		} catch (Unavailable) {
 			// It is in the log already.
 		} catch (Throwable $e) {
@@ -175,6 +181,26 @@ class Upkeep {
 		} catch (Refused) {
 			// The indexer kept it with its reason, or it changed and stays in line.
 		}
+		return true;
+	}
+
+	/** Has the vector made of the next passage that lacks it. False when there is none for now, or «IA» has other work or a backup ahead. */
+	private function embed(): bool {
+		if ($this->health->paused(false) || $this->runs->busy()) {
+			return false;
+		}
+		$most = $this->settings->isOffHours($this->time->getDateTime()) ? null : self::EMBEDDED_BY_DAY;
+		// After what reads the app config afresh: the vector is asked of this same model.
+		$model = $this->embeddings->model();
+		if ($model === null) {
+			return false;
+		}
+		$passage = $this->index->unembedded($model, $most);
+		if ($passage === null) {
+			$this->embeddings->load();
+			return false;
+		}
+		$this->index->embed($passage, $model, $this->embeddings->ofPassage($passage['_source']['text']));
 		return true;
 	}
 }
