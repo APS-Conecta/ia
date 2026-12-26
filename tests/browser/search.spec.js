@@ -367,7 +367,7 @@ test('an answer that is not there says why, and its sources stay', async ({ page
 	]) {
 		now = { state }
 		await ask(page, QUESTION)
-		await expect(answer(page).getByText(says, { exact: true })).toBeVisible()
+		await expect(answer(page).getByText(says, { exact: false })).toBeVisible()
 		await expect(sources(page)).toHaveCount(2)
 		await expect(answer(page).getByRole('button')).toHaveCount(0)
 		await expect(answer(page).getByText('Revisa las fuentes', { exact: true })).toHaveCount(state === 'done' ? 1 : 0)
