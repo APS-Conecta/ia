@@ -64,6 +64,12 @@ attempts = for attempt in 1 2 3; do \
 		echo "$(1) failed (attempt $$attempt of 3); retrying in 60 s."; sleep 60; \
 	done
 
+# A pull for attempts to try again: only when docker prints that the registry refuses for a moment (429, 5xx) or gives
+# no answer. Any other failure, as an image or a digest that no registry has, ends the recipe at once (#285).
+# $(call pull,<command>).
+REFUSED := : (429|5[0-9][0-9]) |EOF|timeout|deadline exceeded|connection re(set|fused)
+pull = { answer=$$($(1) 2>&1) || { echo "$$answer"; echo "$$answer" | grep -qE '$(REFUSED)' || exit 1; false; }; }
+
 # A store app from its archive, downloaded only when the cache does not hold it at the pinned SHA-256: GitHub can
 # refuse a download, and Nextcloud's app:enable and app:install each download a missing app in one attempt (#280),
 # so app:enable runs once the app is in custom_apps. $(call store-app,<app>,<version>,<SHA-256>).
@@ -78,7 +84,12 @@ endef
 
 .PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality search-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest app-versions clean
 
+# The images that Dockerfile.test names are pulled first: the build needs no registry for an image that docker holds,
+# so a refused pull is tried again and a build error is not.
 build-test-image:
+	for image in $$(sed -nE 's/^(FROM |COPY --from=)([^ ]+).*/\2/p' Dockerfile.test); do \
+		docker image inspect "$$image" >/dev/null 2>&1 || $(call attempts,The pull of $$image,$(call pull,docker pull "$$image")); \
+	done
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
 
 # Vendor lands through the container, so no host PHP is needed.
@@ -126,6 +137,7 @@ bundles:
 instance-up:
 	# With no models cached, Docker would make their folder's parent too, as root, and the store apps' archives go there.
 	mkdir -p $(HOME)/.cache
+	$(call attempts,The pull of the instance's images,$(call pull,$(COMPOSE) pull --policy missing))
 	$(COMPOSE) up -d --wait
 	# The Model, pulled only when Ollama does not hold it at the pinned digest, asked from the
 	# instance's Nextcloud container (model-held, as model-check asks it at the gate): ollama pull
