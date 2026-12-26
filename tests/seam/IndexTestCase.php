@@ -17,6 +17,8 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected const NOWHERE = '127.0.0.1:9';
 	/** Where a stand-in for the reader or for Elasticsearch listens. */
 	protected const STAND_IN = '127.0.0.1:8098';
+	/** Seconds to read all that the instance holds. */
+	private const NIGHT = 900;
 	/** What a group may do in a team folder of this class. */
 	protected const PERMISSIONS = ['read', 'write', 'delete', 'share'];
 
@@ -31,9 +33,10 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected static string $hr;
 	/** @var array<string, int> the team folders, by name */
 	protected static array $folders = [];
-	/** Elasticsearch's address and the reader's, as the instance has them. */
+	/** Elasticsearch's address, the reader's and the embedding model's contract, as the instance has them. */
 	protected static string $elastic;
 	protected static string $reader;
+	protected static string $embeddings;
 
 	public static function setUpBeforeClass(): void {
 		// Everything is logged, so that what is not in the logs is never there.
@@ -45,6 +48,9 @@ abstract class IndexTestCase extends SeamTestCase {
 		}
 		self::$elastic = trim(self::occ('config:app:get', 'fulltextsearch_elasticsearch', 'elastic_host'));
 		self::$reader = trim(self::occ('config:app:get', 'ia', 'reader_url'));
+		// By words alone, as before a document has its vectors: MeaningTest turns the embedding model on.
+		self::$embeddings = trim(self::occ('config:app:get', 'ia', 'embeddings'));
+		self::embeddingsAt('[]');
 		// What a run before this one stored.
 		self::emptied();
 		self::$tag = 'marca' . bin2hex(random_bytes(4));
@@ -63,6 +69,7 @@ abstract class IndexTestCase extends SeamTestCase {
 		self::$folders = [];
 		self::occ('config:system:delete', 'skeletondirectory');
 		self::occ('log:manage', '--level=warning');
+		self::embeddingsAt(self::$embeddings);
 		parent::tearDownAfterClass();
 	}
 
@@ -103,6 +110,31 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected static function stored(string $needle): array {
 		$hits = self::elastic('POST', 'ia-passages-*/_search', ['size' => 10000])['hits']['hits'];
 		return array_values(array_filter(array_column(array_column($hits, '_source'), 'text'), static fn (string $text): bool => str_contains($text, $needle)));
+	}
+
+	/** The Off hours of a night not compared yet, with $run in them: by default, the turns it takes to look at and read all that waits. */
+	protected static function atNight(?callable $run = null): void {
+		self::occExit([], 'config:app:delete', 'ia', 'index_compared');
+		self::offHoursNow();
+		if ($run !== null) {
+			$run();
+		} else {
+			self::until(static function (): bool {
+				self::indexJob();
+				return self::rows('ia_index_files', 'state < 3') === [];
+			}, 'every file is read', self::NIGHT);
+		}
+		self::offHoursLater();
+	}
+
+	/** Runs $run while the Speech model has a Piece of a Meeting: work of «IA» that goes before the index's. */
+	protected static function whileAPieceIsTranscribed(callable $run): void {
+		self::sql("INSERT INTO *PREFIX*ia_pieces (meeting_id, sequence, offset_ms, duration_ms, state) VALUES (0, 0, 0, 1000, 'transcribing')");
+		try {
+			$run();
+		} finally {
+			self::sql('DELETE FROM *PREFIX*ia_pieces WHERE meeting_id = 0');
+		}
 	}
 
 	/** Deletes «IA»'s index, of whatever format. */
@@ -170,5 +202,10 @@ abstract class IndexTestCase extends SeamTestCase {
 
 	protected static function elasticAt(string $host): void {
 		self::occ('config:app:set', 'fulltextsearch_elasticsearch', 'elastic_host', '--value=' . $host);
+	}
+
+	/** Writes the contract's `embeddings`, $json, as the installer does. */
+	protected static function embeddingsAt(string $json): void {
+		self::occ('config:app:set', 'ia', 'embeddings', '--type=array', '--value=' . $json);
 	}
 }

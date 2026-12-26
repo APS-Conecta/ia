@@ -17,9 +17,6 @@ use ZipArchive;
 final class UpkeepTest extends IndexTestCase {
 	private const INDEX_JOB = 'OCA\\Ia\\BackgroundJob\\IndexJob';
 
-	/** Seconds to read all that the instance holds. */
-	private const NIGHT = 900;
-
 	/** The stand-in's folder and process. */
 	private static string $dir;
 	/** @var resource */
@@ -250,9 +247,7 @@ final class UpkeepTest extends IndexTestCase {
 			self::tickIn(5);
 			self::assertSame('failed', self::state(self::$directora, $review['review']['id']));
 		});
-		self::sql("INSERT INTO *PREFIX*ia_pieces (meeting_id, sequence, offset_ms, duration_ms, state) VALUES (0, 0, 0, 1000, 'transcribing')");
-		$notRead('the Speech model has a Piece');
-		self::sql('DELETE FROM *PREFIX*ia_pieces WHERE meeting_id = 0');
+		self::whileAPieceIsTranscribed(static fn () => $notRead('the Speech model has a Piece'));
 		self::backupTime(gmdate('H:i', time() + 10 * 60));
 		$notRead('the nightly backup is near');
 		self::occ('config:app:delete', 'ia', 'backup_time');
@@ -341,21 +336,6 @@ final class UpkeepTest extends IndexTestCase {
 	/** @return list<string> what the reader was asked with so far, a document each */
 	private static function asks(): array {
 		return @file(self::$dir . '/asks', FILE_IGNORE_NEW_LINES) ?: [];
-	}
-
-	/** The Off hours of a night not compared yet, with $run in them: by default, the turns it takes to look at and read all that waits. */
-	private static function atNight(?callable $run = null): void {
-		self::occExit([], 'config:app:delete', 'ia', 'index_compared');
-		self::offHoursNow();
-		if ($run !== null) {
-			$run();
-		} else {
-			self::until(static function (): bool {
-				self::indexJob();
-				return self::rows('ia_index_files', 'state < 3') === [];
-			}, 'every file is read', self::NIGHT);
-		}
-		self::offHoursLater();
 	}
 
 	/** The scheduler's own run of the index's job, if Nextcloud lets it have it. */

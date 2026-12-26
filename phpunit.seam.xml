@@ -40,6 +40,7 @@
             <file>tests/seam/InterruptedMeetingTest.php</file>
             <file>tests/seam/IntraVoxPageTest.php</file>
             <file>tests/seam/LateEditionTest.php</file>
+            <file>tests/seam/MeaningTest.php</file>
             <file>tests/seam/SearchTest.php</file>
         </testsuite>
         <testsuite name="suite-3">
