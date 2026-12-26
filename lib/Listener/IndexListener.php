@@ -20,6 +20,10 @@ use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeTouchedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\Files\File;
+use OCP\Files\IRootFolder;
+use OCP\Files\Node;
+use OCP\IUserSession;
+use OCP\Server;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -49,14 +53,31 @@ class IndexListener implements IEventListener {
 	}
 
 	public function handle(Event $event): void {
+		$this->note(static fn (): Node => match (true) {
+			$event instanceof AbstractNodeEvent => $event->getNode(),
+			$event instanceof AbstractNodesEvent => $event->getTarget(),
+			default => $event->getVersion()->getSourceFile(),
+			// A new name can take a file out of the formats the reader knows, and Nextcloud tells of a deleted folder as a file.
+		}, $event instanceof NodeRenamedEvent || $event instanceof NodeDeletedEvent);
+	}
+
+	/**
+	 * The trash bin's old hook post_restore: Team folders 22.0.8 tells of what it restores by no event.
+	 *
+	 * @param array{filePath: string} $restored its path in the Files of who restores it
+	 */
+	public static function restored(array $restored): void {
+		$user = Server::get(IUserSession::class)->getUser();
+		if ($user !== null) {
+			Server::get(self::class)->note(static fn (): Node => Server::get(IRootFolder::class)->getUserFolder($user->getUID())->get($restored['filePath']));
+		}
+	}
+
+	/** @param callable(): Node $changed */
+	private function note(callable $changed, bool $anyFormat = false): void {
 		try {
-			$node = match (true) {
-				$event instanceof AbstractNodeEvent => $event->getNode(),
-				$event instanceof AbstractNodesEvent => $event->getTarget(),
-				default => $event->getVersion()->getSourceFile(),
-			};
-			// A new name can take a file out of the formats the reader knows.
-			if ($event instanceof NodeRenamedEvent || !$node instanceof File || DocumentReader::reads($node->getName())) {
+			$node = $changed();
+			if ($anyFormat || !$node instanceof File || DocumentReader::reads($node->getName())) {
 				$this->files->note($node->getId());
 			}
 		} catch (Throwable $e) {

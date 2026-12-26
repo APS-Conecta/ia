@@ -29,6 +29,7 @@ use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\TaskProcessing\Events\TaskFailedEvent;
 use OCP\TaskProcessing\Events\TaskSuccessfulEvent;
+use OCP\Util;
 use OCP\WorkflowEngine\Events\LoadSettingsScriptsEvent;
 use OCP\WorkflowEngine\Events\RegisterOperationsEvent;
 
@@ -53,6 +54,8 @@ class Application extends App implements IBootstrap {
 		foreach (IndexListener::EVENTS as $event) {
 			$context->registerEventListener($event, IndexListener::class);
 		}
+		// Here and not in boot(), which a WebDAV request doesn't run.
+		Util::connectHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', IndexListener::class, 'restored');
 		$context->registerNotifierService(Notifier::class);
 		$context->registerDashboardWidget(BulletinsWidget::class);
 		$context->registerSetupCheck(ModelCheck::class);

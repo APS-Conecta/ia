@@ -17,6 +17,9 @@ use ZipArchive;
 final class UpkeepTest extends IndexTestCase {
 	private const INDEX_JOB = 'OCA\\Ia\\BackgroundJob\\IndexJob';
 
+	/** Seconds to read all that the instance holds. */
+	private const NIGHT = 900;
+
 	/** The stand-in's folder and process. */
 	private static string $dir;
 	/** @var resource */
@@ -47,11 +50,11 @@ final class UpkeepTest extends IndexTestCase {
 
 	public function testAFileUploadedByDayIsFoundAfterTheNextTurns(): void {
 		$file = self::put('Clínica/pauta.txt', 'Pauta de vacunación contra la hepatitis.');
-		self::assertSame([], self::found(self::$medico, 'hepatitis'));
+		self::assertSame([], self::stored('hepatitis'));
 		// A restart cut the job: Nextcloud keeps it from running for 12 hours, and the next tick puts it in line again.
 		self::sql('UPDATE *PREFIX*jobs SET reserved_at = ' . time() . " WHERE class = '" . self::INDEX_JOB . "'");
 		self::scheduler();
-		self::assertSame([], self::found(self::$medico, 'hepatitis'));
+		self::assertSame([], self::stored('hepatitis'));
 		self::tick();
 		self::scheduler();
 		self::assertSame([$file], self::found(self::$medico, 'hepatitis'));
@@ -168,7 +171,7 @@ final class UpkeepTest extends IndexTestCase {
 		self::indexJob();
 		self::assertSame($asks, self::asks(), 'by day it is asked for once');
 
-		self::atNight(self::indexJob(...));
+		self::atNight();
 		self::assertContains($long, self::found(self::$directora, 'teleferico'));
 	}
 
@@ -176,20 +179,22 @@ final class UpkeepTest extends IndexTestCase {
 		$files = [
 			'pide contraseña' => self::upload(self::$directora, 'protegido.pdf', self::fixture('protegido.pdf')),
 			'archivo dañado' => self::upload(self::$directora, 'roto.pdf', self::fixture('danado.pdf')),
-			'solo imágenes sin texto' => self::upload(self::$directora, 'mancha.pdf', self::fixture('escaneado.pdf')),
+			'solo imágenes sin texto' => self::upload(self::$directora, 'en blanco.png', self::image('')),
 			'sin texto' => self::upload(self::$directora, 'nada.txt', ' '),
 		];
 		$listed = static fn (): array => array_filter($files, static fn (int $file, string $reason): bool => str_contains(self::occ('ia:index', '--unread'), "No se pudo leer el archivo $file: $reason."), ARRAY_FILTER_USE_BOTH);
 		self::indexJob();
 		self::assertSame($files, $listed());
 		self::assertStringNotContainsString('protegido', self::occ('ia:index', '--unread'), 'files go by their id');
+		// What this instance holds from before is read first.
+		self::atNight();
 		$asks = self::asks();
 
 		// Another turn, another name and a night bring nothing new to the reader.
 		self::indexJob();
 		self::transfer(self::$directora, 'MOVE', 'protegido.pdf', 'con clave.pdf');
 		self::indexJob();
-		self::atNight(self::indexJob(...));
+		self::atNight();
 		self::assertSame($asks, self::asks());
 		self::assertSame($files, $listed());
 
@@ -201,11 +206,11 @@ final class UpkeepTest extends IndexTestCase {
 		self::assertCount(count($asks) + 2, self::asks());
 		self::remove(self::$directora, 'nada.txt');
 		self::folder(self::$directora, 'carpeta');
-		self::transfer(self::$directora, 'MOVE', 'mancha.pdf', 'carpeta/mancha.pdf');
+		self::transfer(self::$directora, 'MOVE', 'en blanco.png', 'carpeta/en blanco.png');
 		self::indexJob();
 		self::remove(self::$directora, 'carpeta');
 		self::indexJob();
-		self::atNight(self::indexJob(...));
+		self::atNight();
 		self::assertSame(['archivo dañado' => $files['archivo dañado']], $listed());
 	}
 
@@ -241,13 +246,19 @@ final class UpkeepTest extends IndexTestCase {
 		self::ocs(self::$directora, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload(self::$directora, "otro $name", self::fixture($name))]);
 		self::indexJob();
 		self::assertSame([$file], self::found(self::$medico, 'estacionamientos'));
+		// It ends too, for the next tests' nights.
+		self::upload(self::$directora, "otro $name", self::fixture('danado.pdf'));
+		self::atNight(static fn () => self::tick());
+		self::assertSame([], self::rows('ia_runs', "state IN ('waiting', 'working')"));
 	}
 
 	public function testTheNightFindsWhatNoEventToldAndReadsNothingTwice(): void {
 		$kept = self::put('Clínica/sigue.txt', 'Catastro de equipos, sigue igual.');
 		$gone = self::put('se va.txt', 'Catastro de equipos, se va.');
 		self::folder(self::$directora, 'carpeta.txt');
-		self::indexJob();
+		// What it finds changed on disk in the team folders, of the tests before this one, is read first.
+		self::occ('files:scan', self::$directora);
+		self::atNight();
 		self::assertEqualsCanonicalizing([$kept, $gone], self::found(self::$directora, 'catastro de equipos'));
 		$home = self::home(self::$directora);
 		file_put_contents("$home/llega.txt", 'Catastro de equipos, llega. ' . self::$tag);
@@ -258,14 +269,14 @@ final class UpkeepTest extends IndexTestCase {
 		self::assertSame([$kept], self::found(self::$directora, 'catastro de equipos'), 'by day nothing tells of it');
 
 		$asks = self::asks();
-		self::atNight(self::indexJob(...));
+		self::atNight();
 		self::assertEqualsCanonicalizing([$kept, $arrived], self::found(self::$directora, 'catastro de equipos'));
-		self::assertCount(2, self::stored('Catastro de equipos'));
+		self::assertSame([], self::stored('Catastro de equipos, se va. ' . self::$tag));
 		self::assertCount(count($asks) + 1, self::asks(), 'only what arrived is read');
 
 		// An index that was lost is built again the next night, with no command.
 		self::emptied();
-		self::atNight(self::indexJob(...));
+		self::atNight();
 		self::assertEqualsCanonicalizing([$kept, $arrived], self::found(self::$directora, 'catastro de equipos'));
 		// The update that brings the table finds it there on an install that has it.
 		self::migrate('000300Date20261226000000');
@@ -283,18 +294,23 @@ final class UpkeepTest extends IndexTestCase {
 
 	/** Uploads a ZIP file of $pages images with a word in each; its id. */
 	private static function scans(string $name, int $pages): int {
-		$small = imagecreate(130, 40);
-		imagecolorallocate($small, 255, 255, 255);
-		imagestring($small, 5, 20, 12, 'TELEFERICO', imagecolorallocate($small, 0, 0, 0));
-		$image = self::$dir . '/imagen.png';
-		imagepng(imagescale($small, 130 * 5, 40 * 5, IMG_BICUBIC), $image);
 		$zip = new ZipArchive();
 		$zip->open(self::$dir . "/$name", ZipArchive::CREATE);
 		for ($page = 1; $page <= $pages; $page++) {
-			$zip->addFile($image, "$page.png");
+			$zip->addFromString("$page.png", self::image('TELEFERICO'));
 		}
 		$zip->close();
 		return self::upload(self::$directora, $name, (string)file_get_contents(self::$dir . "/$name"));
+	}
+
+	/** A page of a scan, with $word on it. */
+	private static function image(string $word): string {
+		$small = imagecreate(130, 40);
+		imagecolorallocate($small, 255, 255, 255);
+		imagestring($small, 5, 20, 12, $word, imagecolorallocate($small, 0, 0, 0));
+		ob_start();
+		imagepng(imagescale($small, 130 * 5, 40 * 5, IMG_BICUBIC));
+		return (string)ob_get_clean();
 	}
 
 	/** @return list<string> what the reader was asked with so far, a document each */
@@ -302,11 +318,18 @@ final class UpkeepTest extends IndexTestCase {
 		return @file(self::$dir . '/asks', FILE_IGNORE_NEW_LINES) ?: [];
 	}
 
-	/** Runs $run in the Off hours of a night not compared yet. */
-	private static function atNight(callable $run): void {
+	/** The Off hours of a night not compared yet, with $run in them: by default, the turns it takes to look at and read all that waits. */
+	private static function atNight(?callable $run = null): void {
 		self::occExit([], 'config:app:delete', 'ia', 'index_compared');
 		self::offHoursNow();
-		$run();
+		if ($run !== null) {
+			$run();
+		} else {
+			self::until(static function (): bool {
+				self::indexJob();
+				return self::rows('ia_index_files', 'state < 3') === [];
+			}, 'every file is read', self::NIGHT);
+		}
 		self::offHoursLater();
 	}
 
