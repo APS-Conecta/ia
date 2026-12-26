@@ -3,16 +3,19 @@
 //
 // «Buscar en documentos» (APS-Conecta/ia#211): a person asks, reads each source's quote in its text with «Leer aquí»
 // and opens its file, with the mouse and with the keyboard alone at a phone's width. The documents are the person's own,
-// read by the instance's reader into its Elasticsearch.
+// read by the instance's reader into its Elasticsearch. The Model writes nothing here: the nightly backup is always near,
+// and what an Answer says is stubbed (APS-Conecta/ia#214).
 
 const { expect } = require('@playwright/test')
-const { changeAnswer, go, hold, refused } = require('./escriba')
+const { changeAnswer, go, hold, refused, shows } = require('./escriba')
 const { fileId, fits, login, occ, ocsAnswer, open, put, sidebar, test } = require('./instance')
 
 /** The answer about who the person is. */
 const ME = /\/api\/v1\/me$/
 /** A question, and the text around a quote. */
 const SEARCH = /\/api\/v1\/search$/
+/** A look at a question. */
+const QUESTIONS = /\/api\/v1\/questions\/7$/
 const TEXT = /\/api\/v1\/passages\/\d+\/\d+\?etag=/
 /** Nine short articles: the fifth is the one asked for. */
 const LAW = Array.from({ length: 9 }, (_, i) => `Artículo ${i + 1}.- ${i === 4 ? 'La ficha clínica se conserva quince años.' : `Norma general ${i + 1}.`}`).join('\n')
@@ -22,6 +25,16 @@ const QUESTION = '¿Cuántos años se conserva la ficha?'
 /** An Answer source as the server gives one, for a stub. */
 const SOURCE = { quote: 'Cita de prueba.', fileId: 1, position: 0, etag: 'etag-de-prueba', name: 'prueba.txt', folder: '/', place: 'Párrafo 1', scanned: false, date: '2031-03-01' }
 
+/** A stub's Answer that is still in line, after two others. */
+const WAITING = { state: 'waiting', ahead: 2, statements: [] }
+/** A question with two Answer sources and $answer, as the server gives it, for a stub. */
+const asked = (answer, passages = [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `prueba-${id}.txt` }))) => ocsAnswer({ id: 7, question: QUESTION, searched: QUESTION, passages, answer: { ahead: null, statements: [], ...answer } })
+/** Longer than the page's 5 seconds between two looks. */
+const LOOKED = 15_000
+
+test.beforeAll(() => occ(['config:app:set', 'ia', 'backup_time', '--type=string', `--value=${new Date().toISOString().slice(11, 16)}`]))
+test.afterAll(() => occ(['config:app:delete', 'ia', 'backup_time']))
+
 /** Puts $content at $who's file $name and reads it into the index; its file id. */
 async function indexed(who, name, content) {
 	await put(who, name, content)
@@ -30,6 +43,7 @@ async function indexed(who, name, content) {
 	return id
 }
 
+const answer = (page) => page.getByRole('region', { name: 'Respuesta', exact: true })
 const field = (page) => page.getByLabel('¿Qué necesitas saber?')
 const sources = (page) => page.getByRole('region', { name: 'Dónde lo dice' }).getByRole('listitem')
 const reads = (page, number) => page.getByRole('button', { name: `Leer aquí: Fuente ${number}`, exact: true })
@@ -67,8 +81,8 @@ function covered(page, selector) {
 
 test('a question shows its sources, «Leer aquí» marks the quote in its text and «Abrir archivo» opens the file', async ({ page, who }) => {
 	const id = await indexed(who, 'reglamento.txt', LAW)
-	const asked = []
-	page.on('request', (request) => asked.push(request.url()))
+	const urls = []
+	page.on('request', (request) => urls.push(request.url()))
 	await login(page, who)
 
 	await test.step('the menu leads to the start, after «Para ti»', async () => {
@@ -94,6 +108,8 @@ test('a question shows its sources, «Leer aquí» marks the quote in its text a
 		await expect(source.getByText(/^Artículo 5 · \d{1,2} de [a-z]+ de \d{4}$/)).toBeVisible()
 		await expect(source.getByText('Escaneado', { exact: true })).toHaveCount(0)
 		await expect(page.getByText('1. Pregunta.', { exact: true })).toHaveCount(0)
+		await expect(answer(page).getByText('Lee las fuentes mientras tanto.', { exact: true })).toBeVisible()
+		await expect(answer(page).getByRole('status')).toHaveText('En fila')
 	})
 
 	await test.step('«Leer aquí» shows the text around the quote, which is marked, and Escape closes it', async () => {
@@ -116,8 +132,8 @@ test('a question shows its sources, «Leer aquí» marks the quote in its text a
 		await expect(field(page)).toHaveValue(QUESTION)
 		await expect(sources(page)).toHaveCount(1)
 	})
-	expect(asked.filter((url) => SEARCH.test(url))).toHaveLength(1)
-	expect(asked.filter((url) => /conserva|ficha/i.test(url)), 'no address holds the question or the quote').toEqual([])
+	expect(urls.filter((url) => SEARCH.test(url))).toHaveLength(1)
+	expect(urls.filter((url) => /conserva|ficha/i.test(url)), 'no address holds the question or the quote').toEqual([])
 })
 
 test('the whole path works with the keyboard alone at 390 px, where nothing overlaps nor scrolls sideways', async ({ page, who }) => {
@@ -251,7 +267,7 @@ test('the page waits with a named spinner, and only the last thing asked shows',
 	await page.route(SEARCH, async (route) => {
 		const { question } = route.request().postDataJSON()
 		await asks[question]
-		await route.fulfill(ocsAnswer({ passages: [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `${question}-${id}.txt` })) }))
+		await route.fulfill(asked({ state: 'failed' }, [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `${question}-${id}.txt` }))))
 	})
 	const slow = hold()
 	await page.route(TEXT, async (route) => {
@@ -298,6 +314,108 @@ test('the page waits with a named spinner, and only the last thing asked shows',
 	await (await late).finished()
 	await expect(failure).toBeVisible()
 	await expect(page.getByText('Llegó tarde.', { exact: true })).toHaveCount(0)
+})
+
+test('the sources show first, the place in line changes, and the answer is written and copied', async ({ page, who, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+	let now = WAITING
+	await page.route(SEARCH, (route) => route.fulfill(asked(now)))
+	await page.route(QUESTIONS, (route) => route.fulfill(asked(now)))
+	await page.route(TEXT, (route) => route.fulfill(ocsAnswer({ before: '', quote: 'Texto de la fuente.', after: '' })))
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(2)
+	const line = answer(page).getByRole('status')
+	await expect(line).toHaveText('En fila: 2 antes')
+	await reads(page, 1).click()
+	await expect(sidebar(page, 'prueba-1.txt')).toBeVisible()
+	now = { ...WAITING, ahead: 1 }
+	await expect(line).toHaveText('En fila: 1 antes', { timeout: LOOKED })
+	now = { state: 'working' }
+	await expect(line).toHaveText('Escribiendo…', { timeout: LOOKED })
+	await expect(sidebar(page, 'prueba-1.txt'), 'the text a person reads stays open meanwhile').toBeVisible()
+
+	now = { state: 'done', statements: [{ text: 'Se conserva <b>quince</b> años.', sources: [1, 2] }, { text: ' Desde la última atención.', sources: [1] }, { text: '\nLo dice la ley.', sources: [] }] }
+	await expect(answer(page).getByText('Escrito por IA', { exact: true })).toBeVisible({ timeout: LOOKED })
+	await expect(answer(page).getByText('Verifica la fuente.', { exact: true })).toBeVisible()
+	await expect(answer(page).getByText(/Se conserva <b>quince<\/b> años\..*Desde la última atención\..*Lo dice la ley\./s)).toBeVisible()
+	await expect(answer(page).getByRole('button')).toHaveText(['Fuente 1', 'Fuente 2', 'Fuente 1', 'Copiar'])
+	await expect(answer(page).getByText(/%/)).toHaveCount(0)
+	await answer(page).getByRole('button', { name: 'Fuente 2', exact: true }).click()
+	await expect(sidebar(page, 'prueba-2.txt').getByRole('mark')).toHaveText('Texto de la fuente.')
+	await page.keyboard.press('Escape')
+
+	const copy = answer(page).getByRole('button', { name: 'Copiar', exact: true })
+	await copy.click()
+	await shows(page, 'Respuesta copiada.')
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Se conserva <b>quince</b> años. Desde la última atención.\nLo dice la ley.')
+	await page.evaluate(() => {
+		navigator.clipboard.writeText = () => Promise.reject(new Error('not allowed'))
+	})
+	await copy.click()
+	await shows(page, 'Selecciona el texto y cópialo.')
+})
+
+test('an answer that is not there says why, and its sources stay', async ({ page, who }) => {
+	let now = { state: 'done' }
+	await page.route(SEARCH, (route) => route.fulfill(asked(now)))
+	await login(page, who, '#buscar')
+	for (const [state, says] of [
+		['done', '«IA» no encontró en ellas la respuesta.'],
+		['failed', 'No se pudo escribir la respuesta. Lee las fuentes, o pregunta de nuevo más tarde.'],
+		['gone', 'Una de sus fuentes cambió o ya no puedes abrirla. Pregunta de nuevo para tener una respuesta.'],
+	]) {
+		now = { state }
+		await ask(page, QUESTION)
+		await expect(answer(page).getByText(says, { exact: true })).toBeVisible()
+		await expect(sources(page)).toHaveCount(2)
+		await expect(answer(page).getByRole('button')).toHaveCount(0)
+		await expect(answer(page).getByText('Revisa las fuentes', { exact: true })).toHaveCount(state === 'done' ? 1 : 0)
+	}
+
+	await test.step('a look that fails is tried again', async () => {
+		now = WAITING
+		let fails = true
+		await page.route(QUESTIONS, (route) => fails ? route.fulfill({ status: 500, body: '' }) : route.fulfill(asked(now)))
+		await ask(page, QUESTION)
+		const lost = answer(page).getByText('No se pudo consultar si ya está lista. Se vuelve a intentar.', { exact: true })
+		await expect(lost).toBeVisible({ timeout: LOOKED })
+		await expect(answer(page).getByRole('status')).toHaveText('En fila: 2 antes')
+		fails = false
+		await expect(lost).toHaveCount(0, { timeout: LOOKED })
+	})
+
+	await test.step('a source that can no longer be opened goes, with the panel that showed it', async () => {
+		await reads(page, 1).click()
+		await expect(sidebar(page, 'prueba-1.txt')).toBeVisible()
+		await page.unroute(QUESTIONS)
+		await page.route(QUESTIONS, (route) => route.fulfill(asked({ state: 'gone' }, [])))
+		await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible({ timeout: LOOKED })
+		await expect(sidebar(page, 'prueba-1.txt')).toHaveCount(0)
+	})
+})
+
+test('«Ir a la respuesta» leads to it on a phone, and on a wide screen it stands beside the sources', async ({ page, who }) => {
+	const long = Array.from({ length: 6 }, (_, id) => ({ ...SOURCE, fileId: id, quote: 'Cita de prueba. '.repeat(40) }))
+	await page.route(SEARCH, (route) => route.fulfill(asked({ state: 'done', statements: [{ text: 'Quince años.', sources: [1] }] }, long)))
+	const go = page.getByRole('button', { name: 'Ir a la respuesta', exact: true })
+	const title = answer(page).getByRole('heading', { name: 'Respuesta' })
+	await page.setViewportSize({ width: 390, height: 844 })
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(6)
+	await expect(title).not.toBeInViewport()
+	expect(await fits(page)).toBe(true)
+	expect(await covered(page, 'main')).toEqual([])
+	await go.press('Enter')
+	await expect(title).toBeInViewport()
+	await expect(answer(page)).toBeFocused()
+
+	await page.setViewportSize({ width: 1366, height: 768 })
+	await expect(go).toBeHidden()
+	const [left, right] = await Promise.all([page.getByRole('region', { name: 'Dónde lo dice' }), answer(page)].map((part) => part.boundingBox()))
+	expect(left.x + left.width).toBeLessThanOrEqual(right.x)
+	expect(right.y).toBe(left.y)
 })
 
 test('the menu has no «Buscar en documentos» where the suite lacks its reader or Elasticsearch', async ({ page, who }) => {
