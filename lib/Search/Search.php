@@ -50,17 +50,26 @@ class Search {
 	}
 
 	/**
-	 * @return list<IaPassage> the best first
+	 * What is searched for $question: its own words and, when it follows $opening, the Question that opened its topic, those too.
+	 *
 	 * @throws Refused when $question is empty, no text in UTF-8, or too long
-	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
 	 */
-	public function ask(string $userId, #[\SensitiveParameter] string $question): array {
+	public static function words(#[\SensitiveParameter] string $question, #[\SensitiveParameter] ?string $opening): string {
 		if (!mb_check_encoding($question, 'UTF-8') || trim($question) === '') {
 			throw new Refused('Escribe tu pregunta.');
 		}
 		if (mb_strlen($question) > self::LONGEST) {
 			throw new Refused('Tu pregunta puede tener hasta ' . self::LONGEST . ' caracteres.');
 		}
+		return $opening === null ? $question : "$question $opening";
+	}
+
+	/**
+	 * @param string $question as words() gives it
+	 * @return list<IaPassage> the best first
+	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
+	 */
+	public function ask(string $userId, #[\SensitiveParameter] string $question): array {
 		$roots = $this->access->roots($userId);
 		$vector = $this->embeddings->ofQuestion($question);
 		$files = [];
