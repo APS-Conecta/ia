@@ -124,6 +124,8 @@ bundles:
 # The connector gets the settings «IA local» gives it on the suite (gestion-aio#167). The enable
 # runs the app's migrations as a clinic's occ app:enable does.
 instance-up:
+	# With no models cached, Docker would make their folder's parent too, as root, and the store apps' archives go there.
+	mkdir -p $(HOME)/.cache
 	$(COMPOSE) up -d --wait
 	# The Model, pulled only when Ollama does not hold it at the pinned digest, asked from the
 	# instance's Nextcloud container (model-held, as model-check asks it at the gate): ollama pull
