@@ -313,8 +313,7 @@ final class EditionsTest extends SeamTestCase {
 		self::tickIn(5);
 		$held = self::tasks();
 		self::assertSame(['STATUS_SCHEDULED'], array_column($held, 'status'), 'the tick asks for the one document without a Reading');
-		$answer = json_encode(['output' => "RESUMEN: Norma de prueba.\nVENCE: -\nCARGOS: Enfermera \"a\"; \nFIN"]);
-		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 3, output = '$answer' WHERE id = " . (int)$held[0]['id']);
+		self::answerTask("RESUMEN: Norma de prueba.\nVENCE: -\nCARGOS: Enfermera \"a\"; \nFIN");
 		$digest = self::heldPrompt();
 		self::assertSame(200, self::ocs(self::$ana, 'DELETE', self::API . "/bulletins/$id")['status']);
 		self::settle();
