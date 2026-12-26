@@ -2,13 +2,15 @@
 //
 // A ready Acta in the browser (APS-Conecta/ia#63): from «Escriba Virtual»'s home its sidebar opens
 // the file in Euro-Office, says where it is and when the Meeting ran, plays the Transcript piece by
-// piece, writes the Acta again («Rehacer acta») and finalizes it («Finalizar»); and what the page
-// does when the server or the browser refuse. The Meetings are recorded through «IA»'s OCS API as
+// piece, its muted stretches marked, writes the Acta again («Rehacer acta») and finalizes it
+// («Finalizar»); and what the page does when the server or the browser refuse. The Meetings are recorded through «IA»'s OCS API as
 // the page records one. Only what doesn't depend on the Model's or the Speech model's wording is
 // asserted.
 
+const { execFileSync } = require('node:child_process')
+const fs = require('node:fs')
 const { SPOKEN_WAV, expect, go, hold, meetingStarted, piecePut, refused, settled, shows, test } = require('./escriba')
-const { folder, login, ocs, sidebar } = require('./instance')
+const { download, folder, login, ocs, sidebar } = require('./instance')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -26,13 +28,18 @@ const NOT_PLAYED = 'No se pudo reproducir esta parte.'
 
 /**
  * A Meeting $who records in their folder $folderId through the API, as the page does: started,
- * its Pieces $wavs uploaded back to back, each one waited for until the Speech model settles it,
- * and ended. Answers its id.
+ * its Pieces $wavs uploaded, each one waited for until the Speech model settles it, the Meeting muted
+ * for $muted milliseconds between one and the next, and ended. Answers its id.
  */
-async function recorded(who, title, folderId, wavs = []) {
+async function recorded(who, title, folderId, wavs = [], muted = 0) {
 	const { id } = await meetingStarted(who, title, folderId)
 	for (const [sequence, wav] of wavs.entries()) {
-		await piecePut(who, id, sequence, sequence * 7_080, 7_080, wav)
+		const offset = sequence * (7_080 + muted)
+		if (sequence > 0 && muted > 0) {
+			expect((await ocs(who, 'POST', `meetings/${id}/mute`, { offset: offset - muted })).status, '«Silenciar»').toBe(200)
+			expect((await ocs(who, 'POST', `meetings/${id}/unmute`, { offset })).status, '«Activar sonido»').toBe(200)
+		}
+		await piecePut(who, id, sequence, offset, 7_080, wav)
 		await settled(who, id, (meeting) => meeting.pieces[sequence].state !== 'transcribing', PIECE_WAIT)
 	}
 	expect((await ocs(who, 'POST', `meetings/${id}/end`)).status, 'ending the Meeting').toBe(200)
@@ -72,7 +79,7 @@ async function confirm(page, side, button, dialog, confirmation) {
 test('a ready Acta opens in Euro-Office from its sidebar, its Transcript plays piece by piece, «Rehacer acta» writes a new file and «Finalizar» deletes the Recording', async ({ page, who }) => {
 	// The config's 5 minutes, and the Model's ACTA_WAIT twice.
 	test.setTimeout(5 * 60_000 + 2 * ACTA_WAIT)
-	const id = await recorded(who, 'Consejo técnico', await folder(who, 'Consejo'), [SPOKEN_WAV, SPOKEN_WAV])
+	const id = await recorded(who, 'Consejo técnico', await folder(who, 'Consejo'), [SPOKEN_WAV, SPOKEN_WAV], 120_000)
 	const first = await settled(who, id, ready, ACTA_WAIT)
 	await login(page, who, '#escriba')
 	const side = await open(page, 'Listas para revisar', 'Consejo técnico')
@@ -85,12 +92,22 @@ test('a ready Acta opens in Euro-Office from its sidebar, its Transcript plays p
 		await expect(item(page, 'Listas para revisar', 'Consejo técnico')).toContainText('La grabación se borra en 24 horas o al finalizar.')
 	})
 
+	await test.step('the Transcript tab shows the muted stretch at its place, and the text of the Acta does not mention it', async () => {
+		await side.getByRole('tab', { name: 'Transcripción' }).click()
+		await expect(side.getByRole('list', { name: 'Transcripción' }).getByRole('listitem')).toHaveText([/^\s*00:00\s+\S/, /^\s*00:07\s+\(silenciado 2 min\)\s*$/, /^\s*02:07\s+\S/])
+		const file = test.info().outputPath('acta.odt')
+		fs.writeFileSync(file, (await download(who, `Consejo/Actas/${first.acta.name}`)).body)
+		const text = execFileSync('unzip', ['-p', file, 'content.xml'], { encoding: 'utf8' })
+		expect(text).toContain('CONSEJO TÉCNICO')
+		expect(text).not.toMatch(/silenciad/i)
+	})
+
 	await test.step('the Transcript tab lists the Pieces, one plays from the Recording, and of two clicks that overlap the second plays', async () => {
 		await side.getByRole('tab', { name: 'Transcripción' }).click()
 		const pieces = side.getByRole('list', { name: 'Transcripción' }).getByRole('button')
 		await expect(pieces).toHaveCount(2)
 		await expect(pieces.first()).toHaveText(/^\s*00:00\s+\S/)
-		await expect(pieces.nth(1)).toHaveText(/^\s*00:07\s+\S/)
+		await expect(pieces.nth(1)).toHaveText(/^\s*02:07\s+\S/)
 		await expect(pieces.first()).toHaveAttribute('aria-pressed', 'false')
 		const heard = page.waitForResponse((response) => AUDIO.test(response.url()) && response.request().method() === 'GET')
 		await pieces.first().click()

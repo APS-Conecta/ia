@@ -5,7 +5,7 @@
 // leaves the Meeting Interrumpida and «Continuar grabación» records on into it; «Terminar y escribir
 // el acta» ends it; and a page whose Meeting turned Interrumpida while it still recorded goes on.
 
-const { END, MICROPHONE_REFUSED, OFFLINE, allowMicrophone, answered, back, end, endsAlone, expect, go, microphone, refuseMicrophone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, MICROPHONE_REFUSED, OFFLINE, allowMicrophone, answered, asked, back, end, endsAlone, expect, go, inputs, listening, microphone, refuseMicrophone, refused, seconds, shown, shows, silence, start, test, timer, tone, uploads, watchMicrophone } = require('./escriba')
 const { IA, login, ocs, tick } = require('./instance')
 
 /** The page's heartbeat, and «Continuar grabación». */
@@ -171,6 +171,26 @@ test('«Continuar grabación» waits while this page records another Meeting and
 		await expect(page.getByRole('listitem').filter({ hasText: 'Cortada' })).not.toContainText('Interrumpida')
 		await expect(page.getByRole('list', { name: 'Ahora' })).toHaveCount(0)
 	})
+})
+
+test('«Continuar grabación» records with the microphone this browser remembers, and with its default one when that one is gone', async ({ page, who }) => {
+	await watchMicrophone(page)
+	await login(page, who, '#escriba')
+	await start(page, 'Micrófono recordado')
+	for (const gone of [false, true]) {
+		// A reload ends this page's recording, as a closed tab does.
+		await page.reload()
+		tick(SILENT)
+		// The headless browser gives each page's microphones new ids: this page's own are read.
+		const remembered = gone ? 'ya-no-esta' : (await inputs(page)).at(-1).id
+		await page.evaluate((id) => localStorage.setItem('ia-escriba-mic', id), remembered)
+		await page.getByRole('button', { name: 'Continuar grabación' }).click()
+		await expect(timer(page)).toBeVisible()
+		expect(await asked(page)).toEqual(gone ? [remembered, null] : [remembered])
+		expect(await listening(page)).toBe(1)
+	}
+	await end(page)
+	await page.waitForURL(/#escriba$/)
 })
 
 for (const answer of ['taken', 'refused', 'lost']) {

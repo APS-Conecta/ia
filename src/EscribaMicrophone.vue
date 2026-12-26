@@ -32,7 +32,7 @@
 				{{ recording.test === 'recording' ? `Grabando ${TEST_SECONDS} segundos de prueba: habla normalmente` : 'Reproduciendo la prueba' }}
 			</p>
 		</div>
-		<template v-if="live">
+		<template v-if="live || recording.test === 'recording'">
 			<div
 				class="ia-meter"
 				:class="{ 'ia-meter-muted': recording.muted }"
@@ -53,11 +53,11 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import { DEFAULT_MICROPHONE, MICROPHONE_KEY, microphones, recording, remember, remembered, setVolume, TEST_SECONDS, testMicrophone } from './escriba.js'
+import { DEFAULT_MICROPHONE, MICROPHONE_KEY, microphones, recording, remember, remembered, setVolume, stopTest, TEST_SECONDS, testMicrophone } from './escriba.js'
 
 /**
- * The microphone and «Volumen del micrófono»: a microphone select (not while «live») and a slider from 0 to 200 % that this browser remembers; while «live», a level bar and a word
- * for the level of the signal after the volume («Muy bajo», «Bien», «Muy alto: se satura»).
+ * The microphone and «Volumen del micrófono»: a microphone select (not while «live») and a slider from 0 to 200 % that this browser remembers; while «live», and while
+ * «Probar» records, a level bar and a word for the level of the signal after the volume («Muy bajo», «Bien», «Muy alto: se satura»). Leaving it ends «Probar».
  */
 export default {
 	name: 'EscribaMicrophone',
@@ -88,6 +88,10 @@ export default {
 		} catch (error) {
 			console.error('ia: the microphones could not be listed', error)
 		}
+	},
+
+	unmounted() {
+		stopTest()
 	},
 }
 </script>

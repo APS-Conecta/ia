@@ -4,7 +4,7 @@
 // «Reanudar», the way back to the recording from anywhere in «IA», one Meeting at a time, the end
 // at 3 hours of recording, the microphone picked in «Nueva acta», and a phone's awake screen.
 
-const { END, PIECE, SWITCH_FAILED, back, changeAnswer, end, expect, fill, go, hold, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads } = require('./escriba')
+const { END, PIECE, SWITCH_FAILED, asked, back, changeAnswer, end, expect, fill, go, hold, inputs, microphone, seconds, shown, shows, silence, start, test, timer, tone, uploads, watchMicrophone } = require('./escriba')
 const { IA, login, ocs } = require('./instance')
 
 /** The longest Recording, in milliseconds: 3 hours (Meetings::MAX_RECORDING). */
@@ -298,31 +298,22 @@ for (const answer of ['answered', 'refused']) {
 }
 
 test('the microphone picked in «Nueva acta» is the one recorded, and a list the browser refuses leaves its default', async ({ page, who }) => {
-	await page.addInitScript(() => {
-		window.iaAsked = []
-		const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
-		navigator.mediaDevices.getUserMedia = (constraints) => {
-			window.iaAsked.push(constraints.audio.deviceId?.exact ?? null)
-			return ask(constraints)
-		}
-	})
+	await watchMicrophone(page)
 	await login(page, who, '#escriba')
-	const inputs = await page.evaluate(async () => (await navigator.mediaDevices.enumerateDevices())
-		.filter((device) => device.kind === 'audioinput' && !['', 'default', 'communications'].includes(device.deviceId))
-		.map((device) => ({ id: device.deviceId, label: device.label })))
-	expect(inputs.length, 'Chromium offers its fake microphones').toBeGreaterThan(0)
-	const chosen = inputs.at(-1)
+	const offers = await inputs(page)
+	expect(offers.length, 'Chromium offers its fake microphones').toBeGreaterThan(0)
+	const chosen = offers.at(-1)
 	expect(chosen.label).not.toBe('')
 
 	await start(page, 'Micrófono elegido', chosen.label)
-	expect(await page.evaluate(() => window.iaAsked)).toEqual([chosen.id])
+	expect(await asked(page)).toEqual([chosen.id])
 	await end(page)
 	await page.waitForURL(/#escriba$/)
 
 	await test.step('with no microphone picked, the browser\'s default is recorded', async () => {
 		await page.evaluate(() => localStorage.removeItem('ia-escriba-mic'))
 		await start(page, 'Micrófono del equipo')
-		expect(await page.evaluate(() => window.iaAsked)).toEqual([chosen.id, null])
+		expect(await asked(page)).toEqual([chosen.id, null])
 		await end(page)
 		await page.waitForURL(/#escriba$/)
 	})
