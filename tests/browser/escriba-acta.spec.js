@@ -98,7 +98,7 @@ test('a ready Acta opens in Euro-Office from its sidebar, its Transcript plays p
 		const file = test.info().outputPath('acta.odt')
 		fs.writeFileSync(file, (await download(who, `Consejo/Actas/${first.acta.name}`)).body)
 		const text = execFileSync('unzip', ['-p', file, 'content.xml'], { encoding: 'utf8' })
-		expect(text).toContain('Consejo técnico')
+		expect(text).toContain('CONSEJO TÉCNICO')
 		expect(text).not.toMatch(/silenciad/i)
 	})
 
