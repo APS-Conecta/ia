@@ -74,6 +74,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaCarryOver from ResponseDefinitions
  * @psalm-import-type IaDestination from ResponseDefinitions
  * @psalm-import-type IaPassage from ResponseDefinitions
+ * @psalm-import-type IaPassageText from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
 class ApiController extends OCSController {
@@ -98,6 +99,7 @@ class ApiController extends OCSController {
 	private const NO_RUN = 'No encontramos ese trabajo.';
 	private const NO_MEETING = 'No encontramos esa reunión.';
 	private const NO_DESTINATION = 'No encontramos ese destino.';
+	private const NO_PASSAGE = 'Este texto cambió o ya no puedes abrirlo. Busca de nuevo.';
 
 	public function __construct(
 		IRequest $request,
@@ -227,11 +229,12 @@ class ApiController extends OCSController {
 	/**
 	 * The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an
 	 * Editor, whether they administer «IA» (an admin, or a group Settings\Admin is delegated to),
-	 * and whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)
+	 * whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)
+	 * and whether «Buscar en documentos» does (the suite has its reader and Elasticsearch)
 	 *
-	 * @return DataResponse<Http::STATUS_OK, array{editorGroups: list<IaGroup>, admin: bool, escriba: bool}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{editorGroups: list<IaGroup>, admin: bool, escriba: bool, search: bool}, array{}>
 	 *
-	 * 200: The caller's Editor groups, whether they administer «IA» and whether «Escriba Virtual» shows
+	 * 200: The caller's Editor groups, whether they administer «IA», and whether «Escriba Virtual» and «Buscar en documentos» show
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
@@ -241,6 +244,7 @@ class ApiController extends OCSController {
 			'editorGroups' => $this->named($this->access->editorGroups($this->user())),
 			'admin' => $this->access->admin($this->user()),
 			'escriba' => $this->meetings->offered($this->user()),
+			'search' => $this->settings->searches(),
 		]);
 	}
 
@@ -1143,7 +1147,7 @@ class ApiController extends OCSController {
 	 * @param string $question The question, in the caller's words, up to 1000 characters
 	 * @return DataResponse<Http::STATUS_OK, array{passages: list<IaPassage>}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
-	 * 200: The passages, each with its text, its file as the caller sees it, its place in it and its date (YYYY-MM-DD)
+	 * 200: The passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)
 	 * 422: The question is empty or too long
 	 * 503: Elasticsearch doesn't answer, or no document was read yet
 	 */
@@ -1152,6 +1156,25 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/v1/search')]
 	public function search(#[\SensitiveParameter] string $question): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse(['passages' => $this->search->ask($this->user(), $question)]));
+	}
+
+	/**
+	 * «Leer aquí»: a passage and the text around it, as long as the caller can open its file and it has not changed
+	 *
+	 * @param int $fileId The file's id
+	 * @param int $position The passage's position in it
+	 * @param string $etag The version of the file the passage was read from
+	 * @return DataResponse<Http::STATUS_OK, IaPassageText, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: The passage, with the text before and after it
+	 * 404: The same for a file the caller can't open, one that changed and one that doesn't exist
+	 * 503: Elasticsearch doesn't answer, or no document was read yet
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/passages/{fileId}/{position}')]
+	public function passageText(int $fileId, int $position, string $etag): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->search->around($this->user(), $fileId, $position, $etag)), self::NO_PASSAGE);
 	}
 
 	/** @return list<IaGroup> up to GROUPS_SHOWN groups whose name or id holds $search */

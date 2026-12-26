@@ -56,10 +56,19 @@ namespace OCA\Ia;
  * @psalm-type IaPassage = array{
  *     quote: string,
  *     fileId: int,
+ *     position: int,
+ *     etag: string,
  *     name: string,
  *     folder: string,
  *     place: string,
+ *     scanned: bool,
  *     date: string,
+ * }
+ *
+ * @psalm-type IaPassageText = array{
+ *     before: string,
+ *     quote: string,
+ *     after: string,
  * }
  *
  * @psalm-type IaSchedule = array{
