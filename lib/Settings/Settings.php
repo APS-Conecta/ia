@@ -45,6 +45,7 @@ class Settings {
 	private const ENGINE_URL = 'engine_url';
 	private const MODELS = 'models';
 	private const OFF_LIST_MODEL = 'off_list_model';
+	private const GPU_VENDOR = 'gpu_vendor';
 	private const HOURS = 'off_hours';
 	/** The «IA» contract's address of the suite's reader. */
 	private const READER_URL = 'reader_url';
@@ -122,6 +123,11 @@ class Settings {
 	/** The Engine's base address with its final slash, from the «IA» contract; '' on a server without one. */
 	public function engineUrl(): string {
 		return $this->appConfig->getValueString(Application::APP_ID, self::ENGINE_URL);
+	}
+
+	/** Whether the «IA» contract names a dedicated graphics card that the Engine is given. */
+	public function hasGpu(): bool {
+		return $this->appConfig->getValueString(Application::APP_ID, self::GPU_VENDOR) !== '';
 	}
 
 	/** The address of the suite's reader with its final slash, from the «IA» contract; '' on a server without one. */

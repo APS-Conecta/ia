@@ -238,7 +238,7 @@ _Avoid_: ajustes, settings page
 
 **Engine** (motor):
 The server of the suite that holds the Models and runs the one in use, and the embedding model. «IA» calls it only for a
-Model switch and for vectors.
+Model switch, for vectors, and to know whether the Model in use is on the graphics card.
 _Avoid_: backend, runtime
 
 **Model switch** (cambio de modelo):
