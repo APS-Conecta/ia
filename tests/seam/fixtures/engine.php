@@ -9,7 +9,8 @@ declare(strict_types=1);
  * A stand-in for the engine (Ollama's API) where the harness's own can't be made to fail or wait on
  * demand (ModelSwitchTest): PHP's built-in server runs it with ENGINE_DIR, the folder where it logs
  * each call as «path model», one per line, holds a download half-way while the file `hold` is there, stops
- * it there when the file `cut` is, and holds from the start the Models that the file `held` lists, one per line.
+ * it there when the file `cut` is, holds from the start the Models that the file `held` lists, one per line, and has
+ * loaded those of the JSON file `loaded`, each with its bytes on the graphics card by its tag.
  * The Model's tag says how it behaves: `lleno:` finds the disk full, `cortado:` stops half-way,
  * `mudo:` downloads and doesn't answer; any other works. One with `fijo` in it can't be deleted.
  *
@@ -54,6 +55,10 @@ switch ($path) {
 		if ($behaviour !== 'cortado' && !file_exists("$dir/cut")) {
 			say(['status' => 'success']);
 		}
+		break;
+	case '/api/ps':
+		$loaded = json_decode(@file_get_contents("$dir/loaded") ?: '{}', true);
+		say(['models' => array_map(static fn (string $tag, int $onCard): array => ['name' => $tag, 'model' => $tag, 'size' => 4_600_000_000, 'size_vram' => $onCard], array_keys($loaded), $loaded)]);
 		break;
 	case '/api/generate':
 		if ($behaviour === 'mudo') {

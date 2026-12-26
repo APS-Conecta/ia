@@ -19,6 +19,7 @@ use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Escriba\StillRecording;
 use OCA\Ia\Flow\FlowRules;
 use OCA\Ia\Forbidden;
+use OCA\Ia\Model\Engine;
 use OCA\Ia\Model\ModelSwitch;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
@@ -121,6 +122,7 @@ class ApiController extends OCSController {
 		private Destinations $destinations,
 		private ActaFile $actaFile,
 		private ModelSwitch $modelSwitch,
+		private Engine $engine,
 		private Search $search,
 		private Answers $answers,
 	) {
@@ -303,6 +305,20 @@ class ApiController extends OCSController {
 			$this->modelSwitch->start($model);
 			return new DataResponse($this->adminView());
 		});
+	}
+
+	/**
+	 * Whether the Engine has the Model in use loaded with nothing of it on the server's graphics card
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{unused: bool}, array{}>
+	 *
+	 * 200: False also without a card, with the Model not loaded or when the Engine doesn't answer
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/admin/gpu')]
+	public function gpu(): DataResponse {
+		return new DataResponse(['unused' => $this->engine->gpuUnused()]);
 	}
 
 	/**
