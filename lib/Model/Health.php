@@ -25,9 +25,9 @@ use Throwable;
  * probe is a one-word ask, the Speech model's a second of silence (Recordings::probeAudio). A probe
  * still waiting in TaskProcessing's queue, however long, has none yet (ModelGateway::outcome). A new
  * probe goes out when the model's last answer is older than EVERY or later than now (the clock went
- * back), and on every tick while it is down. A model is down from its first failed check. When it
- * has been down ALERT, the admins get one notification, and for the Model the setup check warns,
- * until it answers again. A tick more than GAP after the previous one means the server itself was
+ * back), on every tick while it is down, and when an Answer waits for the Model (ask). A model is
+ * down from its first failed check. When it has been down ALERT, the admins get one notification, and
+ * for the Model the setup check warns, until it answers again. A tick more than GAP after the previous one means the server itself was
  * stopped (the nightly backup stops it): that time doesn't count, so the time each model went down
  * moves on by it. While no provider takes the Speech model's tasks or «Escriba Virtual» is off, the
  * Speech model is not probed and is not down.
@@ -167,6 +167,17 @@ class Health {
 		if ($this->int($prefix . self::DOWN) === 0 && $now >= $answered && $now - $answered < self::EVERY && ($answered >= $over || $now < $over)) {
 			return;
 		}
+		$this->probe($watched, $prefix, $now);
+	}
+
+	/** Has the Model checked now, by a probe whose outcome the next tick takes, unless one is under way. */
+	public function ask(): void {
+		if ($this->int(self::WATCHED['model'] . self::PROBE) === 0) {
+			$this->probe('model', self::WATCHED['model'], $this->time->getTime());
+		}
+	}
+
+	private function probe(string $watched, string $prefix, int $now): void {
 		try {
 			$this->config->setValueInt(Application::APP_ID, $prefix . self::PROBE, $watched === 'model' ? $this->model->probe() : $this->model->probeSpeech($this->recordings->probeAudio()), true);
 		} catch (Throwable) {

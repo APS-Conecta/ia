@@ -158,12 +158,13 @@ test('«Estado» shows the Speech model, the Pieces waiting and the Recordings\'
 		await estadoAs(page, (data) => ({
 			...data,
 			speech: { state: 'down', since: Math.floor(Date.now() / 1000) - 3600, answered: null, alerted: true, provider: true },
-			waiting: { ...data.waiting, pieces: 7 },
+			waiting: { ...data.waiting, answer: 3, pieces: 7 },
 			disk: { used: 3 * GIB, free: 4 * GIB },
 		}))
 		await expect(shown(page, 'Modelo de voz')).toContainText('No responde')
 		await expect(page.getByRole('note').filter({ hasText: 'El modelo de voz no responde desde' })).toBeVisible()
 		await expect(shown(page, 'Piezas de grabación por transcribir')).toHaveText('7')
+		await expect(shown(page, 'Respuestas a preguntas')).toHaveText('3')
 		await expect(shown(page, 'Usado por las grabaciones')).toHaveText('3 GB')
 		await expect(shown(page, 'Libre')).toHaveText('4 GB')
 	})

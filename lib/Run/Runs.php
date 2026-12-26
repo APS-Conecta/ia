@@ -128,8 +128,10 @@ class Runs {
 	/** Whether «IA» has other work now, under way or in line for this time of the day: the reading of documents goes behind it all. */
 	public function busy(): bool {
 		$offHours = $this->settings->isOffHours($this->time->getDateTime());
+		// While the Model is down what waits for it needs nothing of the machine, and may wait for days.
+		$down = $this->health->status('model')['state'] === 'down';
 		foreach ($this->runs->inState(Run::WAITING, Run::WORKING) as $run) {
-			if ($run->getState() === Run::WORKING || !$run->getOffHours() || $offHours) {
+			if ($run->getState() === Run::WORKING || (!$down && (!$run->getOffHours() || $offHours))) {
 				return true;
 			}
 		}

@@ -11,6 +11,7 @@ use OCA\Ia\Db\Run;
 use OCA\Ia\Escriba\ActaRun;
 use OCA\Ia\Reading\ReadingRun;
 use OCA\Ia\Review\Reviews;
+use OCA\Ia\Search\Answers;
 
 /** Which Kind moves a Run, by its kind. */
 class Kinds {
@@ -19,6 +20,7 @@ class Kinds {
 		private EditionRun $editions,
 		private ReadingRun $readings,
 		private ActaRun $actas,
+		private Answers $answers,
 	) {
 	}
 
@@ -27,6 +29,7 @@ class Kinds {
 			Run::EDITION => $this->editions,
 			Run::READING => $this->readings,
 			Run::ACTA => $this->actas,
+			Run::ANSWER => $this->answers,
 			default => $this->reviews,
 		};
 	}

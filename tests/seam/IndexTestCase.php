@@ -13,6 +13,8 @@ namespace OCA\Ia\Tests\Seam;
  */
 abstract class IndexTestCase extends SeamTestCase {
 	protected const SEARCH = '/apps/ia/api/v1/search';
+	/** Where the stand-in for the Model listens. */
+	protected const MODEL_STAND_IN = '127.0.0.1:8097';
 	/** An address nothing answers at. */
 	protected const NOWHERE = '127.0.0.1:9';
 	/** Where a stand-in for the reader or for Elasticsearch listens. */
@@ -37,6 +39,11 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected static string $elastic;
 	protected static string $reader;
 	protected static string $embeddings;
+	/** The connector's address of the Model, as the instance has it, and the folder and the process of its stand-in. */
+	protected static string $connector;
+	protected static string $modelDir;
+	/** @var resource */
+	private static $model;
 	/** The folder and the process of the stand-in that a class runs from its first test to its last (standInStarts). */
 	protected static string $dir;
 	/** @var resource */
@@ -58,6 +65,12 @@ abstract class IndexTestCase extends SeamTestCase {
 		// What a run before this one stored.
 		self::emptied();
 		self::$tag = 'marca' . bin2hex(random_bytes(4));
+		// A question asks the Model for its answer: the stand-in's comes at once, and the real one goes on with its own work.
+		self::$modelDir = sys_get_temp_dir() . '/ia-model-' . self::$tag;
+		mkdir(self::$modelDir);
+		self::$model = self::standInAt(self::MODEL_STAND_IN, ['ENGINE_DIR' => self::$modelDir], __DIR__ . '/fixtures/engine.php');
+		self::$connector = trim(self::occ('config:app:get', 'integration_openai', 'url'));
+		self::modelAt('http://' . self::MODEL_STAND_IN . '/v1');
 		self::$direccion = self::group();
 		self::$personal = self::group();
 		self::$hr = self::group();
@@ -74,6 +87,10 @@ abstract class IndexTestCase extends SeamTestCase {
 		self::occ('config:system:delete', 'skeletondirectory');
 		self::occ('log:manage', '--level=warning');
 		self::embeddingsAt(self::$embeddings);
+		self::modelAt(self::$connector);
+		proc_terminate(self::$model);
+		array_map(unlink(...), glob(self::$modelDir . '/*'));
+		rmdir(self::$modelDir);
 		parent::tearDownAfterClass();
 	}
 
@@ -93,9 +110,26 @@ abstract class IndexTestCase extends SeamTestCase {
 		}
 	}
 
-	/** @return array{status: int, data: mixed} */
+	/** Uploads $text, with the tag at its end, as $person's file $name and reads it into the index, where it enters unless told; its id. */
+	protected static function indexed(string $person, string $name, string $text, ?int $modified = null, bool $enters = true): int {
+		$file = self::upload($person, $name, $text . ' ' . self::$tag, $modified);
+		self::index($file, $enters);
+		return $file;
+	}
+
+	protected static function index(int $file, bool $enters = true): void {
+		self::assertMatchesRegularExpression($enters ? '/^Pasajes en el índice: [1-9]\d*\.$/' : '/^El archivo no entra en el índice\.$/', trim(self::occ('ia:index', (string)$file)));
+	}
+
+	/**
+	 * What $question answers $person, without the Run that writes its answer, which the index's job would wait for.
+	 *
+	 * @return array{status: int, data: mixed}
+	 */
 	protected static function answer(string $person, string $question): array {
-		return self::ocs($person, 'POST', self::SEARCH, ['question' => $question]);
+		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question]);
+		self::sql("DELETE FROM *PREFIX*ia_runs WHERE kind = 'answer'");
+		return $answer;
 	}
 
 	/** @return list<array<string, mixed>> the passages $question gives $person */
@@ -170,7 +204,12 @@ abstract class IndexTestCase extends SeamTestCase {
 	 * @return resource
 	 */
 	protected static function standIn(array $env, string ...$args) {
-		return proc_open([PHP_BINARY, '-S', self::STAND_IN, ...$args], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, $env + getenv());
+		return self::standInAt(self::STAND_IN, $env, ...$args);
+	}
+
+	/** @return resource */
+	private static function standInAt(string $address, array $env, string ...$args) {
+		return proc_open([PHP_BINARY, '-S', $address, ...$args], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, $env + getenv());
 	}
 
 	/**
@@ -229,6 +268,12 @@ abstract class IndexTestCase extends SeamTestCase {
 
 	protected static function elasticAt(string $host): void {
 		self::occ('config:app:set', 'fulltextsearch_elasticsearch', 'elastic_host', '--value=' . $host);
+	}
+
+	/** Points the connector at the Model at $url, and waits until TaskProcessing's worker asks there. */
+	protected static function modelAt(string $url): void {
+		self::occ('config:app:set', 'integration_openai', 'url', '--value=' . $url);
+		self::workerRenewed();
 	}
 
 	/** Writes the contract's `embeddings`, $json, as the installer does. */

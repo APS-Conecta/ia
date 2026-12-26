@@ -31,9 +31,11 @@ final class SearchTest extends IndexTestCase {
 		$his = self::ask(self::$medico, '¿Cuántas enfermeras acordó contratar el comité directivo?');
 		self::assertSame([$clinica], array_column($his, 'fileId'), 'only what he can open');
 		// Alone, the acta gives him the same answer as words no document holds: nothing, not even how many there are.
-		$nothing = ['status' => 200, 'data' => ['passages' => []]];
-		self::assertSame($nothing, self::answer(self::$medico, '¿Qué acuerda el comité directivo?'));
-		self::assertSame($nothing, self::answer(self::$medico, 'xilófono'));
+		foreach (['¿Qué acuerda el comité directivo?', 'xilófono'] as $question) {
+			$answer = self::answer(self::$medico, $question);
+			unset($answer['data']['id']);
+			self::assertSame(['status' => 200, 'data' => ['question' => $question, 'searched' => $question, 'passages' => [], 'answer' => ['state' => 'none', 'ahead' => null, 'statements' => []]]], $answer);
+		}
 	}
 
 	public function testASharedFileAndAPersonalOneAreFoundByWhoeverCanOpenThem(): void {
@@ -440,17 +442,6 @@ final class SearchTest extends IndexTestCase {
 		self::assertNotSame([], self::ask(self::$directora, 'registro ' . self::$tag));
 		self::assertSame([], self::logsHolding(self::$tag));
 		self::assertSame([], self::logsHolding('psiquiátrico'));
-	}
-
-	/** Uploads $text, with the tag at its end, as $person's file $name and reads it into the index, where it enters unless told; its id. */
-	private static function indexed(string $person, string $name, string $text, ?int $modified = null, bool $enters = true): int {
-		$file = self::upload($person, $name, $text . ' ' . self::$tag, $modified);
-		self::index($file, $enters);
-		return $file;
-	}
-
-	private static function index(int $file, bool $enters = true): void {
-		self::assertMatchesRegularExpression($enters ? '/^Pasajes en el índice: [1-9]\d*\.$/' : '/^El archivo no entra en el índice\.$/', trim(self::occ('ia:index', (string)$file)));
 	}
 
 	/** @return array{int, string} the exit code and words of `occ ia:index`, which fails */

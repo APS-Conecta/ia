@@ -16,6 +16,9 @@ declare(strict_types=1);
  * It is an embedding model too (MeaningTest): every text gets the same vector, of 8 numbers, but one with «IMPOSIBLE» in
  * it, which is refused. While the file `hold` is there it holds each text, after as many as the file `limit` says it
  * refuses them all, and with the file `once` there it refuses the next one, whatever it says, and deletes the file.
+ *
+ * As the Model itself (IndexTestCase) it says what the file `answer` holds, or «OK», and leaves what it was asked in the
+ * file `prompt`. While a test locks the file `lock` it keeps the answer back, and with the file `down` there it gives none.
  */
 
 $path = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -77,8 +80,19 @@ switch ($path) {
 		http_response_code(str_contains($model, 'fijo') ? 500 : 200);
 		break;
 	case '/v1/chat/completions':
+		$prompt = (string)(end($asked['messages'])['content'] ?? '');
+		// Not Health's probe, which can come at any time.
+		if (!str_starts_with($prompt, 'Responde solo con la palabra')) {
+			file_put_contents("$dir/prompt", $prompt);
+		}
+		flock(fopen("$dir/lock", 'c'), LOCK_SH);
+		if (file_exists("$dir/down")) {
+			http_response_code(500);
+			say(['error' => 'llama runner process has terminated']);
+			break;
+		}
 		say(['id' => 'uno', 'object' => 'chat.completion', 'model' => $model, 'usage' => ['prompt_tokens' => 1, 'completion_tokens' => 1, 'total_tokens' => 2],
-			'choices' => [['index' => 0, 'message' => ['role' => 'assistant', 'content' => 'OK'], 'finish_reason' => 'stop']]]);
+			'choices' => [['index' => 0, 'message' => ['role' => 'assistant', 'content' => @file_get_contents("$dir/answer") ?: 'OK'], 'finish_reason' => 'stop']]]);
 		break;
 	default:
 		http_response_code(404);

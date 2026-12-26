@@ -195,6 +195,17 @@ class PassageIndex {
 		]]);
 	}
 
+	/**
+	 * The passages $sources, those that are still there.
+	 *
+	 * @param list<array{fileId: int, position: int}> $sources at most FOUND
+	 * @return array<string, Hit> as byWords, in no order
+	 * @throws Unavailable
+	 */
+	public function at(array $sources): array {
+		return $this->found(['query' => ['ids' => ['values' => array_map(static fn (array $source): string => "{$source['fileId']}-{$source['position']}", $sources)]]]);
+	}
+
 	/** @return array<string, list<mixed>> the clauses of a query for what is under $roots and not of the files $except */
 	private static function among(array $roots, array $except): array {
 		return ['filter' => [['terms' => ['above' => $roots]]], 'must_not' => [['terms' => ['file' => $except]]]];
