@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Ia\Tests\Seam;
+
+/**
+ * What the tests of «Buscar en documentos» share (ADR 0008): its people and team folders, a question, and the index
+ * asked of Elasticsearch itself, for what must not be in it.
+ */
+abstract class IndexTestCase extends SeamTestCase {
+	protected const SEARCH = '/apps/ia/api/v1/search';
+	/** An address nothing answers at. */
+	protected const NOWHERE = '127.0.0.1:9';
+	/** Where a stand-in for the reader or for Elasticsearch listens. */
+	protected const STAND_IN = '127.0.0.1:8098';
+	/** What a group may do in a team folder of this class. */
+	protected const PERMISSIONS = ['read', 'write', 'delete', 'share'];
+
+	/** A word that every document and question of this class holds, to look for in the logs. */
+	protected static string $tag;
+	/** Two people of each test's own, so that no test spends another's questions per minute. */
+	protected static string $directora;
+	protected static string $medico;
+	/** The group of the directors alone, the one of everybody here, and the one «Recursos Humanos» is for. */
+	protected static string $direccion;
+	protected static string $personal;
+	protected static string $hr;
+	/** @var array<string, int> the team folders, by name */
+	protected static array $folders = [];
+	/** Elasticsearch's address and the reader's, as the instance has them. */
+	protected static string $elastic;
+	protected static string $reader;
+
+	public static function setUpBeforeClass(): void {
+		// Everything is logged, so that what is not in the logs is never there.
+		self::occ('log:manage', '--level=debug');
+		// The pass over every file would read Nextcloud's samples, photos among them, for minutes.
+		self::occ('config:system:set', 'skeletondirectory', '--value=');
+		foreach (['Documents', 'Nextcloud Manual.pdf', 'Nextcloud.png', 'Photos', 'Reasons to use Nextcloud.pdf', 'Templates'] as $sample) {
+			self::occExit([], 'files:delete', '--force', "/admin/files/$sample");
+		}
+		self::$elastic = trim(self::occ('config:app:get', 'fulltextsearch_elasticsearch', 'elastic_host'));
+		self::$reader = trim(self::occ('config:app:get', 'ia', 'reader_url'));
+		// What a run before this one stored.
+		self::emptied();
+		self::$tag = 'marca' . bin2hex(random_bytes(4));
+		self::$direccion = self::group();
+		self::$personal = self::group();
+		self::$hr = self::group();
+		self::teamFolder('Dirección', self::$direccion);
+		self::teamFolder('Clínica', self::$personal);
+		self::teamFolder('Unidades/Recursos Humanos', self::$hr);
+	}
+
+	public static function tearDownAfterClass(): void {
+		foreach (self::$folders as $id) {
+			self::occ('groupfolders:delete', '--force', (string)$id);
+		}
+		self::$folders = [];
+		self::occ('config:system:delete', 'skeletondirectory');
+		self::occ('log:manage', '--level=warning');
+		parent::tearDownAfterClass();
+	}
+
+	protected function setUp(): void {
+		self::$directora = self::person();
+		self::$medico = self::person();
+		foreach ([[self::$direccion, self::$directora], [self::$hr, self::$directora], [self::$personal, self::$directora], [self::$personal, self::$medico]] as [$group, $person]) {
+			self::occ('group:adduser', $group, $person);
+		}
+	}
+
+	/** Makes the team folder $name for $groups, once in this class; a later call only adds groups. */
+	protected static function teamFolder(string $name, string ...$groups): void {
+		self::$folders[$name] ??= self::newTeamFolder($name, array_shift($groups), ...self::PERMISSIONS);
+		foreach ($groups as $group) {
+			self::occ('groupfolders:group', (string)self::$folders[$name], $group, ...self::PERMISSIONS);
+		}
+	}
+
+	/** @return array{status: int, data: mixed} */
+	protected static function answer(string $person, string $question): array {
+		return self::ocs($person, 'POST', self::SEARCH, ['question' => $question]);
+	}
+
+	/** @return list<array<string, mixed>> the passages $question gives $person */
+	protected static function ask(string $person, string $question): array {
+		$answer = self::answer($person, $question);
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data']['passages'];
+	}
+
+	/** @return list<int> the files of the passages $question gives $person */
+	protected static function found(string $person, string $question): array {
+		return array_column(self::ask($person, $question), 'fileId');
+	}
+
+	/** @return list<string> the texts in the index that hold $needle, read from Elasticsearch itself */
+	protected static function stored(string $needle): array {
+		$hits = self::elastic('POST', 'ia-passages-*/_search', ['size' => 10000])['hits']['hits'];
+		return array_values(array_filter(array_column(array_column($hits, '_source'), 'text'), static fn (string $text): bool => str_contains($text, $needle)));
+	}
+
+	/** Deletes «IA»'s index, of whatever format. */
+	protected static function emptied(): void {
+		foreach (array_keys(self::elastic('GET', 'ia-passages-*')) as $index) {
+			self::elastic('DELETE', $index);
+		}
+	}
+
+	/** @return array<mixed> */
+	protected static function elastic(string $method, string $path, ?array $body = null): array {
+		$curl = curl_init(self::$elastic . "/$path");
+		curl_setopt_array($curl, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json']]
+			+ ($body === null ? [] : [CURLOPT_POSTFIELDS => json_encode($body)]));
+		$answer = json_decode((string)curl_exec($curl), true);
+		self::assertSame(200, curl_getinfo($curl, CURLINFO_RESPONSE_CODE), json_encode($answer));
+		return $answer;
+	}
+
+	/**
+	 * PHP's built-in server at STAND_IN, run with $args.
+	 *
+	 * @param array<string, string> $env extra environment for it
+	 * @return resource
+	 */
+	protected static function standIn(array $env, string ...$args) {
+		return proc_open([PHP_BINARY, '-S', self::STAND_IN, ...$args], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, $env + getenv());
+	}
+
+	protected static function readerAt(string $url): void {
+		self::occ('config:app:set', 'ia', 'reader_url', '--value=' . $url);
+	}
+
+	protected static function elasticAt(string $host): void {
+		self::occ('config:app:set', 'fulltextsearch_elasticsearch', 'elastic_host', '--value=' . $host);
+	}
+}

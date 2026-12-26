@@ -55,6 +55,7 @@
             <file>tests/seam/RetentionTest.php</file>
             <file>tests/seam/ShortReviewTest.php</file>
             <file>tests/seam/SourcesChangeTest.php</file>
+            <file>tests/seam/UpkeepTest.php</file>
         </testsuite>
         <testsuite name="phases">
             <file>tests/seam/SpeechStuckTest.php</file>
