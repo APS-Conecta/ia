@@ -233,7 +233,8 @@ _Avoid_: backend, runtime
 **Model switch** (cambio de modelo):
 A Nextcloud admin's change of the Model in use for another that the server offers, in «Modelo» under «General»: the new
 one is downloaded, answers a check and takes over, and then the replaced one is deleted. If a step fails, the old one
-stays in use and the new one is deleted, unless the Engine held it before the switch.
+stays in use and the new one is deleted, unless the Engine held it before the switch. A switch that the suite's nightly
+backup cuts goes on after it.
 _Avoid_: migration, model update
 
 **«Estado»**:

@@ -28,7 +28,7 @@ use Throwable;
  *    attempt spent. A task running longer than ModelGateway::STUCK is cancelled and its Run put
  *    back in line; a task still waiting in TaskProcessing's queue is never touched. An answer
  *    whose event was lost is taken. A Piece being transcribed is triaged the same way, except
- *    that a Piece whose task is missing, failed, cancelled or stuck fails (Meetings::recover).
+ *    that one failed attempt fails it, unless the nightly backup cut it (Meetings::recover).
  *    A Meeting whose recording page has been silent for 2 minutes becomes Interrumpida
  *    (Meetings::interruptSilent); an Interrumpida Meeting cut 7 days ago ends and has its Acta
  *    written (Meetings::endForgotten); the Secretario de actas of one cut before the last Off

@@ -8,8 +8,8 @@ declare(strict_types=1);
 /*
  * A stand-in for the engine (Ollama's API) where the harness's own can't be made to fail or wait on
  * demand (ModelSwitchTest): PHP's built-in server runs it with ENGINE_DIR, the folder where it logs
- * each call as «path model», one per line, holds a download half-way while the file `hold` is there, and
- * holds from the start the Models that the file `held` lists, one per line.
+ * each call as «path model», one per line, holds a download half-way while the file `hold` is there, stops
+ * it there when the file `cut` is, and holds from the start the Models that the file `held` lists, one per line.
  * The Model's tag says how it behaves: `lleno:` finds the disk full, `cortado:` stops half-way,
  * `mudo:` downloads and doesn't answer; any other works. One with `fijo` in it can't be deleted.
  */
@@ -42,7 +42,7 @@ switch ($path) {
 			usleep(100_000);
 			clearstatcache();
 		}
-		if ($behaviour !== 'cortado') {
+		if ($behaviour !== 'cortado' && !file_exists("$dir/cut")) {
 			say(['status' => 'success']);
 		}
 		break;

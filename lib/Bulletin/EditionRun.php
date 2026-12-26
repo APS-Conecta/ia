@@ -511,7 +511,7 @@ class EditionRun implements Kind {
 					$entry['etag'] => 'sin cambios',
 					default => 'cambiado',
 				};
-				$lines[] = "- {$entry['name']} ($change): " . $reading->getSummary();
+				$lines[] = '- ' . ModelGateway::quotedLine($entry['name']) . " ($change): " . $reading->getSummary();
 			}
 		}
 		return implode("\n", $lines);

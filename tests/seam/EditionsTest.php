@@ -298,6 +298,34 @@ final class EditionsTest extends SeamTestCase {
 		self::settle();
 	}
 
+	/**
+	 * A document's name and the Cargo groups' names in the prompts (APS-Conecta/ia#261). The document's
+	 * Reading is answered here, not by the Model, so that its CARGOS name what the test says.
+	 *
+	 * @depends testThePromptAsksForTheLengthAndCarriesTheInstructionsBelowItsRules
+	 */
+	public function testADocumentsAndACargoGroupsNamesAreQuotedAndTheGroupIsStillMatched(): void {
+		// The marks alone tell the first two apart; the last one's name is nothing else.
+		$cargos = [self::namedGroup("Enfermera «a»\n>>>"), self::namedGroup('Enfermera "A"'), self::namedGroup('<<<')];
+		self::occ('config:app:set', 'ia', 'cargos', '--type=array', '--value=' . json_encode($cargos));
+		$fileId = self::upload(self::$ana, 'Protocolos/norma «uno» >>> dos.txt', "Norma de prueba\nDirigida a: Enfermera.\n");
+		$id = self::bulletin(self::$ana, 'Boletín de prueba', self::$editors, self::$readers, ['folder' => self::file(self::$ana, 'Protocolos')['fileId']]);
+		self::tickIn(5);
+		$held = self::tasks();
+		self::assertSame(['STATUS_SCHEDULED'], array_column($held, 'status'), 'the tick asks for the one document without a Reading');
+		$answer = json_encode(['output' => "RESUMEN: Norma de prueba.\nVENCE: -\nCARGOS: Enfermera \"a\"; \nFIN"]);
+		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 3, output = '$answer' WHERE id = " . (int)$held[0]['id']);
+		$digest = self::heldPrompt();
+		self::assertSame(200, self::ocs(self::$ana, 'DELETE', self::API . "/bulletins/$id")['status']);
+		self::settle();
+
+		$lines = explode("\n", $held[0]['input']['input']);
+		self::assertStringEndsWith('los cargos del establecimiento, uno por línea:', $lines[0]);
+		self::assertSame(['Enfermera "a"', 'Enfermera "A" (2)', 'Responde con estas líneas, exactamente así:'], array_slice($lines, 1, 3));
+		self::assertSame([json_encode([$cargos[0]])], array_column(self::rows('ia_readings', "file_id = $fileId"), 'cargos'), 'the group it names, and no other');
+		self::assertStringContainsString("\n- norma \"uno\" dos.txt (nuevo): Norma de prueba.\n", $digest);
+	}
+
 	private function utc(\DateTimeImmutable $time): string {
 		return $time->setTimezone(new \DateTimeZone('UTC'))->format('Ymd\THis\Z');
 	}

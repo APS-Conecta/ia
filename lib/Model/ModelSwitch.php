@@ -23,6 +23,7 @@ use OCP\ITempManager;
  * offers. The request only writes it down; a job of its own downloads the new Model, has it answer,
  * points the connector at it and, once nothing can still ask the old one, deletes that. A failure
  * leaves the old Model in use, with its reason, and deletes the new one when this switch downloaded it.
+ * After one that the nightly backup explains, the switch waits and goes on (Health::interrupted).
  *
  * Its state is in the app config, so that a restart loses nothing: each run engine tick asks for the
  * job again while there is work (schedule), and the job goes on from there, also after an error of
@@ -49,6 +50,7 @@ class ModelSwitch {
 		private IJobList $jobs,
 		private ITempManager $temp,
 		private ITimeFactory $time,
+		private Health $health,
 	) {
 	}
 
@@ -104,13 +106,17 @@ class ModelSwitch {
 			return;
 		}
 		$this->config->clearCache();
-		if ($this->pending()) {
+		if ($this->pending() && !$this->health->paused(false)) {
 			$this->go($this->state()['model']);
 		}
-		$this->clean();
+		// A switch that waits out the backup keeps what it downloaded.
+		if (!$this->pending()) {
+			$this->clean();
+		}
 	}
 
 	private function go(string $tag): void {
+		$started = $this->time->getTime();
 		try {
 			$model = $this->offered($tag);
 			// Written down before the download: a restart may cut it, and the Engine then holds the Model.
@@ -130,7 +136,9 @@ class ModelSwitch {
 			// The download can take an hour: the suite may have changed its list, or somebody moved the connector, since.
 			$this->replaceBy($this->offered($tag));
 		} catch (Unavailable $e) {
-			$this->fail($e->getMessage());
+			if (!$this->health->interrupted($started)) {
+				$this->fail($e->getMessage());
+			}
 		}
 	}
 

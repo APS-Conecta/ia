@@ -129,9 +129,21 @@ class Readings {
 	/** The prompt for part $part of $parts of a document, whose text is $chunk. */
 	private function prompt(int $part, int $parts, string $chunk): string {
 		$what = $parts === 1 ? 'el documento de un centro de salud' : "la parte $part de $parts de un documento de un centro de salud";
-		$cargos = $this->settings->cargos();
+		$cargos = $this->cargos();
 		return "Lee $what que está entre las marcas <<< y >>>. " . ($cargos === [] ? self::FORMAT : sprintf(self::CARGO_LIST, implode("\n", $cargos)) . self::FORMAT . self::CARGOS)
 			. "\n" . ModelGateway::CLOSE . "\n\n<<<\n$chunk\n>>>";
+	}
+
+	/** @return array<string, string> each Cargo group's name by its id, as the prompt quotes it and the answer is matched: numbered when it would match an earlier one, left out when it is only marks */
+	private function cargos(): array {
+		$names = [];
+		foreach (array_filter(array_map(ModelGateway::quotedLine(...), $this->settings->cargos()), strlen(...)) as $id => $quoted) {
+			for ($name = $quoted, $n = 2; in_array(ModelGateway::fold($name), array_map(ModelGateway::fold(...), $names), true); $n++) {
+				$name = "$quoted ($n)";
+			}
+			$names[$id] = $name;
+		}
+		return $names;
 	}
 
 	/** @param list<string> $summaries the parts' summaries, in order */
@@ -229,7 +241,7 @@ class Readings {
 		foreach (preg_split('/\s*[,;]\s*/u', $value) ?: [] as $part) {
 			array_push($named, ModelGateway::fold($part), ...array_map(ModelGateway::fold(...), preg_split('/\s+y\s+/u', $part) ?: []));
 		}
-		$found = array_filter($this->settings->cargos(), static fn (string $cargo): bool => in_array(ModelGateway::fold($cargo), $named, true));
+		$found = array_filter($this->cargos(), static fn (string $cargo): bool => in_array(ModelGateway::fold($cargo), $named, true));
 		return array_map(strval(...), array_keys($found));
 	}
 }

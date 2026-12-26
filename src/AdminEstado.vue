@@ -320,6 +320,7 @@ export default {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 .late {

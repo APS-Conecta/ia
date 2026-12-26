@@ -115,6 +115,7 @@ final class MeetingPiecesTest extends SeamTestCase {
 
 	public function testAPieceTheSpeechModelCannotReadFails(): void {
 		[$secretary, $meeting] = self::freshMeeting();
+		self::backupHalfADayAway();
 		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
 		$piece = self::transcribed($secretary, $meeting, 0);
 		self::assertSame('failed', $piece['state']);
