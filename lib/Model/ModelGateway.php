@@ -209,14 +209,18 @@ class ModelGateway {
 	/**
 	 * The Model's line-formatted answer, read leniently: one map per line of `KEY: value` fields
 	 * split by `|`, keys upper-cased without accents, list marks dropped. What follows the END
-	 * line is ignored; an answer without it was cut, so its last line is dropped.
+	 * line is ignored; an answer without it loses its last line, unless that ends a sentence: the
+	 * Model leaves out the END line now and then (APS-Conecta/ia#284), and what is cut stops half-way.
 	 *
 	 * @return list<array<string, string>>
 	 */
 	public static function lines(string $answer): array {
-		$lines = self::upToEnd(array_values(array_filter(array_map('trim', explode("\n", str_replace("\r", '', $answer))), static fn (string $line): bool => $line !== '')));
+		$lines = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r", '', $answer))), static fn (string $line): bool => $line !== ''));
+		if (preg_match('/[.!?…]["\'»”’)\]*]*$/u', (string)end($lines)) === 1) {
+			$lines[] = self::END;
+		}
 		$maps = [];
-		foreach ($lines as $line) {
+		foreach (self::upToEnd($lines) as $line) {
 			$fields = [];
 			foreach (explode('|', (string)preg_replace('/^(?:[-*•]|\d+[.)])\s*/u', '', $line)) as $part) {
 				if (preg_match('/^\s*\**\s*([\p{L} ]+?)\s*\**\s*:\s*(.*)$/u', $part, $field) === 1) {
