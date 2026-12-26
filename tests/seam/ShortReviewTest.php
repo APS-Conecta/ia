@@ -117,7 +117,7 @@ final class ShortReviewTest extends SeamTestCase {
 		self::assertSame(['done', []], $read(self::readAsItFinishes(self::$owner, self::$review['id'], $path)));
 
 		// «Revisar de nuevo» empties the report before it stores the Run.
-		self::sql('UPDATE *PREFIX*ia_reports SET findings = NULL WHERE id = ' . (int)self::$review['id']);
+		self::emptyReport((int)self::$review['id']);
 		self::assertSame(['waiting', null], $read(self::ocs(self::$owner, 'GET', $path)['data']));
 	}
 

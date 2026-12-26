@@ -85,7 +85,7 @@ final class BackupPauseTest extends SeamTestCase {
 		self::tickAt(self::minute(-21));
 		self::assertSame('working', self::state($owner, $id), 'a minute before the pause a step still starts');
 		// The server stops with the worker on the step: its task stays running for good.
-		self::sql('UPDATE *PREFIX*taskprocessing_tasks SET status = 2, started_at = ' . self::minute(-21) . ' WHERE id = ' . (int)self::tasks()[0]['id']);
+		self::leaveTaskRunning(self::minute(-21));
 
 		self::tickAt(self::minute(20));
 		self::assertSame('waiting', self::state($owner, $id));

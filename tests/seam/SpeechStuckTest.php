@@ -80,7 +80,7 @@ final class SpeechStuckTest extends SeamTestCase {
 		$backup = intdiv(time(), 60) * 60;
 		self::backupTime(gmdate('H:i', $backup));
 		self::assertSame(201, self::putPiece(self::$secretary, self::$meeting, 1, 7_080, 7_080, (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav'))['status']);
-		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 2, started_at = $backup WHERE id = " . (int)self::tasks()[0]['id']);
+		self::leaveTaskRunning($backup);
 		self::tickAt($backup + 19 * 60);
 		self::assertSame(['STATUS_RUNNING'], self::pieceTasks(), 'nothing is asked until the pause is over');
 		self::tickAt($backup + 20 * 60);

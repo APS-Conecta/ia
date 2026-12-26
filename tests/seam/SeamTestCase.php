@@ -476,6 +476,16 @@ abstract class SeamTestCase extends TestCase {
 		self::sql('DELETE FROM *PREFIX*taskprocessing_tasks WHERE id = ' . (int)$tasks[0]['id']);
 	}
 
+	/** Leaves the first task that TaskProcessing holds running since $startedAt, as a server that stops with the worker on it does. */
+	protected static function leaveTaskRunning(int $startedAt): void {
+		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 2, started_at = $startedAt WHERE id = " . (int)self::tasks()[0]['id']);
+	}
+
+	/** Empties the report of Review $id, as «Revisar de nuevo» does before it stores the Run. */
+	protected static function emptyReport(int $id): void {
+		self::sql("UPDATE *PREFIX*ia_reports SET findings = NULL WHERE id = $id");
+	}
+
 	/** Writes the time of the nightly backup into the «IA» contract, as the installer does: HH:MM in UTC. The class's end removes it. */
 	protected static function backupTime(string $time): void {
 		self::occ('config:app:set', 'ia', 'backup_time', '--type=string', '--value=' . $time);
