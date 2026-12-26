@@ -386,18 +386,27 @@ function showLevel(batch) {
 }
 
 /** The browser's default microphone, as microphones() offers it. */
-export const DEFAULT_MICROPHONE = { id: '', label: 'Micrófono del equipo (predeterminado)' }
+const DEFAULT_MICROPHONE = { id: '', label: 'Micrófono del equipo (predeterminado)' }
+
+/** The microphones on offer while the browser shows none: its default one, and the one it remembers, if any. */
+export function hiddenMicrophones() {
+	const id = remembered(MICROPHONE_KEY, '')
+	return id === '' ? [DEFAULT_MICROPHONE] : [DEFAULT_MICROPHONE, { id, label: 'Micrófono que elegiste antes' }]
+}
 
 /**
  * The microphones the browser offers, as { id, label }: the browser's default first, with the id
- * ''. Before the person allows the microphone, browsers give no names: those are numbered.
+ * ''. One without a name is numbered. Before the person allows the microphone, browsers give no
+ * ids: hiddenMicrophones() then.
  */
 export async function microphones() {
-	const inputs = (await navigator.mediaDevices.enumerateDevices())
-		.filter((device) => device.kind === 'audioinput' && !['', 'default', 'communications'].includes(device.deviceId))
+	const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audioinput')
+	if (inputs.every((device) => device.deviceId === '')) {
+		return hiddenMicrophones()
+	}
 	return [
 		DEFAULT_MICROPHONE,
-		...inputs.map((device, i) => ({ id: device.deviceId, label: device.label || `Micrófono ${i + 1}` })),
+		...inputs.filter((device) => !['', 'default', 'communications'].includes(device.deviceId)).map((device, i) => ({ id: device.deviceId, label: device.label || `Micrófono ${i + 1}` })),
 	]
 }
 
@@ -445,8 +454,8 @@ export const stopTest = () => leaveTest()
 
 /**
  * «Probar»: records TEST_SECONDS of the chosen microphone at the chosen volume, showing its level, plays them back and
- * lets the microphone go, sooner when stopTest() ends it. Nothing is sent: the samples stay in this function.
- * recording.test says the step: 'recording', 'playing' or null.
+ * lets the microphone go, sooner when stopTest() ends it or the microphone is unplugged. Nothing is sent: the samples
+ * stay in this function. recording.test says the step: 'recording', 'playing' or null.
  */
 export async function testMicrophone() {
 	if (capture !== null || recording.test !== null) {
@@ -454,11 +463,19 @@ export async function testMicrophone() {
 	}
 	recording.test = 'recording'
 	resetLevel()
-	const left = new Promise((resolve) => {
+	let unplugged
+	const left = new Promise((resolve, reject) => {
 		leaveTest = () => resolve(true)
+		unplugged = () => reject(new Error('the microphone was unplugged'))
 	})
 	try {
 		await listen()
+		const [track] = capture.stream.getAudioTracks()
+		track.onended = unplugged
+		// Unplugged while listen() was under way: that event is over.
+		if (track.readyState === 'ended') {
+			unplugged()
+		}
 		const heard = []
 		const gone = await Promise.race([left, new Promise((done) => {
 			let length = 0
