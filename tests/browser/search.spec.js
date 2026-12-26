@@ -264,10 +264,11 @@ test('«Leer aquí» says when the file changed, and when its text does not load
 test('the page waits with a named spinner, and only the last thing asked shows', async ({ page, who }) => {
 	const first = hold()
 	const asks = { primera: first.until }
+	const named = (question) => [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `${question}-${id}.txt` }))
 	await page.route(SEARCH, async (route) => {
 		const { question } = route.request().postDataJSON()
 		await asks[question]
-		await route.fulfill(asked({ state: 'failed' }, [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `${question}-${id}.txt` }))))
+		await route.fulfill(asked({ state: 'failed' }, named(question)))
 	})
 	const slow = hold()
 	await page.route(TEXT, async (route) => {
@@ -314,6 +315,29 @@ test('the page waits with a named spinner, and only the last thing asked shows',
 	await (await late).finished()
 	await expect(failure).toBeVisible()
 	await expect(page.getByText('Llegó tarde.', { exact: true })).toHaveCount(0)
+
+	const looked = hold()
+	const written = (text) => ({ state: 'done', statements: [{ text, sources: [1] }] })
+	await page.unroute(SEARCH)
+	await page.route(SEARCH, (route) => {
+		const { question } = route.request().postDataJSON()
+		return route.fulfill(asked(question === 'quinta' ? WAITING : written('Lo último que se preguntó.'), named(question)))
+	})
+	await page.route(QUESTIONS, async (route) => {
+		await looked.until
+		await route.fulfill(asked(written('Llegó tarde.'), named('quinta')))
+	})
+	const look = page.waitForRequest(QUESTIONS, { timeout: LOOKED })
+	await ask(page, 'quinta')
+	await look
+	await ask(page, 'sexta')
+	await expect(answer(page).getByText('Lo último que se preguntó.', { exact: false })).toBeVisible()
+	late = page.waitForResponse(QUESTIONS)
+	looked.release()
+	await (await late).finished()
+	await expect(sources(page).getByText(/^sexta-[12]\.txt$/)).toHaveCount(2)
+	await expect(answer(page).getByText('Lo último que se preguntó.', { exact: false })).toBeVisible()
+	await expect(page.getByText('Llegó tarde.', { exact: false })).toHaveCount(0)
 })
 
 test('the sources show first, the place in line changes, and the answer is written and copied', async ({ page, who, context }) => {

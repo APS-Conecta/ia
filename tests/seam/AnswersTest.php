@@ -58,26 +58,50 @@ final class AnswersTest extends IndexTestCase {
 
 	public function testANumberThatMatchesNoSourceIsDropped(): void {
 		self::twoSources();
-		self::says("Son quince años [3]. La pide el titular [0, 2, 9]. Plazo de (15) días [ley 1] (fuente 3).\nFIN");
-		$answer = self::answered(self::$medico, self::asked(self::$medico, self::QUESTION)['id'])['answer'];
-		self::assertSame([
-			['text' => 'Son quince años.', 'sources' => []],
-			['text' => ' La pide el titular.', 'sources' => [2]],
-			['text' => ' Plazo de (15) días [ley 1].', 'sources' => []],
-		], $answer['statements']);
+		self::assertStatements([
+			"Son quince años [3]. La pide el titular [0, 2, 9]. Plazo de (15) días [ley 1] (fuente 3).\nFIN" => [
+				['text' => 'Son quince años.', 'sources' => []],
+				['text' => ' La pide el titular.', 'sources' => [2]],
+				['text' => ' Plazo de (15) días [ley 1].', 'sources' => []],
+			],
+			"Quince [Fuente 1, Fuente 9].\nFIN" => [['text' => 'Quince.', 'sources' => [1]]],
+			"Quince [Fuente 1 y Fuente 2].\nFIN" => [['text' => 'Quince.', 'sources' => [1, 2]]],
+			"Quince [1; 9].\nFIN" => [['text' => 'Quince.', 'sources' => [1]]],
+			"Quince [1, y 2].\nFIN" => [['text' => 'Quince.', 'sources' => [1, 2]]],
+			"Quince (Fuente 1; Fuente 9).\nFIN" => [['text' => 'Quince.', 'sources' => [1]]],
+			"Quince (Fuente 1, y Fuente 2).\nFIN" => [['text' => 'Quince.', 'sources' => [1, 2]]],
+		]);
 	}
 
 	public function testAnAnswerCutHalfWayEndsWhereItsLastSentenceDoes(): void {
 		self::twoSources();
-		foreach ([
+		self::assertStatements([
 			'Son quince años [1]. Además, la copia se' => [['text' => 'Son quince años.', 'sources' => [1]]],
 			'Son quince años. [1] La copia se' => [['text' => 'Son quince años.', 'sources' => [1]]],
 			'Son quince años' => [['text' => 'Son quince años', 'sources' => []]],
 			"Son quince años\nFIN" => [['text' => 'Son quince años', 'sources' => []]],
-		] as $says => $statements) {
-			self::says($says);
-			self::assertSame($statements, self::answered(self::$medico, self::asked(self::$medico, self::QUESTION)['id'])['answer']['statements'], $says);
-		}
+		]);
+	}
+
+	public function testAnAnswerThatStartsWithASourceMarkPairsEachMarkWithTheTextAfterIt(): void {
+		self::twoSources();
+		$statements = [['text' => 'Quince años.', 'sources' => [1]], ['text' => ' Titular.', 'sources' => [2]]];
+		self::assertStatements([
+			"[1] Quince años. [2] Titular.\nFIN" => $statements,
+			"[1]: Quince años. [2]: Titular.\nFIN" => $statements,
+		]);
+	}
+
+	public function testAnAnswerThatSaysTheSourcesHoldNoneHasNoStatements(): void {
+		self::twoSources();
+		self::assertStatements([
+			"SIN RESPUESTA\n\nLas fuentes no lo dicen.\nFIN" => [],
+			"SIN RESPUESTA. Las fuentes no lo dicen.\nFIN" => [],
+			"\"SIN RESPUESTA\"\nFIN" => [],
+			"«SIN RESPUESTA»\nFIN" => [],
+			"[SIN RESPUESTA]\nFIN" => [],
+			"Sin respuesta en quince días, se puede reclamar [1].\nFIN" => [['text' => 'Sin respuesta en quince días, se puede reclamar.', 'sources' => [1]]],
+		]);
 	}
 
 	public function testAQuestionWithNoPassageAsksTheModelNothing(): void {
@@ -286,6 +310,15 @@ final class AnswersTest extends IndexTestCase {
 	/** What the Model answers from now on. */
 	private static function says(string $answer): void {
 		file_put_contents(self::$modelDir . '/answer', $answer);
+	}
+
+	/** @param array<string, list<array{text: string, sources: list<int>}>> $cases the statements each answer of the Model's, a key, must give */
+	private static function assertStatements(array $cases): void {
+		foreach ($cases as $says => $statements) {
+			self::says($says);
+			$answer = self::answered(self::$medico, self::asked(self::$medico, self::QUESTION)['id'])['answer'];
+			self::assertSame(['done', $statements], [$answer['state'], $answer['statements']], $says);
+		}
 	}
 
 	/** What the Model was asked last. */
