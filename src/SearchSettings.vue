@@ -136,7 +136,7 @@ export default {
 		},
 
 		/**
-		 * Saves who uses it; a refused save puts it back as the server keeps it.
+		 * Saves who uses it; a refused save that no other one followed puts it back as the server keeps it.
 		 *
 		 * @param groups
 		 */
@@ -151,7 +151,9 @@ export default {
 				}
 			} catch (error) {
 				showError(refusal(error) ?? 'No se pudo guardar. Inténtalo de nuevo.')
-				await this.load()
+				if (mine === this.asked) {
+					await this.load()
+				}
 			}
 		},
 
