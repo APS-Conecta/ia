@@ -475,17 +475,20 @@ test('a follow-up stands under its topic, says what was searched and comes into 
 test('each question of a topic waits for its own answer, and what is typed meanwhile stays', async ({ page, who }) => {
 	const answers = { 7: WAITING, 8: WAITING }
 	const named = (id) => [{ ...SOURCE, name: `fuente-de-${id}.txt` }]
+	const lists = { 7: named(7), 8: [...named(8), ...named(8)] }
 	let held = Promise.resolve()
 	let fails = false
 	await page.route(SEARCH, async (route) => {
 		const { topic } = route.request().postDataJSON()
 		await held
-		await route.fulfill(fails ? { status: 500, body: '' } : asked(WAITING, named(topic === 7 ? 8 : 7), topic === 7 ? 8 : 7))
+		const id = topic === 7 ? 8 : 7
+		await route.fulfill(fails ? { status: 500, body: '' } : asked(WAITING, lists[id], id))
 	})
 	await page.route(QUESTIONS, (route) => {
 		const id = Number(route.request().url().split('/').pop())
-		return route.fulfill(asked(answers[id], named(id), id))
+		return route.fulfill(asked(answers[id], lists[id], id))
 	})
+	await page.route(TEXT, (route) => route.fulfill(ocsAnswer({ before: '', quote: 'Texto de la fuente.', after: '' })))
 	await login(page, who, '#buscar')
 	await ask(page, 'primera')
 	await expect(answer(page)).toHaveCount(1)
@@ -508,6 +511,16 @@ test('each question of a topic waits for its own answer, and what is typed meanw
 		await expect(answer(page)).toHaveCount(2)
 		await expect(next(page)).toHaveValue('tercera')
 		await expect(next(page)).toBeFocused()
+	})
+
+	await test.step('a source that one question loses leaves open the panel on another question\'s source', async () => {
+		const of = (id) => sources(page).filter({ hasText: `fuente-de-${id}.txt` })
+		await expect(of(8)).toHaveCount(2)
+		await reads(of(7), 1).click()
+		await expect(sidebar(page, 'fuente-de-7.txt')).toBeVisible()
+		lists[8] = named(8)
+		await expect(of(8)).toHaveCount(1, { timeout: LOOKED })
+		await expect(sidebar(page, 'fuente-de-7.txt')).toBeVisible()
 	})
 
 	await test.step('both answers are written', async () => {
