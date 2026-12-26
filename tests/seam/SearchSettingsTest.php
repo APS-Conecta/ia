@@ -34,8 +34,13 @@ final class SearchSettingsTest extends IndexTestCase {
 		self::sql("DELETE FROM *PREFIX*ia_runs WHERE kind = 'answer'");
 		self::settle();
 		self::asNew();
-		// The web server keeps app config in APCu for 3 s (AppConfig::LOCAL_CACHE_TTL), which occ can't clear.
-		sleep(4);
+		// The web server keeps app config in APCu (AppConfig::LOCAL_CACHE_TTL), which occ can't clear: until it reads the
+		// section on for all staff, as on a new server.
+		$admin = self::admin();
+		self::until(static function () use ($admin): bool {
+			$settings = self::settings($admin);
+			return [$settings['enabled'], $settings['groups']] === [true, []];
+		}, 'the section on for all staff');
 	}
 
 	public function testLimitedToAGroupOrTurnedOffEveryRouteRefusesWhoeverIsOut(): void {

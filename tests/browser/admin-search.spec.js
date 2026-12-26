@@ -125,6 +125,35 @@ test('the last of two saves is the one that stays, whatever answers first', asyn
 		requestAnimationFrame(() => requestAnimationFrame(resolve))
 	}))
 	await expect(enabled(page)).toBeChecked()
+
+	await test.step('also when the first is refused while the second is on its way', async () => {
+		const answers = [
+			{ ...hold(), answer: { status: 422, json: refused('El primer guardado no vale.') } },
+			{ ...hold(), answer: ocsAnswer({ enabled: false, groups: [], documents: null }) },
+		]
+		const asked = []
+		await page.route(SETTINGS, async (route) => {
+			if (route.request().method() === 'GET') {
+				await route.fulfill(ocsAnswer({ enabled: true, groups: [{ id: 'clinica', name: 'Equipo clínico' }], documents: null }))
+				return
+			}
+			const { until, answer } = answers[asked.push(route.request().postDataJSON()) - 1]
+			await until
+			await route.fulfill(answer)
+		})
+		await open(page, TAB)
+		await expect(who(page, 'Algunos grupos')).toBeChecked()
+		await page.getByText(SWITCH, { exact: true }).click()
+		await expect.poll(() => asked).toEqual([{ enabled: false, groups: ['clinica'] }])
+		await page.getByText('Todo el personal', { exact: true }).click()
+		await expect.poll(() => asked.slice(1)).toEqual([{ enabled: false, groups: [] }])
+		answers[0].release()
+		await expect(page.getByText('El primer guardado no vale.', { exact: true })).toBeVisible()
+		answers[1].release()
+		await expect(page.getByText('Guardado', { exact: true })).toBeVisible()
+		await expect(enabled(page)).not.toBeChecked()
+		await expect(who(page, 'Todo el personal')).toBeChecked()
+	})
 })
 
 test('an admin sees which of their files could not be read and why, and has them read again', async ({ page, admin }) => {
