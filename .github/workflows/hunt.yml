@@ -15,7 +15,6 @@ jobs:
       matrix:
         row: [real-269, real-277, forced-a, forced-b]
     env:
-      NODE_OPTIONS: --require ${{ github.workspace }}/tests/browser/hunt/trace.js
       DEV_PROJECT: ia-dev
       DEV_PORT: '8093'
       COMPOSE_FILE: compose.dev.yaml
@@ -26,8 +25,8 @@ jobs:
         with:
           node-version-file: package.json
           cache: npm
-      - run: NODE_OPTIONS= npm ci && NODE_OPTIONS= npm run build
-      - run: NODE_OPTIONS= npx playwright install chromium
+      - run: npm ci && npm run build
+      - run: npx playwright install chromium
         timeout-minutes: 5
       - id: model
         run: echo "digest=$(make -s model-digest)" >> "$GITHUB_OUTPUT"
@@ -45,31 +44,31 @@ jobs:
           nproc; docker compose exec -T nextcloud curl -s -o /dev/null -w 'server-status %{http_code}\n' 'http://localhost/server-status?auto'
       - name: Probe, the first request
         if: ${{ matrix.row == 'real-269' }}
-        run: npx playwright test -c tests/browser hunt/probe
+        run: NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser hunt/probe
       - name: Real, the first request after admin-escriba
         if: ${{ !cancelled() && matrix.row == 'real-269' }}
         run: |
           status=0
-          for turn in 1 2 3 4; do npx playwright test -c tests/browser admin-escriba bulletin-redaccion || status=1; done
+          for turn in 1 2 3 4; do NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser admin-escriba bulletin-redaccion || status=1; done
           exit $status
       - name: Real, the clean-up
         if: ${{ !cancelled() && matrix.row == 'real-277' }}
-        run: npx playwright test -c tests/browser escriba-limits escriba-session --repeat-each=4 -g 'refuses leaves the recording|header leads back|sealed from the next'
+        run: NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser escriba-limits escriba-session --repeat-each=4 -g 'refuses leaves the recording|header leads back|sealed from the next'
       - name: Forced, an account's first request takes 6 s
         if: ${{ !cancelled() && startsWith(matrix.row, 'forced') }}
         run: |
           docker compose exec -T nextcloud sh -c 'echo "first 6" > /tmp/hunt.rule'
-          npx playwright test -c tests/browser bulletin-redaccion --repeat-each=2
+          NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser bulletin-redaccion --repeat-each=2
       - name: Forced, the list of Meetings takes 3 s
         if: ${{ !cancelled() && startsWith(matrix.row, 'forced') }}
         run: |
           docker compose exec -T nextcloud sh -c 'echo "#/api/v1/meetings(\?|$)# 3" > /tmp/hunt.rule'
-          npx playwright test -c tests/browser escriba-limits --repeat-each=2 -g 'refuses leaves the recording'
+          NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser escriba-limits --repeat-each=2 -g 'refuses leaves the recording'
       - name: Forced, the notifications take 8 s
         if: ${{ !cancelled() && startsWith(matrix.row, 'forced') }}
         run: |
           docker compose exec -T nextcloud sh -c 'echo "#/apps/notifications/# 8" > /tmp/hunt.rule'
-          npx playwright test -c tests/browser escriba-session -g 'their account is disabled'
+          NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser escriba-session -g 'their account is disabled'
       - name: The web server's log, the browser's and the client's requests
         if: always()
         run: docker compose exec -T nextcloud sh -c 'grep -v -E "status.php|\.(js|css|svg|mjs|woff2|png|ico)" /var/log/apache2/hunt.log | cut -c1-220'
