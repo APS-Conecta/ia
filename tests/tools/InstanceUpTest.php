@@ -14,15 +14,17 @@ namespace OCA\Ia\Tests\Tools;
  */
 final class InstanceUpTest extends ToolTestCase {
 	/**
-	 * What instance-up asks of the instance, over the folder apps/: an app is enabled once it is there, and
-	 * app:install downloads it in one attempt, as Nextcloud does (Installer::downloadApp).
+	 * What instance-up asks of the instance, over the folder apps/, which stands for custom_apps/: app:enable and
+	 * app:install each download a missing app in one attempt, as Nextcloud's do (Installer::downloadApp).
 	 */
 	private const DOCKER = <<<'SH'
 		#!/bin/sh
 		for app; do :; done
+		download() { curl -fsS -o "$HOME/store.tar.gz" "$RELEASES/$app/store.tar.gz" && tar -xz -C "$HOME/apps" -f "$HOME/store.tar.gz"; }
 		case "$*" in
-			*' app:enable '*) test -d "$HOME/apps/$app" ;;
-			*' app:install '*) curl -fsS -o "$HOME/store.tar.gz" "$RELEASES/$app/store.tar.gz" && tar -xz -C "$HOME/apps" -f "$HOME/store.tar.gz" ;;
+			*' test -d custom_apps/'*) test -d "$HOME/apps/${app#custom_apps/}" ;;
+			*' app:enable '*) test -d "$HOME/apps/$app" || download ;;
+			*' app:install '*) download ;;
 			*' tar '*) tar -xz -C "$HOME/apps" ;;
 		esac
 		SH;
@@ -95,13 +97,16 @@ final class InstanceUpTest extends ToolTestCase {
 	}
 
 	/** @dataProvider storeAppsProvider */
-	public function testOneRefusedDownloadDoesNotStopTheInstance(string $app): void {
-		[$exit, $output] = $this->instanceUp($app, 1);
+	public function testTwoRefusedDownloadsDoNotStopTheInstance(string $app): void {
+		[$exit, $output] = $this->instanceUp($app, 2);
 		self::assertSame(0, $exit, $output);
 		self::assertFileExists("$this->dir/apps/integration_openai/integration_openai.txt");
 		self::assertFileExists("$this->dir/apps/groupfolders/groupfolders.txt");
-		self::assertCount(2, $this->requests($app));
-		self::assertSame("60\n", file_get_contents("$this->dir/waits"));
+		self::assertCount(3, $this->requests($app));
+		foreach ($this->requests($app) as $address) {
+			self::assertStringStartsWith("/$app/releases/download/v", $address);
+		}
+		self::assertSame("60\n60\n", file_get_contents("$this->dir/waits"));
 	}
 
 	/** @dataProvider storeAppsProvider */
