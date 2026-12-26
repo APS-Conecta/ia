@@ -14,7 +14,7 @@
 					Nueva pregunta
 				</NcButton>
 			</div>
-			<div ref="topic">
+			<div ref="turns">
 				<SearchTurn
 					v-for="turn in turns"
 					:key="turn.id"
@@ -23,7 +23,7 @@
 					@read="$emit('read', $event)" />
 			</div>
 		</template>
-		<form class="ia-ask" @submit.prevent="ask">
+		<form v-if="state !== 'opening'" class="ia-ask" @submit.prevent="ask">
 			<label for="ia-question">{{ turns.length === 0 ? '¿Qué necesitas saber?' : 'Sigue preguntando sobre este tema' }}</label>
 			<div class="ia-ask__row">
 				<NcTextField
@@ -40,6 +40,18 @@
 			</div>
 		</form>
 
+		<section v-if="state === 'start' && saved.topics?.length > 0">
+			<h3>Retoma una pregunta</h3>
+			<ul aria-label="Retoma una pregunta">
+				<NcListItem
+					v-for="one in saved.topics.slice(0, 3)"
+					:key="one.id"
+					:name="one.question"
+					:href="`#buscar/${one.id}`"
+					:details="dayText(one.askedAt)"
+					@click="openHere($event, `#buscar/${one.id}`)" />
+			</ul>
+		</section>
 		<ol v-if="state === 'start'" class="ia-steps">
 			<li v-for="(step, index) in STEPS" :key="step.name">
 				<NcIconSvgWrapper :path="step.icon" :size="26" />
@@ -51,6 +63,7 @@
 		</ol>
 		<div class="ia-status" role="status">
 			<NcLoadingIcon v-if="state === 'loading'" name="Buscando" :size="44" />
+			<NcLoadingIcon v-else-if="state === 'opening'" name="Abriendo tu pregunta" :size="44" />
 			<span v-else-if="state === 'done'" class="hidden-visually">{{ found === 1 ? '1 fuente' : `${found} fuentes` }}</span>
 		</div>
 		<NcNoteCard v-if="state === 'failed'" type="error">
@@ -62,13 +75,15 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import SearchTurn from './SearchTurn.vue'
-import { ocsPost, refusal } from './api.js'
+import { ocsGet, ocsPost, refusal } from './api.js'
 import { mdiMagnify, mdiOpenInNew, mdiPlus, mdiTextBoxOutline } from './icons.js'
-import { goTo } from './search.js'
+import { openHere } from './page.js'
+import { dayText, goTo, loadTopics, saved } from './search.js'
 
 /** What a person does here, before their first Question. */
 const STEPS = [
@@ -80,14 +95,16 @@ const STEPS = [
 /** «Buscar en documentos»: the Questions of a Topic, one under the other, and where to ask the next one. */
 export default {
 	name: 'SearchHome',
-	components: { NcButton, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, NcTextField, SearchTurn },
+	components: { NcButton, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcTextField, SearchTurn },
 	props: {
 		/** The Answer source whose text the panel shows, or null. */
 		selected: { type: Object, default: null },
+		/** The Topic to open, by its first Question's id, or null for the start. */
+		topic: { type: Number, default: null },
 	},
 
 	emits: ['read'],
-	setup: () => ({ STEPS, mdiMagnify, mdiPlus }),
+	setup: () => ({ STEPS, dayText, mdiMagnify, mdiPlus, openHere, saved }),
 	data: () => ({ question: '', state: 'start', turns: [], failure: null, asked: 0 }),
 	computed: {
 		/** How many Answer sources the last Question found. */
@@ -96,12 +113,52 @@ export default {
 		},
 	},
 
+	watch: {
+		topic: 'open',
+	},
+
+	created() {
+		this.open()
+	},
+
 	unmounted() {
 		// What still comes is dropped.
 		this.asked++
 	},
 
 	methods: {
+		/** Shows the Topic the page's address names, or the start. */
+		async open() {
+			const asked = ++this.asked
+			this.turns = []
+			this.question = ''
+			if (this.topic === null) {
+				this.state = 'start'
+				loadTopics()
+				return
+			}
+			this.state = 'opening'
+			let turns = []
+			let failure = null
+			try {
+				turns = (await ocsGet(`topics/${this.topic}`)).questions
+			} catch (error) {
+				console.error('ia: a topic did not open', error.response?.status)
+				failure = refusal(error) ?? 'No se pudo abrir tu pregunta. Vuelve a intentarlo en un momento.'
+			}
+			// A topic that comes after another one was asked for is dropped.
+			if (asked !== this.asked) {
+				return
+			}
+			this.turns = turns
+			this.failure = failure
+			this.state = failure === null ? 'done' : 'failed'
+			if (failure === null) {
+				await this.$nextTick()
+				goTo(this.$refs.turns.firstElementChild)
+			}
+		},
+
 		async ask() {
 			const asked = ++this.asked
 			const text = this.question
@@ -132,16 +189,17 @@ export default {
 			if (question !== null && this.question === text) {
 				this.question = ''
 				await this.$nextTick()
-				goTo(this.$refs.topic.lastElementChild)
+				goTo(this.$refs.turns.lastElementChild)
 			}
 		},
 
 		startOver() {
-			this.asked++
-			this.turns = []
-			this.question = ''
-			this.state = 'start'
 			this.$emit('read', null)
+			if (this.topic === null) {
+				this.open()
+			} else {
+				window.location.hash = '#buscar'
+			}
 			this.$refs.question.focus()
 		},
 	},

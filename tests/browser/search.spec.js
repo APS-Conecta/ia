@@ -67,6 +67,8 @@ const turn = (page, question) => page.getByRole('region', { name: question, exac
 /** The person's topics under $heading: a day of «Tus preguntas», or the start's «Retoma una pregunta». */
 const topics = (page, heading) => page.getByRole('list', { name: heading, exact: true }).getByRole('listitem')
 const erase = (page, question) => page.getByRole('button', { name: `Borrar: ${question}`, exact: true })
+/** The notice that says $text and offers «Deshacer»; a screen reader's own line says it too. */
+const notice = (page, text) => page.getByRole('alert').filter({ hasText: text })
 const undo = (page) => page.getByRole('button', { name: 'Deshacer', exact: true })
 /** Where a person without topics is told so. */
 const noTopics = (page) => page.getByText('Aquí verás tus preguntas', { exact: true })
@@ -610,7 +612,7 @@ test('«Tus preguntas» opens each topic whole and erases it, and «Deshacer» b
 		await expect(topics(page, 'Retoma una pregunta')).toHaveCount(0)
 	})
 
-	const all = [/^celesta$/, /^marimba$/, /^xilófono$/, new RegExp(`^${QUESTION.replace('?', '\\?')}\\s*Y 1 más$`)]
+	const all = [/^celesta$/, /^marimba$/, /^xilófono$/, new RegExp(`^${QUESTION.replace('?', '\\?')}\\s*Y 1 más\\s*$`)]
 	await test.step('the menu leads to all of them, under «Buscar en documentos»', async () => {
 		await page.getByRole('navigation', { name: 'IA' }).getByRole('link', { name: 'Tus preguntas', exact: true }).click()
 		await expect(page.getByRole('heading', { name: 'Tus preguntas', level: 2 })).toBeVisible()
@@ -621,7 +623,7 @@ test('«Tus preguntas» opens each topic whole and erases it, and «Deshacer» b
 
 	await test.step('one is erased and brought back', async () => {
 		await erase(page, 'marimba').click()
-		await expect(page.getByText('Pregunta borrada.', { exact: true })).toBeVisible()
+		await expect(notice(page, 'Pregunta borrada.')).toBeVisible()
 		await expect(topics(page, 'Hoy')).toHaveText(all.toSpliced(1, 1))
 		await undo(page).click()
 		await expect(topics(page, 'Hoy')).toHaveText(all)
@@ -629,7 +631,7 @@ test('«Tus preguntas» opens each topic whole and erases it, and «Deshacer» b
 
 	await test.step('so are all of them', async () => {
 		await page.getByRole('button', { name: 'Borrar todas', exact: true }).click()
-		await expect(page.getByText('Preguntas borradas.', { exact: true })).toBeVisible()
+		await expect(notice(page, 'Preguntas borradas.')).toBeVisible()
 		await expect(noTopics(page)).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Borrar todas', exact: true })).toHaveCount(0)
 		await undo(page).click()
@@ -638,8 +640,8 @@ test('«Tus preguntas» opens each topic whole and erases it, and «Deshacer» b
 
 	await test.step('one that is not brought back stays erased', async () => {
 		await erase(page, 'celesta').click()
-		await shows(page, 'Pregunta borrada.')
-		await expect(undo(page)).toHaveCount(0)
+		await expect(notice(page, 'Pregunta borrada.')).toBeVisible()
+		await expect(notice(page, 'Pregunta borrada.')).toBeHidden({ timeout: 15_000 })
 		await open(page, '#buscar/preguntas')
 		await expect(topics(page, 'Hoy')).toHaveText(all.slice(1))
 	})
@@ -691,8 +693,7 @@ test('«Tus preguntas» groups them by day and works with the keyboard alone at 
 	await page.keyboard.press('Enter')
 	await expect(topics(page, 'Hoy')).toHaveCount(0)
 	await expect(page.getByRole('heading', { name: 'Tus preguntas', level: 2 }), 'the focus is not lost with the button').toBeFocused()
-	await expect(undo(page)).toBeVisible()
-	expect(await fits(page), 'the notice fits').toBe(true)
+	await expect(undo(page)).toBeInViewport({ ratio: 1 })
 })
 
 test('what the server refuses about the topics is said, and the list shows what is left', async ({ page, who }) => {

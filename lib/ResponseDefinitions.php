@@ -78,6 +78,13 @@ namespace OCA\Ia;
  *     answer: array{state: 'none'|'waiting'|'working'|'done'|'failed'|'gone', ahead: ?int, statements: list<IaStatement>},
  * }
  *
+ * @psalm-type IaTopic = array{
+ *     id: int,
+ *     question: string,
+ *     followUps: int,
+ *     askedAt: int,
+ * }
+ *
  * @psalm-type IaSearchDocuments = array{
  *     ready: int,
  *     total: int,

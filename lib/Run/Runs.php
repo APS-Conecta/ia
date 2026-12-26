@@ -14,6 +14,7 @@ use OCA\Ia\Db\RunMapper;
 use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Model\Health;
 use OCA\Ia\Model\ModelGateway;
+use OCA\Ia\Search\Answers;
 use OCA\Ia\Settings\Settings;
 use OCP\AppFramework\Utility\ITimeFactory;
 use Psr\Log\LoggerInterface;
@@ -22,7 +23,8 @@ use Throwable;
 /**
  * The run engine (gestion-aio#162, Runs): one tick per scheduler interval, all its state in the
  * database, so a restarted server goes on where it stopped. Each tick starts with Health's check
- * of the Model, the Speech model and the Recordings' disk.
+ * of the Model, the Speech model and the Recordings' disk, and deletes the Topics that their person
+ * erased and can't bring back any more (Answers::forgetErased).
  *
  * 1. **Recover.** A working Run whose task is missing, failed or cancelled is put back in line, an
  *    attempt spent. A task running longer than ModelGateway::STUCK is cancelled and its Run put
@@ -54,6 +56,7 @@ class Runs {
 		private Kinds $kinds,
 		private Steps $steps,
 		private EditionRun $editions,
+		private Answers $answers,
 		private Health $health,
 		private Settings $settings,
 		private ITimeFactory $time,
@@ -66,6 +69,11 @@ class Runs {
 			$this->health->check();
 		} catch (Throwable $e) {
 			$this->logger->error('The run engine could not check the models or the disk: {error}', ['error' => $e::class]);
+		}
+		try {
+			$this->answers->forgetErased();
+		} catch (Throwable $e) {
+			$this->logger->error('The run engine could not delete the erased Topics: {error}', ['error' => $e::class]);
 		}
 		foreach ($this->runs->inState(Run::WORKING) as $run) {
 			$this->move($run, $this->recover(...));

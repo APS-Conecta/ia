@@ -26,7 +26,7 @@ use OCP\IDBConnection;
 use OCP\TaskProcessing\Task;
 
 /**
- * The Questions of «Buscar en documentos» and the Run that writes each one's Answer (spec ia#208, ADR 0008).
+ * The Questions of «Buscar en documentos», their Topics, and the Run that writes each one's Answer (spec ia#208, ADR 0008).
  *
  * - **When.** At once, as a manual Review: the sources are answered without waiting for it. A Question with no source
  *   asks the Model nothing. After a failed attempt it waits until the Model has answered again, however long, so that an
@@ -37,14 +37,19 @@ use OCP\TaskProcessing\Task;
  *   (ModelGateway::quoted).
  * - **What is kept.** The Model's statements, each with the numbers of its sources; a number of no source is dropped.
  * - **Who sees it.** The person who asked, while they can open every source as it was read: it is checked each time.
+ * - **Until when.** A Topic is deleted whole, with its Runs and the tasks that carry its text (forget): 90 days after its
+ *   last Question, with its person's account, or once they erased it and the moment to bring it back is over.
  *
  * @psalm-import-type IaPassage from ResponseDefinitions
  * @psalm-import-type IaQuestion from ResponseDefinitions
  * @psalm-import-type IaStatement from ResponseDefinitions
+ * @psalm-import-type IaTopic from ResponseDefinitions
  */
 class Answers implements Kind {
 	use TTransactional;
 
+	/** Seconds in which an erased Topic can come back: the page offers «Deshacer» for 10, and a request can be slow. */
+	private const UNDO = 60;
 	/** What the Model writes when the sources don't answer. */
 	private const NOTHING = 'SIN RESPUESTA';
 	private const PROMPT = 'Responde la pregunta de una persona que trabaja en un centro de salud. Usa solo lo que dicen las fuentes numeradas, cada una entre las marcas <<< y >>>. '
@@ -78,15 +83,12 @@ class Answers implements Kind {
 	 * Answer; the sources come at once.
 	 *
 	 * @return IaQuestion
-	 * @throws DoesNotExistException the same when $topic is another person's, or itself follows another
+	 * @throws DoesNotExistException as opening
 	 * @throws Refused as Search::words
 	 * @throws Unavailable as Search::ask
 	 */
 	public function ask(string $userId, #[\SensitiveParameter] string $question, ?int $topic): array {
-		$opening = $topic === null ? null : $this->questions->byId($topic, $userId);
-		if ($opening?->getTopic() !== null) {
-			throw new DoesNotExistException('No such topic');
-		}
+		$opening = $topic === null ? null : $this->opening($userId, $topic);
 		$searched = Search::words($question, $opening?->getQuestion());
 		$passages = $this->search->ask($userId, $searched);
 		$asked = new Question();
@@ -96,7 +98,10 @@ class Answers implements Kind {
 		$asked->setTopic($topic);
 		$asked->setSources(json_encode(array_map(static fn (array $passage): array => ['fileId' => $passage['fileId'], 'position' => $passage['position'], 'etag' => $passage['etag']], $passages), JSON_THROW_ON_ERROR));
 		$asked->setAskedAt($this->time->getTime());
-		$run = $this->atomic(function () use ($asked, $passages, $userId): ?Run {
+		$run = $this->atomic(function () use ($asked, $passages, $topic, $userId): ?Run {
+			if ($topic !== null) {
+				$this->questions->renew($topic, $asked->getAskedAt());
+			}
 			$this->questions->insert($asked);
 			return $passages === [] ? null : $this->open($asked, $userId);
 		}, $this->db);
@@ -110,7 +115,7 @@ class Answers implements Kind {
 	 * $userId's Question $id, its sources checked again as them.
 	 *
 	 * @return IaQuestion
-	 * @throws DoesNotExistException the same when it is another person's
+	 * @throws DoesNotExistException the same when it is another person's, and when they erased its Topic
 	 * @throws Unavailable when Elasticsearch doesn't answer
 	 */
 	public function one(string $userId, int $id): array {
@@ -118,6 +123,70 @@ class Answers implements Kind {
 		$run = $this->runs->of(Run::ANSWER, (string)$id);
 		$question = $this->questions->byId($id, $userId);
 		return $this->view($question, $run, $this->search->again($userId, self::sources($question)));
+	}
+
+	/** @return list<IaTopic> $userId's Topics, the last asked first */
+	public function topics(string $userId): array {
+		$followUps = array_count_values(array_column($this->questions->followUps($userId), 'topic'));
+		return array_map(static fn (Question $opening): array => [
+			'id' => $opening->getId(),
+			'question' => $opening->getQuestion(),
+			'followUps' => $followUps[$opening->getId()] ?? 0,
+			'askedAt' => $opening->getAskedAt(),
+		], $this->questions->topics($userId));
+	}
+
+	/**
+	 * The Questions of $userId's Topic $topic in the order asked, each as one() gives it.
+	 *
+	 * @return list<IaQuestion>
+	 * @throws DoesNotExistException as opening
+	 * @throws Unavailable when Elasticsearch doesn't answer
+	 */
+	public function topic(string $userId, int $topic): array {
+		$this->opening($userId, $topic);
+		$followUps = array_filter($this->questions->followUps($userId), static fn (array $one): bool => $one['topic'] === $topic);
+		return array_map(fn (int $id): array => $this->one($userId, $id), [$topic, ...array_column($followUps, 'id')]);
+	}
+
+	/**
+	 * Erases $userId's Topic $topic, or all of theirs: gone at once, deleted by forgetErased() if they don't bring it back.
+	 *
+	 * @return list<int> the Topics erased
+	 * @throws DoesNotExistException as opening
+	 */
+	public function erase(string $userId, ?int $topic = null): array {
+		$openings = $topic === null ? $this->questions->topics($userId) : [$this->opening($userId, $topic)];
+		$topics = array_map(static fn (Question $opening): int => $opening->getId(), $openings);
+		$this->questions->erase($topics, $this->time->getTime());
+		return $topics;
+	}
+
+	/**
+	 * Brings back those of $topics that $userId has just erased.
+	 *
+	 * @param list<int> $topics
+	 * @throws DoesNotExistException when there is none: another person's, or the moment is over
+	 */
+	public function restore(string $userId, array $topics): void {
+		if ($this->questions->restore($userId, $topics, $this->time->getTime() - self::UNDO) === 0) {
+			throw new DoesNotExistException('No such topic');
+		}
+	}
+
+	/** Deletes the Topics that can't be brought back any more. */
+	public function forgetErased(): void {
+		$this->forget(fn (): array => $this->questions->forgetErasedBefore($this->time->getTime() - self::UNDO));
+	}
+
+	/** Deletes the Topics whose last Question was asked before $cutoff. */
+	public function forgetBefore(int $cutoff): void {
+		$this->forget(fn (): array => $this->questions->forgetAskedBefore($cutoff));
+	}
+
+	/** Deletes all of $userId's Questions. */
+	public function forgetPerson(string $userId): void {
+		$this->forget(fn (): array => $this->questions->forgetPerson($userId));
 	}
 
 	public function resume(Run $run): void {
@@ -172,6 +241,32 @@ class Answers implements Kind {
 	/** Neither the Question nor its person is told. */
 	public function about(Run $run): array {
 		return ['name' => null, 'date' => null];
+	}
+
+	/** @throws DoesNotExistException the same when $topic is another person's, erased, or itself follows another */
+	private function opening(string $userId, int $topic): Question {
+		$opening = $this->questions->byId($topic, $userId);
+		if ($opening->getTopic() !== null) {
+			throw new DoesNotExistException('No such topic');
+		}
+		return $opening;
+	}
+
+	/** Deletes Questions with their Runs, then the tasks that carry their text to the Model. @param callable(): list<int> $forget deletes the Questions, and answers their ids */
+	private function forget(callable $forget): void {
+		$tasks = $this->atomic(function () use ($forget): array {
+			$ids = $forget();
+			$asked = array_filter($this->runs->inState(Run::WAITING, Run::WORKING, Run::FAILED), static fn (Run $run): bool => $run->getTaskId() !== null
+				&& $run->getKind() === Run::ANSWER && in_array((int)$run->getTarget(), $ids, true));
+			$this->runs->forget(Run::ANSWER, $ids);
+			return array_map(static fn (Run $run): int => (int)$run->getTaskId(), $asked);
+		}, $this->db);
+		foreach ($tasks as $id) {
+			$task = $this->model->task($id);
+			if ($task !== null) {
+				$this->model->cancel($task);
+			}
+		}
 	}
 
 	private function open(Question $question, string $userId): Run {

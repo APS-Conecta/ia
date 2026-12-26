@@ -1,8 +1,12 @@
 // SPDX-FileCopyrightText: 2026 APS Conecta
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// What an Answer source of «Buscar en documentos» and an Answer in line read as, and how the page goes to a part of it.
+// What an Answer source of «Buscar en documentos» and an Answer in line read as, how the page goes to a part of it, and
+// the person's Topics.
 
+import { showError, showUndo } from '@nextcloud/dialogs'
+import { reactive } from 'vue'
+import { ocsDelete, ocsGet, ocsPost, refusal } from './api.js'
 import { fullDate } from './bulletins.js'
 
 /**
@@ -33,4 +37,64 @@ export function lineText(answer) {
 export function goTo(element) {
 	element.scrollIntoView()
 	element.focus({ preventScroll: true })
+}
+
+/** The person's Topics, the last asked first, for «Tus preguntas» and the start; null until they are known, or when they did not load. */
+export const saved = reactive({ topics: null, failed: false })
+let looked = 0
+
+/** Reads the person's Topics. Only the last look counts: an earlier one may still hold what was erased since. */
+export async function loadTopics() {
+	const look = ++looked
+	let topics = null
+	try {
+		topics = (await ocsGet('topics')).topics
+	} catch (error) {
+		console.error('ia: «Tus preguntas» did not load', error.response?.status)
+	}
+	if (look === looked) {
+		saved.topics = topics
+		saved.failed = topics === null
+	}
+}
+
+/**
+ * Erases the Topic $id, or all of them, and offers «Deshacer».
+ *
+ * @param id
+ */
+export async function eraseTopics(id = null) {
+	try {
+		const { erased } = await ocsDelete(id === null ? 'topics' : `topics/${id}`)
+		showUndo(id === null ? 'Preguntas borradas.' : 'Pregunta borrada.', () => restoreTopics(erased))
+	} catch (error) {
+		console.error('ia: a topic was not erased', error.response?.status)
+		showError(refusal(error) ?? 'No se pudo borrar. Vuelve a intentarlo en un momento.')
+	}
+	await loadTopics()
+}
+
+/**
+ * @param topics
+ */
+async function restoreTopics(topics) {
+	try {
+		await ocsPost('topics/restore', { topics })
+	} catch (error) {
+		console.error('ia: a topic was not brought back', error.response?.status)
+		showError(refusal(error) ?? 'No se pudo deshacer.')
+	}
+	await loadTopics()
+}
+
+/**
+ * The day of a Unix time: «Hoy», «Ayer» or its date.
+ *
+ * @param seconds
+ */
+export function dayText(seconds) {
+	const date = new Date(seconds * 1000)
+	// Rounded: a day the clocks change has 23 or 25 hours.
+	const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000)
+	return ['Hoy', 'Ayer'][days] ?? date.toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })
 }
