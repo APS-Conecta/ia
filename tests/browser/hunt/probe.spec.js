@@ -9,8 +9,9 @@ const timed = async (who) => {
 	return `${((Date.now() - start) / 1000).toFixed(2)} s (${status})`
 }
 
-for (const skeleton of ['as shipped', 'none']) {
-	test(`GET me of fresh accounts, example files ${skeleton}`, async () => {
+for (const [skeleton, cpus] of [['as shipped', '4'], ['as shipped', '0.5'], ['none', '4']]) {
+	test(`GET me of fresh accounts, example files ${skeleton}, ${cpus} processors`, async () => {
+		execFileSync('docker', ['update', '--cpus', cpus, 'ia-dev-nextcloud-1'])
 		if (skeleton === 'none') {
 			occ(['config:system:set', 'skeletondirectory', '--value='])
 			occ(['config:system:set', 'templatedirectory', '--value='])
@@ -19,10 +20,11 @@ for (const skeleton of ['as shipped', 'none']) {
 		try {
 			for (let k = 0; k < 8; k++) {
 				const who = person()
-				console.log(`PROBE269 skeleton=${skeleton} first=${await timed(who)} second=${await timed(who)} third=${await timed(who)}`)
+				console.log(`PROBE269 skeleton=${skeleton} cpus=${cpus} first=${await timed(who)} second=${await timed(who)} third=${await timed(who)}`)
 				remove(who.uid)
 			}
 		} finally {
+			execFileSync('docker', ['update', '--cpus', '4', 'ia-dev-nextcloud-1'])
 			occ(['config:system:delete', 'skeletondirectory'])
 			occ(['config:system:delete', 'templatedirectory'])
 		}
