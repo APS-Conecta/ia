@@ -33,6 +33,7 @@ AGENTS.md           reglas para agentes, en inglés
 CHANGELOG.md        registro de cambios, en inglés
 CONTEXT.md          vocabulario del dominio, en inglés
 Makefile            compuertas, instancia de desarrollo y paquetes
+NOVEDADES.md        novedades de cada versión, en español
 compose.dev.yaml    instancia desechable: Nextcloud 34, PostgreSQL 18, Ollama, el modelo de voz, Elasticsearch y el lector de la suite
 openapi.json        contrato de la API OCS, generado desde el controlador
 phpunit.seam.xml    clases de la primera costura, repartidas en los fragmentos de CI
@@ -91,7 +92,7 @@ El reinicio es necesario donde APCu es la caché local: los procesos web guardan
    ```
 
 2. Regenera `openapi.json` con la instancia levantada: `make openapi`.
-3. Pasa las entradas de `[Unreleased]` de `CHANGELOG.md` a una sección `[0.2.0]` con la fecha, y fusiona el cambio en `main` por pull request.
+3. Pasa las entradas de `[Unreleased]` de `CHANGELOG.md` a una sección `[0.2.0]` con la fecha, escribe en `NOVEDADES.md` la sección `## 0.2.0 - AAAA-MM-DD` con lo que nota una persona (sin ella, `release.yml` falla), y fusiona el cambio en `main` por pull request.
 4. Crea y sube la etiqueta:
 
    ```bash
