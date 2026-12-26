@@ -173,37 +173,18 @@ final class SearchTest extends SeamTestCase {
 
 	public function testAFileThatGoesToRecursosHumanosWhileItIsReadIsNotStored(): void {
 		$file = self::upload(self::$directora, 'en lectura.txt', 'Da lo mismo: responde el lector de prueba.');
-		$dir = sys_get_temp_dir() . '/ia-reader-' . self::$tag;
-		mkdir($dir);
-		file_put_contents("$dir/answer", json_encode(['passages' => [['text' => 'Desvinculación reservada ' . self::$tag, 'place' => 'Párrafo 1']], 'pages' => 1, 'scanned' => true]));
-		$reader = self::standIn(['READER_DIR' => $dir], __DIR__ . '/fixtures/reader.php');
-		try {
-			self::readerAt('http://' . self::STAND_IN . '/');
-			$index = static function (callable $meanwhile) use (&$file, $dir): string {
-				$occ = proc_open(['php', self::OCC, 'ia:index', (string)$file], [1 => ['pipe', 'w']], $pipes);
-				self::until(static fn (): bool => file_exists("$dir/asked"), 'the reader was asked');
-				$meanwhile();
-				unlink("$dir/asked");
-				$said = (string)stream_get_contents($pipes[1]);
-				proc_close($occ);
-				return $said;
-			};
-			$index(static fn () => null);
+		$answer = ['passages' => [['text' => 'Desvinculación reservada ' . self::$tag, 'place' => 'Párrafo 1']], 'pages' => 1, 'scanned' => true];
+		self::withReader(static function (callable $index) use ($file, $answer): void {
+			$index($file, $answer);
 			self::assertCount(1, self::stored('Desvinculación'), 'left where it was, it is stored');
 			self::assertTrue(self::ask(self::$directora, 'Desvinculación')[0]['scanned'], 'the reader says it is a scan');
-			$said = $index(static fn () => self::transfer(self::$directora, 'MOVE', 'en lectura.txt', 'Unidades/Recursos Humanos/en lectura.txt'));
+			$said = $index($file, $answer, static fn () => self::transfer(self::$directora, 'MOVE', 'en lectura.txt', 'Unidades/Recursos Humanos/en lectura.txt'));
 			self::assertStringContainsString('cambió mientras se leía', $said);
 			self::assertSame([], self::stored('Desvinculación'));
 
-			file_put_contents("$dir/answer", '{"reason": "otra"}');
-			$file = self::upload(self::$directora, 'otro.txt', 'Un motivo que «IA» no conoce.');
-			self::assertStringContainsString('No se pudo leer: otra.', $index(static fn () => null));
-		} finally {
-			self::readerAt(self::$reader);
-			proc_terminate($reader);
-			array_map(unlink(...), glob("$dir/*"));
-			rmdir($dir);
-		}
+			$otro = self::upload(self::$directora, 'otro.txt', 'Un motivo que «IA» no conoce.');
+			self::assertStringContainsString('No se pudo leer: otra.', $index($otro, ['reason' => 'otra']));
+		});
 	}
 
 	public function testAnOldVersionIsNeverShownNorKeptInTheIndex(): void {
@@ -295,6 +276,50 @@ final class SearchTest extends SeamTestCase {
 			'quote' => 'Artículo 5.- Norma 5 sobre desechos cortopunzantes.',
 			'after' => "\nArtículo 6.- Norma 6.\nArtículo 7.- Norma 7.",
 		], self::around(self::$directora, self::ask(self::$directora, 'desechos cortopunzantes')[0])['data']);
+
+		// The passages of a file, and what stands before and after each one.
+		$cases = [
+			'two pages that open alike' => [
+				['Dosis máxima diaria de paracetamol en gramos: 3', 'Dosis máxima diaria de paracetamol en gramos: 30 en total.'],
+				[['', "\nDosis máxima diaria de paracetamol en gramos: 30 en total."], ["Dosis máxima diaria de paracetamol en gramos: 3\n", '']],
+			],
+			'sheets of one row' => [
+				["Consultas\t120\t1", "Consultas\t150\t9", "Consultas\t95\t3"],
+				[['', "\nConsultas\t150\t9\nConsultas\t95\t3"], ["Consultas\t120\t1\n", "\nConsultas\t95\t3"], ["Consultas\t120\t1\nConsultas\t150\t9\n", '']],
+			],
+			'a sentence that goes on in the next page' => [
+				['Se indica pasar a', 'administrar 10 mg.'],
+				[['', "\nadministrar 10 mg."], ["Se indica pasar a\n", '']],
+			],
+			'a line that opens a longer one' => [
+				["Total de dosis\n3", '3 dosis más en la tarde.'],
+				[['', "\n3 dosis más en la tarde."], ["Total de dosis\n3\n", '']],
+			],
+			'a number alone in a line of the next page' => [
+				['Dosis de la tarde en gramos: 3', "3\nSe toma con agua."],
+				[['', "\n3\nSe toma con agua."], ["Dosis de la tarde en gramos: 3\n", '']],
+			],
+			'a sentence that is not at the opening of the next page' => [
+				['Por la noche. Con agua. Una al día.', 'Por la noche. Una al día.'],
+				[['', "\nPor la noche. Una al día."], ["Por la noche. Con agua. Una al día.\n", '']],
+			],
+			'a row that the reader repeats' => [
+				["Controles\t40\nControles\t55", "Controles\t55\nControles\t70"],
+				[['', "\nControles\t70"], ["Controles\t40\n", '']],
+			],
+		];
+		self::withReader(static function (callable $index) use ($cases): void {
+			foreach ($cases as $what => [$texts, $sides]) {
+				$file = self::upload(self::$directora, 'caso.txt', $what);
+				$index($file, ['passages' => array_map(static fn (string $text): array => ['text' => $text, 'place' => 'Página 1'], $texts), 'pages' => 1, 'scanned' => false]);
+				$sources = array_filter(self::ask(self::$directora, implode(' ', $texts)), static fn (array $source): bool => $source['fileId'] === $file);
+				$sources = array_column($sources, null, 'position');
+				self::assertCount(count($texts), $sources, $what);
+				foreach ($sides as $position => [$before, $after]) {
+					self::assertSame(['before' => $before, 'quote' => $texts[$position], 'after' => $after], self::around(self::$directora, $sources[$position])['data'], "$what, passage $position");
+				}
+			}
+		});
 	}
 
 	public function testTheMenuOffersTheSearchOnlyWhereTheSuiteHasItsReaderAndElasticsearch(): void {
@@ -550,6 +575,38 @@ final class SearchTest extends SeamTestCase {
 	 */
 	private static function standIn(array $env, string ...$args) {
 		return proc_open([PHP_BINARY, '-S', self::STAND_IN, ...$args], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, $env + getenv());
+	}
+
+	/**
+	 * Runs $test with the stand-in of fixtures/reader.php as the suite's reader. $test gets a function that reads a file
+	 * into the index with the answer it is given, does what it is told meanwhile, and returns the words of `occ ia:index`.
+	 *
+	 * @param callable(callable(int, array<string, mixed>, ?callable=): string): void $test
+	 */
+	private static function withReader(callable $test): void {
+		$dir = sys_get_temp_dir() . '/ia-reader-' . self::$tag;
+		mkdir($dir);
+		$reader = self::standIn(['READER_DIR' => $dir], __DIR__ . '/fixtures/reader.php');
+		try {
+			self::readerAt('http://' . self::STAND_IN . '/');
+			$test(static function (int $file, array $answer, ?callable $meanwhile = null) use ($dir): string {
+				file_put_contents("$dir/answer", json_encode($answer));
+				$occ = proc_open(['php', self::OCC, 'ia:index', (string)$file], [1 => ['pipe', 'w']], $pipes);
+				self::until(static fn (): bool => file_exists("$dir/asked"), 'the reader was asked');
+				if ($meanwhile !== null) {
+					$meanwhile();
+				}
+				unlink("$dir/asked");
+				$said = (string)stream_get_contents($pipes[1]);
+				proc_close($occ);
+				return $said;
+			});
+		} finally {
+			self::readerAt(self::$reader);
+			proc_terminate($reader);
+			array_map(unlink(...), glob("$dir/*"));
+			rmdir($dir);
+		}
 	}
 
 	private static function readerAt(string $url): void {

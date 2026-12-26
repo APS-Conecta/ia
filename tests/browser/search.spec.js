@@ -280,6 +280,24 @@ test('the page waits with a named spinner, and only the last thing asked shows',
 	await (await late).finished()
 	await expect(page.getByRole('mark')).toHaveText('Texto 2.')
 	await expect(page.getByText('Llegó tarde.', { exact: true })).toHaveCount(0)
+
+	const failed = hold()
+	await page.unroute(SEARCH)
+	await page.route(SEARCH, async (route) => {
+		const early = route.request().postDataJSON().question === 'tercera'
+		await (early ? failed.until : null)
+		await route.fulfill(early ? { status: 404, json: refused('Llegó tarde.') } : { status: 500, body: '' })
+	})
+	const failure = page.getByText('No se pudo buscar. Espera un momento y vuelve a intentarlo.', { exact: true })
+	await ask(page, 'tercera')
+	await expect(page.getByRole('img', { name: 'Buscando', exact: true })).toBeVisible()
+	await ask(page, 'cuarta')
+	await expect(failure).toBeVisible()
+	late = page.waitForResponse(SEARCH)
+	failed.release()
+	await (await late).finished()
+	await expect(failure).toBeVisible()
+	await expect(page.getByText('Llegó tarde.', { exact: true })).toHaveCount(0)
 })
 
 test('the menu has no «Buscar en documentos» where the suite lacks its reader or Elasticsearch', async ({ page, who }) => {
