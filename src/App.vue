@@ -13,6 +13,16 @@
 						<NcIconSvgWrapper :path="mdiStarOutline" />
 					</template>
 				</NcAppNavigationItem>
+				<!-- Only where the suite has its reader and Elasticsearch. -->
+				<NcAppNavigationItem
+					v-if="search"
+					name="Buscar en documentos"
+					href="#buscar"
+					:active="view.name === 'buscar'">
+					<template #icon>
+						<NcIconSvgWrapper :path="mdiMagnify" />
+					</template>
+				</NcAppNavigationItem>
 				<NcAppNavigationItem
 					name="Boletines"
 					href="#boletines"
@@ -82,6 +92,7 @@
 				</NcButton>
 			</div>
 			<ParaTi v-if="view.name === 'para-ti'" />
+			<SearchHome v-else-if="view.name === 'buscar'" :selected="sidebar?.kind === 'passage' ? sidebar.source : null" @read="read" />
 			<BulletinList
 				v-else-if="view.name === 'boletines'"
 				:bulletins="bulletins"
@@ -138,6 +149,7 @@
 			:key="'meeting' + sidebar.id"
 			@close="sidebar = null"
 			@changed="version++" />
+		<PassageSidebar v-else-if="sidebar?.kind === 'passage'" :source="sidebar.source" @close="sidebar = null" />
 	</NcContent>
 </template>
 
@@ -165,18 +177,20 @@ import EscribaMeeting from './EscribaMeeting.vue'
 import EscribaNew from './EscribaNew.vue'
 import EscribaSidebar from './EscribaSidebar.vue'
 import ParaTi from './ParaTi.vue'
+import PassageSidebar from './PassageSidebar.vue'
 import ReviewList from './ReviewList.vue'
 import ReviewReport from './ReviewReport.vue'
+import SearchHome from './SearchHome.vue'
 import { ocsGet, ocsPost } from './api.js'
 import { clock, recording } from './escriba.js'
-import { mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline } from './icons.js'
+import { mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMagnify, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline } from './icons.js'
 import { askInstructions } from './reviewInstructions.js'
 import { reads, requestedText, requestFailedText } from './reviews.js'
 
 import '@nextcloud/dialogs/style.css'
 
 /** Each place's page heading, for screen readers. */
-const HEADINGS = { 'para-ti': 'Para ti', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual', configuracion: 'Configuración' }
+const HEADINGS = { 'para-ti': 'Para ti', buscar: 'Buscar en documentos', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual', configuracion: 'Configuración' }
 
 /**
  * The page's place, from the URL's hash: a section, one Bulletin or one Review in it, one of a
@@ -193,7 +207,7 @@ function viewOf(hash) {
 	if (section === 'configuracion') {
 		return { name: section, tab: ['escriba', 'estado'].includes(id) ? id : 'general' }
 	}
-	if (section === 'acciones' || section === 'documentos') {
+	if (['acciones', 'buscar', 'documentos'].includes(section)) {
 		return { name: section }
 	}
 	if (section === 'escriba') {
@@ -214,9 +228,9 @@ function viewOf(hash) {
 
 export default {
 	name: 'App',
-	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, Configuracion, DocumentList, DocumentSidebar, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, ReviewList, ReviewReport },
-	setup: () => ({ HEADINGS, clock, mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline, recording }),
-	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: null, escriba: false, bulletins: [], sidebar: null, version: 0 }),
+	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, Configuracion, DocumentList, DocumentSidebar, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, PassageSidebar, ReviewList, ReviewReport, SearchHome },
+	setup: () => ({ HEADINGS, clock, mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMagnify, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline, recording }),
+	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: null, escriba: false, search: false, bulletins: [], sidebar: null, version: 0 }),
 	async mounted() {
 		window.addEventListener('hashchange', this.follow)
 		try {
@@ -224,6 +238,7 @@ export default {
 			this.editorGroups = me.editorGroups
 			this.admin = me.admin
 			this.escriba = me.escriba
+			this.search = me.search
 		} catch (error) {
 			console.error('ia: who the caller is did not load', error)
 			this.admin = false
@@ -238,8 +253,21 @@ export default {
 	methods: {
 		follow() {
 			this.view = viewOf(window.location.hash)
-			// A document's sidebar belongs to «Documentos», and an Acta's to «Escriba Virtual»'s home: their links lead elsewhere.
-			if (this.sidebar?.kind === 'document' || this.sidebar?.kind === 'meeting') {
+			// A document's sidebar belongs to «Documentos», an Acta's to «Escriba Virtual»'s home and a Passage's to its answer: their links lead elsewhere.
+			if (['document', 'meeting', 'passage'].includes(this.sidebar?.kind)) {
+				this.sidebar = null
+			}
+		},
+
+		/**
+		 * Shows the text around an Answer source's quote, or closes it when there is none.
+		 *
+		 * @param source
+		 */
+		read(source) {
+			if (source !== null) {
+				this.sidebar = { kind: 'passage', source }
+			} else if (this.sidebar?.kind === 'passage') {
 				this.sidebar = null
 			}
 		},

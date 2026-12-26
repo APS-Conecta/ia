@@ -133,6 +133,14 @@ class Settings {
 	}
 
 	/**
+	 * Whether the suite has its reader and Elasticsearch, as it says in the app config: neither is asked, and one that is
+	 * down for a while still counts. AIO disables its search app where Elasticsearch is off, and leaves the address.
+	 */
+	public function searches(): bool {
+		return $this->readerUrl() !== '' && $this->elasticHost() !== '' && $this->appConfig->getValueString(self::FULL_TEXT, 'enabled') !== 'no';
+	}
+
+	/**
 	 * The Models this server offers, by tag, read afresh: the «IA» contract's, in its order. None
 	 * without a contract, or while the connector points elsewhere than at the Engine, whose Models
 	 * then answer nobody. An entry that lacks a field is left out.
