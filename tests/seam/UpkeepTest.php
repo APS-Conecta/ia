@@ -71,6 +71,21 @@ final class UpkeepTest extends IndexTestCase {
 		self::indexJob();
 		self::assertContains($late, self::found(self::$medico, 'influenza'));
 
+		// While another process has the upkeep (Lock), a turn does nothing.
+		$locked = self::put('Clínica/ocupado.txt', 'Pauta de vacunación contra la varicela.');
+		$asks = self::asks();
+		$lock = fopen(sys_get_temp_dir() . '/ia-index', 'r');
+		self::assertTrue(flock($lock, LOCK_EX));
+		try {
+			self::indexJob();
+			self::assertSame($asks, self::asks());
+			self::assertSame([], self::found(self::$medico, 'varicela'));
+		} finally {
+			flock($lock, LOCK_UN);
+		}
+		self::indexJob();
+		self::assertSame([$locked], self::found(self::$medico, 'varicela'));
+
 		// A folder copied with all it holds, and a file of a format the reader doesn't know.
 		self::folder(self::$directora, 'originales');
 		$original = self::put('originales/receta.txt', 'Receta magistral de crema.');
@@ -273,6 +288,16 @@ final class UpkeepTest extends IndexTestCase {
 		self::assertEqualsCanonicalizing([$kept, $arrived], self::found(self::$directora, 'catastro de equipos'));
 		self::assertSame([], self::stored('Catastro de equipos, se va. ' . self::$tag));
 		self::assertCount(count($asks) + 1, self::asks(), 'only what arrived is read');
+
+		// A move whose note is lost: he finds the file in its new place, and the reader is not asked again.
+		$asks = self::asks();
+		self::assertSame([$kept], self::found(self::$medico, 'catastro de equipos'));
+		self::transfer(self::$directora, 'MOVE', 'llega.txt', 'Clínica/llega.txt');
+		// The notes alone: without its row, an Unread file of an earlier test would be asked for again.
+		self::sql('DELETE FROM *PREFIX*ia_index_files WHERE state = 0');
+		self::atNight();
+		self::assertEqualsCanonicalizing([$kept, $arrived], self::found(self::$medico, 'catastro de equipos'));
+		self::assertSame($asks, self::asks());
 
 		// An index that was lost is built again the next night, with no command.
 		self::emptied();
