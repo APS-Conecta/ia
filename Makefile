@@ -3,8 +3,8 @@
 #   `make test`       the static gates in a bare PHP container, no Nextcloud, after `make style`.
 #   `make style`      rule 13 of «Estándares de código»: each language's standard tool, as shipped.
 #   `make format`     writes what those tools fix.
-#   `make instance-*` a throwaway Nextcloud 34 + PostgreSQL 18 + Ollama + the Speech model
-#                     (compose.dev.yaml), on DEV_PORT (8093 by default).
+#   `make instance-*` a throwaway Nextcloud 34 + PostgreSQL 18 + Ollama + the Speech model +
+#                     Elasticsearch + the suite's reader (compose.dev.yaml), on DEV_PORT (8093 by default).
 #   `make test-seam`  seam 1 (gestion-aio#162): «IA»'s OCS API and occ against that
 #                     instance, with the real Model and the real Speech model behind
 #                     TaskProcessing and the standard connector, as on the suite.
@@ -33,11 +33,14 @@ CONNECTOR := integration_openai
 # What «IA local» imports for the connector on the suite (gestion-aio's local_ai.py and #167). The
 # Model thinks by default, which spends max_tokens before it answers: reasoning_effort none stops it.
 # The speech address sends audio to the Speech model (compose.dev.yaml), whose one model takes any
-# model name, while text stays on Ollama (spec ia#53).
+# model name, while text stays on Ollama (spec ia#53). The last two are the addresses of Elasticsearch, as
+# AIO writes it, and of the suite's reader, as the «IA» contract does (gestion-aio's CONTEXT.md).
 SETTINGS := {"apps": {"$(CONNECTOR)": {"url": "http://ollama:11434/v1", "default_completion_model_id": "$(MODEL)", \
 	"chat_endpoint_enabled": "1", "request_timeout": "900", "max_tokens": "1000", \
 	"llm_extra_params": "{\"reasoning_effort\": \"none\"}", \
-	"stt_url": "http://speech:8000/v1", "default_stt_model_id": "parakeet"}}}
+	"stt_url": "http://speech:8000/v1", "default_stt_model_id": "parakeet"}, \
+	"fulltextsearch_elasticsearch": {"elastic_host": "http://elastic:dev@fulltextsearch:9200"}, \
+	"ia": {"reader_url": "http://reader:8000/"}}}
 # AIO's TaskProcessing worker: one process, restarted when its lifetime ends. AIO's lasts 300 s;
 # this one 30 s, as it reads config.php once per run and a seam test moves the server's timezone
 # (SeamTestCase::timezone).

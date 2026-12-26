@@ -1,12 +1,14 @@
-# Throwaway Nextcloud 34 + PostgreSQL 18 + Ollama + the Speech model for developing and testing
-# «IA», on 8093 unless DEV_PORT says otherwise (the Makefile sets it, with the project name).
+# Throwaway Nextcloud 34 + PostgreSQL 18 + Ollama + the Speech model + Elasticsearch + the suite's
+# reader for developing and testing «IA», on 8093 unless DEV_PORT says otherwise (the Makefile sets
+# it, with the project name).
 #
 # NOT the suite: it shares none of its .env, provisioning or data. Throw it away whenever it
 # gets in the way (`make instance-clean`). The images are Estadística's (docs/adr/0001 of
 # Estadística: the harness is cloned), plus the suite's Ollama at the digest gestion-aio's
 # community-containers/ollama pins, with the settings «IA local» gives it, and the Speech model
-# image gestion-aio builds and pins (its ADR 0004). The memory ceilings
-# are the shared box's rule: no container without one.
+# image gestion-aio builds and pins (its ADR 0004). Elasticsearch is the suite's full-text search
+# image, at the digest gestion-aio's php/containers.json pins, and the reader the image gestion-aio
+# builds and pins (its ADR 0008). The memory ceilings are the shared box's rule: no container without one.
 name: ia-dev
 
 services:
@@ -62,6 +64,53 @@ services:
       timeout: 5s
       retries: 30
 
+  # The suite's Elasticsearch, with a password as there: «IA» keeps an index of its own in it. Its heap is the
+  # image's own, 512 MB; at 50,000 passages it peaked at 953 MB in all (spec ia#208's measurement).
+  fulltextsearch:
+    image: ghcr.io/nextcloud-releases/aio-fulltextsearch@sha256:d0f786e85eae4370b1d4b05462c5b84a7adbc16a117e44a21f5fe7d9170a27e3
+    restart: "no"
+    mem_limit: 1g
+    environment:
+      AIO_LOG_LEVEL: warn
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      ELASTIC_PASSWORD: dev
+    healthcheck:
+      test: ["CMD", "/healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  # The suite's reader, as gestion-aio's community-containers/reader runs it: the supervisor answers
+  # on port 8000 and never opens a file; the parser opens it and has no network.
+  reader: &reader
+    image: ghcr.io/aps-conecta/gestion-reader@sha256:e06b7bfb053cf7ea203177095ec8ec49567c140de8abf935295943fe58e359e0
+    restart: "no"
+    mem_limit: 128m
+    read_only: true
+    environment:
+      READER_PART: supervisor
+    volumes:
+      - dev_reader:/work
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  reader-parser:
+    <<: *reader
+    mem_limit: 896m
+    network_mode: none
+    environment:
+      READER_PART: parser
+    healthcheck:
+      test: ["CMD", "test", "-e", "/work/alive"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   nextcloud:
     image: nextcloud:34-apache
     restart: "no"
@@ -100,3 +149,4 @@ services:
 volumes:
   dev_postgres:
   dev_nextcloud:
+  dev_reader:

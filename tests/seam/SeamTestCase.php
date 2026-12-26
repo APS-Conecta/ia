@@ -19,12 +19,14 @@ use RuntimeException;
 abstract class SeamTestCase extends TestCase {
 	private const BASE = 'http://localhost/ocs/v2.php';
 	private const DAV = 'http://localhost/remote.php/dav/files/';
-	private const OCC = '/var/www/html/occ';
-	private const LOGS = '/var/www/html/data/*.log';
+	protected const OCC = '/var/www/html/occ';
+	private const LOGS = '/var/www/html/data/*.log*';
 	/** Where a first phase leaves its state for the second, across an Ollama stop or a restart. */
 	private const HANDOVER = '/tmp/ia-seam-handover.json';
 	/** Seconds a run of the instance's TaskProcessing worker lasts (Makefile WORKER). */
 	protected const WORKER_RUN = 30;
+	/** Seconds a state may take to show (until). */
+	protected const SOON = 60;
 	/** Seconds a health probe may take to be answered and taken (settle). */
 	private const SETTLED = 300;
 	/** Seconds TaskProcessing caches the task types it can take (Manager::getAvailableTaskTypes, 60), and a margin. */
@@ -143,6 +145,13 @@ abstract class SeamTestCase extends TestCase {
 		}
 		self::$groups[] = $group;
 		return $group;
+	}
+
+	/** Makes the team folder $name, where $group has $permissions, and answers its id. */
+	protected static function newTeamFolder(string $name, string $group, string ...$permissions): int {
+		$id = (int)self::occ('groupfolders:create', $name);
+		self::occ('groupfolders:group', (string)$id, $group, ...$permissions);
+		return $id;
 	}
 
 	/**
@@ -802,6 +811,15 @@ abstract class SeamTestCase extends TestCase {
 	 */
 	protected static function waitFor(string $person, int $id, array $states, int $seconds): array {
 		return self::waitUntil($person, $id, static fn (array $review): bool => in_array($review['state'], $states, true), $seconds, 'one of ' . implode(', ', $states));
+	}
+
+	/** Asks $done every second until it says yes, which it must within $seconds. */
+	protected static function until(callable $done, string $what, int $seconds = self::SOON): void {
+		$until = time() + $seconds;
+		while (!$done()) {
+			self::assertLessThan($until, time(), "not in $seconds s: $what");
+			sleep(1);
+		}
 	}
 
 	/**

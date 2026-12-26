@@ -8,6 +8,7 @@ namespace OCA\Ia\Access;
 
 use OC\Settings\AuthorizedGroupMapper;
 use OCA\Ia\AppInfo\Application;
+use OCA\Ia\Escriba\Recordings;
 use OCA\Ia\Reading\TextReader;
 use OCA\Ia\Refused;
 use OCA\Ia\Settings\Admin;
@@ -15,10 +16,13 @@ use OCA\Ia\Settings\Settings;
 use OCP\Calendar\ICalendar;
 use OCP\Calendar\ICalendarIsPublic;
 use OCP\Calendar\IManager as ICalendarManager;
+use OCP\Files\Cache\IFileAccess;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Mount\IMountManager;
+use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
@@ -40,6 +44,8 @@ class Access {
 	/** The «Recursos Humanos» folder's mount, as it lands in each member's Files (gestion-aio#174). */
 	private const RECURSOS_HUMANOS_MOUNT = '#^/[^/]+/files/Unidades/Recursos Humanos/$#';
 	private const RECURSOS_HUMANOS_REFUSED = '«IA» no lee la carpeta Recursos Humanos ni nada de lo que contiene.';
+	/** Files taken from the database at a time (everyones). */
+	private const PAGE = 1000;
 
 	public function __construct(
 		private IRootFolder $root,
@@ -50,6 +56,8 @@ class Access {
 		private ISettingsManager $adminSettings,
 		private IUserMountCache $mounts,
 		private AuthorizedGroupMapper $delegations,
+		private IMountManager $mountPoints,
+		private IFileAccess $files,
 	) {
 	}
 
@@ -240,5 +248,54 @@ class Access {
 	public function file(string $userId, int $fileId): ?File {
 		$node = $this->node($userId, $fileId, 'file');
 		return $node instanceof File ? $node : null;
+	}
+
+	/**
+	 * The file $fileId as the first person whose Files hold it can open it now, for the index to read (ADR 0008), or
+	 * null: one in a trash bin, an old version, one only the Recordings account has, or one in «Recursos Humanos».
+	 */
+	public function anyones(int $fileId): ?File {
+		foreach ($this->mounts->getMountsForFileId($fileId) as $mount) {
+			$userId = $mount->getUser()->getUID();
+			$file = $userId === Recordings::ACCOUNT ? null : $this->file($userId, $fileId);
+			if ($file !== null) {
+				return $file;
+			}
+		}
+		return null;
+	}
+
+	/** @return iterable<int, string> the name, by id, of every file in someone's Files, some more than once; whether «IA» may read it is anyones() to say */
+	public function everyones(): iterable {
+		foreach (iterator_to_array($this->files->getDistinctMounts(), false) as $mount) {
+			if ($this->files->getByFileId($mount['overridden_root']) === null) {
+				// A shared file or folder erased since, whose mount Nextcloud has not forgotten yet.
+				continue;
+			}
+			$last = 0;
+			do {
+				$page = iterator_to_array($this->files->getByAncestorInStorage($mount['storage_id'], $mount['overridden_root'], $last, self::PAGE), false);
+				foreach ($page as $entry) {
+					$last = $entry->getId();
+					yield $last => $entry->getName();
+				}
+			} while ($page !== []);
+		}
+	}
+
+	/** @return list<int> the ids of what $userId's Files are made of now: their home, and each share and Team folder in it */
+	public function roots(string $userId): array {
+		$files = $this->root->getUserFolder($userId)->getPath();
+		return array_map(static fn (IMountPoint $mount): int => $mount->getStorageRootId(), array_values(array_filter([$this->mountPoints->find($files), ...$this->mountPoints->findIn("$files/")])));
+	}
+
+	/** @return list<int> the id of the file $fileId and of every folder above it where it is kept: whoever reaches it has one of them among their roots() */
+	public function above(int $fileId): array {
+		$ids = [];
+		while (($entry = $this->files->getByFileId($fileId)) !== null) {
+			$ids[] = $fileId;
+			$fileId = $entry->getParentId();
+		}
+		return $ids;
 	}
 }

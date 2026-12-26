@@ -32,8 +32,10 @@ Accepted, 2026-12-07 (owner's grill, spec [APS-Conecta/ia#110](https://github.co
   answers one fixed word, points the standard connector at it and deletes the one it replaced, or the one it downloaded
   when the switch fails (APS-Conecta/ia#251). All that the Model
   writes still goes through Nextcloud's AI layer.
-- **Buscador Documental stays a standalone product** in its own repo, outside the suite, with its own privacy gate.
-  «IA»'s privacy review covers «IA» alone and is its release gate 1 (APS-Conecta/gestion-aio#164).
+- **Buscador Documental stays outside the suite**, archived in its own repo. «IA» reuses one part of it, amended
+  2026-12-25 (APS-Conecta/ia#210): its worker, which turns a file into passages, scans included. It runs as the suite's
+  reader, an image gestion-aio builds and pins (gestion-aio#ADR-0008), with no database, queue or vectors, and «Buscar en
+  documentos» asks it over HTTP (`DocumentReader`). «IA»'s privacy review covers «IA» alone and is its release gate 1 (APS-Conecta/gestion-aio#164).
 
 Every «IA» section follows the org's
 [«Estándares de código»](https://aps-conecta.github.io/documentation/desarrollo/estandares-de-codigo.html), rules 1

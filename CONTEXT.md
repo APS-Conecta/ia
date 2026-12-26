@@ -1,6 +1,7 @@
 # «IA»
 
-These terms keep the meaning gestion-aio's `CONTEXT.md` gives them: «IA local», Model, Speech model, Team and Cargo.
+These terms keep the meaning gestion-aio's `CONTEXT.md` gives them: «IA local», Model, Speech model, Team and Cargo. Its
+Reader (lector), the containers that turn a file into Passages, is here «the suite's reader»: a Reader is a Bulletin's.
 
 ## Language
 
@@ -11,8 +12,8 @@ _Avoid_: copiloto, chat
 
 **«Recursos Humanos» folder** (carpeta Recursos Humanos):
 The suite's team folder Unidades/Recursos Humanos, where the «Recursos Humanos» app keeps personnel records. «IA»
-never reads it or anything in it, whoever can open it: it is no Source, no Automatic action's folder and no Review's
-document.
+never reads it or anything in it, whoever can open it: it is no Source, no Automatic action's folder, no Review's
+document, and none of its text is a Passage.
 
 ### Reviews
 
@@ -48,7 +49,7 @@ The part of an Edition the Model writes from its Readings, the same for every Re
 _Avoid_: summary, digest
 
 **Source** (fuente):
-A folder, document or calendar that a Bulletin draws on.
+A folder, document or calendar that a Bulletin draws on. Not an Answer source.
 
 **Reading** (lectura):
 What the Model takes, once, from one version of a document: a short summary, its expiry date and the Cargos it
@@ -191,6 +192,26 @@ _Avoid_: tarea, to-do, acuerdo pendiente
 **Observación** (observación o alerta):
 An issue or compliance note the Meeting raised.
 _Avoid_: alerta as a separate kind, incidente
+
+### «Buscar en documentos»
+
+**«Buscar en documentos»**:
+The «IA» section where a person asks the suite's documents a Question and gets Passages of those they can open.
+_Avoid_: buscador, chat
+
+**Question** (pregunta):
+What a person asks «Buscar en documentos», in their own words.
+_Avoid_: consulta
+
+**Passage** (pasaje):
+A stretch of a document's text with its place in it (an article, a page, a section): what the index holds and a
+Question finds.
+_Avoid_: fragmento, extracto
+
+**Answer source** (fuente de una respuesta):
+A Passage shown to the person who asked, with its quote, its file, its place and its date. On the page it is «Fuente 1»;
+elsewhere it is never called just a Source, which is a Bulletin's.
+_Avoid_: resultado, referencia
 
 ### Operations
 

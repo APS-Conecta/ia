@@ -13,7 +13,7 @@
 - Revisa los documentos PDF, DOCX, ODT, TXT y MD que una persona le pide, o los que llegan o cambian en la carpeta de una acción automática, y señala errores, faltas y partes poco claras. Un documento de más de 10 páginas, o que llega por una acción automática, se revisa fuera de horario. Como fuente de un boletín o en la carpeta de una acción automática, lee también las páginas de IntraVox: su título y el texto de sus bloques de texto, título, noticias y enlaces.
 - Los grupos editores arman boletines a partir de fuentes —carpetas, documentos y calendarios—; el modelo escribe sus ediciones fuera de horario, y estas llegan a sus lectores sin aprobación previa ([ADR 0002](docs/adr/0002-editions-publish-without-approval.md)). «Para ti», la página de inicio, reúne lo que viene en las listas personales de los boletines que la persona lee.
 - «Escriba Virtual» graba en el navegador una reunión de hasta 3 horas, con pausas; el modelo de voz la pasa a texto por piezas de hasta 30 segundos, y el modelo escribe su acta como ODT en la carpeta «Actas» del destino elegido. La grabación y la transcripción se borran cuando se finaliza el acta, o un día después de escrita.
-- «IA» pide sus respuestas al modelo por TaskProcessing y el conector estándar, y lee solo lo que puede abrir la persona para la que trabaja, salvo la carpeta Recursos Humanos, que no lee nunca ([ADR 0001](docs/adr/0001-the-ai-reads-what-the-person-can-open-without-read-records.md)).
+- «IA» pide sus respuestas al modelo por TaskProcessing y el conector estándar, y lee solo lo que puede abrir la persona para la que trabaja, salvo la carpeta Recursos Humanos, que no lee nunca ([ADR 0001](docs/adr/0001-the-ai-reads-what-the-person-can-open-without-read-records.md)). Para las búsquedas en los documentos lee en un índice los de todas las personas, menos los de esa carpeta, y cada una recibe solo pasajes de lo que puede abrir en ese momento ([ADR 0008](docs/adr/0008-the-indexer-reads-every-document-and-only-the-live-check-lets-a-passage-out.md)).
 - En «Configuración», dentro de «IA», quienes la administran eligen los grupos editores, el fuera de horario (por omisión, de 22:00 a 06:00), si «Escriba Virtual» está encendido y para qué grupos, y las carpetas donde se guardan las actas; los administradores de Nextcloud cambian ahí el modelo por otro de los que el servidor ofrece, y es lo único para lo que «IA» llama al servidor del modelo ([ADR 0006](docs/adr/0006-ia-is-the-suite-s-ai-home.md)); «Estado» muestra si el modelo y el modelo de voz responden, el trabajo en fila, los trabajos fallidos, que se reintentan desde ahí, y las reuniones interrumpidas.
 
 ## Estructura
@@ -33,7 +33,7 @@ AGENTS.md           reglas para agentes, en inglés
 CHANGELOG.md        registro de cambios, en inglés
 CONTEXT.md          vocabulario del dominio, en inglés
 Makefile            compuertas, instancia de desarrollo y paquetes
-compose.dev.yaml    instancia desechable: Nextcloud 34, PostgreSQL 18, Ollama y el modelo de voz
+compose.dev.yaml    instancia desechable: Nextcloud 34, PostgreSQL 18, Ollama, el modelo de voz, Elasticsearch y el lector de la suite
 openapi.json        contrato de la API OCS, generado desde el controlador
 phpunit.seam.xml    clases de la primera costura, repartidas en los fragmentos de CI
 ```
@@ -43,6 +43,7 @@ phpunit.seam.xml    clases de la primera costura, repartidas en los fragmentos d
 - Nextcloud 34 y PHP 8.2 a 8.5, que declara `appinfo/info.xml`.
 - Un proveedor de generación de texto (`core:text2text`) en la inteligencia artificial de Nextcloud: el conector estándar `integration_openai` apuntando al modelo. La suite usa `gemma4:e2b`, que el `Makefile` fija en `MODEL` y `MODEL_DIGEST`.
 - Para «Escriba Virtual», además, un proveedor de voz a texto (`core:audio2text`): el mismo conector, con su dirección de voz apuntando al modelo de voz.
+- Para buscar en los documentos, además, el Elasticsearch de la suite, cuya dirección «IA» toma de `fulltextsearch_elasticsearch`, y su lector de documentos, en la clave `reader_url` de «IA». `occ ia:index` lee todos los documentos, y `occ ia:index <id>`, uno; cada persona encuentra solo lo que puede abrir ([ADR 0008](docs/adr/0008-the-indexer-reads-every-document-and-only-the-live-check-lets-a-passage-out.md)).
 - Para desarrollar: Docker con Compose, GNU Make, Node.js 20, 22 o 24 con npm (`engines` de `package.json`) y, para la segunda costura, el Chromium de Playwright 1.65.1 (`package-lock.json`).
 
 ## Instalación
