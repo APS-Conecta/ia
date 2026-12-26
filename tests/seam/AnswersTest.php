@@ -78,17 +78,20 @@ final class AnswersTest extends IndexTestCase {
 		self::assertStatements([
 			'Son quince años [1]. Además, la copia se' => [['text' => 'Son quince años.', 'sources' => [1]]],
 			'Son quince años. [1] La copia se' => [['text' => 'Son quince años.', 'sources' => [1]]],
+			'[1] Son quince años. [2] La copia se' => [['text' => 'Son quince años.', 'sources' => [1]]],
 			'Son quince años' => [['text' => 'Son quince años', 'sources' => []]],
 			"Son quince años\nFIN" => [['text' => 'Son quince años', 'sources' => []]],
 		]);
 	}
 
-	public function testAnAnswerThatStartsWithASourceMarkPairsEachMarkWithTheTextAfterIt(): void {
+	public function testAnAnswerThatStartsWithASourceMarkPairsEachMarkWithItsOwnText(): void {
 		self::twoSources();
 		$statements = [['text' => 'Quince años.', 'sources' => [1]], ['text' => ' Titular.', 'sources' => [2]]];
 		self::assertStatements([
 			"[1] Quince años. [2] Titular.\nFIN" => $statements,
 			"[1]: Quince años. [2]: Titular.\nFIN" => $statements,
+			"[1] Quince años [1]. Titular [2].\nFIN" => $statements,
+			"[1]: Quince años [1]. Titular [2].\nFIN" => $statements,
 		]);
 	}
 
