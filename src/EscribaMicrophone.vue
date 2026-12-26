@@ -53,7 +53,7 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import { DEFAULT_MICROPHONE, MICROPHONE_KEY, microphones, recording, remember, remembered, setVolume, stopTest, TEST_SECONDS, testMicrophone } from './escriba.js'
+import { hiddenMicrophones, MICROPHONE_KEY, microphones, recording, remember, remembered, setVolume, stopTest, TEST_SECONDS, testMicrophone } from './escriba.js'
 
 /**
  * The microphone and «Volumen del micrófono»: a microphone select (not while «live») and a slider from 0 to 200 % that this browser remembers; while «live», and while
@@ -70,7 +70,7 @@ export default {
 
 	setup: () => ({ recording, setVolume, TEST_SECONDS, testMicrophone }),
 
-	data: () => ({ microphone: remembered(MICROPHONE_KEY, ''), microphoneOptions: [DEFAULT_MICROPHONE] }),
+	data: () => ({ microphone: remembered(MICROPHONE_KEY, ''), microphoneOptions: hiddenMicrophones() }),
 
 	watch: {
 		microphone(id) {
