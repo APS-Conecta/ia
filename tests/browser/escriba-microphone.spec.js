@@ -163,6 +163,7 @@ test('leaving the page during «Probar» closes the microphone at once, and noth
 		await expect.poll(() => listening(page), { timeout: 2_000 }).toBe(0)
 		await go(page, '#escriba/nueva')
 		await expect(probar(page)).toBeEnabled({ timeout: 2_000 })
+		await expect(page.getByText(MICROPHONE_REFUSED, { exact: true }), 'leaving is no refusal').toHaveCount(0)
 	}
 
 	await test.step('while it records', async () => {

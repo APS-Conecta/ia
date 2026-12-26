@@ -91,17 +91,21 @@
 				Toca una parte para escucharla. La transcripción no dice quién habló.
 			</p>
 			<ul class="ia-pieces" aria-label="Transcripción">
-				<li v-for="piece in meeting.pieces" :key="piece.sequence">
+				<li v-for="line in transcriptLines(meeting.pieces, meeting.muted)" :key="line.key">
+					<p v-if="line.mark" class="ia-hint ia-mark">
+						{{ clock(line.offset / 1000) }} {{ line.mark }}
+					</p>
 					<NcButton
+						v-else
 						variant="tertiary"
 						alignment="start"
 						wide
-						:pressed="playing === piece.sequence"
-						@click="play(piece)">
+						:pressed="playing === line.sequence"
+						@click="play(line)">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiPlay" />
 						</template>
-						{{ clock(piece.offset / 1000) }} {{ piece.state === 'done' ? piece.text : 'No se pudo transcribir esta parte.' }}
+						{{ clock(line.offset / 1000) }} {{ line.state === 'done' ? line.text : 'No se pudo transcribir esta parte.' }}
 					</NcButton>
 				</li>
 			</ul>
@@ -119,7 +123,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ocsBlob, ocsGet, ocsPost, refusal } from './api.js'
-import { clock, finalizedText, keptFor, STATES } from './escriba.js'
+import { clock, finalizedText, keptFor, STATES, transcriptLines } from './escriba.js'
 import { mdiCheckCircleOutline, mdiFileDocumentOutline, mdiOpenInNew, mdiPlay, mdiRefresh, mdiTextBoxOutline } from './icons.js'
 
 /**
@@ -132,7 +136,7 @@ const time = (seconds) => new Date(seconds * 1000).toLocaleTimeString('es-CL', {
 /**
  * A ready or Finalizada Acta, for its Secretario de actas: «Abrir en Euro-Office», where its file
  * is and when the Meeting ran; while it is ready, until when its Recording is kept, «Rehacer acta»,
- * «Finalizar» and its Transcript, each Piece of which plays from the Recording.
+ * «Finalizar» and its Transcript with its muted stretches, each Piece of which plays from the Recording.
  */
 export default {
 	name: 'EscribaSidebar',
@@ -143,7 +147,7 @@ export default {
 	},
 
 	emits: ['close', 'changed'],
-	setup: () => ({ STATES, clock, finalizedText, keptFor, mdiCheckCircleOutline, mdiFileDocumentOutline, mdiOpenInNew, mdiPlay, mdiRefresh, mdiTextBoxOutline }),
+	setup: () => ({ STATES, clock, finalizedText, keptFor, mdiCheckCircleOutline, mdiFileDocumentOutline, mdiOpenInNew, mdiPlay, mdiRefresh, mdiTextBoxOutline, transcriptLines }),
 	data: () => ({ tab: 'acta', meeting: null, failure: null, asking: null, playing: null, asked: null, audio: null, closed: false }),
 	computed: {
 		fileLink() {
@@ -260,6 +264,12 @@ export default {
 .ia-pieces {
 	padding: 0;
 	list-style: none;
+}
+
+/* A muted stretch's time starts under the Pieces' times, past their icon. */
+.ia-mark {
+	padding-block: calc(var(--default-grid-baseline) * 2);
+	padding-inline-start: var(--default-clickable-area);
 }
 
 /* A Piece's text wraps instead of being cut. */

@@ -121,7 +121,7 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import EscribaMicrophone from './EscribaMicrophone.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { listen, MICROPHONE_KEY, MICROPHONE_REFUSED, record, recording, release, remembered } from './escriba.js'
+import { listen, MICROPHONE_REFUSED, record, recording, release } from './escriba.js'
 import { mdiMicrophone } from './icons.js'
 import { when } from './reviews.js'
 
@@ -268,7 +268,7 @@ export default {
 		async start() {
 			this.starting = true
 			try {
-				await listen(remembered(MICROPHONE_KEY, ''))
+				await listen()
 			} catch (error) {
 				console.error('ia: the microphone could not be used', error)
 				showError(MICROPHONE_REFUSED)
