@@ -1,0 +1,312 @@
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// «Buscar en documentos» (APS-Conecta/ia#211): a person asks, reads each source's quote in its text with «Leer aquí»
+// and opens its file, with the mouse and with the keyboard alone at a phone's width. The documents are the person's own,
+// read by the instance's reader into its Elasticsearch.
+
+const { expect } = require('@playwright/test')
+const { changeAnswer, go, hold, refused } = require('./escriba')
+const { fileId, fits, login, occ, ocsAnswer, open, put, sidebar, test } = require('./instance')
+
+/** The answer about who the person is. */
+const ME = /\/api\/v1\/me$/
+/** A question, and the text around a quote. */
+const SEARCH = /\/api\/v1\/search$/
+const TEXT = /\/api\/v1\/passages\/\d+\/\d+\?etag=/
+/** Nine short articles: the fifth is the one asked for. */
+const LAW = Array.from({ length: 9 }, (_, i) => `Artículo ${i + 1}.- ${i === 4 ? 'La ficha clínica se conserva quince años.' : `Norma general ${i + 1}.`}`).join('\n')
+const QUOTE = 'Artículo 5.- La ficha clínica se conserva quince años.'
+/** A question that shares its words with LAW's fifth article alone. */
+const QUESTION = '¿Cuántos años se conserva la ficha?'
+/** An Answer source as the server gives one, for a stub. */
+const SOURCE = { quote: 'Cita de prueba.', fileId: 1, position: 0, etag: 'etag-de-prueba', name: 'prueba.txt', folder: '/', place: 'Párrafo 1', scanned: false, date: '2031-03-01' }
+
+/** Puts $content at $who's file $name and reads it into the index; its file id. */
+async function indexed(who, name, content) {
+	await put(who, name, content)
+	const id = await fileId(who, name)
+	occ(['ia:index', String(id)])
+	return id
+}
+
+const field = (page) => page.getByLabel('¿Qué necesitas saber?')
+const sources = (page) => page.getByRole('region', { name: 'Dónde lo dice' }).getByRole('listitem')
+const reads = (page, number) => page.getByRole('button', { name: `Leer aquí: Fuente ${number}`, exact: true })
+const opens = (page, number) => page.getByRole('link', { name: `Abrir archivo: Fuente ${number}`, exact: true })
+
+/** Asks $question as a person does. */
+async function ask(page, question) {
+	await field(page).fill(question)
+	await page.getByRole('button', { name: 'Buscar', exact: true }).click()
+}
+
+/** Presses Tab until $target has the focus, at most $limit times. */
+async function tabTo(page, target, limit = 25) {
+	for (let pressed = 0; pressed < limit; pressed++) {
+		if (await target.evaluate((element) => element === document.activeElement)) {
+			return
+		}
+		await page.keyboard.press('Tab')
+	}
+	await expect(target).toBeFocused()
+}
+
+/** The texts and controls under $selector that cover one another, as pairs; fails when there are none to look at. */
+function covered(page, selector) {
+	return page.evaluate((selector) => {
+		const parts = [...document.querySelectorAll(selector)].flatMap((root) => [...root.querySelectorAll('a, button, input, label, strong, blockquote, .ia-hint, .nc-chip')])
+			.filter((part) => part.getClientRects().length > 0)
+		if (parts.length === 0) {
+			throw new Error(`nothing to look at under ${selector}`)
+		}
+		const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+		return parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => !a.contains(b) && !b.contains(a) && over(a.getBoundingClientRect(), b.getBoundingClientRect())).map((b) => `${a.textContent.trim()} / ${b.textContent.trim()}`))
+	}, selector)
+}
+
+test('a question shows its sources, «Leer aquí» marks the quote in its text and «Abrir archivo» opens the file', async ({ page, who }) => {
+	const id = await indexed(who, 'reglamento.txt', LAW)
+	const asked = []
+	page.on('request', (request) => asked.push(request.url()))
+	await login(page, who)
+
+	await test.step('the menu leads to the start, after «Para ti»', async () => {
+		const entry = page.getByRole('link', { name: 'Buscar en documentos', exact: true })
+		await entry.click()
+		expect(await page.getByRole('navigation', { name: 'IA' }).getByRole('link').evaluateAll((links) => links.slice(0, 2).map((link) => link.getAttribute('href')))).toEqual(['#', '#buscar'])
+		await expect(page.getByRole('heading', { name: 'Buscar en documentos', level: 2 })).toBeVisible()
+		await expect(page.locator('main').getByRole('listitem')).toHaveText([
+			/1\. Pregunta\.\s*Con tus palabras\./,
+			/2\. Lee la fuente\.\s*Verás la cita exacta\./,
+			/3\. Abre el archivo\.\s*Confirma la respuesta\./,
+		])
+	})
+
+	await test.step('each source says where it is said', async () => {
+		await ask(page, QUESTION)
+		await expect(sources(page)).toHaveCount(1)
+		await expect(page.getByText('Pulsa Abrir archivo para ver el documento completo.', { exact: true })).toBeVisible()
+		const source = sources(page).first()
+		for (const text of ['Fuente 1', 'reglamento.txt', QUOTE]) {
+			await expect(source.getByText(text, { exact: true })).toBeVisible()
+		}
+		await expect(source.getByText(/^Artículo 5 · \d{1,2} de [a-z]+ de \d{4}$/)).toBeVisible()
+		await expect(source.getByText('Escaneado', { exact: true })).toHaveCount(0)
+		await expect(page.getByText('1. Pregunta.', { exact: true })).toHaveCount(0)
+	})
+
+	await test.step('«Leer aquí» shows the text around the quote, which is marked, and Escape closes it', async () => {
+		await reads(page, 1).click()
+		const text = sidebar(page, 'reglamento.txt')
+		await expect(text.getByRole('mark')).toHaveText(QUOTE)
+		await expect(text.getByText(/^Artículo 3\.- Norma general 3\.\s+Artículo 4\.- Norma general 4\.\s+Artículo 5\.- .*años\.\s+Artículo 6\.- Norma general 6\.\s+Artículo 7\.- Norma general 7\.$/)).toBeVisible()
+		// From anywhere on the page, not only from inside the panel.
+		await field(page).focus()
+		await page.keyboard.press('Escape')
+		await expect(text).toHaveCount(0)
+		await expect(sources(page)).toHaveCount(1)
+	})
+
+	await test.step('«Abrir archivo» opens that file, and the question stays', async () => {
+		const [file] = await Promise.all([page.context().waitForEvent('page'), opens(page, 1).click()])
+		await file.waitForURL(new RegExp(`/apps/files/files/${id}\\?.*openfile=true`))
+		await expect(file.getByRole('dialog', { name: 'reglamento.txt' })).toBeVisible({ timeout: 30_000 })
+		await file.close()
+		await expect(field(page)).toHaveValue(QUESTION)
+		await expect(sources(page)).toHaveCount(1)
+	})
+	expect(asked.filter((url) => SEARCH.test(url))).toHaveLength(1)
+	expect(asked.filter((url) => /conserva|ficha/i.test(url)), 'no address holds the question or the quote').toEqual([])
+})
+
+test('the whole path works with the keyboard alone at 390 px, where nothing overlaps nor scrolls sideways', async ({ page, who }) => {
+	const long = 'protocolo_'.repeat(6) + 'urgencia.txt'
+	// The quote starts more than a screen down the text around it.
+	const above = [3, 4].map((n) => `Artículo ${n}.- ${'Norma general. '.repeat(80)}\n`).join('')
+	await indexed(who, long, `${above}${QUOTE} ${'Rige_'.repeat(30)} desde hoy.`)
+	await indexed(who, 'otra pauta.txt', 'La ficha se guarda.')
+	await page.setViewportSize({ width: 390, height: 844 })
+	await login(page, who, '#buscar')
+	await expect(field(page)).toBeVisible()
+	const neat = async (what) => {
+		expect(await fits(page), `${what} fits`).toBe(true)
+		expect(await covered(page, 'main'), what).toEqual([])
+	}
+	await neat('the start')
+
+	await tabTo(page, field(page))
+	await page.keyboard.type(QUESTION)
+	await page.keyboard.press('Enter')
+	await expect(sources(page)).toHaveCount(2)
+	await neat('the sources')
+
+	for (const [number, name] of [[1, long], [2, 'otra pauta.txt']]) {
+		await tabTo(page, reads(page, number))
+		await page.keyboard.press('Enter')
+		await expect(sidebar(page, name).getByRole('heading', { name })).toBeFocused()
+		await expect(sidebar(page, name).getByRole('mark')).toBeInViewport()
+		expect(await fits(page, 'aside')).toBe(true)
+		await page.keyboard.press('Escape')
+		await expect(sidebar(page, name)).toHaveCount(0)
+		await expect(reads(page, number)).toBeFocused()
+	}
+	await tabTo(page, opens(page, 2))
+	const [file] = await Promise.all([page.context().waitForEvent('page'), page.keyboard.press('Enter')])
+	await file.waitForURL(/\/apps\/files\/files\/\d+\?.*openfile=true/)
+	await file.close()
+})
+
+test('at 1280 px the panel stands beside the sources, and moves from one to another', async ({ page, who }) => {
+	await indexed(who, 'reglamento.txt', LAW)
+	await indexed(who, 'otra pauta.txt', 'La ficha se guarda.')
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(2)
+	await reads(page, 1).press('Enter')
+	await expect(sidebar(page, 'reglamento.txt').getByRole('mark')).toBeVisible()
+	expect(await covered(page, 'main')).toEqual([])
+	expect(await page.evaluate(() => document.querySelector('main').getBoundingClientRect().right <= document.querySelector('aside').getBoundingClientRect().left + 1), 'the panel is beside the page').toBe(true)
+
+	// With the first one's text open, the second one's takes its place, and its button gets the focus back.
+	await reads(page, 2).press('Enter')
+	const second = sidebar(page, 'otra pauta.txt')
+	await expect(second.getByRole('mark')).toHaveText('La ficha se guarda.')
+	await expect(second.getByRole('heading', { name: 'otra pauta.txt' })).toBeFocused()
+	await page.keyboard.press('Escape')
+	await expect(reads(page, 2)).toBeFocused()
+
+	// Another question closes it.
+	await reads(page, 1).click()
+	await expect(sidebar(page, 'reglamento.txt')).toBeVisible()
+	await ask(page, 'norma')
+	await expect(sidebar(page, 'reglamento.txt')).toHaveCount(0)
+})
+
+test('what a document says is shown as text, never as markup', async ({ page, who }) => {
+	const html = '<b>Pauta</b> de <img src="x" onerror="window.escaped = true"> vacunación {{ 7 * 7 }}'
+	await indexed(who, 'pagina.txt', html)
+	await login(page, who, '#buscar')
+	await ask(page, 'vacunación')
+	await expect(sources(page).getByText(html, { exact: true })).toBeVisible()
+	await reads(page, 1).click()
+	await expect(sidebar(page, 'pagina.txt').getByRole('mark')).toHaveText(html)
+	await expect(page.locator('main img, aside img')).toHaveCount(0)
+	expect(await page.evaluate(() => window.escaped)).toBeUndefined()
+})
+
+test('a source read from a scan is marked «Escaneado»', async ({ page, who }) => {
+	await page.setContent('<p style="font: 48px sans-serif">El comité aprueba la compra de un ecógrafo portátil.</p>')
+	await indexed(who, 'acta.png', await page.screenshot())
+	await login(page, who, '#buscar')
+	await ask(page, '¿Aprueba el comité la compra?')
+	await expect(sources(page).getByText('Escaneado', { exact: true })).toBeVisible()
+})
+
+test('a question with no match, or that the server refuses, says so', async ({ page, who }) => {
+	await indexed(who, 'reglamento.txt', LAW)
+	await login(page, who, '#buscar')
+
+	await ask(page, 'xilófono')
+	await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible()
+	await expect(page.getByText('Prueba con otras palabras.', { exact: true })).toBeVisible()
+	await expect(sources(page)).toHaveCount(0)
+
+	await ask(page, ' ')
+	await expect(page.getByText('Escribe tu pregunta.', { exact: true })).toBeVisible()
+
+	await page.route(SEARCH, (route) => route.fulfill({ status: 500, body: '' }))
+	await ask(page, QUESTION)
+	await expect(page.getByText('No se pudo buscar. Espera un momento y vuelve a intentarlo.', { exact: true })).toBeVisible()
+	await page.unroute(SEARCH)
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(1)
+})
+
+test('«Leer aquí» says when the file changed, and when its text does not load', async ({ page, who }) => {
+	await indexed(who, 'reglamento.txt', LAW)
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(1)
+	await page.route(TEXT, (route) => route.fulfill({ status: 500, body: '' }))
+	await reads(page, 1).click()
+	const text = sidebar(page, 'reglamento.txt')
+	await expect(text.getByText('No se pudo cargar el texto. Vuelve a intentarlo en un momento.', { exact: true })).toBeVisible()
+	await page.keyboard.press('Escape')
+	await expect(text).toHaveCount(0)
+	await page.unroute(TEXT)
+
+	await put(who, 'reglamento.txt', 'Derogado.')
+	await reads(page, 1).click()
+	await expect(text.getByText('Este texto cambió o ya no puedes abrirlo. Busca de nuevo.', { exact: true })).toBeVisible()
+	await expect(text.getByRole('mark')).toHaveCount(0)
+	// The panel goes with its section.
+	await go(page, '#')
+	await expect(text).toHaveCount(0)
+})
+
+test('the page waits with a named spinner, and only the last thing asked shows', async ({ page, who }) => {
+	const first = hold()
+	const asks = { primera: first.until }
+	await page.route(SEARCH, async (route) => {
+		const { question } = route.request().postDataJSON()
+		await asks[question]
+		await route.fulfill(ocsAnswer({ passages: [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `${question}-${id}.txt` })) }))
+	})
+	const slow = hold()
+	await page.route(TEXT, async (route) => {
+		const id = Number(/passages\/(\d+)/.exec(route.request().url())[1])
+		await (id === 1 ? slow.until : null)
+		await (id === 1 ? route.fulfill({ status: 404, json: refused('Llegó tarde.') }) : route.fulfill(ocsAnswer({ before: '', quote: `Texto ${id}.`, after: '' })))
+	})
+	await login(page, who, '#buscar')
+
+	await ask(page, 'primera')
+	await expect(page.getByRole('img', { name: 'Buscando', exact: true })).toBeVisible()
+	await ask(page, 'segunda')
+	await expect(sources(page).getByText('segunda-1.txt', { exact: true })).toBeVisible()
+	let late = page.waitForResponse(SEARCH)
+	first.release()
+	await (await late).finished()
+	await expect(sources(page)).toHaveCount(2)
+	await expect(sources(page).getByText('segunda-1.txt', { exact: true })).toBeVisible()
+
+	await reads(page, 1).click()
+	await expect(page.getByRole('img', { name: 'Cargando el texto', exact: true })).toBeVisible()
+	await reads(page, 2).click()
+	await expect(page.getByRole('mark')).toHaveText('Texto 2.')
+	late = page.waitForResponse(TEXT)
+	slow.release()
+	await (await late).finished()
+	await expect(page.getByRole('mark')).toHaveText('Texto 2.')
+	await expect(page.getByText('Llegó tarde.', { exact: true })).toHaveCount(0)
+
+	const failed = hold()
+	await page.unroute(SEARCH)
+	await page.route(SEARCH, async (route) => {
+		const early = route.request().postDataJSON().question === 'tercera'
+		await (early ? failed.until : null)
+		await route.fulfill(early ? { status: 404, json: refused('Llegó tarde.') } : { status: 500, body: '' })
+	})
+	const failure = page.getByText('No se pudo buscar. Espera un momento y vuelve a intentarlo.', { exact: true })
+	await ask(page, 'tercera')
+	await expect(page.getByRole('img', { name: 'Buscando', exact: true })).toBeVisible()
+	await ask(page, 'cuarta')
+	await expect(failure).toBeVisible()
+	late = page.waitForResponse(SEARCH)
+	failed.release()
+	await (await late).finished()
+	await expect(failure).toBeVisible()
+	await expect(page.getByText('Llegó tarde.', { exact: true })).toHaveCount(0)
+})
+
+test('the menu has no «Buscar en documentos» where the suite lacks its reader or Elasticsearch', async ({ page, who }) => {
+	await changeAnswer(page, ME, (data) => ({ ...data, search: false, editorGroups: [{ id: 'editores', name: 'Editores' }] }))
+	await login(page, who)
+	// «Documentos» comes from the same answer.
+	await expect(page.getByRole('link', { name: 'Documentos', exact: true })).toBeVisible()
+	await expect(page.locator('a[href="#buscar"]')).toHaveCount(0)
+	await page.unroute(ME)
+	await open(page)
+	await expect(page.locator('a[href="#buscar"]')).toBeVisible()
+})

@@ -19,9 +19,12 @@ text that not every staff member can open. The IA account can't read it: it open
   (`Access::anyones`): the owner of a personal file, a member of a team folder. No account can open everything, and a file
   nobody can open isn't read. While a file is read nobody is kept from changing it: a copy goes to the reader.
 - **What is stored.** In an index of «IA»'s own in the suite's Elasticsearch (`PassageIndex`): each passage, its place in
-  the file, the file's id, version and date, and the ids of the folders above it. No name and no path.
+  the file, the file's id, version and date, whether some page of it was read from a scan, and the ids of the folders above
+  it. No name and no path.
 - **Who gets a passage.** The index is asked only for what is under the person's own roots: their home, and each share and
-  team folder they have now (`Access::roots`). That narrows; it decides nothing. Then `Access::file` opens each file as
+  team folder they have now (`Access::roots`). That narrows; it decides nothing. Then, and for the text
+  around a quote too (`Search::around`, whose reply is the same for a file that is not theirs, one that changed and one
+  that doesn't exist), `Access::file` opens each file as
   that person, before any of its text leaves the server, and the version read must be the one the file has now
   (`Search::ask`). What is dropped gives its place to the next best, and the answer never says so.
 - **It follows the files** (`Upkeep`). Each change in Files leaves a note with the file's or folder's id, and nothing else,

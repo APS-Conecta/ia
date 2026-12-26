@@ -51,18 +51,26 @@ function person(name = undefined) {
 	return { uid, password }
 }
 
-/** Removes the account $uid made by person(). */
-function remove(uid) {
-	occ(['user:delete', uid])
+/** How many requests the web server still works on whose page has left: connections to its port 80 (0050) that the browser closed and it has not (state 08, CLOSE_WAIT). */
+function leftBehind() {
+	const connections = execFileSync('docker', [...COMPOSE, 'exec', '-T', 'nextcloud', 'cat', '/proc/net/tcp', '/proc/net/tcp6'], { encoding: 'utf8' })
+	return connections.match(/:0050 \w+:\w+ 08 /g)?.length ?? 0
 }
 
 /**
- * Closes $context's pages, then removes their account $uid. An open page goes on asking, and for up to
- * 10 seconds after occ removes the account Nextcloud records each request of its session as a failed sign-in.
+ * Removes the account $uid made by person(), its pages closed or gone elsewhere, once the server is done
+ * with what they had sent: for up to 10 seconds after occ removes an account, Nextcloud records each
+ * request of its session as a failed sign-in.
  */
+async function remove(uid) {
+	await expect.poll(leftBehind, { message: 'requests the server still works on after their page left', timeout: 30_000 }).toBe(0)
+	occ(['user:delete', uid])
+}
+
+/** Closes $context's pages, which would go on asking, then removes their account $uid. */
 async function closeAndRemove(context, uid) {
 	await Promise.all(context.pages().map((page) => page.close()))
-	remove(uid)
+	await remove(uid)
 }
 
 /**
@@ -95,18 +103,22 @@ async function put(who, name, content) {
 	expect(response.ok, `PUT ${name} answered ${response.status}`).toBe(true)
 }
 
-/** Makes the folder $name in $who's Files, through WebDAV as their client would, and answers its file id. */
-async function folder(who, name) {
-	const url = BASE + dav(who, name)
-	const made = await fetch(url, { method: 'MKCOL', headers: credentials(who) })
-	expect(made.status, `MKCOL ${name}`).toBe(201)
-	const found = await fetch(url, {
+/** The file id of $who's file or folder $name, through WebDAV as their client would ask it. */
+async function fileId(who, name) {
+	const found = await fetch(BASE + dav(who, name), {
 		method: 'PROPFIND',
 		headers: { ...credentials(who), Depth: '0', 'Content-Type': 'application/xml' },
 		body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:fileid/></d:prop></d:propfind>',
 	})
 	expect(found.status, `PROPFIND ${name}`).toBe(207)
 	return Number(/<oc:fileid>(\d+)<\/oc:fileid>/.exec(await found.text())[1])
+}
+
+/** Makes the folder $name in $who's Files, through WebDAV as their client would, and answers its file id. */
+async function folder(who, name) {
+	const made = await fetch(BASE + dav(who, name), { method: 'MKCOL', headers: credentials(who) })
+	expect(made.status, `MKCOL ${name}`).toBe(201)
+	return fileId(who, name)
 }
 
 /** The file at $path in $who's Files, through WebDAV as their client would: { status, body }. */
@@ -158,6 +170,9 @@ const fits = (page, selector = 'main') => page.evaluate((selector) => [document.
 /** What «Estado» and «General» show beside one of their terms («Modelo de voz», «Libre» …). */
 const shown = (page, term) => page.locator('dt', { hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')
 
+/** The sidebar titled $title. */
+const sidebar = (page, title) => page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: title }) })
+
 /** Logs $who in through the login form and opens «IA» at $hash. */
 async function login(page, who, hash = '') {
 	await page.goto('/login')
@@ -168,4 +183,4 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, fits, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, fileId, fits, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, sidebar, test, tick }

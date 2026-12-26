@@ -1374,9 +1374,12 @@
                 "required": [
                     "quote",
                     "fileId",
+                    "position",
+                    "etag",
                     "name",
                     "folder",
                     "place",
+                    "scanned",
                     "date"
                 ],
                 "properties": {
@@ -1387,6 +1390,13 @@
                         "type": "integer",
                         "format": "int64"
                     },
+                    "position": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "etag": {
+                        "type": "string"
+                    },
                     "name": {
                         "type": "string"
                     },
@@ -1396,7 +1406,29 @@
                     "place": {
                         "type": "string"
                     },
+                    "scanned": {
+                        "type": "boolean"
+                    },
                     "date": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PassageText": {
+                "type": "object",
+                "required": [
+                    "before",
+                    "quote",
+                    "after"
+                ],
+                "properties": {
+                    "before": {
+                        "type": "string"
+                    },
+                    "quote": {
+                        "type": "string"
+                    },
+                    "after": {
                         "type": "string"
                     }
                 }
@@ -2504,7 +2536,7 @@
         "/ocs/v2.php/apps/ia/api/v1/me": {
             "get": {
                 "operationId": "api-me",
-                "summary": "The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an Editor, whether they administer «IA» (an admin, or a group Settings\\Admin is delegated to), and whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)",
+                "summary": "The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an Editor, whether they administer «IA» (an admin, or a group Settings\\Admin is delegated to), whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks) and whether «Buscar en documentos» does (the suite has its reader and Elasticsearch)",
                 "tags": [
                     "api"
                 ],
@@ -2530,7 +2562,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The caller's Editor groups, whether they administer «IA» and whether «Escriba Virtual» shows",
+                        "description": "The caller's Editor groups, whether they administer «IA», and whether «Escriba Virtual» and «Buscar en documentos» show",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2554,7 +2586,8 @@
                                                     "required": [
                                                         "editorGroups",
                                                         "admin",
-                                                        "escriba"
+                                                        "escriba",
+                                                        "search"
                                                     ],
                                                     "properties": {
                                                         "editorGroups": {
@@ -2567,6 +2600,9 @@
                                                             "type": "boolean"
                                                         },
                                                         "escriba": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "search": {
                                                             "type": "boolean"
                                                         }
                                                     }
@@ -11885,7 +11921,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The passages, each with its text, its file as the caller sees it, its place in it and its date (YYYY-MM-DD)",
+                        "description": "The passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -11927,6 +11963,200 @@
                     },
                     "422": {
                         "description": "The question is empty or too long",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Elasticsearch doesn't answer, or no document was read yet",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/ia/api/v1/passages/{fileId}/{position}": {
+            "get": {
+                "operationId": "api-passage-text",
+                "summary": "«Leer aquí»: a passage and the text around it, as long as the caller can open its file and it has not changed",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "fileId",
+                        "in": "path",
+                        "description": "The file's id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "position",
+                        "in": "path",
+                        "description": "The passage's position in it",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "etag",
+                        "in": "query",
+                        "description": "The version of the file the passage was read from",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The passage, with the text before and after it",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/PassageText"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The same for a file the caller can't open, one that changed and one that doesn't exist",
                         "content": {
                             "application/json": {
                                 "schema": {

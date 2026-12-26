@@ -215,7 +215,7 @@ _Avoid_: error, archivo fallido
 
 **Answer source** (fuente de una respuesta):
 A Passage shown to the person who asked, with its quote, its file, its place and its date. On the page it is «Fuente 1»;
-elsewhere it is never called just a Source, which is a Bulletin's.
+elsewhere it is never called just a Source, which is a Bulletin's. «Leer aquí» shows its quote in the text around it.
 _Avoid_: resultado, referencia
 
 ### Operations

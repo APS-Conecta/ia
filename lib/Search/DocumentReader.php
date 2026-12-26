@@ -50,7 +50,7 @@ class DocumentReader {
 
 	/**
 	 * @param ?int $scanned the most pages with no text layer that $file may have, null for any number
-	 * @return ?list<array{text: string, place: string}> $file's passages, in its order, or null when it has more such pages
+	 * @return ?list<array{text: string, place: string, scanned: bool}> $file's passages, in its order; scanned: some page of the file was read with OCR; null when it has more such pages than asked for
 	 * @throws Refused with the reason, in a few words, when the file can't be read
 	 * @throws Unavailable when the reader doesn't answer
 	 */
@@ -80,7 +80,7 @@ class DocumentReader {
 			$this->logger->warning('The reader did not read the file {file}: {status}', ['file' => $file->getId(), 'status' => $status]);
 			throw new Unavailable('El lector de documentos de la suite no responde. Prueba de nuevo más tarde.');
 		}
-		return $said['passages'];
+		return array_map(static fn (array $passage): array => $passage + ['scanned' => $said['scanned']], $said['passages']);
 	}
 
 	/**

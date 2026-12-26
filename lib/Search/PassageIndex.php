@@ -20,12 +20,12 @@ use Throwable;
  * What Elasticsearch says is never logged nor shown, since it can quote a passage or a question; only the call and its
  * status are. Nextcloud logs an exception's trace with its arguments: those that carry either are SensitiveParameter.
  *
- * @psalm-type Hit = array{file: int, etag: string, text: string, place: string, date: string}
+ * @psalm-type Hit = array{file: int, position: int, etag: string, text: string, place: string, scanned: bool, date: string}
  */
 class PassageIndex {
 	private const NAME = 'ia-passages-';
 	/** The shape of what is stored: an index of another number is deleted, and this one starts empty. */
-	private const FORMAT = 1;
+	private const FORMAT = 2;
 	/** Passages stored per request: a request much larger than this one could fill Elasticsearch's 512 MB. */
 	private const BATCH = 500;
 	/** Seconds a call may take. */
@@ -58,6 +58,7 @@ class PassageIndex {
 		'above' => ['type' => 'keyword'],
 		'text' => ['type' => 'text'],
 		'place' => ['type' => 'keyword', 'index' => false, 'doc_values' => false],
+		'scanned' => ['type' => 'boolean', 'index' => false, 'doc_values' => false],
 		'date' => ['type' => 'date'],
 		'stored' => ['type' => 'long'],
 	];
@@ -75,7 +76,7 @@ class PassageIndex {
 	 * @param list<int> $above the file's id and those of every folder above it
 	 * @param string $date Y-m-d
 	 * @param int $stored when, as a Unix time
-	 * @param list<array{text: string, place: string}> $passages
+	 * @param list<array{text: string, place: string, scanned: bool}> $passages
 	 * @throws Unavailable
 	 */
 	public function put(int $file, string $etag, array $above, string $date, int $stored, #[\SensitiveParameter] array $passages): void {
@@ -84,8 +85,8 @@ class PassageIndex {
 		// The first passage goes last: held() tells by it that the file has them all.
 		foreach (array_reverse(array_chunk($passages, self::BATCH, true)) as $batch) {
 			$lines = '';
-			foreach ($batch as $position => ['text' => $text, 'place' => $place]) {
-				$passage = compact('file', 'position', 'etag', 'above', 'text', 'place', 'date', 'stored');
+			foreach ($batch as $position => ['text' => $text, 'place' => $place, 'scanned' => $scanned]) {
+				$passage = compact('file', 'position', 'etag', 'above', 'text', 'place', 'scanned', 'date', 'stored');
 				$lines .= json_encode(['index' => ['_id' => "$file-$position"]]) . "\n" . json_encode($passage, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) . "\n";
 			}
 			if (($this->ask('POST', self::name() . '/_bulk?refresh=true', $lines)['errors'] ?? true) !== false) {
@@ -163,15 +164,38 @@ class PassageIndex {
 			'size' => $page,
 			'query' => ['bool' => ['must' => ['match' => ['text' => $question]], 'filter' => ['terms' => ['above' => $roots]]]],
 			'sort' => [['_score' => 'desc'], ['file' => 'asc'], ['position' => 'asc']],
-			'_source' => ['file', 'etag', 'text', 'place', 'date'],
+			'_source' => ['file', 'position', 'etag', 'text', 'place', 'scanned', 'date'],
 		];
 		do {
-			$answer = $this->ask('POST', self::name() . '/_search', json_encode($query, JSON_THROW_ON_ERROR)) ?? throw new Unavailable(self::EMPTY);
-			foreach ($answer['hits']['hits'] as $hit) {
+			$hits = $this->hits($query);
+			foreach ($hits as $hit) {
 				yield $hit['_source'];
 				$query['search_after'] = $hit['sort'];
 			}
-		} while (count($answer['hits']['hits']) === $page);
+		} while (count($hits) === $page);
+	}
+
+	/**
+	 * The passages of the file $file from $first to $last, in its order.
+	 *
+	 * @return list<Hit>
+	 * @throws Unavailable
+	 */
+	public function between(int $file, int $first, int $last): array {
+		return array_column($this->hits([
+			'size' => $last - $first + 1,
+			'query' => ['bool' => ['filter' => [['term' => ['file' => $file]], ['range' => ['position' => ['gte' => $first, 'lte' => $last]]]]]],
+			'sort' => [['position' => 'asc']],
+		]), '_source');
+	}
+
+	/**
+	 * @param array<string, mixed> $query
+	 * @return list<array{_source: Hit, sort: list<mixed>}>
+	 * @throws Unavailable
+	 */
+	private function hits(#[\SensitiveParameter] array $query): array {
+		return ($this->ask('POST', self::name() . '/_search', json_encode($query, JSON_THROW_ON_ERROR)) ?? throw new Unavailable(self::EMPTY))['hits']['hits'];
 	}
 
 	/**

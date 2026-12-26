@@ -132,6 +132,38 @@ abstract class IndexTestCase extends SeamTestCase {
 		return proc_open([PHP_BINARY, '-S', self::STAND_IN, ...$args], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, $env + getenv());
 	}
 
+	/**
+	 * Runs $test with the stand-in of fixtures/reader.php as the suite's reader. $test gets a function that reads a file
+	 * into the index with the answer it is given, does what it is told meanwhile, and returns the words of `occ ia:index`.
+	 *
+	 * @param callable(callable(int, array<string, mixed>, ?callable=): string): void $test
+	 */
+	protected static function withReader(callable $test): void {
+		$dir = sys_get_temp_dir() . '/ia-reader-' . self::$tag;
+		mkdir($dir);
+		$reader = self::standIn(['READER_DIR' => $dir], __DIR__ . '/fixtures/reader.php');
+		try {
+			self::readerAt('http://' . self::STAND_IN . '/');
+			$test(static function (int $file, array $answer, ?callable $meanwhile = null) use ($dir): string {
+				file_put_contents("$dir/answer", json_encode($answer));
+				$occ = proc_open(['php', self::OCC, 'ia:index', (string)$file], [1 => ['pipe', 'w']], $pipes);
+				self::until(static fn (): bool => file_exists("$dir/asked"), 'the reader was asked');
+				if ($meanwhile !== null) {
+					$meanwhile();
+				}
+				unlink("$dir/asked");
+				$said = (string)stream_get_contents($pipes[1]);
+				proc_close($occ);
+				return $said;
+			});
+		} finally {
+			self::readerAt(self::$reader);
+			proc_terminate($reader);
+			array_map(unlink(...), glob("$dir/*"));
+			rmdir($dir);
+		}
+	}
+
 	protected static function readerAt(string $url): void {
 		self::occ('config:app:set', 'ia', 'reader_url', '--value=' . $url);
 	}

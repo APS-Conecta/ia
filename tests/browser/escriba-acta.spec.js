@@ -8,7 +8,7 @@
 // asserted.
 
 const { SPOKEN_WAV, expect, go, hold, meetingStarted, piecePut, refused, settled, shows, test } = require('./escriba')
-const { folder, login, ocs } = require('./instance')
+const { folder, login, ocs, sidebar } = require('./instance')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
 const ACTA_WAIT = 10 * 60_000
@@ -44,8 +44,6 @@ const ready = (meeting) => meeting.state === 'ready'
 const list = (page, name) => page.getByRole('list', { name })
 /** The Meeting titled $title in the home's list $name. */
 const item = (page, name, title) => list(page, name).getByRole('listitem').filter({ hasText: title })
-/** The sidebar of the Acta titled $title. */
-const sidebar = (page, title) => page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: title }) })
 
 /** Opens the sidebar of the Meeting titled $title from the home's list $name. */
 async function open(page, name, title) {

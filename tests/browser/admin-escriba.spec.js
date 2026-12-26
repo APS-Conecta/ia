@@ -323,7 +323,7 @@ test('«Estado» lists the Interrumpida Meetings with when each ends by itself, 
 			expect((await ocs(kept, 'GET', `meetings/${kept.meeting.id}`)).status).toBe(404)
 		})
 	} finally {
-		remove(kept.uid)
-		remove(ended.uid)
+		await remove(kept.uid)
+		await remove(ended.uid)
 	}
 })
