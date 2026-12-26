@@ -12,4 +12,4 @@ jobs:
     permissions:
       contents: read
     with:
-      paths: appinfo/info.xml lib src templates docs/adr docs/legal README.md CONTEXT.md
+      paths: appinfo/info.xml lib src templates docs/adr docs/legal NOVEDADES.md README.md CONTEXT.md
