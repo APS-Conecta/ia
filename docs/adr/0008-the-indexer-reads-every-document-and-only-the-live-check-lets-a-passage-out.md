@@ -7,7 +7,7 @@
 
 Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/ia/issues/208), ticket #210); how the index
 follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213);
-the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220).
+the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220); the Topic, 2026-12-26 (ticket #215).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -41,12 +41,17 @@ text that not every staff member can open. The IA account can't read it: it open
 - **Who sees the name of an Unread file.** Whoever administers «IA» and can open it now, by the same `Access::file`; the others
   are a count (`Section::unread`).
 - **What a Question keeps** (`Question`). In the database: what was asked, the words searched, each source's file id, version
-  and position, and the Answer. Never a passage's text: opening the Question reads it from the index again. The task that
-  asks the Model carries the text until it ends, as every Run's does.
+  and position, the Answer, and the id of the first Question of its Topic, unless it is that one. Never a passage's text:
+  opening the Question reads it from the index again. The task that asks the Model carries the text until it ends, as
+  every Run's does.
 - **Who sees a Question.** The person who asked, and nobody else: to any other, an administrator included, the reply is that
   of one that doesn't exist (`Answers::one`). Each time it is opened every source goes through the live check again
   (`Search::again`); the Answer shows only if all of them pass, since it may repeat what any of them says.
-- **What the Model gets** (`Answers::prompt`). The sources alone, each between marks that a document can't write
+- **A Topic** (`Answers::ask`). A Question can follow the first one of a Topic, of the same person. It is searched with its own
+  words and that one's (`Search::words`), never through the Model, so its sources come as fast. It has its own sources, and
+  the live check and the Answer are each Question's own: what one loses takes nothing from another.
+- **What the Model gets** (`Answers::prompt`). The Question, the first one of its Topic when it follows it, never that one's
+  sources or Answer, and its own sources, each between marks that a document can't write
   (`ModelGateway::quoted`), and cut to an equal share of the Model's context. It only writes: what a document orders it
   to do can at most change the words of the Answer, which stands beside its sources.
 - **It follows the files** (`Upkeep`). Each change in Files leaves a note with the file's or folder's id, and nothing else,

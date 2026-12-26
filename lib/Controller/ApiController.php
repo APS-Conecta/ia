@@ -1232,19 +1232,23 @@ class ApiController extends OCSController {
 	 * At most 6. The question goes in the body, so that no access log holds it. It is kept for the caller alone with its
 	 * sources' files and places, never their text, and the Model is asked for its answer, which GET questions/{id} gives.
 	 *
+	 * A follow-up is searched with its own words and those of the question that opened its topic; `searched` says them.
+	 *
 	 * @param string $question The question, in the caller's words, up to 1000 characters
-	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 * @param ?int $topic The id of the caller's question that opened the topic this one follows; null opens another
+	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
 	 * 200: The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)
 	 * 403: «Buscar en documentos» is off for the caller
+	 * 404: The same for a topic of another person's, for a question that follows another and for one that doesn't exist
 	 * 422: The question is empty or too long
 	 * 503: Elasticsearch doesn't answer, or no document was read yet
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::SEARCH_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/search')]
-	public function search(#[\SensitiveParameter] string $question): DataResponse {
-		return $this->searching(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question)));
+	public function search(#[\SensitiveParameter] string $question, ?int $topic = null): DataResponse {
+		return $this->searching(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question, $topic)), self::NO_QUESTION);
 	}
 
 	/**

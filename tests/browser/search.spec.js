@@ -15,20 +15,21 @@ const ME = /\/api\/v1\/me$/
 /** A question, and the text around a quote. */
 const SEARCH = /\/api\/v1\/search$/
 /** A look at a question. */
-const QUESTIONS = /\/api\/v1\/questions\/7$/
+const QUESTIONS = /\/api\/v1\/questions\/\d+$/
 const TEXT = /\/api\/v1\/passages\/\d+\/\d+\?etag=/
 /** Nine short articles: the fifth is the one asked for. */
 const LAW = Array.from({ length: 9 }, (_, i) => `Artículo ${i + 1}.- ${i === 4 ? 'La ficha clínica se conserva quince años.' : `Norma general ${i + 1}.`}`).join('\n')
 const QUOTE = 'Artículo 5.- La ficha clínica se conserva quince años.'
 /** A question that shares its words with LAW's fifth article alone. */
 const QUESTION = '¿Cuántos años se conserva la ficha?'
+const FOLLOW_UP = '¿Y quién puede pedir una copia?'
 /** An Answer source as the server gives one, for a stub. */
 const SOURCE = { quote: 'Cita de prueba.', fileId: 1, position: 0, etag: 'etag-de-prueba', name: 'prueba.txt', folder: '/', place: 'Párrafo 1', scanned: false, date: '2031-03-01' }
 
 /** A stub's Answer that is still in line, after two others. */
 const WAITING = { state: 'waiting', ahead: 2, statements: [] }
 /** A question with two Answer sources and $answer, as the server gives it, for a stub. */
-const asked = (answer, passages = [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `prueba-${id}.txt` }))) => ocsAnswer({ id: 7, question: QUESTION, searched: QUESTION, passages, answer: { ahead: null, statements: [], ...answer } })
+const asked = (answer, passages = [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `prueba-${id}.txt` })), id = 7) => ocsAnswer({ id, question: QUESTION, searched: QUESTION, passages, answer: { ahead: null, statements: [], ...answer } })
 /** Longer than the page's 5 seconds between two looks. */
 const LOOKED = 15_000
 
@@ -45,15 +46,19 @@ async function indexed(who, name, content) {
 
 const answer = (page) => page.getByRole('region', { name: 'Respuesta', exact: true })
 const field = (page) => page.getByLabel('¿Qué necesitas saber?')
+const next = (page) => page.getByLabel('Sigue preguntando sobre este tema')
+const failure = (page) => page.getByText('No se pudo buscar. Espera un momento y vuelve a intentarlo.', { exact: true })
 const sources = (page) => page.getByRole('region', { name: 'Dónde lo dice' }).getByRole('listitem')
 const reads = (page, number) => page.getByRole('button', { name: `Leer aquí: Fuente ${number}`, exact: true })
 const opens = (page, number) => page.getByRole('link', { name: `Abrir archivo: Fuente ${number}`, exact: true })
 
-/** Asks $question as a person does. */
-async function ask(page, question) {
-	await field(page).fill(question)
+/** Asks $question as a person does, the first of a Topic or, given the $input under its answers, a follow-up. */
+async function ask(page, question, input = field(page)) {
+	await input.fill(question)
 	await page.getByRole('button', { name: 'Buscar', exact: true }).click()
 }
+
+const startOver = (page) => page.getByRole('button', { name: 'Nueva pregunta', exact: true }).click()
 
 /** Presses Tab until $target has the focus, at most $limit times. */
 async function tabTo(page, target, limit = 25) {
@@ -118,7 +123,7 @@ test('a question shows its sources, «Leer aquí» marks the quote in its text a
 		await expect(text.getByRole('mark')).toHaveText(QUOTE)
 		await expect(text.getByText(/^Artículo 3\.- Norma general 3\.\s+Artículo 4\.- Norma general 4\.\s+Artículo 5\.- .*años\.\s+Artículo 6\.- Norma general 6\.\s+Artículo 7\.- Norma general 7\.$/)).toBeVisible()
 		// From anywhere on the page, not only from inside the panel.
-		await field(page).focus()
+		await next(page).focus()
 		await page.keyboard.press('Escape')
 		await expect(text).toHaveCount(0)
 		await expect(sources(page)).toHaveCount(1)
@@ -129,7 +134,7 @@ test('a question shows its sources, «Leer aquí» marks the quote in its text a
 		await file.waitForURL(new RegExp(`/apps/files/files/${id}\\?.*openfile=true`))
 		await expect(file.getByRole('dialog', { name: 'reglamento.txt' })).toBeVisible({ timeout: 30_000 })
 		await file.close()
-		await expect(field(page)).toHaveValue(QUESTION)
+		await expect(page.getByRole('heading', { name: QUESTION, exact: true })).toBeVisible()
 		await expect(sources(page)).toHaveCount(1)
 	})
 	expect(urls.filter((url) => SEARCH.test(url))).toHaveLength(1)
@@ -195,7 +200,7 @@ test('at 1280 px the panel stands beside the sources, and moves from one to anot
 	// Another question closes it.
 	await reads(page, 1).click()
 	await expect(sidebar(page, 'reglamento.txt')).toBeVisible()
-	await ask(page, 'norma')
+	await ask(page, 'norma', next(page))
 	await expect(sidebar(page, 'reglamento.txt')).toHaveCount(0)
 })
 
@@ -228,12 +233,13 @@ test('a question with no match, or that the server refuses, says so', async ({ p
 	await expect(page.getByText('Prueba con otras palabras.', { exact: true })).toBeVisible()
 	await expect(sources(page)).toHaveCount(0)
 
+	await startOver(page)
 	await ask(page, ' ')
 	await expect(page.getByText('Escribe tu pregunta.', { exact: true })).toBeVisible()
 
 	await page.route(SEARCH, (route) => route.fulfill({ status: 500, body: '' }))
 	await ask(page, QUESTION)
-	await expect(page.getByText('No se pudo buscar. Espera un momento y vuelve a intentarlo.', { exact: true })).toBeVisible()
+	await expect(failure(page)).toBeVisible()
 	await page.unroute(SEARCH)
 	await ask(page, QUESTION)
 	await expect(sources(page)).toHaveCount(1)
@@ -305,39 +311,48 @@ test('the page waits with a named spinner, and only the last thing asked shows',
 		await (early ? failed.until : null)
 		await route.fulfill(early ? { status: 404, json: refused('Llegó tarde.') } : { status: 500, body: '' })
 	})
-	const failure = page.getByText('No se pudo buscar. Espera un momento y vuelve a intentarlo.', { exact: true })
+	await startOver(page)
 	await ask(page, 'tercera')
 	await expect(page.getByRole('img', { name: 'Buscando', exact: true })).toBeVisible()
 	await ask(page, 'cuarta')
-	await expect(failure).toBeVisible()
+	await expect(failure(page)).toBeVisible()
 	late = page.waitForResponse(SEARCH)
 	failed.release()
 	await (await late).finished()
-	await expect(failure).toBeVisible()
+	await expect(failure(page)).toBeVisible()
 	await expect(page.getByText('Llegó tarde.', { exact: true })).toHaveCount(0)
 
+	// The first one's look answers once its Topic has left the page: it is not looked at any more.
 	const looked = hold()
-	const written = (text) => ({ state: 'done', statements: [{ text, sources: [1] }] })
+	const looks = []
 	await page.unroute(SEARCH)
 	await page.route(SEARCH, (route) => {
 		const { question } = route.request().postDataJSON()
-		return route.fulfill(asked(question === 'quinta' ? WAITING : written('Lo último que se preguntó.'), named(question)))
+		return route.fulfill(asked(WAITING, named(question), question === 'quinta' ? 7 : 8))
 	})
 	await page.route(QUESTIONS, async (route) => {
-		await looked.until
-		await route.fulfill(asked(written('Llegó tarde.'), named('quinta')))
+		const id = Number(route.request().url().split('/').pop())
+		looks.push(id)
+		if (id === 7) {
+			await looked.until
+			return route.fulfill(asked({ ...WAITING, ahead: 9 }, named('quinta')))
+		}
+		// Two looks, so that one more at the first question would have come.
+		const written = looks.filter((one) => one === 8).length > 1
+		return route.fulfill(asked(written ? { state: 'done', statements: [{ text: 'Lo último que se preguntó.', sources: [1] }] } : WAITING, named('sexta'), 8))
 	})
 	const look = page.waitForRequest(QUESTIONS, { timeout: LOOKED })
 	await ask(page, 'quinta')
 	await look
+	await startOver(page)
 	await ask(page, 'sexta')
-	await expect(answer(page).getByText('Lo último que se preguntó.', { exact: false })).toBeVisible()
-	late = page.waitForResponse(QUESTIONS)
+	await expect(sources(page).getByText(/^sexta-[12]\.txt$/)).toHaveCount(2)
+	late = page.waitForResponse(/\/questions\/7$/)
 	looked.release()
 	await (await late).finished()
+	await expect(answer(page).getByText('Lo último que se preguntó.', { exact: false })).toBeVisible({ timeout: 2 * LOOKED })
 	await expect(sources(page).getByText(/^sexta-[12]\.txt$/)).toHaveCount(2)
-	await expect(answer(page).getByText('Lo último que se preguntó.', { exact: false })).toBeVisible()
-	await expect(page.getByText('Llegó tarde.', { exact: false })).toHaveCount(0)
+	expect(looks.filter((id) => id === 7)).toHaveLength(1)
 })
 
 test('the sources show first, the place in line changes, and the answer is written and copied', async ({ page, who, context }) => {
@@ -395,6 +410,7 @@ test('an answer that is not there says why, and its sources stay', async ({ page
 		await expect(sources(page)).toHaveCount(2)
 		await expect(answer(page).getByRole('button')).toHaveCount(0)
 		await expect(answer(page).getByText('Revisa las fuentes', { exact: true })).toHaveCount(state === 'done' ? 1 : 0)
+		await startOver(page)
 	}
 
 	await test.step('a look that fails is tried again', async () => {
@@ -416,6 +432,114 @@ test('an answer that is not there says why, and its sources stay', async ({ page
 		await page.route(QUESTIONS, (route) => route.fulfill(asked({ state: 'gone' }, [])))
 		await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible({ timeout: LOOKED })
 		await expect(sidebar(page, 'prueba-1.txt')).toHaveCount(0)
+	})
+})
+
+test('a follow-up stands under its topic, says what was searched and comes into view, and «Nueva pregunta» starts clean', async ({ page, who }) => {
+	// Six sources, more than a screen of them.
+	await indexed(who, 'reglamento.txt', Array.from({ length: 6 }, (_, i) => `Artículo ${i + 1}.- La ficha se conserva. ${'Norma general. '.repeat(40)}`).join('\n'))
+	const turn = (question) => page.getByRole('region', { name: question, exact: true })
+	const searched = page.getByText(/Busqué: /)
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(6)
+	await expect(turn(QUESTION)).toBeFocused()
+	await expect(page.getByRole('heading', { name: 'Buscar en documentos', level: 2 })).toBeInViewport()
+	await expect(searched).toHaveCount(0)
+
+	await ask(page, FOLLOW_UP, next(page))
+	await expect(turn(FOLLOW_UP)).toBeFocused()
+	await expect(turn(FOLLOW_UP).getByText(`Busqué: ${FOLLOW_UP} ${QUESTION}`, { exact: true })).toBeInViewport()
+	await expect(turn(FOLLOW_UP).getByText('Fuente 1', { exact: true })).toBeInViewport()
+	await expect(searched).toHaveCount(1)
+	await expect(page.getByRole('heading', { level: 3 })).toHaveText([QUESTION, FOLLOW_UP])
+	await expect(next(page)).toHaveValue('')
+	expect(await fits(page)).toBe(true)
+	expect(await covered(page, 'main')).toEqual([])
+
+	await reads(turn(FOLLOW_UP), 2).click()
+	await expect(sidebar(page, 'reglamento.txt')).toBeVisible()
+	await expect(page.locator('.ia-sources__selected'), 'not the second one of the first question too').toHaveCount(1)
+
+	await startOver(page)
+	await expect(field(page)).toBeFocused()
+	await expect(field(page)).toHaveValue('')
+	await expect(sidebar(page, 'reglamento.txt')).toHaveCount(0)
+	await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0)
+	await expect(page.getByText('1. Pregunta.', { exact: true })).toBeVisible()
+	await ask(page, FOLLOW_UP)
+	await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible()
+	await expect(searched, 'it has nothing of the topic before').toHaveCount(0)
+})
+
+test('each question of a topic waits for its own answer, and what is typed meanwhile stays', async ({ page, who }) => {
+	const answers = { 7: WAITING, 8: WAITING }
+	const named = (id) => [{ ...SOURCE, name: `fuente-de-${id}.txt` }]
+	const lists = { 7: named(7), 8: [...named(8), ...named(8)] }
+	let held = Promise.resolve()
+	let fails = false
+	await page.route(SEARCH, async (route) => {
+		const { topic } = route.request().postDataJSON()
+		await held
+		const id = topic === 7 ? 8 : 7
+		await route.fulfill(fails ? { status: 500, body: '' } : asked(WAITING, lists[id], id))
+	})
+	await page.route(QUESTIONS, (route) => {
+		const id = Number(route.request().url().split('/').pop())
+		return route.fulfill(asked(answers[id], lists[id], id))
+	})
+	await page.route(TEXT, (route) => route.fulfill(ocsAnswer({ before: '', quote: 'Texto de la fuente.', after: '' })))
+	await login(page, who, '#buscar')
+	await ask(page, 'primera')
+	await expect(answer(page)).toHaveCount(1)
+
+	await test.step('a follow-up that fails stays written, and the topic stays', async () => {
+		fails = true
+		await ask(page, 'segunda', next(page))
+		await expect(failure(page)).toBeVisible()
+		await expect(next(page)).toHaveValue('segunda')
+		await expect(answer(page)).toHaveCount(1)
+		fails = false
+	})
+
+	await test.step('whoever writes the next one meanwhile goes on writing', async () => {
+		const slow = hold()
+		held = slow.until
+		await ask(page, 'segunda', next(page))
+		await next(page).fill('tercera')
+		slow.release()
+		await expect(answer(page)).toHaveCount(2)
+		await expect(next(page)).toHaveValue('tercera')
+		await expect(next(page)).toBeFocused()
+	})
+
+	await test.step('a source that one question loses leaves open the panel on another question\'s source', async () => {
+		const of = (id) => sources(page).filter({ hasText: `fuente-de-${id}.txt` })
+		await expect(of(8)).toHaveCount(2)
+		await reads(of(7), 1).click()
+		await expect(sidebar(page, 'fuente-de-7.txt')).toBeVisible()
+		lists[8] = named(8)
+		await expect(of(8)).toHaveCount(1, { timeout: LOOKED })
+		await expect(sidebar(page, 'fuente-de-7.txt')).toBeVisible()
+	})
+
+	await test.step('both answers are written', async () => {
+		for (const id of [7, 8]) {
+			answers[id] = { state: 'done', statements: [{ text: `Lo que dice la respuesta ${id}.`, sources: [1] }] }
+		}
+		await expect(answer(page).getByText(/Lo que dice la respuesta [78]\./)).toHaveText([/respuesta 7/, /respuesta 8/], { timeout: LOOKED })
+	})
+
+	await test.step('a follow-up still searched when a new question starts is dropped', async () => {
+		const slow = hold()
+		held = slow.until
+		await ask(page, 'tercera', next(page))
+		await startOver(page)
+		const late = page.waitForResponse(SEARCH)
+		slow.release()
+		await (await late).finished()
+		await expect(page.getByText('1. Pregunta.', { exact: true })).toBeVisible()
+		await expect(answer(page)).toHaveCount(0)
 	})
 })
 

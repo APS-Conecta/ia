@@ -4,10 +4,8 @@
 -->
 <template>
 	<!-- «Ir a la respuesta» brings the focus here. -->
-	<section aria-labelledby="ia-answer" tabindex="-1">
-		<h3 id="ia-answer">
-			Respuesta
-		</h3>
+	<section aria-label="Respuesta" tabindex="-1">
+		<h4>Respuesta</h4>
 		<template v-if="underWay(answer)">
 			<p class="ia-hint">
 				Lee las fuentes mientras tanto.

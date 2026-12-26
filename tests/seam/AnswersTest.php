@@ -22,6 +22,7 @@ final class AnswersTest extends IndexTestCase {
 	private const LAW = 'Los prestadores deben conservar la ficha clínica por al menos quince años.';
 	private const DECREE = 'La copia de la ficha clínica la puede pedir su titular.';
 	private const QUESTION = '¿Cuántos años se conserva la ficha clínica?';
+	private const FOLLOW_UP = '¿Y quién puede pedir una copia?';
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -137,6 +138,65 @@ final class AnswersTest extends IndexTestCase {
 		self::assertSame(array_map(strval(...), range(1, $sources)), $between[1]);
 		self::assertStringContainsString($order, implode("\n", $between[2]));
 		self::assertStringNotContainsString($order, str_replace($between[0], '', $prompt), 'outside the marks there is nothing of the document');
+	}
+
+	public function testAFollowUpIsSearchedWithItsOwnWordsAndThoseOfTheQuestionThatOpenedItsTopic(): void {
+		self::indexed(self::$directora, 'Clínica/plazo.txt', self::LAW);
+		$article = self::indexed(self::$directora, 'Clínica/entrega.txt', 'La ficha clínica se entrega al titular, a su representante legal o a sus herederos.');
+		self::assertSame([], self::asked(self::$medico, self::FOLLOW_UP)['passages'], 'asked alone it shares no word with the article');
+		$topic = self::asked(self::$medico, self::QUESTION)['id'];
+		foreach ([self::FOLLOW_UP, '¿Y en cuántos días?'] as $question) {
+			$asked = self::asked(self::$medico, $question, $topic);
+			self::assertSame([$question, $question . ' ' . self::QUESTION], [$asked['question'], $asked['searched']]);
+			self::assertContains($article, array_column($asked['passages'], 'fileId'), $question);
+		}
+	}
+
+	public function testEachQuestionOfATopicHasItsOwnSourcesAndTheModelGetsNoneOfAnEarlierOnes(): void {
+		$own = self::indexed(self::$medico, 'propia.txt', self::DECREE);
+		self::says("Su respuesta anterior [1].\nFIN");
+		$first = self::answered(self::$medico, self::asked(self::$medico, self::QUESTION)['id']);
+		self::assertSame([$own], array_column($first['passages'], 'fileId'));
+		$lent = self::indexed(self::$directora, 'prestada.txt', self::LAW);
+		$share = self::shareWithPerson(self::$directora, '/prestada.txt', self::$medico);
+		$second = self::answered(self::$medico, self::asked(self::$medico, self::FOLLOW_UP, $first['id'])['id']);
+		self::assertEqualsCanonicalizing([$own, $lent], array_column($second['passages'], 'fileId'));
+		self::assertSame('done', $second['answer']['state']);
+		self::assertFollowUpPrompt(self::FOLLOW_UP, 2);
+
+		self::ocs(self::$directora, 'DELETE', "/apps/files_sharing/api/v1/shares/$share");
+		$after = self::opened(self::$medico, $second['id']);
+		self::assertSame([[$own], 'gone'], [array_column($after['passages'], 'fileId'), $after['answer']['state']]);
+		self::assertSame($first, self::opened(self::$medico, $first['id']), 'the first keeps its answer');
+
+		// One that waits for its turn is asked the same way, and what went with the second one is no matter of its own.
+		self::backupTime(gmdate('H:i'));
+		$third = self::asked(self::$medico, '¿Y en cuántos días?', $first['id']);
+		self::assertSame([[$own], 'waiting'], [array_column($third['passages'], 'fileId'), $third['answer']['state']]);
+		self::occ('config:app:delete', 'ia', 'backup_time');
+		self::tick();
+		self::assertSame('done', self::answered(self::$medico, $third['id'])['answer']['state']);
+		self::assertFollowUpPrompt('¿Y en cuántos días?', 1);
+		self::assertStringNotContainsString('uince años', self::prompt());
+	}
+
+	public function testOnlyAQuestionOfOnesOwnThatOpenedATopicIsFollowed(): void {
+		self::twoSources();
+		$topic = self::asked(self::$medico, self::QUESTION)['id'];
+		$followUp = self::asked(self::$medico, self::FOLLOW_UP, $topic)['id'];
+		$kept = count(self::rows('ia_questions'));
+		foreach (["another person's" => [self::$directora, $topic], 'one that follows another' => [self::$medico, $followUp], 'one that does not exist' => [self::$medico, 999999999]] as $which => [$person, $id]) {
+			self::assertSame(self::NOT_FOUND, self::ocs($person, 'POST', self::SEARCH, ['question' => self::FOLLOW_UP, 'topic' => $id]), $which);
+		}
+		self::assertCount($kept, self::rows('ia_questions'), 'none of them is kept');
+	}
+
+	public function testAFollowUpHasAThousandCharactersOfItsOwn(): void {
+		$longest = str_repeat('ñ ', 500);
+		self::twoSources();
+		$topic = self::asked(self::$medico, $longest)['id'];
+		self::assertSame("$longest $longest", self::asked(self::$medico, $longest, $topic)['searched']);
+		self::assertSame(422, self::ocs(self::$medico, 'POST', self::SEARCH, ['question' => $longest . 'ñ', 'topic' => $topic])['status']);
 	}
 
 	public function testLongSourcesAreCutToFitTheModelBesideItsAnswer(): void {
@@ -300,7 +360,7 @@ final class AnswersTest extends IndexTestCase {
 
 	/** Last: every document of this class held the tag, and its questions and answers these words. */
 	public function testNoTextNoQuestionAndNoAnswerIsInTheLog(): void {
-		foreach ([self::$tag, 'se conserva la ficha', 'uince años', 'desfibrilación', 'ZAFIRO'] as $text) {
+		foreach ([self::$tag, 'se conserva la ficha', 'pedir una copia', 'uince años', 'desfibrilación', 'ZAFIRO'] as $text) {
 			self::assertSame([], self::logsHolding($text));
 		}
 	}
@@ -329,9 +389,17 @@ final class AnswersTest extends IndexTestCase {
 		return (string)file_get_contents(self::$modelDir . '/prompt');
 	}
 
-	/** @return array<string, mixed> the Question $question of $person's as asking it answers */
-	private static function asked(string $person, string $question): array {
-		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question]);
+	/** That the Model was asked $question last, after QUESTION, with $sources sources and nothing of an earlier answer. */
+	private static function assertFollowUpPrompt(string $question, int $sources): void {
+		$prompt = self::prompt();
+		self::assertStringContainsString('Pregunta anterior, que da el tema: «' . self::QUESTION . "»\n\nPregunta: «{$question}»\n\nFuente 1\n", $prompt);
+		self::assertSame($sources, preg_match_all('/^<<<$/m', $prompt));
+		self::assertStringNotContainsString('respuesta anterior', $prompt);
+	}
+
+	/** @return array<string, mixed> the Question $question of $person's as asking it answers, in the Topic that the Question $topic opened, or in one of its own */
+	private static function asked(string $person, string $question, ?int $topic = null): array {
+		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question] + ($topic === null ? [] : ['topic' => $topic]));
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
 		return $answer['data'];
 	}
