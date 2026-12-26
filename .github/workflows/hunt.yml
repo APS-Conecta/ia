@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        row: [forced-a, forced-b, forced-unfixed-a, forced-unfixed-b]
+        row: [control]
     env:
       DEV_PROJECT: ia-dev
       DEV_PORT: '8093'
@@ -47,6 +47,8 @@ jobs:
           docker compose exec -T nextcloud sh -c 'chmod 644 /tmp/hunt.php /etc/apache2/conf-enabled/hunt.conf; sed -i "s#CustomLog .*#CustomLog /var/log/apache2/hunt.log hunt#" /etc/apache2/sites-enabled/000-default.conf; apache2ctl graceful'
           sleep 3; curl -s -o /dev/null -w '%{http_code}\n' localhost:8093/status.php; docker compose exec -T nextcloud tail -2 /var/log/apache2/hunt.log
           nproc; docker compose exec -T nextcloud curl -s -o /dev/null -w 'server-status %{http_code}\n' 'http://localhost/server-status?auto'
+      - name: Control, a real failed sign-in turns the run red
+        run: npx playwright test -c tests/browser hunt/control
       - name: Probe, the first request
         if: ${{ matrix.row == 'real-269' }}
         run: NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser hunt/probe
