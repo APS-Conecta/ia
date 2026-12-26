@@ -353,13 +353,13 @@ final class SearchTest extends IndexTestCase {
 		self::assertCount(1, self::elastic('GET', 'ia-passages-*'), 'the one of another format is gone');
 
 		// One that refuses what «IA» stores, as Elasticsearch does with a full disk: said without the passage.
-		self::elastic('DELETE', 'ia-passages-2');
-		self::elastic('PUT', 'ia-passages-2', ['mappings' => ['dynamic' => 'strict', 'properties' => ['file' => ['type' => 'long']]]]);
+		self::elastic('DELETE', 'ia-passages-3');
+		self::elastic('PUT', 'ia-passages-3', ['mappings' => ['dynamic' => 'strict', 'properties' => ['file' => ['type' => 'long']]]]);
 		try {
 			self::assertSame([1, 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.'], self::failed($file));
 			self::assertNotSame([], self::logsHolding("did not store every passage of the file $file"));
 		} finally {
-			self::elastic('DELETE', 'ia-passages-2');
+			self::elastic('DELETE', 'ia-passages-3');
 		}
 	}
 
