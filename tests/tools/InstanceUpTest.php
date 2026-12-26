@@ -35,6 +35,8 @@ final class InstanceUpTest extends ToolTestCase {
 		case "$*" in
 			'image inspect '*) held "$app" ;;
 			'pull '*) pull "$app" ;;
+			*'/model-held.php '*) held "$(echo "$*" | sed 's/.*model-held.php //; s/ .*//')" ;;
+			*' ollama pull '*) pull "$app" ;;
 			'build '*) missing $(grep -oE '^FROM [^ ]+|--from=[^ ]+' Dockerfile.test | sed 's/.*[ =]//') ;;
 			*' pull --policy missing') missing $(sed -n 's/^ *image: //p' compose.dev.yaml) ;;
 			*' up -d --wait') test -d "$HOME/.cache" || touch "$HOME/.cache"; missing $(sed -n 's/^ *image: //p' compose.dev.yaml) ;;
@@ -238,6 +240,25 @@ final class InstanceUpTest extends ToolTestCase {
 		self::assertSame($requests, $this->requests('registry'));
 	}
 
+	/** @return array<string, array{string}> */
+	public static function modelsProvider(): array {
+		return ['the Model' => ['model:1'], 'the embedding model' => ['embedding:1']];
+	}
+
+	/** @dataProvider modelsProvider */
+	public function testAModelRefusedTwiceIsAskedForAgain(string $model): void {
+		$models = ['MODEL=model:1', 'EMBEDDING_MODEL=embedding:1'];
+		self::assertSame(0, $this->make('instance-up', '', 0, '', ...$models)[0]);
+		self::assertContains("/registry/$model", $this->requests('registry'));
+		unlink("$this->dir/images/$model");
+		unlink("$this->dir/registry.requests");
+		proc_terminate($this->server);
+		[$exit, $output] = $this->make('instance-up', 'registry', 2, 'Error: pull model manifest: 502: ', ...$models);
+		self::assertSame(0, $exit, $output);
+		self::assertSame(array_fill(0, 3, "/registry/$model"), $this->requests('registry'));
+		self::assertSame("60\n60\n", file_get_contents("$this->dir/waits"));
+	}
+
 	/** @return array<string, array{string, string}> the target, and a text of the docker command that fails in it */
 	public static function onceOnlyProvider(): array {
 		return ['a build error' => ['deps', 'build '], 'a failed test' => ['test-seam-suite-1', 'vendor/bin/phpunit']];
@@ -246,7 +267,8 @@ final class InstanceUpTest extends ToolTestCase {
 	/** @dataProvider onceOnlyProvider */
 	public function testABuildErrorOrAFailedTestIsNeverRunAgain(string $target, string $command): void {
 		file_put_contents("$this->dir/fails", $command);
-		[$exit, $output] = $this->make($target);
+		touch("$this->dir/images/embedding:1");
+		[$exit, $output] = $this->make($target, '', 0, '', 'EMBEDDING_MODEL=embedding:1');
 		self::assertNotSame(0, $exit, $output);
 		self::assertStringContainsString('502 Bad Gateway', $output);
 		self::assertCount(1, file("$this->dir/failed"));
