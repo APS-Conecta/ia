@@ -43,15 +43,6 @@ final class SearchQualityTest extends ToolTestCase {
 		self::assertStringContainsString('both 2', $heavy);
 	}
 
-	public function testTheAnswersOfIaItselfTakeThePlaceOfTheJoinedRankings(): void {
-		[$code, $out] = $this->score([['a', 'staff', ['A']]], ['words' => [['X', 'A']], 'meaning' => [['X', 'Y', 'A']], 'ia' => [['A', 'X']]]);
-		self::assertSame(0, $code, $out);
-		self::assertMatchesRegularExpression('/^«IA»\s+staff\s+1 \/  1 of  1/m', $out);
-		self::assertStringContainsString(' 1  staff  words 2   meaning 3   «IA» 1  ', $out);
-		self::assertStringNotContainsString('both', $out);
-		self::assertStringNotContainsString('weight', $out);
-	}
-
 	public function testAnyOfSeveralAnswersCountsAndAMissingOneIsADash(): void {
 		[$code, $out] = $this->score(
 			[['a', 'exact', ['A1', 'A2']], ['b', 'exact', ['B']]],
@@ -129,12 +120,9 @@ final class SearchQualityTest extends ToolTestCase {
 				echo str_ends_with(\$_SERVER['REQUEST_URI'], '/_nodes/stats/jvm') ? file_get_contents(__DIR__ . '/stats') : '{"errors": false}';
 			}
 			PHP);
-		$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:0', $this->dir . '/elasticsearch.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']], $pipes);
-		self::assertIsResource($server);
+		[$server, $address] = self::phpServer($this->dir . '/elasticsearch.php');
 		try {
-			// The server's first line, which comes once it listens, names its port.
-			self::assertSame(1, preg_match('#http://127\.0\.0\.1:[1-9]\d*#', (string)fgets($pipes[2]), $address));
-			return self::script('capacity.php', '--docs', '500', '--step', '500', '--es', $address[0]);
+			return self::script('capacity.php', '--docs', '500', '--step', '500', '--es', $address);
 		} finally {
 			proc_terminate($server);
 			proc_close($server);

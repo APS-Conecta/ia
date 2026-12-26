@@ -25,7 +25,7 @@ use Throwable;
 class PassageIndex {
 	private const NAME = 'ia-passages-';
 	/** The shape of what is stored: an index of another number is deleted, and this one starts empty. */
-	private const FORMAT = 3;
+	private const FORMAT = 2;
 	/** Passages stored per request: a request much larger than this one could fill Elasticsearch's 512 MB. */
 	private const BATCH = 500;
 	/** Seconds a call may take. */
@@ -61,15 +61,7 @@ class PassageIndex {
 		'scanned' => ['type' => 'boolean', 'index' => false, 'doc_values' => false],
 		'date' => ['type' => 'date'],
 		'stored' => ['type' => 'long'],
-		// The embedding model that was asked for its vector, which is in that model's own field (vectorField): not every model gives as many numbers.
-		'embedded' => ['type' => 'keyword'],
 	];
-	/** Passages a search gives at most. */
-	private const FOUND = 50;
-	/** Candidates each shard compares for a search by meaning, as measured (APS-Conecta/ia#209). */
-	private const CANDIDATES = 100;
-	/** The least likeness, a cosine, of a passage that can answer a question: bge-m3 gives less to one on another matter. */
-	private const LIKENESS = 0.47;
 
 	public function __construct(
 		private IClientService $clients,
@@ -161,90 +153,26 @@ class PassageIndex {
 	}
 
 	/**
-	 * The passages under $roots, but those of the files $except, that share a word with $question.
+	 * The passages under $roots that share a word with $question, best first, read from Elasticsearch as they are taken.
 	 *
 	 * @param list<int> $roots the ids of the folders and files to look in
-	 * @param list<int> $except
-	 * @return array<string, Hit> by the passage's id, the best first
+	 * @return iterable<Hit>
 	 * @throws Unavailable
 	 */
-	public function byWords(#[\SensitiveParameter] string $question, array $roots, array $except): array {
-		return $this->found([
-			'query' => ['bool' => ['must' => ['match' => ['text' => $question]]] + self::among($roots, $except)],
+	public function search(#[\SensitiveParameter] string $question, array $roots, int $page): iterable {
+		$query = [
+			'size' => $page,
+			'query' => ['bool' => ['must' => ['match' => ['text' => $question]], 'filter' => ['terms' => ['above' => $roots]]]],
 			'sort' => [['_score' => 'desc'], ['file' => 'asc'], ['position' => 'asc']],
-		]);
-	}
-
-	/**
-	 * The passages under $roots, but those of the files $except, whose vector is near $vector, that of a question by $model.
-	 *
-	 * @param list<float> $vector
-	 * @param list<int> $roots
-	 * @param list<int> $except
-	 * @return array<string, Hit> as byWords
-	 * @throws Unavailable
-	 */
-	public function byMeaning(#[\SensitiveParameter] array $vector, string $model, array $roots, array $except): array {
-		return $this->found(['knn' => [
-			'field' => self::vectorField($model),
-			'query_vector' => $vector,
-			'k' => self::FOUND,
-			'num_candidates' => self::CANDIDATES,
-			'similarity' => self::LIKENESS,
-			'filter' => ['bool' => self::among($roots, $except)],
-		]]);
-	}
-
-	/** @return array<string, list<mixed>> the clauses of a query for what is under $roots and not of the files $except */
-	private static function among(array $roots, array $except): array {
-		return ['filter' => [['terms' => ['above' => $roots]]], 'must_not' => [['terms' => ['file' => $except]]]];
-	}
-
-	/**
-	 * @param array<string, mixed> $query
-	 * @return array<string, Hit>
-	 */
-	private function found(#[\SensitiveParameter] array $query): array {
-		return array_column($this->hits($query + ['size' => self::FOUND, '_source' => ['file', 'position', 'etag', 'text', 'place', 'scanned', 'date']]), '_source', '_id');
-	}
-
-	/**
-	 * The next passage whose vector $model was not asked for, or null when there is none or, given $most, when more than those are left.
-	 *
-	 * @return ?array{_id: string, _source: array<string, mixed>, _seq_no: int, _primary_term: int}
-	 * @throws Unavailable
-	 */
-	public function unembedded(string $model, ?int $most): ?array {
-		$left = $this->ask('POST', self::name() . '/_search', json_encode([
-			'size' => 1,
-			'query' => ['bool' => ['must_not' => [['term' => ['embedded' => $model]]]]],
-			'sort' => [['file' => 'asc'], ['position' => 'asc']],
-			'_source' => array_keys(self::FIELDS),
-			'seq_no_primary_term' => true,
-		], JSON_THROW_ON_ERROR))['hits'] ?? null;
-		return $left === null || ($most !== null && $left['total']['value'] > $most) ? null : $left['hits'][0] ?? null;
-	}
-
-	/**
-	 * Keeps that $model was asked for the vector of $passage, as unembedded() gave it, and $vector, null when it makes
-	 * none. The vectors of another model go.
-	 *
-	 * @param ?list<float> $vector
-	 * @throws Unavailable also when the passage was erased or stored again meanwhile
-	 */
-	public function embed(#[\SensitiveParameter] array $passage, string $model, #[\SensitiveParameter] ?array $vector): void {
-		$field = self::vectorField($model);
-		if ($vector !== null) {
-			// Nothing to do when the index has the field already.
-			$this->ask('PUT', self::name() . '/_mapping', json_encode(['properties' => [$field => ['type' => 'dense_vector', 'dims' => count($vector), 'similarity' => 'cosine']]], JSON_THROW_ON_ERROR));
-		}
-		$this->ask('PUT', self::name() . "/_doc/{$passage['_id']}?refresh=true&if_seq_no={$passage['_seq_no']}&if_primary_term={$passage['_primary_term']}",
-			json_encode(['embedded' => $model] + ($vector === null ? [] : [$field => $vector]) + $passage['_source'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-	}
-
-	private static function vectorField(string $model): string {
-		// A dot would make an object of it.
-		return 'vector_' . strtr($model, '.', '_');
+			'_source' => ['file', 'position', 'etag', 'text', 'place', 'scanned', 'date'],
+		];
+		do {
+			$hits = $this->hits($query);
+			foreach ($hits as $hit) {
+				yield $hit['_source'];
+				$query['search_after'] = $hit['sort'];
+			}
+		} while (count($hits) === $page);
 	}
 
 	/**
@@ -263,7 +191,7 @@ class PassageIndex {
 
 	/**
 	 * @param array<string, mixed> $query
-	 * @return list<array{_id: string, _source: Hit}>
+	 * @return list<array{_source: Hit, sort: list<mixed>}>
 	 * @throws Unavailable
 	 */
 	private function hits(#[\SensitiveParameter] array $query): array {
