@@ -12,6 +12,7 @@ use OCA\Ia\Listener\ActionListener;
 use OCA\Ia\Listener\FileListener;
 use OCA\Ia\Listener\FilesScriptListener;
 use OCA\Ia\Listener\FlowListener;
+use OCA\Ia\Listener\IndexListener;
 use OCA\Ia\Listener\RecordingsTrashListener;
 use OCA\Ia\Listener\TaskListener;
 use OCA\Ia\Notification\Notifier;
@@ -28,6 +29,7 @@ use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
 use OCP\TaskProcessing\Events\TaskFailedEvent;
 use OCP\TaskProcessing\Events\TaskSuccessfulEvent;
+use OCP\Util;
 use OCP\WorkflowEngine\Events\LoadSettingsScriptsEvent;
 use OCP\WorkflowEngine\Events\RegisterOperationsEvent;
 
@@ -49,6 +51,11 @@ class Application extends App implements IBootstrap {
 		foreach ([NodeCreatedEvent::class, NodeWrittenEvent::class, NodeRenamedEvent::class, NodeCopiedEvent::class] as $event) {
 			$context->registerEventListener($event, ActionListener::class);
 		}
+		foreach (IndexListener::EVENTS as $event) {
+			$context->registerEventListener($event, IndexListener::class);
+		}
+		// Here and not in boot(), which a WebDAV request doesn't run.
+		Util::connectHook('\OCA\Files_Trashbin\Trashbin', 'post_restore', IndexListener::class, 'restored');
 		$context->registerNotifierService(Notifier::class);
 		$context->registerDashboardWidget(BulletinsWidget::class);
 		$context->registerSetupCheck(ModelCheck::class);

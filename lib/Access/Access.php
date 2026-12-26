@@ -16,11 +16,15 @@ use OCA\Ia\Settings\Settings;
 use OCP\Calendar\ICalendar;
 use OCP\Calendar\ICalendarIsPublic;
 use OCP\Calendar\IManager as ICalendarManager;
+use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Cache\IFileAccess;
+use OCP\Files\Config\ICachedMountInfo;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\File;
+use OCP\Files\FileInfo;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\Mount\IMountPoint;
 use OCP\Files\Node;
@@ -58,6 +62,7 @@ class Access {
 		private AuthorizedGroupMapper $delegations,
 		private IMountManager $mountPoints,
 		private IFileAccess $files,
+		private ISetupManager $setup,
 	) {
 	}
 
@@ -90,7 +95,7 @@ class Access {
 	 */
 	public function node(string $userId, int $fileId, string $type): ?Node {
 		$node = $this->reached($userId, $fileId, $type);
-		return $node === null || $this->inRecursosHumanos($node) ? null : $node;
+		return $node === null || $this->inRecursosHumanos($node->getId()) ? null : $node;
 	}
 
 	/**
@@ -100,7 +105,7 @@ class Access {
 	 */
 	public function chosen(string $userId, int $fileId, string $type): ?Node {
 		$node = $this->reached($userId, $fileId, $type);
-		if ($node !== null && $this->inRecursosHumanos($node)) {
+		if ($node !== null && $this->inRecursosHumanos($node->getId())) {
 			throw new Refused(self::RECURSOS_HUMANOS_REFUSED);
 		}
 		return $node;
@@ -113,7 +118,7 @@ class Access {
 	 * @return list<File>
 	 */
 	public function documents(?Node $node): array {
-		return $node === null || $this->inRecursosHumanos($node) ? [] : ($node instanceof File ? [$node] : $this->under($node));
+		return $node === null || $this->inRecursosHumanos($node->getId()) ? [] : ($node instanceof File ? [$node] : $this->under($node));
 	}
 
 	/**
@@ -123,7 +128,7 @@ class Access {
 	 * @return list<File>
 	 */
 	public function files(Node $node): array {
-		return $this->inRecursosHumanos($node) ? [] : $this->under($node);
+		return $this->inRecursosHumanos($node->getId()) ? [] : $this->under($node);
 	}
 
 	/** @return list<File> */
@@ -135,16 +140,16 @@ class Access {
 		foreach ($node instanceof Folder ? $node->getDirectoryListing() : [] as $child) {
 			// Only a mount's root can bring the «Recursos Humanos» folder in: a folder or a share.
 			$mounted = $child->getMountPoint()->getMountPoint() === $child->getPath() . '/';
-			if (!$mounted || !$this->inRecursosHumanos($child)) {
+			if (!$mounted || !$this->inRecursosHumanos($child->getId())) {
 				array_push($found, ...$this->under($child));
 			}
 		}
 		return $found;
 	}
 
-	/** Whether $node is the «Recursos Humanos» folder or in it: some member's Files mount it there. */
-	private function inRecursosHumanos(Node $node): bool {
-		foreach ($this->mounts->getMountsForFileId($node->getId()) as $mount) {
+	/** Whether the folder or file $id is the «Recursos Humanos» folder or in it: some member's Files mount it there. */
+	private function inRecursosHumanos(int $id): bool {
+		foreach ($this->mounts->getMountsForFileId($id) as $mount) {
 			if (preg_match(self::RECURSOS_HUMANOS_MOUNT, $mount->getMountPoint()) === 1) {
 				return true;
 			}
@@ -251,36 +256,67 @@ class Access {
 	}
 
 	/**
-	 * The file $fileId as the first person whose Files hold it can open it now, for the index to read (ADR 0008), or
-	 * null: one in a trash bin, an old version, one only the Recordings account has, or one in «Recursos Humanos».
+	 * The file or folder $id as the first person whose Files hold it can open it now, for the index to read (ADR 0008),
+	 * or null: one in a trash bin, an old version, one only the Recordings account has, or one in «Recursos Humanos».
 	 */
-	public function anyones(int $fileId): ?File {
-		foreach ($this->mounts->getMountsForFileId($fileId) as $mount) {
-			$userId = $mount->getUser()->getUID();
-			$file = $userId === Recordings::ACCOUNT ? null : $this->file($userId, $fileId);
-			if ($file !== null) {
-				return $file;
+	public function anyones(int $id): ?Node {
+		// A job asks for minutes, and Nextcloud remembers where each file was and what each person had.
+		$this->setup->tearDown();
+		$this->mounts->clear();
+		if ($this->inRecursosHumanos($id)) {
+			return null;
+		}
+		foreach ($this->holders($id) as $userId) {
+			$node = $this->node($userId, $id, 'file') ?? $this->node($userId, $id, 'folder');
+			if ($node !== null) {
+				return $node;
 			}
 		}
 		return null;
 	}
 
-	/** @return iterable<int, string> the name, by id, of every file in someone's Files, some more than once; whether «IA» may read it is anyones() to say */
+	/** @return list<string> whose Files hold the file or folder $id, or its trash bin or old versions; never the Recordings account */
+	private function holders(int $id): array {
+		$holders = array_map(static fn (ICachedMountInfo $mount): string => $mount->getUser()->getUID(), $this->mounts->getMountsForFileId($id));
+		return array_values(array_diff($holders, [Recordings::ACCOUNT]));
+	}
+
+	/**
+	 * The files in someone's Files, some more than once, by their ids. Not those of «Recursos Humanos» nor the Recordings
+	 * account's; whether somebody can open one is anyones() to say.
+	 *
+	 * @return iterable<int, ICacheEntry>
+	 */
 	public function everyones(): iterable {
 		foreach (iterator_to_array($this->files->getDistinctMounts(), false) as $mount) {
-			if ($this->files->getByFileId($mount['overridden_root']) === null) {
-				// A shared file or folder erased since, whose mount Nextcloud has not forgotten yet.
-				continue;
+			$root = $mount['overridden_root'];
+			// A shared file or folder erased since, whose mount Nextcloud has not forgotten yet, has no holder.
+			if ($this->holders($root) !== [] && !$this->inRecursosHumanos($root)) {
+				yield from $this->filesAt($root);
 			}
-			$last = 0;
-			do {
-				$page = iterator_to_array($this->files->getByAncestorInStorage($mount['storage_id'], $mount['overridden_root'], $last, self::PAGE), false);
-				foreach ($page as $entry) {
-					$last = $entry->getId();
-					yield $last => $entry->getName();
-				}
-			} while ($page !== []);
 		}
+	}
+
+	/** @return iterable<int, ICacheEntry> the file $id, or the files at any depth under that folder where it is kept, by their ids */
+	public function filesAt(int $id): iterable {
+		$at = $this->files->getByFileId($id);
+		if ($at === null) {
+			return;
+		}
+		if ($at->getMimeType() !== FileInfo::MIMETYPE_FOLDER) {
+			yield $id => $at;
+			return;
+		}
+		$last = 0;
+		do {
+			$page = iterator_to_array($this->files->getByAncestorInStorage($at->getStorageId(), $id, $last, self::PAGE), false);
+			foreach ($page as $entry) {
+				$last = $entry->getId();
+				if ($entry->getMimeType() !== FileInfo::MIMETYPE_FOLDER) {
+					yield $last => $entry;
+				}
+			}
+		} while ($page !== []);
 	}
 
 	/** @return list<int> the ids of what $userId's Files are made of now: their home, and each share and Team folder in it */
@@ -289,7 +325,7 @@ class Access {
 		return array_map(static fn (IMountPoint $mount): int => $mount->getStorageRootId(), array_values(array_filter([$this->mountPoints->find($files), ...$this->mountPoints->findIn("$files/")])));
 	}
 
-	/** @return list<int> the id of the file $fileId and of every folder above it where it is kept: whoever reaches it has one of them among their roots() */
+	/** @return list<int> the id of the file or folder $fileId and of every folder above it where it is kept: whoever reaches it has one of them among their roots() */
 	public function above(int $fileId): array {
 		$ids = [];
 		while (($entry = $this->files->getByFileId($fileId)) !== null) {

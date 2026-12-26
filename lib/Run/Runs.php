@@ -125,6 +125,17 @@ class Runs {
 		}
 	}
 
+	/** Whether «IA» has other work now, under way or in line for this time of the day: the reading of documents goes behind it all. */
+	public function busy(): bool {
+		$offHours = $this->settings->isOffHours($this->time->getDateTime());
+		foreach ($this->runs->inState(Run::WAITING, Run::WORKING) as $run) {
+			if ($run->getState() === Run::WORKING || !$run->getOffHours() || $offHours) {
+				return true;
+			}
+		}
+		return $this->pieces->transcribing() !== [];
+	}
+
 	/** @return list<int> the tasks something still waits for: the working Runs', the Pieces being transcribed, and Health's probes */
 	public function awaited(): array {
 		return array_values(array_filter([
