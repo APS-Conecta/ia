@@ -9,8 +9,9 @@ namespace OCA\Ia\Tests\Seam;
 
 /**
  * «Buscar en documentos» (APS-Conecta/ia#210, ADR 0008): `occ ia:index` puts the suite's documents in the index, and a
- * question answers each person with passages of what they can open now, and with no sign of the rest. What «by nobody»
- * and «not in the index» promise is looked for in the index too, asked of Elasticsearch itself.
+ * question answers each person with passages of what they can open now, and with no sign of the rest. «Leer aquí» gives
+ * the text around one under the same check (APS-Conecta/ia#211). What «by nobody» and «not in the index» promise is
+ * looked for in the index too, asked of Elasticsearch itself.
  */
 final class SearchTest extends SeamTestCase {
 	private const SEARCH = '/apps/ia/api/v1/search';
@@ -82,8 +83,8 @@ final class SearchTest extends SeamTestCase {
 
 		$mine = self::ask(self::$directora, '¿Cuántas enfermeras acordó contratar el comité directivo?');
 		self::assertSame([
-			'quote' => 'El comité directivo acuerda contratar dos enfermeras. ' . self::$tag, 'fileId' => $acta, 'name' => 'acta secreta.txt',
-			'folder' => '/Dirección', 'place' => 'Párrafo 1', 'date' => '2026-03-12',
+			'quote' => 'El comité directivo acuerda contratar dos enfermeras. ' . self::$tag, 'fileId' => $acta, 'position' => 0, 'etag' => $mine[0]['etag'],
+			'name' => 'acta secreta.txt', 'folder' => '/Dirección', 'place' => 'Párrafo 1', 'scanned' => false, 'date' => '2026-03-12',
 		], $mine[0], 'the best first, and all that is told of it');
 		self::assertSame([$acta, $clinica], array_column($mine, 'fileId'));
 
@@ -174,7 +175,7 @@ final class SearchTest extends SeamTestCase {
 		$file = self::upload(self::$directora, 'en lectura.txt', 'Da lo mismo: responde el lector de prueba.');
 		$dir = sys_get_temp_dir() . '/ia-reader-' . self::$tag;
 		mkdir($dir);
-		file_put_contents("$dir/answer", json_encode(['passages' => [['text' => 'Desvinculación reservada ' . self::$tag, 'place' => 'Párrafo 1']], 'pages' => 1, 'scanned' => false]));
+		file_put_contents("$dir/answer", json_encode(['passages' => [['text' => 'Desvinculación reservada ' . self::$tag, 'place' => 'Párrafo 1']], 'pages' => 1, 'scanned' => true]));
 		$reader = self::standIn(['READER_DIR' => $dir], __DIR__ . '/fixtures/reader.php');
 		try {
 			self::readerAt('http://' . self::STAND_IN . '/');
@@ -189,6 +190,7 @@ final class SearchTest extends SeamTestCase {
 			};
 			$index(static fn () => null);
 			self::assertCount(1, self::stored('Desvinculación'), 'left where it was, it is stored');
+			self::assertTrue(self::ask(self::$directora, 'Desvinculación')[0]['scanned'], 'the reader says it is a scan');
 			$said = $index(static fn () => self::transfer(self::$directora, 'MOVE', 'en lectura.txt', 'Unidades/Recursos Humanos/en lectura.txt'));
 			self::assertStringContainsString('cambió mientras se leía', $said);
 			self::assertSame([], self::stored('Desvinculación'));
@@ -228,6 +230,95 @@ final class SearchTest extends SeamTestCase {
 
 		self::upload(self::$directora, 'reglamento.txt', 'Derogado. ' . self::$tag);
 		self::assertSame([$guia], self::found(self::$directora, 'vacuna antirrábica'));
+	}
+
+	/** What «Leer aquí» answers for a file the person can't open, one that changed and one that doesn't exist. */
+	private const NO_TEXT = ['status' => 404, 'data' => ['message' => 'Este texto cambió o ya no puedes abrirlo. Busca de nuevo.']];
+
+	/** What «Leer aquí» answers $person for the passage $source of a search. */
+	private static function around(?string $person, array $source): array {
+		return self::ocs($person, 'GET', "/apps/ia/api/v1/passages/{$source['fileId']}/{$source['position']}?etag=" . rawurlencode($source['etag']));
+	}
+
+	public function testTheTextAroundAQuoteIsOnlyForWhoeverCanOpenItsFileNow(): void {
+		self::indexed(self::$directora, 'Dirección/sesión.txt', "Asisten cinco personas.\nSe aprueba la compra del ecógrafo.\nSe cierra a las diez.");
+		$quote = self::ask(self::$directora, 'compra del ecógrafo')[0];
+		self::assertSame(['status' => 200, 'data' => ['before' => '', 'quote' => $quote['quote'], 'after' => '']], self::around(self::$directora, $quote));
+		self::assertSame(self::NO_TEXT, self::around(self::$medico, $quote));
+		self::assertSame(self::NO_TEXT, self::around(self::$medico, ['fileId' => 999_999_999] + $quote), 'the same as for a file that does not exist');
+		self::assertSame(self::NO_TEXT, self::around(self::$directora, ['position' => 1] + $quote), 'a passage the file does not have');
+
+		$file = self::indexed(self::$directora, 'prestada.txt', 'Pauta prestada de triage.');
+		$share = self::shareWithPerson(self::$directora, '/prestada.txt', self::$medico);
+		$lent = self::ask(self::$medico, 'pauta de triage')[0];
+		self::assertSame(200, self::around(self::$medico, $lent)['status']);
+		self::ocs(self::$directora, 'DELETE', "/apps/files_sharing/api/v1/shares/$share");
+		self::assertSame(self::NO_TEXT, self::around(self::$medico, $lent), 'the share is gone');
+
+		// The version that was read, or none: before the changed file is read again, and after.
+		self::upload(self::$directora, 'prestada.txt', 'Pauta nueva de triage. ' . self::$tag);
+		self::assertSame(self::NO_TEXT, self::around(self::$directora, $lent));
+		self::assertSame(self::NO_TEXT, self::around(self::$directora, self::file(self::$directora, 'prestada.txt') + $lent), 'nor its old text as the version it has now');
+		self::index($file);
+		self::assertSame(self::NO_TEXT, self::around(self::$directora, $lent));
+		$new = self::ask(self::$directora, 'pauta de triage')[0];
+		self::assertSame($new['quote'], self::around(self::$directora, $new)['data']['quote']);
+
+		// She can open «Recursos Humanos»; «IA» shows nothing of it, though the index still holds what was read before.
+		self::transfer(self::$directora, 'MOVE', 'prestada.txt', 'Unidades/Recursos Humanos/prestada.txt');
+		self::assertSame(self::NO_TEXT, self::around(self::$directora, $new));
+		self::assertCount(1, self::stored('Pauta nueva'));
+		self::assertSame(401, self::around(null, $quote)['status']);
+	}
+
+	public function testTheTextAroundAQuoteReadsOnWithoutWhatTheReaderRepeats(): void {
+		// One article in several passages: each opens with its name and the last sentences of the one before.
+		$phrases = array_map(static fn (int $n): string => "La frase $n de esta pauta " . ($n === 60 ? 'nombra el desfibrilador' : 'habla de ventilación') . ' en salas.', range(1, 120));
+		$article = 'Artículo 7.- ' . implode(' ', $phrases);
+		self::indexed(self::$directora, 'pauta.txt', $article);
+		$quote = self::ask(self::$directora, 'desfibrilador')[0];
+		self::assertSame('Artículo 7', $quote['place']);
+		self::assertGreaterThan(0, $quote['position']);
+		$around = self::around(self::$directora, $quote)['data'];
+		self::assertSame($quote['quote'], $around['quote']);
+		self::assertStringStartsWith('Artículo 7.- La frase', $around['quote']);
+		$text = $around['before'] . substr($around['quote'], strlen('Artículo 7.- ')) . $around['after'];
+		self::assertStringContainsString(substr($text, strlen('Artículo 7.- ')), $article . ' ' . self::$tag, 'as the file says it, each sentence once');
+		foreach (['before', 'after'] as $side) {
+			self::assertGreaterThan(1000, strlen($around[$side]), $side);
+		}
+
+		// Short articles: two on each side, each on its own line.
+		self::indexed(self::$directora, 'ley.txt', implode("\n", array_map(static fn (int $n): string => "Artículo $n.- Norma $n" . ($n === 5 ? ' sobre desechos cortopunzantes' : '') . '.', range(1, 9))));
+		self::assertSame([
+			'before' => "Artículo 3.- Norma 3.\nArtículo 4.- Norma 4.\n",
+			'quote' => 'Artículo 5.- Norma 5 sobre desechos cortopunzantes.',
+			'after' => "\nArtículo 6.- Norma 6.\nArtículo 7.- Norma 7.",
+		], self::around(self::$directora, self::ask(self::$directora, 'desechos cortopunzantes')[0])['data']);
+	}
+
+	public function testTheMenuOffersTheSearchOnlyWhereTheSuiteHasItsReaderAndElasticsearch(): void {
+		$offered = static fn (): bool => self::ocs(self::$directora, 'GET', '/apps/ia/api/v1/me')['data']['search'];
+		// The web server keeps app config for some seconds.
+		self::until($offered, 'it is offered');
+		$off = [
+			'without the reader' => [static fn () => self::readerAt(''), static fn () => self::readerAt(self::$reader)],
+			'without Elasticsearch' => [static fn () => self::elasticAt(''), static fn () => self::elasticAt(self::$elastic)],
+			// As AIO leaves a server whose Elasticsearch was turned off: the address stays.
+			'with the suite\'s search app disabled' => [
+				static fn () => self::occ('config:app:set', 'fulltextsearch_elasticsearch', 'enabled', '--value=no'),
+				static fn () => self::occ('config:app:delete', 'fulltextsearch_elasticsearch', 'enabled'),
+			],
+		];
+		foreach ($off as $how => [$take, $giveBack]) {
+			try {
+				$take();
+				self::until(static fn (): bool => !$offered(), "it is not offered $how");
+			} finally {
+				$giveBack();
+			}
+			self::until($offered, 'it is offered again');
+		}
 	}
 
 	public function testAccentsAndWordEndingsDoNotCount(): void {
@@ -289,7 +380,7 @@ final class SearchTest extends SeamTestCase {
 	public function testAnIndexThatIsMissingOrOfAnotherFormatIsBuiltAgain(): void {
 		$file = self::indexed(self::$directora, 'copia.txt', 'El índice es una copia.');
 		self::emptied();
-		self::elastic('PUT', 'ia-passages-0');
+		self::elastic('PUT', 'ia-passages-1');
 		$answer = self::answer(self::$directora, 'copia del índice');
 		self::assertSame([503, '«IA» todavía no ha leído los documentos. Prueba de nuevo más tarde.'], [$answer['status'], $answer['data']['message']]);
 		self::index($file);
@@ -297,13 +388,13 @@ final class SearchTest extends SeamTestCase {
 		self::assertCount(1, self::elastic('GET', 'ia-passages-*'), 'the one of another format is gone');
 
 		// One that refuses what «IA» stores, as Elasticsearch does with a full disk: said without the passage.
-		self::elastic('DELETE', 'ia-passages-1');
-		self::elastic('PUT', 'ia-passages-1', ['mappings' => ['dynamic' => 'strict', 'properties' => ['file' => ['type' => 'long']]]]);
+		self::elastic('DELETE', 'ia-passages-2');
+		self::elastic('PUT', 'ia-passages-2', ['mappings' => ['dynamic' => 'strict', 'properties' => ['file' => ['type' => 'long']]]]);
 		try {
 			self::assertSame([1, 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.'], self::failed($file));
 			self::assertNotSame([], self::logsHolding("did not store every passage of the file $file"));
 		} finally {
-			self::elastic('DELETE', 'ia-passages-1');
+			self::elastic('DELETE', 'ia-passages-2');
 		}
 	}
 
