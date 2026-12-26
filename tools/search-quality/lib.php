@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/** What the scripts of the search quality test (APS-Conecta/ia#209) share; how two rankings are joined, and their weight, are «IA»'s own. */
-
-require_once __DIR__ . '/../../lib/Search/Search.php';
+/** What the scripts of the search quality test (APS-Conecta/ia#209) share. */
 
 /** The embedding model's tag, and the first six passages the Model gets (spec ia#208). */
 const EMBEDDING_MODEL = 'bge-m3';

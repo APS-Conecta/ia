@@ -43,15 +43,6 @@ final class SearchQualityTest extends ToolTestCase {
 		self::assertStringContainsString('both 2', $heavy);
 	}
 
-	public function testTheAnswersOfIaItselfTakeThePlaceOfTheJoinedRankings(): void {
-		[$code, $out] = $this->score([['a', 'staff', ['A']]], ['words' => [['X', 'A']], 'meaning' => [['X', 'Y', 'A']], 'ia' => [['A', 'X']]]);
-		self::assertSame(0, $code, $out);
-		self::assertMatchesRegularExpression('/^«IA»\s+staff\s+1 \/  1 of  1/m', $out);
-		self::assertStringContainsString(' 1  staff  words 2   meaning 3   «IA» 1  ', $out);
-		self::assertStringNotContainsString('both', $out);
-		self::assertStringNotContainsString('weight', $out);
-	}
-
 	public function testAnyOfSeveralAnswersCountsAndAMissingOneIsADash(): void {
 		[$code, $out] = $this->score(
 			[['a', 'exact', ['A1', 'A2']], ['b', 'exact', ['B']]],

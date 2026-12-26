@@ -15,7 +15,7 @@ declare(strict_types=1);
  * have one, and the table says how many do. The comment on APS-Conecta/ia#208 names the machine
  * the run took place on: this prints it.
  *
- * Usage: php run.php [--questions 36] [--budget 60] [--weight 0.8] [--es http://localhost:9200]
+ * Usage: php run.php [--questions 36] [--budget 60] [--weight 0.5] [--es http://localhost:9200]
  *   [--ollama http://localhost:11434] [--vectors <file>] [--rankings <file>], both beside this script by default
  * Start Elasticsearch and Ollama with compose.yaml beside this script.
  */
@@ -24,7 +24,7 @@ require __DIR__ . '/lib.php';
 
 const INDEX = 'search-quality';
 
-$o = options(['questions' => '1000', 'budget' => '60', 'weight' => (string)OCA\Ia\Search\Search::MEANING, 'es' => 'http://localhost:9200', 'ollama' => 'http://localhost:11434',
+$o = options(['questions' => '1000', 'budget' => '60', 'weight' => '0.5', 'es' => 'http://localhost:9200', 'ollama' => 'http://localhost:11434',
 	'vectors' => __DIR__ . '/vectors.jsonl', 'rankings' => __DIR__ . '/rankings.json']);
 $passages = loadJson(__DIR__ . '/laws.json');
 $questions = array_slice(loadJson(__DIR__ . '/questions.json'), 0, (int)$o['questions'], true);
