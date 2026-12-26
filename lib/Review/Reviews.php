@@ -257,7 +257,8 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		$done = [];
 		foreach ([$this->reports->automaticOf($file->getId()), $this->reports->manualOf($userId, $file->getId())] as $report) {
 			$run = $report === null ? null : $this->runs->of(Run::REVIEW, (string)$report->getId());
-			if ($report !== null && $run?->getState() === Run::DONE) {
+			$report = $run?->getState() === Run::DONE ? $this->reports->byId($report->getId()) : null;
+			if ($report?->getFindings() !== null) {
 				$done[] = $this->view($report, $run, $file, true);
 			}
 		}
@@ -546,8 +547,9 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	 * @throws NotFoundException
 	 */
 	private function seen(string $userId, int $id): array {
+		// The Run first: a finish stores both together, so the report read after a done Run has its findings.
+		$run = $this->runs->of(Run::REVIEW, (string)$id);
 		$report = $this->reports->byId($id);
-		$run = $report === null ? null : $this->runs->of(Run::REVIEW, (string)$id);
 		$theirs = $report !== null && ($report->isAutomatic() || $report->getRequester() === $userId);
 		$file = $theirs ? $this->access->file($userId, $report->getFileId()) : null;
 		if ($run === null || $file === null) {
@@ -614,7 +616,8 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 			'fileId' => $report->getFileId(),
 			'etag' => $report->getEtag(),
 			'name' => $file->getName(),
-			'state' => $run->getState(),
+			// restart() empties the report before the Run leaves done: that Review is starting over.
+			'state' => $run->getState() === Run::DONE && $report->getFindings() === null ? Run::WAITING : $run->getState(),
 			'step' => $run->getStep(),
 			'steps' => $run->getSteps(),
 			'offHours' => (bool)$run->getOffHours(),
