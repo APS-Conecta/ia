@@ -17,8 +17,8 @@ use OCP\IGroupManager;
 
 /**
  * What the admin sets in «Configuración» (gestion-aio#162, Limits): the Editor groups, Off hours,
- * the Model, and whether «Escriba Virtual» is on and for which groups (spec ia#53), read from the app config
- * on every call, so a change counts at once.
+ * the Model, and whether «Escriba Virtual» (spec ia#53) and «Buscar en documentos» (spec ia#208) are on and for
+ * which groups, read from the app config on every call, so a change counts at once.
  */
 class Settings {
 	/** What the suite adds to the tag of the Model it builds with the server's CPUs. */
@@ -57,6 +57,8 @@ class Settings {
 	private const BACKUP_TIME = 'backup_time';
 	private const ESCRIBA_ENABLED = 'escriba_enabled';
 	private const ESCRIBA_GROUPS = 'escriba_groups';
+	private const SEARCH_ENABLED = 'search_enabled';
+	private const SEARCH_GROUPS = 'search_groups';
 	private const HH_MM = '/^([01]\d|2[0-3]):[0-5]\d$/';
 
 	public function __construct(
@@ -99,6 +101,16 @@ class Settings {
 	/** @return list<string> the ids of the groups «Escriba Virtual» is limited to, as the admin saved them; none is all staff */
 	public function escribaGroups(): array {
 		return array_values($this->appConfig->getValueArray(Application::APP_ID, self::ESCRIBA_GROUPS));
+	}
+
+	/** Whether «Buscar en documentos» is on: it is until an administrator turns it off. */
+	public function searchEnabled(): bool {
+		return $this->appConfig->getValueBool(Application::APP_ID, self::SEARCH_ENABLED, true);
+	}
+
+	/** @return list<string> the ids of the groups «Buscar en documentos» is limited to, as escribaGroups */
+	public function searchGroups(): array {
+		return array_values($this->appConfig->getValueArray(Application::APP_ID, self::SEARCH_GROUPS));
 	}
 
 	/**
@@ -330,9 +342,27 @@ class Settings {
 	 * @throws Refused when a group doesn't exist
 	 */
 	public function saveEscriba(bool $enabled, array $groups): void {
+		$this->saveUsers(self::ESCRIBA_ENABLED, $enabled, self::ESCRIBA_GROUPS, $groups);
+	}
+
+	/**
+	 * Saves who uses «Buscar en documentos», as saveEscriba.
+	 *
+	 * @param array<mixed> $groups
+	 * @throws Refused when a group doesn't exist
+	 */
+	public function saveSearch(bool $enabled, array $groups): void {
+		$this->saveUsers(self::SEARCH_ENABLED, $enabled, self::SEARCH_GROUPS, $groups);
+	}
+
+	/**
+	 * @param array<mixed> $groups
+	 * @throws Refused when a group doesn't exist
+	 */
+	private function saveUsers(string $enabledKey, bool $enabled, string $groupsKey, array $groups): void {
 		$this->existing($groups);
-		$this->appConfig->setValueBool(Application::APP_ID, self::ESCRIBA_ENABLED, $enabled);
-		$this->appConfig->setValueArray(Application::APP_ID, self::ESCRIBA_GROUPS, array_values(array_unique($groups)));
+		$this->appConfig->setValueBool(Application::APP_ID, $enabledKey, $enabled);
+		$this->appConfig->setValueArray(Application::APP_ID, $groupsKey, array_values(array_unique($groups)));
 	}
 
 	/**

@@ -167,7 +167,7 @@ class ModelGateway {
 		], $before));
 	}
 
-	/** Cancels a stuck task and deletes it: a late answer to it is never taken. */
+	/** Cancels a task and deletes it: a late answer to it is never taken. */
 	public function cancel(Task $task): void {
 		$this->taskProcessing->cancelTask((int)$task->getId());
 		$this->forget($task);

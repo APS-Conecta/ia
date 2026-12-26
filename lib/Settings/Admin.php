@@ -36,7 +36,7 @@ class Admin implements IDelegatedSettings {
 	}
 
 	public function getName(): ?string {
-		return 'Estado, grupos editores, fuera de horario y «Escriba Virtual»';
+		return 'Estado, grupos editores, fuera de horario, «Buscar en documentos» y «Escriba Virtual»';
 	}
 
 	public function getAuthorizedAppConfig(): array {

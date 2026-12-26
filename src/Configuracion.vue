@@ -35,6 +35,7 @@
 			role="tabpanel"
 			:aria-labelledby="`ia-tab-${tab}`">
 			<AdminEstado v-if="tab === 'estado'" />
+			<SearchSettings v-else-if="tab === 'buscar'" />
 			<EscribaSettings v-else-if="tab === 'escriba'" admin />
 			<AdminSettings v-else />
 		</div>
@@ -47,9 +48,10 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AdminEstado from './AdminEstado.vue'
 import AdminSettings from './AdminSettings.vue'
 import EscribaSettings from './EscribaSettings.vue'
+import SearchSettings from './SearchSettings.vue'
 
 /** The tabs, in order, by the name the URL's hash gives each. */
-const TABS = { general: 'General', escriba: 'Escriba Virtual', estado: 'Estado' }
+const TABS = { general: 'General', buscar: 'Buscar en documentos', escriba: 'Escriba Virtual', estado: 'Estado' }
 
 /**
  * «Configuración»: for those who administer «IA», its tabs, moved through with the arrow keys; for the
@@ -57,7 +59,7 @@ const TABS = { general: 'General', escriba: 'Escriba Virtual', estado: 'Estado' 
  */
 export default {
 	name: 'IaConfiguracion',
-	components: { AdminEstado, AdminSettings, EscribaSettings, NcButton, NcLoadingIcon },
+	components: { AdminEstado, AdminSettings, EscribaSettings, NcButton, NcLoadingIcon, SearchSettings },
 	props: {
 		tab: { type: String, required: true },
 		/** Whether the person administers «IA»; null until the server says. */
@@ -84,6 +86,7 @@ export default {
 <style scoped>
 .ia-tabs {
 	display: flex;
+	flex-wrap: wrap;
 	gap: var(--default-grid-baseline);
 }
 </style>

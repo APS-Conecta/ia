@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Tests\Seam;
 
+use ZipArchive;
+
 /**
  * What the tests of «Buscar en documentos» share (ADR 0008): its people and team folders, a question, and the index
  * asked of Elasticsearch itself, for what must not be in it.
@@ -100,6 +102,28 @@ abstract class IndexTestCase extends SeamTestCase {
 		foreach ([[self::$direccion, self::$directora], [self::$hr, self::$directora], [self::$personal, self::$directora], [self::$personal, self::$medico]] as [$group, $person]) {
 			self::occ('group:adduser', $group, $person);
 		}
+	}
+
+	/** Uploads a ZIP file of $pages images with a word in each as $person's file $name; its id. */
+	protected static function scans(string $person, string $name, int $pages): int {
+		$path = self::$modelDir . "/$name";
+		$zip = new ZipArchive();
+		$zip->open($path, ZipArchive::CREATE);
+		for ($page = 1; $page <= $pages; $page++) {
+			$zip->addFromString("$page.png", self::image('TELEFERICO'));
+		}
+		$zip->close();
+		return self::upload($person, $name, (string)file_get_contents($path));
+	}
+
+	/** A page of a scan, with $word on it. */
+	protected static function image(string $word): string {
+		$small = imagecreate(130, 40);
+		imagecolorallocate($small, 255, 255, 255);
+		imagestring($small, 5, 20, 12, $word, imagecolorallocate($small, 0, 0, 0));
+		ob_start();
+		imagepng(imagescale($small, 130 * 5, 40 * 5, IMG_BICUBIC));
+		return (string)ob_get_clean();
 	}
 
 	/** Makes the team folder $name for $groups, once in this class; a later call only adds groups. */

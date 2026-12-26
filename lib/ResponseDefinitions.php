@@ -78,6 +78,27 @@ namespace OCA\Ia;
  *     answer: array{state: 'none'|'waiting'|'working'|'done'|'failed'|'gone', ahead: ?int, statements: list<IaStatement>},
  * }
  *
+ * @psalm-type IaSearchDocuments = array{
+ *     ready: int,
+ *     total: int,
+ *     tonight: int,
+ *     new: int,
+ *     unread: int,
+ * }
+ *
+ * @psalm-type IaSearchSettings = array{
+ *     enabled: bool,
+ *     groups: list<IaGroup>,
+ *     documents: ?IaSearchDocuments,
+ * }
+ *
+ * @psalm-type IaUnreadFile = array{
+ *     fileId: int,
+ *     name: string,
+ *     folder: string,
+ *     reason: string,
+ * }
+ *
  * @psalm-type IaPassageText = array{
  *     before: string,
  *     quote: string,

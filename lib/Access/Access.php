@@ -224,8 +224,17 @@ class Access {
 
 	/** Whether $userId may use «Escriba Virtual»: it is on, and limited to no group or to one of theirs. */
 	public function escriba(string $userId): bool {
-		$groups = $this->settings->escribaGroups();
-		return $this->settings->escribaEnabled() && ($groups === [] || array_intersect($groups, $this->groupsOf($userId)) !== []);
+		return $this->settings->escribaEnabled() && $this->among($userId, $this->settings->escribaGroups());
+	}
+
+	/** Whether $userId may use «Buscar en documentos», the one check of all its routes: it is on, and limited as «Escriba Virtual». */
+	public function search(string $userId): bool {
+		return $this->settings->searchEnabled() && $this->among($userId, $this->settings->searchGroups());
+	}
+
+	/** @param list<string> $groups the ids of the groups a section is limited to, none for all staff */
+	private function among(string $userId, array $groups): bool {
+		return $groups === [] || array_intersect($groups, $this->groupsOf($userId)) !== [];
 	}
 
 	/** @return list<string> the groups $userId belongs to now */
