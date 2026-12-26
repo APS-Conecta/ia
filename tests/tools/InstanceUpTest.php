@@ -69,27 +69,15 @@ final class InstanceUpTest extends ToolTestCase {
 
 	/** @return array{int, string} make instance-up's exit code and output, with that app refused that many times */
 	private function instanceUp(string $refused = '', int $refusals = 0, string ...$variables): array {
-		$socket = stream_socket_server('tcp://127.0.0.1:0');
-		$address = (string)stream_socket_get_name($socket, false);
-		fclose($socket);
-		$log = ['file', "$this->dir/server.log", 'a'];
-		$server = proc_open([PHP_BINARY, '-S', $address, "$this->dir/server.php"], [1 => $log, 2 => $log], $pipes, null, ['REFUSED' => $refused, 'REFUSALS' => (string)$refusals]);
-		self::assertIsResource($server);
-		$this->server = $server;
-		$deadline = microtime(true) + 10;
-		while (!($up = @stream_socket_client("tcp://$address")) && microtime(true) < $deadline) {
-			usleep(20_000);
-		}
-		self::assertIsResource($up, 'The releases server did not start.');
-		fclose($up);
+		[$this->server, $address] = self::phpServer("$this->dir/server.php", ['REFUSED' => $refused, 'REFUSALS' => (string)$refusals]);
 		$make = proc_open(
-			['make', '-C', dirname(__DIR__, 2), 'instance-up', "APP_RELEASES=http://$address",
+			['make', '-C', dirname(__DIR__, 2), 'instance-up', "APP_RELEASES=$address",
 				'CONNECTOR_SHA256=' . hash_file('sha256', "$this->dir/integration_openai.tar.gz"),
 				'GROUPFOLDERS_SHA256=' . hash_file('sha256', "$this->dir/groupfolders.tar.gz"), ...$variables],
 			[1 => ['pipe', 'w'], 2 => ['redirect', 1]],
 			$pipes,
 			null,
-			['HOME' => $this->dir, 'PATH' => "$this->dir/bin:" . getenv('PATH'), 'RELEASES' => "http://$address"],
+			['HOME' => $this->dir, 'PATH' => "$this->dir/bin:" . getenv('PATH'), 'RELEASES' => $address],
 		);
 		self::assertIsResource($make);
 		$output = (string)stream_get_contents($pipes[1]);

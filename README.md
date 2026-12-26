@@ -81,7 +81,7 @@ El reinicio es necesario donde APCu es la caché local: los procesos web guardan
 8. Instala el Chromium de Playwright: `npx playwright install chromium`.
 9. Corre la segunda costura, la página de «IA» en el navegador: `make test-browser`.
 10. Regenera `openapi.json` y comprueba que no cambia: `make openapi && git diff --exit-code openapi.json`.
-11. Elimina la instancia y su base de datos; el modelo queda en `~/.cache/ia-ollama`: `make instance-clean`.
+11. Elimina la instancia y su base de datos; el modelo queda en `~/.cache/ia-ollama`, y los archivos de `integration_openai` y `groupfolders`, en `~/.cache/ia-apps`: `make instance-clean`.
 
 ## Publicación de versiones
 
