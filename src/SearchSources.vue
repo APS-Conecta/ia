@@ -8,7 +8,7 @@
 			<h3 id="ia-sources">
 				Dónde lo dice
 			</h3>
-			<NcButton variant="tertiary" class="ia-sources__answer" @click="$emit('answer')">
+			<NcButton variant="secondary" class="ia-sources__answer" @click="$emit('answer')">
 				Ir a la respuesta
 			</NcButton>
 		</div>

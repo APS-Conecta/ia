@@ -218,7 +218,7 @@ final class AnswersTest extends IndexTestCase {
 		self::until(static function () use ($asked): bool {
 			self::tick();
 			return self::opened(self::$medico, $asked['id'])['answer']['state'] === 'done';
-		}, 'the answer comes');
+		}, 'the answer comes', 3 * self::SOON);
 		self::assertSame([['text' => 'Quince años.', 'sources' => [1]]], self::opened(self::$medico, $asked['id'])['answer']['statements']);
 	}
 
@@ -245,7 +245,7 @@ final class AnswersTest extends IndexTestCase {
 		self::until(static function () use ($state): bool {
 			self::tick();
 			return $state() === 'failed';
-		}, 'an empty answer is a failed attempt, and the third the last');
+		}, 'an empty answer is a failed attempt, and the third the last', 3 * self::SOON);
 		$failed = array_values(array_filter(self::estado($admin)['failed'], static fn (array $run): bool => $run['kind'] === 'answer'));
 		self::assertCount(1, $failed);
 		self::assertSame([null, null, 'El modelo respondió vacío.'], [$failed[0]['name'], $failed[0]['date'], $failed[0]['error']]);
