@@ -2,6 +2,9 @@
 #
 # The static gates run here against nextcloud/ocp; everything that touches a live server
 # runs against compose.dev.yaml instead.
+#
+# The Makefile's build-test-image pulls the image of each FROM and COPY --from line, so each names an image, never a
+# build stage.
 FROM php:8.2-cli
 # zip is composer's: it cannot unpack a dist archive without it.
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/bin/
