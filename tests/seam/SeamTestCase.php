@@ -372,6 +372,11 @@ abstract class SeamTestCase extends TestCase {
 		self::job(self::SWITCH_JOB, self::clock($minutes));
 	}
 
+	/** A turn of the index's upkeep, as the scheduler would run its TimedJob. */
+	protected static function indexJob(): void {
+		self::job('OCA\\Ia\\BackgroundJob\\IndexJob', []);
+	}
+
 	/**
 	 * One of «IA»'s jobs, as the scheduler would run it, in the environment $env (clock, at).
 	 *
@@ -476,9 +481,24 @@ abstract class SeamTestCase extends TestCase {
 		self::sql('DELETE FROM *PREFIX*taskprocessing_tasks WHERE id = ' . (int)$tasks[0]['id']);
 	}
 
+	/** Leaves the first task that TaskProcessing holds running since $startedAt, as a server that stops with the worker on it does. */
+	protected static function leaveTaskRunning(int $startedAt): void {
+		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 2, started_at = $startedAt WHERE id = " . (int)self::tasks()[0]['id']);
+	}
+
+	/** Empties the report of Review $id, as «Revisar de nuevo» does before it stores the Run. */
+	protected static function emptyReport(int $id): void {
+		self::sql("UPDATE *PREFIX*ia_reports SET findings = NULL WHERE id = $id");
+	}
+
 	/** Writes the time of the nightly backup into the «IA» contract, as the installer does: HH:MM in UTC. The class's end removes it. */
 	protected static function backupTime(string $time): void {
 		self::occ('config:app:set', 'ia', 'backup_time', '--type=string', '--value=' . $time);
+	}
+
+	/** A nightly backup that explains no failure now: the last one was 12 hours ago. */
+	protected static function backupHalfADayAway(): void {
+		self::backupTime(gmdate('H:i', time() - 12 * 60 * 60));
 	}
 
 	/** @return string the state of the Review $id, as $person sees it */
@@ -748,6 +768,15 @@ abstract class SeamTestCase extends TestCase {
 		return self::http($person, $method, 'http://localhost' . $path, ['Content-Type: ' . $type], $body)[0];
 	}
 
+	/**
+	 * A WebDAV call as the person to $path under the server's root, with $to, another such path, as its destination.
+	 *
+	 * @return array{int, string} status and body
+	 */
+	protected static function davTo(string $person, string $method, string $path, string $to = ''): array {
+		return array_slice(self::http($person, $method, 'http://localhost' . $path, $to === '' ? [] : ["Destination: http://localhost$to"]), 0, 2);
+	}
+
 	/** Shares the person's $path with the group $group, read-only; the share's id. */
 	protected static function shareWithGroup(string $person, string $path, string $group): int {
 		return self::share($person, $path, 1, $group, 1);
@@ -777,6 +806,11 @@ abstract class SeamTestCase extends TestCase {
 	protected static function transfer(string $person, string $method, string $from, string $to): void {
 		[$status] = self::http($person, $method, self::DAV . $person . '/' . self::path($from), ['Destination: ' . self::DAV . $person . '/' . self::path($to)]);
 		self::assertContains($status, [201, 204], "$method $from answered $status");
+	}
+
+	/** The content of the fixture $name. */
+	protected static function fixture(string $name): string {
+		return (string)file_get_contents(__DIR__ . '/fixtures/' . $name);
 	}
 
 	/** Moves the person's file to their trash, so they can no longer open it. */
@@ -1120,9 +1154,46 @@ abstract class SeamTestCase extends TestCase {
 
 	/** @return list<array<string, mixed>> the rows $sql answers, *PREFIX* standing for the instance's table prefix */
 	protected static function sql(string $sql): array {
+		[$db, $prefix] = self::database();
+		return $db->query(str_replace('*PREFIX*', $prefix, $sql))->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	/** @return array{0: PDO, 1: string} the instance's database and its table prefix */
+	private static function database(): array {
 		$config = static fn (string $key): string => trim(self::occ('config:system:get', $key));
-		$db = new PDO('pgsql:host=' . $config('dbhost') . ';dbname=' . $config('dbname'), $config('dbuser'), $config('dbpassword'));
-		return $db->query(str_replace('*PREFIX*', $config('dbtableprefix'), $sql))->fetchAll(PDO::FETCH_ASSOC);
+		return [new PDO('pgsql:host=' . $config('dbhost') . ';dbname=' . $config('dbname'), $config('dbuser'), $config('dbpassword')), $config('dbtableprefix')];
+	}
+
+	/**
+	 * What $person's GET of $path answers when the done Review $id finishes, with no finding, in the
+	 * middle of it. The Review goes back under way with an empty report, and a transaction holds the
+	 * Runs' table; once the read waits for it, the transaction stores the finish, the Run and the
+	 * report together as Reviews::finish does, and lets the read go on.
+	 *
+	 * @return array<string, mixed>
+	 */
+	protected static function readAsItFinishes(string $person, int $id, string $path): array {
+		[$db, $prefix] = self::database();
+		$store = static fn (string $state, string $findings): int|false => $db->exec("UPDATE {$prefix}ia_runs SET state = '$state' WHERE kind = 'review' AND target = '$id'; "
+			. "UPDATE {$prefix}ia_reports SET findings = $findings WHERE id = $id");
+		$store('working', 'NULL');
+		$db->beginTransaction();
+		$db->exec("LOCK TABLE {$prefix}ia_runs");
+		$all = curl_multi_init();
+		$read = self::request($person, 'GET', self::BASE . $path, ['OCS-APIRequest: true', 'Accept: application/json'], null);
+		curl_multi_add_handle($all, $read);
+		self::until(static function () use ($all, $db, $prefix): bool {
+			curl_multi_exec($all, $running);
+			return $db->query("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = '{$prefix}ia_runs'::regclass")->fetchColumn() > 0;
+		}, 'the read waits for the Runs');
+		$store('done', "'[]'");
+		$db->commit();
+		do {
+			curl_multi_exec($all, $running);
+			curl_multi_select($all);
+		} while ($running > 0);
+		self::assertSame(200, curl_getinfo($read, CURLINFO_RESPONSE_CODE));
+		return json_decode((string)curl_multi_getcontent($read), true)['ocs']['data'];
 	}
 
 	/** Runs «IA»'s migration $version anew, as an upgrade does. */

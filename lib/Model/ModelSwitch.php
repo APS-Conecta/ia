@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Ia\Model;
 
 use OCA\Ia\AppInfo\Application;
+use OCA\Ia\BackgroundJob\Lock;
 use OCA\Ia\BackgroundJob\ModelSwitchJob;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
@@ -16,13 +17,13 @@ use OCA\Ia\Unavailable;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\IAppConfig;
-use OCP\ITempManager;
 
 /**
  * The Model switch (APS-Conecta/ia#134): an admin's choice of another of the Models this server
  * offers. The request only writes it down; a job of its own downloads the new Model, has it answer,
  * points the connector at it and, once nothing can still ask the old one, deletes that. A failure
  * leaves the old Model in use, with its reason, and deletes the new one when this switch downloaded it.
+ * After one that the nightly backup explains, the switch waits and goes on (Health::interrupted).
  *
  * Its state is in the app config, so that a restart loses nothing: each run engine tick asks for the
  * job again while there is work (schedule), and the job goes on from there, also after an error of
@@ -33,6 +34,8 @@ use OCP\ITempManager;
 class ModelSwitch {
 	/** The switch under way, or the last one while it stays failed. */
 	private const SWITCH = 'model_switch';
+	/** What keeps two processes from switching at once. */
+	private const LOCK = 'model-switch';
 	/** Each Model to delete once it isn't in use, with the Unix time it was replaced at; 0 for one a switch downloads, never in use yet. */
 	private const REPLACED = 'model_replaced';
 	/**
@@ -47,8 +50,9 @@ class ModelSwitch {
 		private Engine $engine,
 		private IAppConfig $config,
 		private IJobList $jobs,
-		private ITempManager $temp,
+		private Lock $lock,
 		private ITimeFactory $time,
+		private Health $health,
 	) {
 	}
 
@@ -75,7 +79,7 @@ class ModelSwitch {
 	 * @throws Refused when this server doesn't offer it, it is in use, or another switch is under way
 	 */
 	public function start(string $model): void {
-		$lock = $this->lock();
+		$lock = $this->lock->take(self::LOCK);
 		$offered = $this->settings->offeredModels()[$model] ?? null;
 		if ($lock === null || $this->pending()) {
 			throw new Refused('Ya hay un cambio de modelo en curso. Espera a que termine.');
@@ -99,18 +103,22 @@ class ModelSwitch {
 
 	/** The job: goes on with the switch under way, then deletes the replaced Models whose time has come. */
 	public function run(): void {
-		$lock = $this->lock();
+		$lock = $this->lock->take(self::LOCK);
 		if ($lock === null) {
 			return;
 		}
 		$this->config->clearCache();
-		if ($this->pending()) {
+		if ($this->pending() && !$this->health->paused(false)) {
 			$this->go($this->state()['model']);
 		}
-		$this->clean();
+		// A switch that waits out the backup keeps what it downloaded.
+		if (!$this->pending()) {
+			$this->clean();
+		}
 	}
 
 	private function go(string $tag): void {
+		$started = $this->time->getTime();
 		try {
 			$model = $this->offered($tag);
 			// Written down before the download: a restart may cut it, and the Engine then holds the Model.
@@ -130,7 +138,9 @@ class ModelSwitch {
 			// The download can take an hour: the suite may have changed its list, or somebody moved the connector, since.
 			$this->replaceBy($this->offered($tag));
 		} catch (Unavailable $e) {
-			$this->fail($e->getMessage());
+			if (!$this->health->interrupted($started)) {
+				$this->fail($e->getMessage());
+			}
 		}
 	}
 
@@ -205,16 +215,5 @@ class ModelSwitch {
 
 	private function fail(string $reason): void {
 		$this->config->setValueArray(Application::APP_ID, self::SWITCH, ['error' => $reason] + $this->state());
-	}
-
-	/**
-	 * The one hold on the switch, given back when the caller lets go of it, or null while another has it. A
-	 * lock on a file, not one of Nextcloud's: the system gives it back when a restart kills its holder.
-	 *
-	 * @return ?resource
-	 */
-	private function lock() {
-		$file = fopen($this->temp->getTempBaseDir() . '/ia-model-switch', 'c');
-		return flock($file, LOCK_EX | LOCK_NB) ? $file : null;
 	}
 }

@@ -198,6 +198,7 @@ final class ModelSwitchTest extends SeamTestCase {
 	#[DataProvider('failures')]
 	public function testAFailureLeavesTheOldModelInUseAndSaysWhy(string $model, string $reason, array $paths): void {
 		self::standIn($model);
+		self::backupHalfADayAway();
 		self::assertSame(200, self::switchTo($model)['status']);
 		self::switchJob();
 		self::assertSame($reason, self::view()['switch']['error']);
@@ -278,6 +279,29 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::switchJob();
 		self::assertSame(['/api/show ' . self::NEW, '/api/pull ' . self::NEW, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
 		self::assertSame(self::NEW, self::pointed());
+	}
+
+	public function testASwitchTheNightlyBackupCutsGoesOnAfterItWithWhatItDownloaded(): void {
+		self::standIn(self::NEW);
+		$asked = ['/api/show ' . self::NEW, '/api/pull ' . self::NEW];
+		self::halfWay(static function ($job): void {
+			self::backupTime(gmdate('H:i'));
+			touch(self::$dir . '/cut');
+			unlink(self::$dir . '/hold');
+			proc_close($job);
+		});
+		self::assertSame(self::HALF, self::view()['switch'], 'the backup explains why the engine stopped');
+		self::assertUnchanged();
+
+		unlink(self::$dir . '/cut');
+		self::tick();
+		self::switchJob();
+		self::assertSame([$asked, self::HALF], [self::calls(), self::view()['switch']], 'the engine is asked nothing until the pause is over');
+
+		self::drained();
+		self::assertSame([...$asked, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls(), 'nothing it downloaded was deleted');
+		self::assertSame(self::NEW, self::pointed());
+		self::assertSame(['switch' => null, 'replaced' => [self::OLD]], array_intersect_key(self::view(), ['switch' => 0, 'replaced' => 0]));
 	}
 
 	public function testADownloadInVainIsDeletedAlsoWhenARestartCutTheSwitch(): void {
@@ -489,9 +513,9 @@ final class ModelSwitchTest extends SeamTestCase {
 		return json_decode(self::occ('background-job:list', '--class=' . self::SWITCH_JOB, '--output=json'), true);
 	}
 
-	/** No switch, no replaced Model and no job is left of an earlier test. */
+	/** No switch, no replaced Model, no nightly backup and no job is left of an earlier test. */
 	private static function forget(): void {
-		foreach (['model_switch', 'model_replaced'] as $key) {
+		foreach (['model_switch', 'model_replaced', 'backup_time'] as $key) {
 			self::occ('config:app:delete', 'ia', $key);
 		}
 		// With nothing to do, it runs and leaves the list.

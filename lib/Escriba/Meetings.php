@@ -14,6 +14,7 @@ use OCA\Ia\Db\MeetingMapper;
 use OCA\Ia\Db\Piece;
 use OCA\Ia\Db\PieceMapper;
 use OCA\Ia\Forbidden;
+use OCA\Ia\Model\Health;
 use OCA\Ia\Model\ModelGateway;
 use OCA\Ia\Reading\TextReader;
 use OCA\Ia\Refused;
@@ -84,6 +85,7 @@ class Meetings {
 		private INotificationManager $notifications,
 		private TextReader $reader,
 		private ITimeFactory $time,
+		private Health $health,
 	) {
 	}
 
@@ -524,10 +526,13 @@ class Meetings {
 	/**
 	 * Takes the outcome of the Piece $pieceId's task: its text, stored in the Recordings account's
 	 * home, or its failure. The task is deleted either way, once the text is stored and before the
-	 * Piece's state.
+	 * Piece's state; but a failure the nightly backup explains stays for recover().
 	 */
 	public function take(int $pieceId, Task $task, bool $failed): void {
 		$piece = $this->pieces->byId($pieceId);
+		if ($piece !== null && $failed && $this->health->interrupted((int)$task->getScheduledAt())) {
+			return;
+		}
 		if ($piece !== null && !$failed) {
 			$this->recordings->putText($piece->getMeetingId(), $piece->getSequence(), (string)($task->getOutput()['output'] ?? ''));
 		}
@@ -541,10 +546,19 @@ class Meetings {
 	 * The run engine's triage of a Piece being transcribed (Runs::tick), as for a Run's task
 	 * (ModelGateway::outcome): an answer whose event was lost is taken; a task that is gone, failed,
 	 * was cancelled or got stuck fails the Piece.
+	 * One that the nightly backup explains is asked for again once the pause is over.
 	 */
 	public function recover(Piece $piece): void {
-		$task = $this->model->outcome($piece->getTaskId());
+		// Read before outcome(), which deletes the task of a failure.
+		$asked = $this->model->task((int)$piece->getTaskId());
+		$cut = $asked !== null && $this->health->interrupted((int)$asked->getScheduledAt());
+		$task = $cut && $this->health->paused(false) ? null : $this->model->outcome($piece->getTaskId());
 		if ($task === null) {
+			return;
+		}
+		if ($task === false && $cut) {
+			$piece->setTaskId($this->model->transcribe($piece->getId(), (int)$asked->getInput()['input']));
+			$this->pieces->update($piece);
 			return;
 		}
 		if ($task === false) {

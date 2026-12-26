@@ -208,6 +208,11 @@ A stretch of a document's text with its place in it (an article, a page, a secti
 Question finds.
 _Avoid_: fragmento, extracto
 
+**Unread file** (archivo sin leer):
+A file the suite's reader could not get text from, kept by its id with the reason: it asks for a password, it is damaged,
+it holds only images with no text, it is too large. It is not tried again until it changes or someone asks.
+_Avoid_: error, archivo fallido
+
 **Answer source** (fuente de una respuesta):
 A Passage shown to the person who asked, with its quote, its file, its place and its date. On the page it is «Fuente 1»;
 elsewhere it is never called just a Source, which is a Bulletin's. «Leer aquí» shows its quote in the text around it.
@@ -233,7 +238,8 @@ _Avoid_: backend, runtime
 **Model switch** (cambio de modelo):
 A Nextcloud admin's change of the Model in use for another that the server offers, in «Modelo» under «General»: the new
 one is downloaded, answers a check and takes over, and then the replaced one is deleted. If a step fails, the old one
-stays in use and the new one is deleted, unless the Engine held it before the switch.
+stays in use and the new one is deleted, unless the Engine held it before the switch. A switch that the suite's nightly
+backup cuts goes on after it.
 _Avoid_: migration, model update
 
 **«Estado»**:

@@ -31,7 +31,8 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   only through its OCS API and occ, against the throwaway instance with the real Model and Speech model. The
   Engine outcomes that the harness's own can't be made to give (a full disk, a stop half-way) come from the
   stand-in `tests/seam/fixtures/engine.php`. A suite's reader that takes its time on demand comes from
-  `tests/seam/fixtures/reader.php`. SearchTest also asks Elasticsearch itself, for what must not be in the index. Seam 2,
+  `tests/seam/fixtures/reader.php`, which can also pass each document on to the harness's own reader and count them.
+  SearchTest and UpkeepTest also ask Elasticsearch itself, for what must not be in the index. Seam 2,
   `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
   meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it
   sends; a server answer or browser API it needs outside the instance's control is stubbed in the test
