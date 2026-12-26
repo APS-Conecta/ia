@@ -392,7 +392,7 @@ final class AnswersTest extends IndexTestCase {
 	/** That the Model was asked $question last, after QUESTION, with $sources sources and nothing of an earlier answer. */
 	private static function assertFollowUpPrompt(string $question, int $sources): void {
 		$prompt = self::prompt();
-		self::assertStringContainsString('Pregunta anterior, que da el tema: «' . self::QUESTION . "»\n\nPregunta: «$question»\n\nFuente 1\n", $prompt);
+		self::assertStringContainsString('Pregunta anterior, que da el tema: «' . self::QUESTION . "»\n\nPregunta: «{$question}»\n\nFuente 1\n", $prompt);
 		self::assertSame($sources, preg_match_all('/^<<<$/m', $prompt));
 		self::assertStringNotContainsString('respuesta anterior', $prompt);
 	}
