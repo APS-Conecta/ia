@@ -18,6 +18,10 @@ const SAVE = /\/api\/v1\/admin\/settings$/
 const ESTADO = /\/api\/v1\/admin\/estado$/
 /** The start of a switch of the Model. */
 const SWITCH = /\/api\/v1\/admin\/model$/
+/** Whether the server's graphics card goes unused. */
+const GPU = /\/api\/v1\/admin\/gpu$/
+/** What «Modelo» says when it does. */
+const UNUSED = 'La tarjeta gráfica del servidor no se está usando'
 /** The answer about who the person is. */
 const ME = /\/api\/v1\/me$/
 
@@ -328,6 +332,83 @@ test('«Modelo» says why a switch failed or was refused, and that the Model lef
 		await expect(offered(page).getByRole('button')).toHaveCount(0)
 		await page.unroute(SAVE)
 	})
+})
+
+test('«Modelo» says that the graphics card is not used, without making the page wait for it', async ({ page, admin }) => {
+	const notice = page.getByText(UNUSED, { exact: true })
+	let now = {}
+	await changeAnswer(page, SAVE, (data) => withModelo(data, now))
+	await login(page, admin)
+
+	for (const [width, height] of [[390, 844], [1366, 768]]) {
+		await test.step(`the page is there before the answer, then the notice, at ${width} px`, async () => {
+			await page.setViewportSize({ width, height })
+			const held = hold()
+			await changeAnswer(page, GPU, async () => {
+				await held.until
+				return { unused: true }
+			})
+			await open(page, '#configuracion')
+			await expect(offered(page)).toHaveCount(2)
+			await expect(notice).toHaveCount(0)
+			held.release()
+			await expect(notice).toBeVisible()
+			await expect(page.getByText('Las respuestas de «IA» tardan más de lo que podrían, porque el modelo corre en el procesador. Pide a quien mantiene el servidor que revise el controlador de la tarjeta.', { exact: false })).toBeVisible()
+			expect(await fits(page), `«Modelo» with the notice at ${width} px`).toBe(true)
+			await page.unroute(GPU)
+		})
+	}
+
+	await test.step('after a switch it asks about the new Model', async () => {
+		await page.clock.install()
+		now = { switch: switching('check', 100) }
+		await changeAnswer(page, GPU, () => ({ unused: now.model !== E4B.model }))
+		await open(page, '#configuracion')
+		await expect(notice).toBeVisible()
+		now = { model: E4B.model }
+		await page.clock.runFor(5_000)
+		await expect(row(page, E4B)).toContainText('En uso')
+		await expect(notice).toHaveCount(0)
+		await page.unroute(GPU)
+	})
+
+	await test.step('the answer about the replaced Model, come late, changes nothing', async () => {
+		now = { switch: switching('check', 100) }
+		const held = hold()
+		await changeAnswer(page, GPU, async () => {
+			if (now.model === E4B.model) {
+				return { unused: true }
+			}
+			await held.until
+			return { unused: false }
+		})
+		const late = page.waitForRequest(GPU)
+		await open(page, '#configuracion')
+		await late
+		now = { model: E4B.model }
+		await page.clock.runFor(5_000)
+		await expect(notice).toBeVisible()
+		held.release()
+		await (await (await late).response()).finished()
+		await expect(notice).toBeVisible()
+		await page.unroute(GPU)
+	})
+
+	for (const [what, answer] of [
+		['a card in use, or no card', ocsAnswer({ unused: false })],
+		['a refused question', { status: 500, body: '' }],
+	]) {
+		await test.step(`${what}: no notice and no error`, async () => {
+			await page.route(GPU, (route) => route.fulfill(answer))
+			const answered = page.waitForResponse(GPU)
+			await open(page, '#configuracion')
+			await (await answered).finished()
+			await expect(offered(page)).toHaveCount(2)
+			await expect(notice).toHaveCount(0)
+			await expect(page.locator('.toastify')).toHaveCount(0)
+			await page.unroute(GPU)
+		})
+	}
 })
 
 test('«Modelo» stops asking once the person leaves it', async ({ page, admin }) => {
