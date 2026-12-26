@@ -13,7 +13,7 @@
 						<NcIconSvgWrapper :path="mdiStarOutline" />
 					</template>
 				</NcAppNavigationItem>
-				<!-- Only where the suite has its reader and Elasticsearch. -->
+				<!-- Only while it is on for the caller, where the suite has its reader and Elasticsearch. -->
 				<NcAppNavigationItem
 					v-if="search"
 					name="Buscar en documentos"
@@ -205,7 +205,7 @@ function viewOf(hash) {
 		return { name: 'configuracion', tab: 'escriba' }
 	}
 	if (section === 'configuracion') {
-		return { name: section, tab: ['escriba', 'estado'].includes(id) ? id : 'general' }
+		return { name: section, tab: ['buscar', 'escriba', 'estado'].includes(id) ? id : 'general' }
 	}
 	if (['acciones', 'buscar', 'documentos'].includes(section)) {
 		return { name: section }
