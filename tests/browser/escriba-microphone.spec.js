@@ -2,13 +2,16 @@
 //
 // «Volumen del micrófono» in the browser (APS-Conecta/ia#161): the slider and the microphone stay in
 // this browser, and the volume sets what the Cutter hears and the level of the signal, its bar and word;
-// «Probar» shows that level too, and closes the microphone once it ends (APS-Conecta/ia#292).
+// «Probar» shows that level too, and closes the microphone once it ends (APS-Conecta/ia#292) or is unplugged; the
+// remembered microphone outlives a browser that hides its devices (APS-Conecta/ia#296).
 
 const { MICROPHONE_REFUSED, allowMicrophone, answered, asked, end, expect, fill, go, listening, meter, microphone, refuseMicrophone, seconds, select, start, test, timer, tone, shows, silence, uploads, watchMicrophone } = require('./escriba')
 const { login } = require('./instance')
 
 /** The slider of «Volumen del micrófono». */
 const slider = (page) => page.getByRole('slider', { name: 'Volumen del micrófono' })
+/** The id of the microphone this browser remembers. */
+const chosen = (page) => page.evaluate(() => localStorage.getItem('ia-escriba-mic'))
 /** A stretch of the quiet input: about −43 dBFS, so under QUIET (−40 dBFS) at 100 % and over it at 200 %. */
 const hush = (seconds) => tone(seconds, 0.007)
 
@@ -39,7 +42,60 @@ test('the volume and the microphone stay in this browser, and nothing about them
 	await expect(slider(page)).toHaveValue('150')
 	await expect(slider(page)).toHaveAttribute('aria-valuetext', '150 %')
 	await expect(page.getByText('Micrófono B', { exact: true })).toBeVisible()
+
+	await test.step('a remembered microphone the browser does not list is gone: the default one stands in', async () => {
+		await page.evaluate(() => localStorage.setItem('ia-escriba-mic', 'ya-no-esta'))
+		await page.reload()
+		await expect(select(page, 'Micrófono')).toContainText('Micrófono del equipo (predeterminado)')
+		await expect.poll(() => chosen(page)).toBe('')
+	})
 	expect(writes).toEqual([])
+})
+
+test('the remembered microphone stays chosen while the browser hides its devices, and records', async ({ page, who }) => {
+	await page.addInitScript(() => {
+		// A page that may not use the microphone yet gets one nameless device per kind.
+		window.iaList = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices)
+		window.iaHidden = 0
+		navigator.mediaDevices.enumerateDevices = async () => {
+			window.iaHidden++
+			return [{ kind: 'audioinput', deviceId: '', label: '' }]
+		}
+	})
+	await watchMicrophone(page)
+	/** Opens $hash and waits until the browser has answered its $times-th list. */
+	const open = async (hash, times) => {
+		await go(page, hash)
+		await expect(slider(page)).toBeVisible()
+		await expect.poll(() => page.evaluate(() => window.iaHidden)).toBe(times)
+	}
+	await login(page, who, '#escriba')
+
+	await test.step('with none remembered, only the default one is offered', async () => {
+		await open('#escriba/nueva', 1)
+		await page.getByRole('combobox', { name: 'Micrófono' }).click()
+		await expect(page.getByRole('option')).toHaveCount(1)
+		await go(page, '#escriba')
+		await expect(slider(page)).toHaveCount(0)
+	})
+
+	// The headless browser gives each page's microphones new ids: this page's own is read.
+	const id = await page.evaluate(async () => (await window.iaList()).findLast((device) => device.kind === 'audioinput').deviceId)
+	await page.evaluate((id) => localStorage.setItem('ia-escriba-mic', id), id)
+	for (const [i, hash] of ['#configuracion/escriba', '#escriba/nueva'].entries()) {
+		await test.step(`${hash} leaves it as it was`, async () => {
+			await open(hash, i + 2)
+			expect(await chosen(page)).toBe(id)
+			await expect(select(page, 'Micrófono')).toContainText('Micrófono que elegiste antes')
+			await expect(select(page, 'Micrófono')).not.toContainText(id)
+		})
+	}
+
+	await go(page, '#escriba')
+	await start(page, 'Micrófono oculto')
+	expect(await asked(page)).toEqual([id])
+	expect(await chosen(page)).toBe(id)
+	await end(page)
 })
 
 test('the volume decides what the Cutter hears and the word for the level', async ({ page, who }) => {
@@ -105,6 +161,14 @@ function watchPlayback(page) {
 
 /** The button «Probar». */
 const probar = (page) => page.getByRole('button', { name: 'Probar' })
+/** Sees «Probar» end on a filled «Nueva acta» because its microphone failed: the toast, the microphone closed and both buttons free. */
+async function failed(page, timeout = undefined) {
+	await shows(page, MICROPHONE_REFUSED, timeout)
+	expect(await listening(page)).toBe(0)
+	await expect(page.getByRole('status').filter({ hasText: /prueba/ })).toHaveCount(0)
+	await expect(probar(page)).toBeEnabled()
+	await expect(page.getByRole('button', { name: 'Comenzar grabación' })).toBeEnabled()
+}
 /** What the page says while «Probar» records, and while it plays back. */
 const RECORDING = 'Grabando 5 segundos de prueba: habla normalmente'
 const PLAYING = 'Reproduciendo la prueba'
@@ -205,13 +269,9 @@ test('«Probar» with a microphone or a playback the browser refuses says so, cl
 	await watchMicrophone(page)
 	await login(page, who, '#escriba')
 	await fill(page, 'Rechazada')
-	/** Presses «Probar», sees the toast, and the microphone and the buttons free. */
 	const refusedTest = async () => {
 		await probar(page).click()
-		await shows(page, MICROPHONE_REFUSED, 15_000)
-		expect(await listening(page)).toBe(0)
-		await expect(probar(page)).toBeEnabled()
-		await expect(page.getByRole('button', { name: 'Comenzar grabación' })).toBeEnabled()
+		await failed(page, 15_000)
 	}
 
 	await refuseMicrophone(page)
@@ -226,6 +286,51 @@ test('«Probar» with a microphone or a playback the browser refuses says so, cl
 	})
 	await refusedTest()
 	expect(await asked(page), 'the microphone was opened').toEqual([null])
+})
+
+test('a microphone unplugged during «Probar» ends it, says so and lets both buttons go', async ({ page, who }) => {
+	await watchMicrophone(page)
+	await watchPlayback(page)
+	await login(page, who, '#escriba')
+	await fill(page, 'Desenchufado')
+	/** Ends the microphone's track as unplugging it does. */
+	const unplug = () => page.evaluate(() => {
+		const [track] = window.iaStreams.at(-1).getAudioTracks()
+		track.stop()
+		track.dispatchEvent(new Event('ended'))
+	})
+
+	await test.step('while it records: nothing plays back', async () => {
+		await probar(page).click()
+		await expect.poll(async () => Number(await meter(page).getAttribute('aria-valuenow'))).toBeGreaterThan(0)
+		await unplug()
+		await failed(page)
+		expect(await page.evaluate(() => window.played)).toEqual([])
+	})
+
+	await test.step('while it plays back', async () => {
+		await probar(page).click()
+		await expect(page.getByText(PLAYING, { exact: true })).toBeVisible({ timeout: 15_000 })
+		await unplug()
+		await failed(page)
+	})
+
+	await test.step('before the page hears it', async () => {
+		await page.evaluate(() => {
+			const load = AudioWorklet.prototype.addModule
+			AudioWorklet.prototype.addModule = async function(...args) {
+				await load.apply(this, args)
+				await new Promise((resolve) => {
+					window.iaLoaded = resolve
+				})
+			}
+		})
+		await probar(page).click()
+		await expect.poll(() => page.evaluate(() => window.iaLoaded !== undefined)).toBe(true)
+		await unplug()
+		await page.evaluate(() => window.iaLoaded())
+		await failed(page)
+	})
 })
 
 test('«Probar» is off while a Meeting records', async ({ page, who }) => {
