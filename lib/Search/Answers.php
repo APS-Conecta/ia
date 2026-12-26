@@ -32,7 +32,8 @@ use OCP\TaskProcessing\Task;
  *   asks the Model nothing. After a failed attempt it waits until the Model has answered again, however long, so that an
  *   outage spends one attempt.
  * - **From what.** The Question's Answer sources alone, read again as its person if the ask had to wait; when they can't
- *   open one any more, the Run ends without an Answer. Their text goes between marks that no document can write
+ *   open one any more, the Run ends without an Answer. A follow-up goes with the Question that opened its Topic, never
+ *   with that one's sources or Answer. Their text goes between marks that no document can write
  *   (ModelGateway::quoted).
  * - **What is kept.** The Model's statements, each with the numbers of its sources; a number of no source is dropped.
  * - **Who sees it.** The person who asked, while they can open every source as it was read: it is checked each time.
@@ -73,18 +74,26 @@ class Answers implements Kind {
 	}
 
 	/**
-	 * Asks $question for $userId, and the Model for its Answer; the sources come at once.
+	 * Asks $question for $userId, in the Topic that their Question $topic opened or in a new one, and the Model for its
+	 * Answer; the sources come at once.
 	 *
 	 * @return IaQuestion
-	 * @throws Refused as Search::ask
+	 * @throws DoesNotExistException the same when $topic is another person's, or itself follows another
+	 * @throws Refused as Search::words
 	 * @throws Unavailable as Search::ask
 	 */
-	public function ask(string $userId, #[\SensitiveParameter] string $question): array {
-		$passages = $this->search->ask($userId, $question);
+	public function ask(string $userId, #[\SensitiveParameter] string $question, ?int $topic): array {
+		$opening = $topic === null ? null : $this->questions->byId($topic, $userId);
+		if ($opening?->getTopic() !== null) {
+			throw new DoesNotExistException('No such topic');
+		}
+		$searched = Search::words($question, $opening?->getQuestion());
+		$passages = $this->search->ask($userId, $searched);
 		$asked = new Question();
 		$asked->setUserId($userId);
 		$asked->setQuestion($question);
-		$asked->setSearched($question);
+		$asked->setSearched($searched);
+		$asked->setTopic($topic);
 		$asked->setSources(json_encode(array_map(static fn (array $passage): array => ['fileId' => $passage['fileId'], 'position' => $passage['position'], 'etag' => $passage['etag']], $passages), JSON_THROW_ON_ERROR));
 		$asked->setAskedAt($this->time->getTime());
 		$run = $this->atomic(function () use ($asked, $passages, $userId): ?Run {
@@ -92,7 +101,7 @@ class Answers implements Kind {
 			return $passages === [] ? null : $this->open($asked, $userId);
 		}, $this->db);
 		if ($run !== null) {
-			$this->steps->ask($run, self::prompt($question, $passages));
+			$this->steps->ask($run, self::prompt($question, $opening?->getQuestion(), $passages));
 		}
 		return $this->view($asked, $run, $passages);
 	}
@@ -120,7 +129,9 @@ class Answers implements Kind {
 		$sources = self::sources($question);
 		$passages = $this->search->again($question->getUserId(), $sources);
 		if (count($passages) === count($sources)) {
-			$this->steps->ask($run, self::prompt($question->getQuestion(), $passages));
+			$topic = $question->getTopic();
+			$opening = $topic === null ? null : $this->questions->byId($topic)->getQuestion();
+			$this->steps->ask($run, self::prompt($question->getQuestion(), $opening, $passages));
 			return;
 		}
 		$run->setState(Run::DONE);
@@ -215,9 +226,13 @@ class Answers implements Kind {
 	 *
 	 * @param list<IaPassage> $passages
 	 */
-	private static function prompt(#[\SensitiveParameter] string $question, #[\SensitiveParameter] array $passages): string {
-		$written = static function (int $share) use ($question, $passages): string {
-			$prompt = self::PROMPT . "\n\nPregunta: «" . ModelGateway::quotedLine($question) . '»';
+	private static function prompt(#[\SensitiveParameter] string $question, #[\SensitiveParameter] ?string $opening, #[\SensitiveParameter] array $passages): string {
+		$written = static function (int $share) use ($question, $opening, $passages): string {
+			$prompt = self::PROMPT;
+			if ($opening !== null) {
+				$prompt .= "\n\nPregunta anterior, que da el tema: «" . ModelGateway::quotedLine($opening) . '»';
+			}
+			$prompt .= "\n\nPregunta: «" . ModelGateway::quotedLine($question) . '»';
 			foreach ($passages as $index => $passage) {
 				$prompt .= "\n\nFuente " . ($index + 1) . "\n<<<\n" . mb_substr(ModelGateway::quoted($passage['quote']), 0, $share) . "\n>>>";
 			}

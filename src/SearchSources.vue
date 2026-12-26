@@ -3,11 +3,9 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<section aria-labelledby="ia-sources">
+	<section aria-label="Dónde lo dice">
 		<div class="ia-sources__title">
-			<h3 id="ia-sources">
-				Dónde lo dice
-			</h3>
+			<h4>Dónde lo dice</h4>
 			<NcButton variant="secondary" class="ia-sources__answer" @click="$emit('answer')">
 				Ir a la respuesta
 			</NcButton>
@@ -16,7 +14,7 @@
 			Pulsa <strong>Abrir archivo</strong> para ver el documento completo.
 		</p>
 		<ol class="ia-sources">
-			<li v-for="source in sources" :key="source.number" :class="{ 'ia-sources__selected': source.number === selected?.number }">
+			<li v-for="source in sources" :key="source.number" :class="{ 'ia-sources__selected': source.question === selected?.question && source.number === selected.number }">
 				<div class="ia-chips">
 					<NcChip :text="`Fuente ${source.number}`" variant="primary" noClose />
 					<strong>{{ source.name }}</strong>
@@ -63,7 +61,7 @@ export default {
 	name: 'SearchSources',
 	components: { NcButton, NcChip, NcIconSvgWrapper },
 	props: {
-		/** The Answer sources, each with its number. */
+		/** The Answer sources, each with its Question's id and its number. */
 		sources: { type: Array, required: true },
 		/** The one whose text the panel shows, or null. */
 		selected: { type: Object, default: null },
@@ -83,7 +81,7 @@ export default {
 	justify-content: space-between;
 }
 
-/* Where the answer stands beside the sources: SearchHome's two columns and their gap. */
+/* Where the answer stands beside the sources: SearchTurn's two columns and their gap. */
 @container (min-width: 856px) {
 	.ia-sources__title .ia-sources__answer {
 		display: none;

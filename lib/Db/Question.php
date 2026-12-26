@@ -12,10 +12,12 @@ use OCP\AppFramework\Db\Entity;
 /**
  * A Question of «Buscar en documentos», for the person who asked it alone (ADR 0008): what they asked, the words that
  * were searched, its Answer sources as JSON, a list of {fileId, position, etag}, and its Answer as JSON, null until it is
- * written. Never the text of a source.
+ * written. Never the text of a source. A follow-up has the id of the Question that opened its Topic, which has none.
  *
  * @method string getUserId()
  * @method void setUserId(string $userId)
+ * @method int|null getTopic()
+ * @method void setTopic(?int $topic)
  * @method string getQuestion()
  * @method void setQuestion(string $question)
  * @method string getSearched()
@@ -30,6 +32,7 @@ use OCP\AppFramework\Db\Entity;
 class Question extends Entity {
 	// Null until set: Entity writes only the fields a setter changed.
 	protected ?string $userId = null;
+	protected ?int $topic = null;
 	protected ?string $question = null;
 	protected ?string $searched = null;
 	protected ?string $sources = null;
@@ -37,6 +40,7 @@ class Question extends Entity {
 	protected ?int $askedAt = null;
 
 	public function __construct() {
+		$this->addType('topic', 'integer');
 		$this->addType('askedAt', 'integer');
 	}
 }

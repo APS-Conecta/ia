@@ -205,6 +205,11 @@ What a person asks «Buscar en documentos», in their own words. It is kept with
 of its Answer sources, never their text, for that person alone.
 _Avoid_: consulta
 
+**Topic** (tema):
+A Question and those its person asks under it with «Sigue preguntando sobre este tema». Each of those is searched with its
+own words and the first one's, which «Busqué» shows, and has its own Answer sources and Answer. «Nueva pregunta» opens another.
+_Avoid_: conversación, hilo
+
 **Passage** (pasaje):
 A stretch of a document's text with its place in it (an article, a page, a section): what the index holds and a
 Question finds.
