@@ -7,8 +7,6 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Tests\Seam;
 
-use ZipArchive;
-
 /**
  * The index of «Buscar en documentos» follows the files with nobody asking (APS-Conecta/ia#212, ADR 0008): people change
  * files as their clients do, the scheduler runs the index's job, and a question tells what it found. A stand-in passes
@@ -165,8 +163,8 @@ final class UpkeepTest extends IndexTestCase {
 	}
 
 	public function testALongScanWaitsByDayAndIsReadInOffHours(): void {
-		$short = self::scans('cinco.zip', 5);
-		$long = self::scans('seis.zip', 6);
+		$short = self::scans(self::$directora, 'cinco.zip', 5);
+		$long = self::scans(self::$directora, 'seis.zip', 6);
 		self::indexJob();
 		self::assertSame([$short], array_values(array_unique(self::found(self::$directora, 'teleferico'))));
 		self::assertSame(['ocr_pages=5', 'ocr_pages=5'], array_map(static fn (string $ask): string => explode('&', $ask)[1], array_slice(self::asks(), -2)));
@@ -301,27 +299,6 @@ final class UpkeepTest extends IndexTestCase {
 	/** Uploads $text, with the tag at its end, as the directora's file $name; its id. */
 	private static function put(string $name, string $text): int {
 		return self::upload(self::$directora, $name, "$text " . self::$tag);
-	}
-
-	/** Uploads a ZIP file of $pages images with a word in each; its id. */
-	private static function scans(string $name, int $pages): int {
-		$zip = new ZipArchive();
-		$zip->open(self::$dir . "/$name", ZipArchive::CREATE);
-		for ($page = 1; $page <= $pages; $page++) {
-			$zip->addFromString("$page.png", self::image('TELEFERICO'));
-		}
-		$zip->close();
-		return self::upload(self::$directora, $name, (string)file_get_contents(self::$dir . "/$name"));
-	}
-
-	/** A page of a scan, with $word on it. */
-	private static function image(string $word): string {
-		$small = imagecreate(130, 40);
-		imagecolorallocate($small, 255, 255, 255);
-		imagestring($small, 5, 20, 12, $word, imagecolorallocate($small, 0, 0, 0));
-		ob_start();
-		imagepng(imagescale($small, 130 * 5, 40 * 5, IMG_BICUBIC));
-		return (string)ob_get_clean();
 	}
 
 	/** @return list<string> what the reader was asked with so far, a document each */

@@ -19,6 +19,7 @@ use OCA\Ia\Escriba\Meetings;
 use OCA\Ia\Escriba\StillRecording;
 use OCA\Ia\Flow\FlowRules;
 use OCA\Ia\Forbidden;
+use OCA\Ia\Model\Engine;
 use OCA\Ia\Model\ModelSwitch;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
@@ -26,6 +27,7 @@ use OCA\Ia\Review\Reviews;
 use OCA\Ia\Run\Estado;
 use OCA\Ia\Search\Answers;
 use OCA\Ia\Search\Search;
+use OCA\Ia\Search\Section;
 use OCA\Ia\Settings\Admin;
 use OCA\Ia\Settings\Settings;
 use OCA\Ia\Unavailable;
@@ -76,6 +78,8 @@ use OCP\IUserSession;
  * @psalm-import-type IaDestination from ResponseDefinitions
  * @psalm-import-type IaQuestion from ResponseDefinitions
  * @psalm-import-type IaPassageText from ResponseDefinitions
+ * @psalm-import-type IaSearchSettings from ResponseDefinitions
+ * @psalm-import-type IaUnreadFile from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
 class ApiController extends OCSController {
@@ -101,6 +105,7 @@ class ApiController extends OCSController {
 	private const NO_MEETING = 'No encontramos esa reunión.';
 	private const NO_DESTINATION = 'No encontramos ese destino.';
 	private const NO_QUESTION = 'Esta pregunta ya no está. Pregunta de nuevo.';
+	private const NO_SEARCH = '«Buscar en documentos» no está disponible para ti. Pide a quien administra «IA» que te lo active.';
 	private const NO_PASSAGE = 'Este texto cambió o ya no puedes abrirlo. Busca de nuevo.';
 
 	public function __construct(
@@ -121,8 +126,10 @@ class ApiController extends OCSController {
 		private Destinations $destinations,
 		private ActaFile $actaFile,
 		private ModelSwitch $modelSwitch,
+		private Engine $engine,
 		private Search $search,
 		private Answers $answers,
+		private Section $section,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -233,7 +240,7 @@ class ApiController extends OCSController {
 	 * The caller as «IA» sees them: the Editor groups they belong to, none for anyone who isn't an
 	 * Editor, whether they administer «IA» (an admin, or a group Settings\Admin is delegated to),
 	 * whether «Escriba Virtual» shows (it is on for them and a provider takes the Speech model's tasks)
-	 * and whether «Buscar en documentos» does (the suite has its reader and Elasticsearch)
+	 * and whether «Buscar en documentos» does (it is on for them and the suite has its reader and Elasticsearch)
 	 *
 	 * @return DataResponse<Http::STATUS_OK, array{editorGroups: list<IaGroup>, admin: bool, escriba: bool, search: bool}, array{}>
 	 *
@@ -247,7 +254,7 @@ class ApiController extends OCSController {
 			'editorGroups' => $this->named($this->access->editorGroups($this->user())),
 			'admin' => $this->access->admin($this->user()),
 			'escriba' => $this->meetings->offered($this->user()),
-			'search' => $this->settings->searches(),
+			'search' => $this->settings->searches() && $this->access->search($this->user()),
 		]);
 	}
 
@@ -306,6 +313,20 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Whether the Engine has the Model in use loaded with nothing of it on the server's graphics card
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{unused: bool}, array{}>
+	 *
+	 * 200: False also without a card, with the Model not loaded or when the Engine doesn't answer
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/admin/gpu')]
+	public function gpu(): DataResponse {
+		return new DataResponse(['unused' => $this->engine->gpuUnused()]);
+	}
+
+	/**
 	 * Turn «Escriba Virtual» on or off and limit it to groups
 	 *
 	 * @param bool $enabled Whether «Escriba Virtual» is on
@@ -325,6 +346,69 @@ class ApiController extends OCSController {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
 		return new DataResponse($this->adminView());
+	}
+
+	/**
+	 * «Configuración»'s «Buscar en documentos»: whether it is on, the groups it is limited to, and how many of its documents are ready, wait for Off hours, are new or changed, and could not be read
+	 *
+	 * @return DataResponse<Http::STATUS_OK, IaSearchSettings, array{}>
+	 *
+	 * 200: The settings; its documents are null when Elasticsearch doesn't answer
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/admin/search')]
+	public function searchSettings(): DataResponse {
+		return new DataResponse($this->searchView());
+	}
+
+	/**
+	 * Turn «Buscar en documentos» on or off and limit it to groups; an answer in line for someone who can no longer use it is not written
+	 *
+	 * @param bool $enabled Whether «Buscar en documentos» is on
+	 * @param list<string> $groups The ids of the groups it is limited to; none for all staff
+	 * @return DataResponse<Http::STATUS_OK, IaSearchSettings, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The settings, saved
+	 * 422: A group doesn't exist
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/admin/search')]
+	public function saveSearchSettings(bool $enabled, array $groups): DataResponse {
+		return $this->refusable(function () use ($enabled, $groups): DataResponse {
+			$this->section->save($enabled, $groups);
+			return new DataResponse($this->searchView());
+		});
+	}
+
+	/**
+	 * «Ver por revisar»: the files «Buscar en documentos» could not read, each with its reason
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{files: list<IaUnreadFile>, hidden: int}, array{}>
+	 *
+	 * 200: Those the caller can open now, by name, and how many the others are
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/admin/search/unread')]
+	public function unreadFiles(): DataResponse {
+		return new DataResponse($this->section->unread($this->user()));
+	}
+
+	/**
+	 * «Leer de nuevo»: put every file «Buscar en documentos» could not read back in line, those the caller can't open too
+	 *
+	 * @return DataResponse<Http::STATUS_OK, IaSearchSettings, array{}>
+	 *
+	 * 200: Back in line; the settings, with how its documents are now
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/admin/search/unread/again')]
+	public function readUnreadAgain(): DataResponse {
+		$this->section->readAgain();
+		return new DataResponse($this->searchView());
 	}
 
 	/**
@@ -1152,9 +1236,10 @@ class ApiController extends OCSController {
 	 *
 	 * @param string $question The question, in the caller's words, up to 1000 characters
 	 * @param ?int $topic The id of the caller's question that opened the topic this one follows; null opens another
-	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
 	 * 200: The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)
+	 * 403: «Buscar en documentos» is off for the caller
 	 * 404: The same for a topic of another person's, for a question that follows another and for one that doesn't exist
 	 * 422: The question is empty or too long
 	 * 503: Elasticsearch doesn't answer, or no document was read yet
@@ -1163,7 +1248,7 @@ class ApiController extends OCSController {
 	#[UserRateLimit(limit: self::SEARCH_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/search')]
 	public function search(#[\SensitiveParameter] string $question, ?int $topic = null): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question, $topic)), self::NO_QUESTION);
+		return $this->searching(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question, $topic)), self::NO_QUESTION);
 	}
 
 	/**
@@ -1171,12 +1256,13 @@ class ApiController extends OCSController {
 	 *
 	 * The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not
 	 * known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source
-	 * changed or can no longer be opened).
+	 * changed or can no longer be opened, or the section was turned off for the caller while the answer was in line).
 	 *
 	 * @param int $id The question's id
-	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
 	 * 200: The question; each statement of its answer names its passages by their place in the list, from 1
+	 * 403: «Buscar en documentos» is off for the caller
 	 * 404: The same for another person's question, an administrator asking or not, and for one that doesn't exist
 	 * 503: Elasticsearch doesn't answer, or no document was read yet
 	 */
@@ -1184,7 +1270,7 @@ class ApiController extends OCSController {
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/questions/{id}')]
 	public function question(int $id): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse($this->answers->one($this->user(), $id)), self::NO_QUESTION);
+		return $this->searching(fn (): DataResponse => new DataResponse($this->answers->one($this->user(), $id)), self::NO_QUESTION);
 	}
 
 	/**
@@ -1193,9 +1279,10 @@ class ApiController extends OCSController {
 	 * @param int $fileId The file's id
 	 * @param int $position The passage's position in it
 	 * @param string $etag The version of the file the passage was read from
-	 * @return DataResponse<Http::STATUS_OK, IaPassageText, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, IaPassageText, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
 	 * 200: The passage, with the text before and after it
+	 * 403: «Buscar en documentos» is off for the caller
 	 * 404: The same for a file the caller can't open, one that changed and one that doesn't exist
 	 * 503: Elasticsearch doesn't answer, or no document was read yet
 	 */
@@ -1203,7 +1290,7 @@ class ApiController extends OCSController {
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/passages/{fileId}/{position}')]
 	public function passageText(int $fileId, int $position, string $etag): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse($this->search->around($this->user(), $fileId, $position, $etag)), self::NO_PASSAGE);
+		return $this->searching(fn (): DataResponse => new DataResponse($this->search->around($this->user(), $fileId, $position, $etag)), self::NO_PASSAGE);
 	}
 
 	/** @return list<IaGroup> up to GROUPS_SHOWN groups whose name or id holds $search */
@@ -1230,6 +1317,15 @@ class ApiController extends OCSController {
 		} catch (Unavailable $e) {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_SERVICE_UNAVAILABLE);
 		}
+	}
+
+	/**
+	 * refusable() for the routes of «Buscar en documentos», every one of them (MetadataTest): 403 while it is off for the caller.
+	 *
+	 * @param callable(): DataResponse $answer
+	 */
+	private function searching(callable $answer, string $notFound = self::NO_QUESTION): DataResponse {
+		return $this->refusable(fn (): DataResponse => $this->access->search($this->user()) ? $answer() : throw new Forbidden(self::NO_SEARCH), $notFound);
 	}
 
 	/**
@@ -1261,6 +1357,11 @@ class ApiController extends OCSController {
 				'opensTheming' => $this->access->opensAdministration($this->user(), 'theming'),
 			],
 		];
+	}
+
+	/** @return IaSearchSettings */
+	private function searchView(): array {
+		return ['enabled' => $this->settings->searchEnabled(), 'groups' => $this->named($this->settings->searchGroups()), 'documents' => $this->section->documents()];
 	}
 
 	/**

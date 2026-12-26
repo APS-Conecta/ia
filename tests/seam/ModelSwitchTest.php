@@ -20,10 +20,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class ModelSwitchTest extends SeamTestCase {
 	private const SETTINGS = '/apps/ia/api/v1/admin/settings';
 	private const MODEL = '/apps/ia/api/v1/admin/model';
+	private const GPU = '/apps/ia/api/v1/admin/gpu';
 	private const CONNECTOR = 'integration_openai';
 	/** What the test moves in the connector and puts back: its address, its Model and that Model's own setting. */
 	private const KEYS = ['url', 'default_completion_model_id', 'llm_extra_params'];
-	private const CONTRACT = ['engine_url', 'models', 'preselected_model', 'off_list_model'];
+	private const CONTRACT = ['engine_url', 'models', 'preselected_model', 'off_list_model', 'gpu_vendor'];
 	private const NO_THINKING = '{"reasoning_effort": "none"}';
 	/** The harness's engine, and small Models of its registry: 92 MB that answers and 46 MB that only embeds. */
 	private const OLLAMA = 'http://ollama:11434/';
@@ -33,6 +34,8 @@ final class ModelSwitchTest extends SeamTestCase {
 	private const PINNED = 'gemma4:e2b';
 	private const PORT = 11500;
 	private const STAND_IN = 'http://127.0.0.1:' . self::PORT . '/';
+	/** An address where no engine answers. */
+	private const NOBODY = 'http://127.0.0.1:' . (self::PORT + 1) . '/';
 	/** The Model in use on the stand-in, and one to switch to. */
 	private const OLD = 'viejo:e2b';
 	private const NEW = 'nuevo:e4b';
@@ -117,10 +120,45 @@ final class ModelSwitchTest extends SeamTestCase {
 			self::assertFalse($view['allowed']);
 			self::assertSame([self::OLD, self::NEW], array_column($view['offered'], 'model'));
 			self::assertSame(403, self::switchTo(self::NEW, $head)['status'], 'a delegated administrator of «IA»');
-			self::assertSame(403, self::switchTo(self::NEW, self::person())['status']);
+			self::assertSame(200, self::ocs($head, 'GET', self::GPU)['status']);
+			$staff = self::person();
+			self::assertSame(403, self::switchTo(self::NEW, $staff)['status']);
+			self::assertSame(403, self::ocs($staff, 'GET', self::GPU)['status']);
 		});
 		self::assertNull(self::view()['switch']);
 		self::assertUnchanged();
+	}
+
+	/** APS-Conecta/ia#250. */
+	public function testTheCardIsUnusedOnlyWhenTheContractNamesOneAndTheLoadedModelInUseHasNothingOnIt(): void {
+		self::standIn(self::NEW);
+		$built = self::OLD . '-aps';
+		self::loaded([$built => 0]);
+		self::assertFalse(self::gpuUnused(), 'a contract of before the key');
+		self::card('');
+		self::assertFalse(self::gpuUnused(), 'a server without a card');
+		self::assertSame([], self::calls(), 'with no card the engine is not asked');
+
+		foreach (['nvidia', 'amd', 'intel'] as $vendor) {
+			self::card($vendor);
+			self::assertTrue(self::gpuUnused(), $vendor);
+		}
+		foreach ([
+			'nothing loaded' => [],
+			'another Model loaded' => ['bge-m3:latest' => 0, self::NEW => 0],
+			'one byte on the card' => [$built => 1],
+			'all of it on the card, and another Model on the processor' => [$built => 4_600_000_000, 'bge-m3:latest' => 0],
+		] as $case => $models) {
+			self::loaded($models);
+			self::assertFalse(self::gpuUnused(), $case);
+		}
+
+		self::connector(self::STAND_IN . 'v1', self::OLD);
+		self::loaded([self::OLD => 0]);
+		self::assertTrue(self::gpuUnused(), 'a Model the suite has not built its own from');
+
+		self::contractOf([self::model(self::OLD)], self::NOBODY);
+		self::assertFalse(self::gpuUnused(), 'an engine that does not answer');
 	}
 
 	public function testAModelTheContractDoesNotOfferOrTheOneInUseIsRefused(): void {
@@ -251,9 +289,8 @@ final class ModelSwitchTest extends SeamTestCase {
 	}
 
 	public function testAnEngineThatDoesNotAnswerLeavesTheOldModelInUse(): void {
-		$nobody = 'http://127.0.0.1:' . (self::PORT + 1) . '/';
-		self::contractOf([self::model(self::OLD), self::model(self::NEW)], $nobody);
-		self::connector($nobody . 'v1', self::OLD . '-aps');
+		self::contractOf([self::model(self::OLD), self::model(self::NEW)], self::NOBODY);
+		self::connector(self::NOBODY . 'v1', self::OLD . '-aps');
 		self::switchTo(self::NEW);
 		self::switchJob();
 		self::assertSame('El motor no responde.', self::view()['switch']['error']);
@@ -425,6 +462,23 @@ final class ModelSwitchTest extends SeamTestCase {
 	/** @return array{status: int, data: mixed} $person's answer to switching to $model */
 	private static function switchTo(string $model, ?string $person = null): array {
 		return self::ocs($person ?? self::$admin, 'POST', self::MODEL, ['model' => $model]);
+	}
+
+	/** Whether «Modelo» would say that the card isn't used. */
+	private static function gpuUnused(): bool {
+		$answer = self::ocs(self::$admin, 'GET', self::GPU);
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data']['unused'];
+	}
+
+	/** Writes the card's vendor in the «IA» contract, '' on a server without one. */
+	private static function card(string $vendor): void {
+		self::occ('config:app:set', 'ia', 'gpu_vendor', '--type=string', '--value=' . $vendor);
+	}
+
+	/** @param array<string, int> $models the Models the stand-in has loaded, each one's bytes on the card by its tag */
+	private static function loaded(array $models): void {
+		file_put_contents(self::$dir . '/loaded', json_encode((object)$models));
 	}
 
 	/**

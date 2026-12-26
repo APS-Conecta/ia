@@ -18,6 +18,10 @@ const SAVE = /\/api\/v1\/admin\/settings$/
 const ESTADO = /\/api\/v1\/admin\/estado$/
 /** The start of a switch of the Model. */
 const SWITCH = /\/api\/v1\/admin\/model$/
+/** Whether the server's graphics card goes unused. */
+const GPU = /\/api\/v1\/admin\/gpu$/
+/** What «Modelo» says when it does. */
+const UNUSED = 'La tarjeta gráfica del servidor no se está usando'
 /** The answer about who the person is. */
 const ME = /\/api\/v1\/me$/
 
@@ -106,23 +110,27 @@ test('«Configuración»\'s tabs work with the arrow keys and at 390 px', async 
 	await login(page, admin)
 	await open(page, '#configuracion')
 	const general = page.getByRole('tab', { name: 'General', exact: true })
+	const search = page.getByRole('tab', { name: 'Buscar en documentos', exact: true })
 	const escriba = page.getByRole('tab', { name: 'Escriba Virtual', exact: true })
 	const estado = page.getByRole('tab', { name: 'Estado', exact: true })
-	await expect(page.getByRole('tab')).toHaveText(['General', 'Escriba Virtual', 'Estado'])
+	await expect(page.getByRole('tab')).toHaveText(['General', 'Buscar en documentos', 'Escriba Virtual', 'Estado'])
 	await expect(general).toHaveAttribute('aria-selected', 'true')
 	await expect(shown(page, 'Modelo de voz')).toBeVisible()
 	expect(await fits(page), '«General» at 390 px').toBe(true)
 	await general.focus()
 
 	const voice = shown(page, 'Modelo de voz')
+	const documents = page.getByRole('list', { name: 'Documentos que faltan' })
 	const users = page.getByText('Lo usa todo el personal.', { exact: true })
 	const last = shown(page, 'Último trabajo terminado')
 	for (const [key, tab, hash, data] of [
+		['ArrowRight', search, /#configuracion\/buscar$/, documents],
 		['ArrowRight', escriba, /#configuracion\/escriba$/, users],
 		['ArrowRight', estado, /#configuracion\/estado$/, last],
 		['ArrowRight', general, /#configuracion$/, voice],
 		['ArrowLeft', estado, /#configuracion\/estado$/, last],
 		['ArrowLeft', escriba, /#configuracion\/escriba$/, users],
+		['ArrowLeft', search, /#configuracion\/buscar$/, documents],
 		['ArrowLeft', general, /#configuracion$/, voice],
 	]) {
 		await page.keyboard.press(key)
@@ -159,7 +167,7 @@ test('«Configuración» shows its tabs once the server says the person administ
 		await expect(page.getByRole('tab')).toHaveCount(0)
 		await expect(microphone).toHaveCount(0)
 		held.release()
-		await expect(page.getByRole('tab')).toHaveCount(3)
+		await expect(page.getByRole('tab')).toHaveCount(4)
 		await page.unroute(ME)
 	})
 
@@ -328,6 +336,83 @@ test('«Modelo» says why a switch failed or was refused, and that the Model lef
 		await expect(offered(page).getByRole('button')).toHaveCount(0)
 		await page.unroute(SAVE)
 	})
+})
+
+test('«Modelo» says that the graphics card is not used, without making the page wait for it', async ({ page, admin }) => {
+	const notice = page.getByText(UNUSED, { exact: true })
+	let now = {}
+	await changeAnswer(page, SAVE, (data) => withModelo(data, now))
+	await login(page, admin)
+
+	for (const [width, height] of [[390, 844], [1366, 768]]) {
+		await test.step(`the page is there before the answer, then the notice, at ${width} px`, async () => {
+			await page.setViewportSize({ width, height })
+			const held = hold()
+			await changeAnswer(page, GPU, async () => {
+				await held.until
+				return { unused: true }
+			})
+			await open(page, '#configuracion')
+			await expect(offered(page)).toHaveCount(2)
+			await expect(notice).toHaveCount(0)
+			held.release()
+			await expect(notice).toBeVisible()
+			await expect(page.getByText('Las respuestas de «IA» tardan más de lo que podrían, porque el modelo corre en el procesador. Pide a quien mantiene el servidor que revise el controlador de la tarjeta.', { exact: false })).toBeVisible()
+			expect(await fits(page), `«Modelo» with the notice at ${width} px`).toBe(true)
+			await page.unroute(GPU)
+		})
+	}
+
+	await test.step('after a switch it asks about the new Model', async () => {
+		await page.clock.install()
+		now = { switch: switching('check', 100) }
+		await changeAnswer(page, GPU, () => ({ unused: now.model !== E4B.model }))
+		await open(page, '#configuracion')
+		await expect(notice).toBeVisible()
+		now = { model: E4B.model }
+		await page.clock.runFor(5_000)
+		await expect(row(page, E4B)).toContainText('En uso')
+		await expect(notice).toHaveCount(0)
+		await page.unroute(GPU)
+	})
+
+	await test.step('the answer about the replaced Model, come late, changes nothing', async () => {
+		now = { switch: switching('check', 100) }
+		const held = hold()
+		await changeAnswer(page, GPU, async () => {
+			if (now.model === E4B.model) {
+				return { unused: true }
+			}
+			await held.until
+			return { unused: false }
+		})
+		const late = page.waitForRequest(GPU)
+		await open(page, '#configuracion')
+		await late
+		now = { model: E4B.model }
+		await page.clock.runFor(5_000)
+		await expect(notice).toBeVisible()
+		held.release()
+		await (await (await late).response()).finished()
+		await expect(notice).toBeVisible()
+		await page.unroute(GPU)
+	})
+
+	for (const [what, answer] of [
+		['a card in use, or no card', ocsAnswer({ unused: false })],
+		['a refused question', { status: 500, body: '' }],
+	]) {
+		await test.step(`${what}: no notice and no error`, async () => {
+			await page.route(GPU, (route) => route.fulfill(answer))
+			const answered = page.waitForResponse(GPU)
+			await open(page, '#configuracion')
+			await (await answered).finished()
+			await expect(offered(page)).toHaveCount(2)
+			await expect(notice).toHaveCount(0)
+			await expect(page.locator('.toastify')).toHaveCount(0)
+			await page.unroute(GPU)
+		})
+	}
 })
 
 test('«Modelo» stops asking once the person leaves it', async ({ page, admin }) => {

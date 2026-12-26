@@ -3,6 +3,9 @@
 		<NcNoteCard v-if="modelSwitch.offList" type="warning">
 			{{ models.model }} ya no está en la lista de modelos aprobados. Sigue respondiendo, pero {{ modelSwitch.allowed ? 'elige otro de la lista' : 'pide a un administrador de Nextcloud que elija otro' }}.
 		</NcNoteCard>
+		<NcNoteCard v-if="gpuUnused" type="warning" heading="La tarjeta gráfica del servidor no se está usando">
+			Las respuestas de «IA» tardan más de lo que podrían, porque el modelo corre en el procesador. Pide a quien mantiene el servidor que revise el controlador de la tarjeta.
+		</NcNoteCard>
 		<dl class="models">
 			<dt>Modelo</dt>
 			<dd>{{ inUse ? `${inUse.name} (${inUse.model})` : (models.model || 'Sin configurar') }}</dd>
@@ -87,7 +90,7 @@ export default {
 
 	emits: ['changed'],
 	setup: () => ({ gb }),
-	data: () => ({ starting: false, timer: null, asked: 0 }),
+	data: () => ({ starting: false, timer: null, asked: 0, gpuUnused: false }),
 	computed: {
 		inUse() {
 			return this.modelSwitch.offered.find(({ model }) => model === this.models.model)
@@ -107,6 +110,7 @@ export default {
 	},
 
 	watch: {
+		'models.model': { immediate: true, handler: 'askGpu' },
 		pending: {
 			immediate: true,
 			handler(pending) {
@@ -124,6 +128,14 @@ export default {
 	},
 
 	methods: {
+		async askGpu(model) {
+			const { unused } = await ocsGet('admin/gpu').catch(() => ({ unused: false }))
+			// A switch may have ended since.
+			if (model === this.models.model) {
+				this.gpuUnused = unused
+			}
+		},
+
 		async start(model) {
 			this.starting = true
 			++this.asked

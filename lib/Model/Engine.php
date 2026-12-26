@@ -15,8 +15,8 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * The Engine that serves the Model, Ollama, which only the Model switch calls (ADR 0006): it
- * looks up, downloads, tries and deletes Models. No document's text goes here: what the Model writes is asked
+ * The Engine that serves the Model, Ollama, which only «Modelo» calls (ADR 0006): it looks up, downloads,
+ * tries and deletes Models, and sees whether the one in use is on the graphics card. No document's text goes here: what the Model writes is asked
  * through ModelGateway. Every failure is an Unavailable with its reason in Spanish.
  */
 class Engine {
@@ -87,6 +87,18 @@ class Engine {
 		if ($answer->getStatusCode() !== 200) {
 			throw new Unavailable('Se descargó, pero no respondió a la prueba.');
 		}
+	}
+
+	/** Whether the server has a graphics card and the Model in use, loaded, has nothing on it; without an answer, it doesn't say so. */
+	public function gpuUnused(): bool {
+		$model = $this->settings->models()['model'];
+		try {
+			$answer = $this->settings->hasGpu() ? json_decode((string)$this->ask('GET', 'ps', [])->getBody(), true) : null;
+		} catch (Unavailable) {
+			return false;
+		}
+		$onCard = array_column($answer['models'] ?? [], 'size_vram', 'name');
+		return ($onCard[$model . Settings::BUILT] ?? $onCard[$model] ?? null) === 0;
 	}
 
 	/**

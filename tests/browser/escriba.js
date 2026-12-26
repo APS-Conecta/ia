@@ -205,11 +205,15 @@ async function menuItems(button) {
 	return (await openMenu(button)).getByRole('menuitem')
 }
 
-/** Makes the browser refuse the microphone, keeping the real getUserMedia in window.getUserMedia. */
+/** Makes the browser refuse the microphone, each time counted in window.iaRefused, keeping the real getUserMedia in window.getUserMedia. */
 function refuseMicrophone(page) {
 	return page.evaluate(() => {
 		window.getUserMedia = navigator.mediaDevices.getUserMedia
-		navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+		window.iaRefused = 0
+		navigator.mediaDevices.getUserMedia = () => {
+			window.iaRefused++
+			return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+		}
 	})
 }
 
@@ -219,6 +223,40 @@ function allowMicrophone(page) {
 		navigator.mediaDevices.getUserMedia = window.getUserMedia
 	})
 }
+
+/**
+ * Keeps what the page asks the browser's microphone for, from its next load on: in window.iaAsked the id of each
+ * microphone asked for (null for the default one), in window.iaStreams each stream opened.
+ */
+function watchMicrophone(page) {
+	return page.addInitScript(() => {
+		window.iaAsked = []
+		window.iaStreams = []
+		const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+		navigator.mediaDevices.getUserMedia = async (constraints) => {
+			window.iaAsked.push(constraints.audio.deviceId?.exact ?? null)
+			const stream = await ask(constraints)
+			window.iaStreams.push(stream)
+			return stream
+		}
+	})
+}
+
+/** The ids of the microphones the page has asked for, as watchMicrophone() keeps them. */
+const asked = (page) => page.evaluate(() => window.iaAsked)
+
+/** How many of the streams watchMicrophone() keeps are open. */
+const listening = (page) => page.evaluate(() => window.iaStreams.filter((stream) => stream.active).length)
+
+/** The microphones the browser offers besides its default one, as { id, label }. */
+function inputs(page) {
+	return page.evaluate(async () => (await navigator.mediaDevices.enumerateDevices())
+		.filter((device) => device.kind === 'audioinput' && !['', 'default', 'communications'].includes(device.deviceId))
+		.map((device) => ({ id: device.deviceId, label: device.label })))
+}
+
+/** The bar of the microphone's level. */
+const meter = (page) => page.getByRole('meter', { name: 'Nivel de sonido' })
 
 /** The id of the Meeting the page shows. */
 const shown = (page) => Number(/#escriba\/(\d+)$/.exec(page.url())[1])
@@ -254,4 +292,4 @@ const DESTINATIONS = /\/api\/v1\/destinations$/
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, OFFLINE, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, meetingStarted, menuItems, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, select, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads }
+module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, OFFLINE, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, asked, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, inputs, listening, meetingStarted, menuItems, meter, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, select, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads, watchMicrophone }

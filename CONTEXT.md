@@ -222,7 +222,8 @@ _Avoid_: modelo semántico
 
 **Unread file** (archivo sin leer):
 A file the suite's reader could not get text from, kept by its id with the reason: it asks for a password, it is damaged,
-it holds only images with no text, it is too large. It is not tried again until it changes or someone asks.
+it holds only images with no text, it is too large. It is not tried again until it changes or someone asks
+(«Leer de nuevo»). Whoever administers «IA» sees the names of those they can open; the rest are a count.
 _Avoid_: error, archivo fallido
 
 **Answer source** (fuente de una respuesta):
@@ -244,13 +245,14 @@ _Avoid_: maintenance window, night batch
 
 **«Configuración»**:
 Where those who administer «IA» set it up and see how it is doing, at the foot of its menu: Nextcloud's admins and
-the groups «IA»'s page in Nextcloud's administration is delegated to. Its tabs are «General», «Escriba Virtual» and
-«Estado». The rest of the staff see only the microphone of their browser and the Destinations they can open.
+the groups «IA»'s page in Nextcloud's administration is delegated to. Its tabs are «General»,
+«Buscar en documentos», «Escriba Virtual» and «Estado». The rest of the staff see only the microphone of their browser
+and the Destinations they can open.
 _Avoid_: ajustes, settings page
 
 **Engine** (motor):
 The server of the suite that holds the Models and runs the one in use, and the embedding model. «IA» calls it only for a
-Model switch and for vectors.
+Model switch, for vectors, and to know whether the Model in use is on the graphics card.
 _Avoid_: backend, runtime
 
 **Model switch** (cambio de modelo):

@@ -94,6 +94,19 @@ export function clock(seconds) {
 }
 
 /**
+ * The lines of a Transcript, live or finished: $pieces and the $muted stretches, with their marks, in recording time.
+ *
+ * @param pieces
+ * @param muted
+ */
+export function transcriptLines(pieces, muted) {
+	return [
+		...pieces.map((piece) => ({ ...piece, key: `piece-${piece.sequence}` })),
+		...muted.map((stretch) => ({ ...stretch, key: `muted-${stretch.offset}` })),
+	].sort((a, b) => a.offset - b.offset)
+}
+
+/**
  * Milliseconds in $samples, rounded up so that no Piece lasts 0.
  *
  * @param samples
@@ -142,7 +155,6 @@ class Cutter {
 		this.energy = 0
 		this.inFrame = 0
 		this.quiet = 0
-		this.loudness = 0
 	}
 
 	push(chunk) {
@@ -153,8 +165,7 @@ class Cutter {
 			this.samples[this.length++] = sample
 			this.energy += sample * sample
 			if (++this.inFrame === FRAME) {
-				this.loudness = Math.sqrt(this.energy / FRAME)
-				this.quiet = this.loudness < QUIET ? this.quiet + FRAME : 0
+				this.quiet = Math.sqrt(this.energy / FRAME) < QUIET ? this.quiet + FRAME : 0
 				this.energy = 0
 				this.inFrame = 0
 				if (this.length >= SHORTEST && this.quiet >= PAUSE) {
@@ -204,10 +215,10 @@ class Cutter {
 
 /**
  * The recording this page holds, for the views: which Meeting, its title, whether it is paused, the
- * seconds heard, whether the microphone is muted («Silenciar»), the microphone's level (0 to 1), the Pieces
+ * seconds heard, whether the microphone is muted («Silenciar»), the microphone's level (0 to 1) and its word, the Pieces
  * cut so far and those the server refused, and whether Pieces wait in this browser because their upload failed.
  */
-export const recording = reactive({ meeting: null, title: '', paused: false, muted: false, seconds: 0, level: 0, word: 'Bien', volume: Number(remembered(VOLUME_KEY) ?? 100), cut: 0, refused: 0, held: false, test: null })
+export const recording = reactive({ meeting: null, title: '', paused: false, muted: false, seconds: 0, level: 0, word: '', volume: Number(remembered(VOLUME_KEY) ?? 100), cut: 0, refused: 0, held: false, test: null })
 
 let capture = null
 let cutter = null
@@ -348,20 +359,30 @@ export function setVolume(percent) {
 let quietFor = 0
 let clipFor = 0
 
-/** The word for the level of $batch, the signal after the volume: «Muy alto: se satura», «Muy bajo» or «Bien». */
-function wordFor(batch) {
+/** Starts the level afresh: an empty bar, and no word until a batch is heard. */
+function resetLevel() {
+	Object.assign(recording, { level: 0, word: '' })
+	quietFor = 0
+	clipFor = 0
+}
+
+/** Shows the level of $batch, the signal after the volume: its bar, and its word «Muy alto: se satura», «Muy bajo» or «Bien». */
+function showLevel(batch) {
 	let peak = 0
 	let energy = 0
 	for (const sample of batch) {
 		peak = Math.max(peak, Math.abs(sample))
 		energy += sample * sample
 	}
-	quietFor = Math.sqrt(energy / batch.length) < QUIET ? quietFor + batch.length : 0
+	const loudness = Math.sqrt(energy / batch.length)
+	quietFor = loudness < QUIET ? quietFor + batch.length : 0
 	clipFor = peak >= CLIP ? CLIP_FOR : Math.max(0, clipFor - batch.length)
+	recording.level = Math.min(1, Math.max(0, (20 * Math.log10(loudness) + 60) / 60))
 	if (clipFor > 0) {
-		return 'Muy alto: se satura'
+		recording.word = 'Muy alto: se satura'
+	} else {
+		recording.word = quietFor >= QUIET_FOR ? 'Muy bajo' : 'Bien'
 	}
-	return quietFor >= QUIET_FOR ? 'Muy bajo' : 'Bien'
 }
 
 /** The browser's default microphone, as microphones() offers it. */
@@ -381,15 +402,22 @@ export async function microphones() {
 }
 
 /**
- * Opens the microphone $microphone (an id from microphones(); '' for the browser's default) and
- * the capture worklet, before the Meeting exists: a refused microphone starts no Meeting. What it
- * hears is dropped until record().
+ * Opens the microphone this browser remembers, or its default one when none is remembered or that
+ * one is gone, and the capture worklet, before the Meeting exists: a refused microphone starts no
+ * Meeting. What it hears is dropped until record().
  *
- * @param microphone
  * @throws when the microphone or the worklet cannot be used
  */
-export async function listen(microphone = '') {
-	const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: microphone === '' ? undefined : { exact: microphone }, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+export async function listen() {
+	const microphone = remembered(MICROPHONE_KEY, '')
+	const open = (deviceId) => navigator.mediaDevices.getUserMedia({ audio: { deviceId, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+	const stream = await open(microphone === '' ? undefined : { exact: microphone }).catch((error) => {
+		// No microphone has that id: it is gone.
+		if (error.name === 'OverconstrainedError') {
+			return open()
+		}
+		throw error
+	})
 	const context = new AudioContext()
 	try {
 		await context.resume()
@@ -411,29 +439,42 @@ export async function listen(microphone = '') {
 /** Seconds «Probar» records before it plays them back. */
 export const TEST_SECONDS = 5
 
+let leaveTest = () => {}
+/** Ends the «Probar» under way, if any: the person left the page. */
+export const stopTest = () => leaveTest()
+
 /**
- * «Probar»: records TEST_SECONDS of the chosen microphone at the chosen volume, plays them back and lets the microphone
- * go. Nothing is sent: the samples stay in this function. recording.test says the step: 'recording', 'playing' or null.
+ * «Probar»: records TEST_SECONDS of the chosen microphone at the chosen volume, showing its level, plays them back and
+ * lets the microphone go, sooner when stopTest() ends it. Nothing is sent: the samples stay in this function.
+ * recording.test says the step: 'recording', 'playing' or null.
  */
 export async function testMicrophone() {
 	if (capture !== null || recording.test !== null) {
 		return
 	}
 	recording.test = 'recording'
+	resetLevel()
+	const left = new Promise((resolve) => {
+		leaveTest = () => resolve(true)
+	})
 	try {
-		await listen(remembered(MICROPHONE_KEY, ''))
+		await listen()
 		const heard = []
-		await new Promise((done) => {
+		const gone = await Promise.race([left, new Promise((done) => {
 			let length = 0
 			capture.node.port.onmessage = ({ data }) => {
 				heard.push(data)
+				showLevel(data)
 				length += data.length
 				if (length >= TEST_SECONDS * RATE) {
-					done()
+					done(false)
 				}
 			}
-		})
+		})])
 		capture.node.port.onmessage = null
+		if (gone) {
+			return
+		}
 		recording.test = 'playing'
 		const samples = new Float32Array(heard.reduce((sum, batch) => sum + batch.length, 0))
 		heard.reduce((at, batch) => (samples.set(batch, at), at + batch.length), 0)
@@ -442,10 +483,10 @@ export async function testMicrophone() {
 		const player = capture.context.createBufferSource()
 		player.buffer = buffer
 		player.connect(capture.context.destination)
-		await new Promise((done) => {
+		await Promise.race([left, new Promise((done) => {
 			player.onended = done
 			player.start()
-		})
+		})])
 	} catch (error) {
 		console.error('ia: the microphone test failed', error)
 		showError(MICROPHONE_REFUSED)
@@ -478,9 +519,8 @@ export function release() {
 export async function record(meeting, title, taken = []) {
 	await kept
 	const last = [...taken, ...queue.filter((piece) => piece.meeting === meeting)].reduce((latest, piece) => piece.sequence > latest.sequence ? piece : latest, { sequence: -1, offset: 0, duration: 0 })
-	Object.assign(recording, { meeting, title, paused: false, muted: false, seconds: 0, level: 0, word: 'Bien', cut: 0, refused: 0 })
-	quietFor = 0
-	clipFor = 0
+	Object.assign(recording, { meeting, title, paused: false, muted: false, seconds: 0, cut: 0, refused: 0 })
+	resetLevel()
 	cutter = new Cutter((piece) => {
 		recording.cut++
 		const held = { meeting, ...piece }
@@ -506,8 +546,7 @@ export async function record(meeting, title, taken = []) {
 			cutter.skip(data.length)
 		} else {
 			cutter.push(data)
-			recording.word = wordFor(data)
-			recording.level = Math.min(1, Math.max(0, (20 * Math.log10(cutter.loudness) + 60) / 60))
+			showLevel(data)
 		}
 		recording.seconds = Math.floor((cutter.offset + cutter.length) / RATE)
 	}

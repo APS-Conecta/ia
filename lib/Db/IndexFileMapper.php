@@ -60,6 +60,32 @@ class IndexFileMapper extends QBMapper {
 		return $this->findEntities($query);
 	}
 
+	/** @return array<int, list<int>> the files in line and the Unread files, by their state, without what is only noted: a turn has yet to say whether that is a document */
+	public function byState(): array {
+		$query = $this->db->getQueryBuilder();
+		$rows = $query->select('file_id', 'state')->from($this->getTableName())
+			->where($query->expr()->neq('state', $query->createNamedParameter(IndexFile::NOTED, IQueryBuilder::PARAM_INT)))
+			->executeQuery();
+		$files = [IndexFile::WAITING => [], IndexFile::NIGHT => [], IndexFile::UNREAD => []];
+		while (($row = $rows->fetch()) !== false) {
+			$files[(int)$row['state']][] = (int)$row['file_id'];
+		}
+		$rows->closeCursor();
+		return $files;
+	}
+
+	/** Puts every Unread file back in line, to be read by day too, as if the reader had never been asked for it. */
+	public function readAgain(): void {
+		$query = $this->db->getQueryBuilder();
+		$query->update($this->getTableName())
+			->set('noted', $query->func()->add('noted', $query->expr()->literal(1, IQueryBuilder::PARAM_INT)))
+			->set('state', $query->createNamedParameter(IndexFile::WAITING, IQueryBuilder::PARAM_INT))
+			->set('etag', $query->createNamedParameter(null))
+			->set('reason', $query->createNamedParameter(null))
+			->where($query->expr()->eq('state', $query->createNamedParameter(IndexFile::UNREAD, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
 	/** The next file to read, those for Off hours only when $offHours and after the rest, or null. */
 	public function next(bool $offHours): ?IndexFile {
 		$query = $this->db->getQueryBuilder();

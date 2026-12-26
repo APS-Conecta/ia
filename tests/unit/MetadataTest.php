@@ -127,6 +127,30 @@ class MetadataTest extends TestCase {
 	}
 
 	/**
+	 * «Buscar en documentos» has one door: each route for the staff that uses anything of OCA\Ia\Search goes through
+	 * ApiController::searching, which asks Access::search. A new one without it fails here (APS-Conecta/ia#220).
+	 */
+	public function testEveryRouteOfBuscarEnDocumentosGoesThroughItsDoor(): void {
+		$services = [];
+		foreach ((new ReflectionClass(ApiController::class))->getConstructor()->getParameters() as $parameter) {
+			if (str_starts_with((string)$parameter->getType(), 'OCA\\Ia\\Search\\')) {
+				$services[] = $parameter->getName();
+			}
+		}
+		$source = file(self::APP_DIR . '/lib/Controller/ApiController.php');
+		$routes = [];
+		foreach ($this->actions(ApiController::class) as $method) {
+			$body = implode('', array_slice($source, $method->getStartLine() - 1, $method->getEndLine() - $method->getStartLine() + 1));
+			if ($method->getAttributes(NoAdminRequired::class) !== [] && preg_match('/\$this->(?:' . implode('|', $services) . ')\b/', $body) === 1) {
+				$routes[] = $method->getName();
+				self::assertStringContainsString('return $this->searching(', $body, "{$method->getName()} must go through searching()");
+			}
+		}
+		// The routes whose refusal SearchSettingsTest reads: a new one goes there too.
+		self::assertSame(['search', 'question', 'passageText'], $routes);
+	}
+
+	/**
 	 * The vendored library ships its licence beside its code: the LGPL-3.0, the GPL-3.0 it
 	 * supplements, and a NOTICE of the change made to it (scripts/vendor-pdfparser.sh).
 	 */

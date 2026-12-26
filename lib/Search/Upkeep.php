@@ -47,8 +47,6 @@ class Upkeep {
 	private const SCANNED_BY_DAY = 5;
 	/** Passages without a vector that wait for Off hours when there are more: a day's documents have less, a first pass and another model more. */
 	private const EMBEDDED_BY_DAY = 100;
-	/** Files erased per request: Elasticsearch takes up to 65,536 ids in one. */
-	private const ERASED = 10_000;
 	/** The date of the last night whose comparison ended, as Settings::offHoursDate gives it. */
 	private const COMPARED = 'index_compared';
 
@@ -142,7 +140,7 @@ class Upkeep {
 				$this->index->relocate($id, [$id, ...$above[$folder]]);
 			}
 		}
-		foreach (array_chunk(array_keys(array_diff_key($held, $seen)), self::ERASED) as $gone) {
+		foreach (array_chunk(array_keys(array_diff_key($held, $seen)), PassageIndex::IDS) as $gone) {
 			$this->index->remove(...$gone);
 		}
 		return $seen;

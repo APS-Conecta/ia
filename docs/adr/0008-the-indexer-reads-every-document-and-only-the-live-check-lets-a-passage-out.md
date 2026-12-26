@@ -7,7 +7,7 @@
 
 Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/ia/issues/208), ticket #210); how the index
 follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213);
-the Answer, 2026-12-26 (ticket #214); the Topic, 2026-12-26 (ticket #215).
+the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220); the Topic, 2026-12-26 (ticket #215).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -34,6 +34,12 @@ text that not every staff member can open. The IA account can't read it: it open
   that doesn't exist), `Access::file` opens each file as
   that person, before any of its text leaves the server, and the version read must be the one the file has now
   (`Search::ask`). What is dropped gives its place to the next best, and the answer never says so.
+- **Who may ask.** All staff, until whoever administers «IA» turns the section off or limits it to groups. Every route of it
+  goes through one check (`ApiController::searching`, `Access::search`), asked each time. Turning it off or limiting it ends
+  without an Answer the Runs in line of whoever is left out (`Section::save`): their tasks, which carry the text, are deleted.
+  The index goes on being built, so that everything is ready when the section is on again.
+- **Who sees the name of an Unread file.** Whoever administers «IA» and can open it now, by the same `Access::file`; the others
+  are a count (`Section::unread`).
 - **What a Question keeps** (`Question`). In the database: what was asked, the words searched, each source's file id, version
   and position, the Answer, and the id of the first Question of its Topic, unless it is that one. Never a passage's text:
   opening the Question reads it from the index again. The task that asks the Model carries the text until it ends, as

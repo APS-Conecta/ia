@@ -28,6 +28,8 @@ class PassageIndex {
 	private const FORMAT = 3;
 	/** Passages stored per request: a request much larger than this one could fill Elasticsearch's 512 MB. */
 	private const BATCH = 500;
+	/** Files named per request: Elasticsearch takes up to 65,536 ids in one. */
+	public const IDS = 10_000;
 	/** Seconds a call may take. */
 	private const TIMEOUT = 30;
 	/** Seconds a call that changes every passage of a folder may take. */
@@ -127,6 +129,17 @@ class PassageIndex {
 			}
 		} while (count($hits) === self::PAGE);
 		return $held;
+	}
+
+	/**
+	 * How many files it holds, without those of $except.
+	 *
+	 * @param list<int> $except
+	 * @throws Unavailable
+	 */
+	public function files(array $except): int {
+		$count = fn (array ...$among): int => $this->ask('POST', self::name() . '/_count', json_encode(['query' => ['bool' => ['filter' => [['term' => ['position' => 0]], ...$among]]]], JSON_THROW_ON_ERROR))['count'] ?? 0;
+		return $count() - array_sum(array_map(static fn (array $ids): int => $count(['terms' => ['file' => $ids]]), array_chunk($except, self::IDS)));
 	}
 
 	/**

@@ -30,7 +30,8 @@ Accepted, 2026-12-07 (owner's grill, spec [APS-Conecta/ia#110](https://github.co
   and [0006](https://github.com/APS-Conecta/gestion-aio/blob/4e5d1260fda1ca387bb6fa7ee6022fc60188c594/docs/adr/0006-the-suite-ai-serves-a-model-of-the-release-s-list-fitted-to-each-server.md):
   «Modelo» in «Configuración» manages Models on the Engine itself (`Engine`). It downloads one, checks that it
   answers one fixed word, points the standard connector at it and deletes the one it replaced, or the one it downloaded
-  when the switch fails (APS-Conecta/ia#251). The second, amended 2026-12-26 (APS-Conecta/ia#213) with the installer's
+  when the switch fails (APS-Conecta/ia#251). On a server whose contract names a graphics card (`gpu_vendor`), it also
+  asks the Engine whether the Model in use is loaded with nothing on the card (APS-Conecta/ia#250). The second, amended 2026-12-26 (APS-Conecta/ia#213) with the installer's
   APS-Conecta/gestion-aio#375: «Buscar en documentos» asks the Engine for the vectors of its Passages and of each
   Question (`Embeddings`), at the address and of the embedding model that the installer's contract gives (`embeddings`),
   because Nextcloud 34's AI layer has no task that gives a vector. The embedding model writes nothing. All that the Model

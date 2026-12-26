@@ -153,7 +153,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import EscribaMicrophone from './EscribaMicrophone.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { clock, endMeeting, listen, MICROPHONE_REFUSED, mute, pause, record, recording, release, resume, STATES, unmute } from './escriba.js'
+import { clock, endMeeting, listen, MICROPHONE_REFUSED, mute, pause, record, recording, release, resume, STATES, transcriptLines, unmute } from './escriba.js'
 import { mdiMicrophone, mdiMicrophoneMessage, mdiMicrophoneOff, mdiPause, mdiPlay, mdiStop } from './icons.js'
 import { when } from './reviews.js'
 
@@ -206,12 +206,9 @@ export default {
 			return this.meeting.muted.at(-1)?.duration === null
 		},
 
-		/** The live list: the settled Pieces and the muted stretches with their marks, in recording time. */
+		/** The live list: the settled Pieces and the muted stretches. */
 		lines() {
-			return [
-				...this.settled.map((piece) => ({ ...piece, key: `piece-${piece.sequence}` })),
-				...this.meeting.muted.map((stretch) => ({ ...stretch, key: `muted-${stretch.offset}` })),
-			].sort((a, b) => a.offset - b.offset)
+			return transcriptLines(this.settled, this.meeting.muted)
 		},
 
 		/** The Pieces cut and not yet back as text: those this page cut, or those the server holds. */
@@ -273,7 +270,7 @@ export default {
 			}
 		},
 
-		/** «Continuar grabación»: with the browser's default microphone, records on into this Meeting. */
+		/** «Continuar grabación»: with the microphone this browser remembers, records on into this Meeting. */
 		async goOn() {
 			this.switching = true
 			try {
