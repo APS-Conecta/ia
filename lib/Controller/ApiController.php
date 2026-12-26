@@ -25,6 +25,7 @@ use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Review\Reviews;
 use OCA\Ia\Run\Estado;
+use OCA\Ia\Search\Answers;
 use OCA\Ia\Search\Search;
 use OCA\Ia\Settings\Admin;
 use OCA\Ia\Settings\Settings;
@@ -74,7 +75,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaPiece from ResponseDefinitions
  * @psalm-import-type IaCarryOver from ResponseDefinitions
  * @psalm-import-type IaDestination from ResponseDefinitions
- * @psalm-import-type IaPassage from ResponseDefinitions
+ * @psalm-import-type IaQuestion from ResponseDefinitions
  * @psalm-import-type IaPassageText from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
@@ -100,6 +101,7 @@ class ApiController extends OCSController {
 	private const NO_RUN = 'No encontramos ese trabajo.';
 	private const NO_MEETING = 'No encontramos esa reunión.';
 	private const NO_DESTINATION = 'No encontramos ese destino.';
+	private const NO_QUESTION = 'Esta pregunta ya no está. Pregunta de nuevo.';
 	private const NO_PASSAGE = 'Este texto cambió o ya no puedes abrirlo. Busca de nuevo.';
 
 	public function __construct(
@@ -122,6 +124,7 @@ class ApiController extends OCSController {
 		private ModelSwitch $modelSwitch,
 		private Engine $engine,
 		private Search $search,
+		private Answers $answers,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -1158,12 +1161,13 @@ class ApiController extends OCSController {
 	/**
 	 * «Buscar en documentos»: the passages of the documents the caller can open that answer a question, best first
 	 *
-	 * At most 6. The question goes in the body, so that no access log holds it, and is not kept.
+	 * At most 6. The question goes in the body, so that no access log holds it. It is kept for the caller alone with its
+	 * sources' files and places, never their text, and the Model is asked for its answer, which GET questions/{id} gives.
 	 *
 	 * @param string $question The question, in the caller's words, up to 1000 characters
-	 * @return DataResponse<Http::STATUS_OK, array{passages: list<IaPassage>}, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
-	 * 200: The passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)
+	 * 200: The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)
 	 * 422: The question is empty or too long
 	 * 503: Elasticsearch doesn't answer, or no document was read yet
 	 */
@@ -1171,7 +1175,28 @@ class ApiController extends OCSController {
 	#[UserRateLimit(limit: self::SEARCH_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/search')]
 	public function search(#[\SensitiveParameter] string $question): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse(['passages' => $this->search->ask($this->user(), $question)]));
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question)));
+	}
+
+	/**
+	 * A question the caller asked, its sources checked again: those they can still open, and its answer while that is all of them
+	 *
+	 * The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not
+	 * known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source
+	 * changed or can no longer be opened).
+	 *
+	 * @param int $id The question's id
+	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: The question; each statement of its answer names its passages by their place in the list, from 1
+	 * 404: The same for another person's question, an administrator asking or not, and for one that doesn't exist
+	 * 503: Elasticsearch doesn't answer, or no document was read yet
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/questions/{id}')]
+	public function question(int $id): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->answers->one($this->user(), $id)), self::NO_QUESTION);
 	}
 
 	/**

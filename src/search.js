@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 APS Conecta
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// What an Answer source of «Buscar en documentos» reads as.
+// What an Answer source of «Buscar en documentos» and an Answer in line read as.
 
 import { fullDate } from './bulletins.js'
 
@@ -11,3 +11,16 @@ import { fullDate } from './bulletins.js'
  * @param source
  */
 export const whereText = (source) => `${source.place} · ${fullDate(source.date)}`
+
+/**
+ * Where an Answer under way stands: in line, after how many when that is known, or being written.
+ *
+ * @param answer
+ */
+export function lineText(answer) {
+	if (answer.state === 'working') {
+		// loading-check: status line
+		return 'Escribiendo…'
+	}
+	return answer.ahead ? `En fila: ${answer.ahead} antes` : 'En fila'
+}

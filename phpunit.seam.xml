@@ -44,6 +44,7 @@
             <file>tests/seam/SearchTest.php</file>
         </testsuite>
         <testsuite name="suite-3">
+            <file>tests/seam/AnswersTest.php</file>
             <file>tests/seam/LongReviewTest.php</file>
             <file>tests/seam/MeetingPiecesTest.php</file>
             <file>tests/seam/MenuTest.php</file>

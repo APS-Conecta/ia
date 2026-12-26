@@ -30,13 +30,14 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
 - **Tests at two seams** (APS-Conecta/gestion-aio#162 and spec ia#53, Testing Decisions). Seam 1, `tests/seam/`, reaches the app
   only through its OCS API and occ, against the throwaway instance with the real Model and Speech model. The
   Engine outcomes that the harness's own can't be made to give (a full disk, a stop half-way, a vector that never comes) come from the
-  stand-in `tests/seam/fixtures/engine.php`. A suite's reader that takes its time on demand comes from
+  stand-in `tests/seam/fixtures/engine.php`. The classes of `IndexTestCase` take what the Model writes from it too, but
+  for AnswersTest's one test of the real Model. A suite's reader that takes its time on demand comes from
   `tests/seam/fixtures/reader.php`, which can also pass each document on to the harness's own reader and count them.
-  SearchTest, UpkeepTest and MeaningTest also ask Elasticsearch itself, for what must not be in the index. Seam 2,
-  `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
-  meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it
-  sends; a server answer or browser API it needs outside the instance's control is stubbed in the test
-  (`page.route`, `page.evaluate`). Neither asserts the Model's or the Speech model's wording beyond «not empty».
+  AnswersTest, SearchTest, UpkeepTest and MeaningTest also ask Elasticsearch itself, for what must not be in the index.
+  Seam 2, `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
+  meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it sends;
+  a server answer or browser API it needs outside the instance's control is stubbed in the test (`page.route`,
+  `page.evaluate`). Neither asserts the Model's or the Speech model's wording beyond «not empty».
   CI runs all of both on every PR (`ci.yml`'s `seam` and `browser` jobs). `seam` runs in shards, each on an
   instance of its own: the testsuites of `phpunit.seam.xml` (`suite-1`, `suite-2`, `suite-3`, `phases`), which list
   their classes. A new seam class must go into one shard, as that file's header says; `MetadataTest` fails on a class in

@@ -58,6 +58,8 @@
 				<dd>{{ estado.waiting.reading }}</dd>
 				<dt>Actas de reuniones</dt>
 				<dd>{{ estado.waiting.acta }}</dd>
+				<dt>Respuestas a preguntas</dt>
+				<dd>{{ estado.waiting.answer }}</dd>
 				<dt>Piezas de grabación por transcribir</dt>
 				<dd>{{ estado.waiting.pieces }}</dd>
 				<dt>Último trabajo terminado</dt>
@@ -182,7 +184,8 @@ function ago(at) {
 const late = (meeting) => since(meeting.cutAt) > DAY
 
 /**
- * How «Estado» names a Run: a manual Review stays its requester's, an Acta its Secretario de actas'.
+ * How «Estado» names a Run: a manual Review stays its requester's, an Acta its Secretario de actas',
+ * and an Answer that of whoever asked.
  *
  * @param root0
  * @param root0.kind
@@ -204,6 +207,9 @@ function runName({ kind, name, date }) {
 	}
 	if (kind === 'acta') {
 		return 'Acta de una reunión'
+	}
+	if (kind === 'answer') {
+		return 'Respuesta a una pregunta'
 	}
 	return 'Revisión pedida a mano'
 }

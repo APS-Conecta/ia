@@ -108,10 +108,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import WrittenByAi from './WrittenByAi.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
 import { mdiCheckCircleOutline, mdiOpenInNew, mdiRefresh } from './icons.js'
-import { KINDS, moving, progress, underWay, when } from './reviews.js'
-
-/** Seconds between two looks at a Review still under way. */
-const POLL = 5
+import { KINDS, moving, POLL, progress, underWay, when } from './reviews.js'
 
 /** One Review's report: its findings, each with where it is and a fix, marked as written by AI. */
 export default {

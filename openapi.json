@@ -955,6 +955,7 @@
                             "edition",
                             "reading",
                             "acta",
+                            "answer",
                             "pieces"
                         ],
                         "properties": {
@@ -979,6 +980,10 @@
                                 "format": "int64"
                             },
                             "acta": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "answer": {
                                 "type": "integer",
                                 "format": "int64"
                             },
@@ -1483,6 +1488,66 @@
                     }
                 }
             },
+            "Question": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "question",
+                    "searched",
+                    "passages",
+                    "answer"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "question": {
+                        "type": "string"
+                    },
+                    "searched": {
+                        "type": "string"
+                    },
+                    "passages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Passage"
+                        }
+                    },
+                    "answer": {
+                        "type": "object",
+                        "required": [
+                            "state",
+                            "ahead",
+                            "statements"
+                        ],
+                        "properties": {
+                            "state": {
+                                "type": "string",
+                                "enum": [
+                                    "none",
+                                    "waiting",
+                                    "working",
+                                    "done",
+                                    "failed",
+                                    "gone"
+                                ]
+                            },
+                            "ahead": {
+                                "type": "integer",
+                                "format": "int64",
+                                "nullable": true
+                            },
+                            "statements": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/Statement"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "ReadersPreview": {
                 "type": "object",
                 "required": [
@@ -1661,7 +1726,8 @@
                             "flow",
                             "edition",
                             "reading",
-                            "acta"
+                            "acta",
+                            "answer"
                         ]
                     },
                     "name": {
@@ -1726,6 +1792,25 @@
                     },
                     "name": {
                         "type": "string"
+                    }
+                }
+            },
+            "Statement": {
+                "type": "object",
+                "required": [
+                    "text",
+                    "sources"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string"
+                    },
+                    "sources": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
                     }
                 }
             },
@@ -12002,7 +12087,7 @@
             "post": {
                 "operationId": "api-search",
                 "summary": "«Buscar en documentos»: the passages of the documents the caller can open that answer a question, best first",
-                "description": "At most 6. The question goes in the body, so that no access log holds it, and is not kept.",
+                "description": "At most 6. The question goes in the body, so that no access log holds it. It is kept for the caller alone with its sources' files and places, never their text, and the Model is asked for its answer, which GET questions/{id} gives.",
                 "tags": [
                     "api"
                 ],
@@ -12047,7 +12132,37 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)",
+                        "description": "The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Question"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The question is empty or too long",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -12069,14 +12184,11 @@
                                                 "data": {
                                                     "type": "object",
                                                     "required": [
-                                                        "passages"
+                                                        "message"
                                                     ],
                                                     "properties": {
-                                                        "passages": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/components/schemas/Passage"
-                                                            }
+                                                        "message": {
+                                                            "type": "string"
                                                         }
                                                     }
                                                 }
@@ -12087,8 +12199,146 @@
                             }
                         }
                     },
-                    "422": {
-                        "description": "The question is empty or too long",
+                    "503": {
+                        "description": "Elasticsearch doesn't answer, or no document was read yet",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/ia/api/v1/questions/{id}": {
+            "get": {
+                "operationId": "api-question",
+                "summary": "A question the caller asked, its sources checked again: those they can still open, and its answer while that is all of them",
+                "description": "The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source changed or can no longer be opened).",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "description": "The question's id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The question; each statement of its answer names its passages by their place in the list, from 1",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Question"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The same for another person's question, an administrator asking or not, and for one that doesn't exist",
                         "content": {
                             "application/json": {
                                 "schema": {
