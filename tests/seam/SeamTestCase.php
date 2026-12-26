@@ -481,6 +481,13 @@ abstract class SeamTestCase extends TestCase {
 		self::sql('DELETE FROM *PREFIX*taskprocessing_tasks WHERE id = ' . (int)$tasks[0]['id']);
 	}
 
+	/** Ends the one task of a Run or a Piece that TaskProcessing holds with the answer $output, given here and not by the Model. */
+	protected static function answerTask(string $output): void {
+		$tasks = self::tasks();
+		self::assertCount(1, $tasks);
+		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 3, output = '" . json_encode(['output' => $output]) . "' WHERE id = " . (int)$tasks[0]['id']);
+	}
+
 	/** Leaves the first task that TaskProcessing holds running since $startedAt, as a server that stops with the worker on it does. */
 	protected static function leaveTaskRunning(int $startedAt): void {
 		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 2, started_at = $startedAt WHERE id = " . (int)self::tasks()[0]['id']);

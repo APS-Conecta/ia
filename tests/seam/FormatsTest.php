@@ -67,10 +67,8 @@ final class FormatsTest extends SeamTestCase {
 		self::offHoursNow();
 		// The worker, on the real clock, leaves the task of a tick 5 minutes ahead waiting.
 		self::tickIn(5);
-		$held = self::tasks();
-		self::assertSame(['STATUS_SCHEDULED'], array_column($held, 'status'), 'the tick asks the Review\'s one step');
-		$answer = json_encode(['output' => "TIPO: Falta | DONDE: Inicio | PROBLEMA: Primera falta. | ARREGLO: Agregar un plazo.\nTIPO: Falta | DONDE: Final | PROBLEMA: Segunda falta. | ARREGLO: $end"]);
-		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 3, output = '$answer' WHERE id = " . (int)$held[0]['id']);
+		self::assertSame(['STATUS_SCHEDULED'], array_column(self::tasks(), 'status'), 'the tick asks the Review\'s one step');
+		self::answerTask("TIPO: Falta | DONDE: Inicio | PROBLEMA: Primera falta. | ARREGLO: Agregar un plazo.\nTIPO: Falta | DONDE: Final | PROBLEMA: Segunda falta. | ARREGLO: $end");
 		// The engine takes the answer; then a health probe a tick sent ends here, not 5 minutes on.
 		self::work(self::tickIn(5));
 		self::offHoursLater();
