@@ -183,4 +183,27 @@ async function login(page, who, hash = '') {
 	await page.goto(IA + hash)
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, fileId, fits, folder, login, occ, ocs, ocsAnswer, open, person, put, remove, shown, sidebar, test, tick }
+/**
+ * Opens «IA» as an admin and answers whether its navigation offers the section $name, once it shows
+ * the footer's «Configuración»: both come from the same answer about the caller.
+ */
+async function offered(page, name) {
+	await open(page)
+	await expect(page.locator('a[href="#configuracion"]')).toBeVisible()
+	return page.getByRole('link', { name, exact: true }).isVisible()
+}
+
+/** Waits for the next save at $address and answers its request's body and its response's status. */
+async function saved(page, address) {
+	const response = await page.waitForResponse((response) => address.test(response.url()) && response.request().method() === 'PUT')
+	return { body: response.request().postDataJSON(), status: response.status() }
+}
+
+/** Flips the switch $label, as a person clicks its label, and answers the save's request and response at $address. */
+async function flip(page, label, address) {
+	const save = saved(page, address)
+	await page.getByText(label, { exact: true }).click()
+	return save
+}
+
+module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, login, occ, ocs, ocsAnswer, offered, open, person, put, remove, saved, shown, sidebar, test, tick }

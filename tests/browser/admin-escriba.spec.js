@@ -9,13 +9,11 @@
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { SPOKEN_WAV, changeAnswer, endsAlone, hold, meetingStarted, piecePut, refused, shownAt } = require('./escriba')
-const { folder, login, ocs, ocsAnswer, occ, open, person, remove, shown, test: shared, tick } = require('./instance')
+const { flip, folder, login, ocs, ocsAnswer, occ, offered, open, person, remove, saved, shown, test: shared, tick } = require('./instance')
 
 /** «Configuración»'s tabs for «Escriba Virtual» and «Estado». */
 const ESCRIBA_TAB = '#configuracion/escriba'
 const ESTADO_TAB = '#configuracion/estado'
-/** The footer's «Configuración». */
-const FOOTER = 'a[href="#configuracion"]'
 /** The read of the settings. */
 const SETTINGS = /\/api\/v1\/admin\/settings$/
 /** The save of «Escriba Virtual»'s section. */
@@ -35,31 +33,9 @@ const test = shared.extend({
 	},
 })
 
-/**
- * Opens «IA» as an admin and answers whether its navigation offers «Escriba Virtual», once it shows
- * the footer's «Configuración»: both come from the same answer about the caller.
- */
-async function offered(page) {
-	await open(page)
-	await expect(page.locator(FOOTER)).toBeVisible()
-	return page.getByRole('link', { name: 'Escriba Virtual' }).isVisible()
-}
-
-/** The section's switch, a checkbox to assistive technology, and its label. */
+/** The section in the navigation, and its switch, a checkbox to assistive technology, by its label. */
+const SECTION = 'Escriba Virtual'
 const SWITCH = '«Escriba Virtual» encendido'
-
-/** Waits for the section's next save and answers its request's body and its response's status. */
-async function saved(page) {
-	const response = await page.waitForResponse((response) => ESCRIBA.test(response.url()) && response.request().method() === 'PUT')
-	return { body: response.request().postDataJSON(), status: response.status() }
-}
-
-/** Flips the section's switch, as a person clicks its label, and answers the save's request and response. */
-async function flip(page) {
-	const save = saved(page)
-	await page.getByText(SWITCH, { exact: true }).click()
-	return save
-}
 
 test('an admin turns «Escriba Virtual» off and on and limits it to a group, and «IA»\'s navigation follows', async ({ page, admin }) => {
 	const establishment = `CESFAM Las Quilas ${randomBytes(3).toString('hex')}`
@@ -96,24 +72,24 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 
 		await test.step('a refused save says why and leaves the switch as it was', async () => {
 			await page.route(ESCRIBA, (route) => route.fulfill({ status: 422, json: refused('Motivo de prueba del rechazo.') }))
-			expect((await flip(page)).status).toBe(422)
+			expect((await flip(page, SWITCH, ESCRIBA)).status).toBe(422)
 			await expect(page.getByText('Motivo de prueba del rechazo.', { exact: true })).toBeVisible()
 			await expect(enabled).toBeChecked()
 			await page.unroute(ESCRIBA)
 		})
 
 		await test.step('turned off, «IA»\'s navigation leaves it out; on again, it is back', async () => {
-			expect(await flip(page)).toEqual({ body: { enabled: false, groups: [] }, status: 200 })
-			expect(await offered(page)).toBe(false)
+			expect(await flip(page, SWITCH, ESCRIBA)).toEqual({ body: { enabled: false, groups: [] }, status: 200 })
+			expect(await offered(page, SECTION)).toBe(false)
 			await open(page, ESCRIBA_TAB)
 			await expect(enabled).not.toBeChecked()
-			expect(await flip(page)).toEqual({ body: { enabled: true, groups: [] }, status: 200 })
-			expect(await offered(page)).toBe(true)
+			expect(await flip(page, SWITCH, ESCRIBA)).toEqual({ body: { enabled: true, groups: [] }, status: 200 })
+			expect(await offered(page, SECTION)).toBe(true)
 		})
 
 		await test.step('limited to a group the admin is not in, their navigation leaves it out', async () => {
 			await open(page, ESCRIBA_TAB)
-			const save = saved(page)
+			const save = saved(page, ESCRIBA)
 			const picker = page.getByLabel('Grupos que lo usan')
 			await picker.click()
 			await picker.fill(groupName)
@@ -121,7 +97,7 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 			await page.getByRole('option').filter({ hasText: groupName }).click()
 			expect(await save).toEqual({ body: { enabled: true, groups: [group] }, status: 200 })
 			await expect(page.getByText('Lo usan solo los miembros de estos grupos.', { exact: true })).toBeVisible()
-			expect(await offered(page)).toBe(false)
+			expect(await offered(page, SECTION)).toBe(false)
 		})
 	} finally {
 		occ(['group:delete', group])

@@ -56,6 +56,7 @@
             <file>tests/seam/RecursosHumanosTest.php</file>
             <file>tests/seam/RefusalTest.php</file>
             <file>tests/seam/RetentionTest.php</file>
+            <file>tests/seam/SearchSettingsTest.php</file>
             <file>tests/seam/ShortReviewTest.php</file>
             <file>tests/seam/SourcesChangeTest.php</file>
         </testsuite>

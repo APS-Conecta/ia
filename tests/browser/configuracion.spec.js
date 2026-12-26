@@ -110,23 +110,27 @@ test('«Configuración»\'s tabs work with the arrow keys and at 390 px', async 
 	await login(page, admin)
 	await open(page, '#configuracion')
 	const general = page.getByRole('tab', { name: 'General', exact: true })
+	const search = page.getByRole('tab', { name: 'Buscar en documentos', exact: true })
 	const escriba = page.getByRole('tab', { name: 'Escriba Virtual', exact: true })
 	const estado = page.getByRole('tab', { name: 'Estado', exact: true })
-	await expect(page.getByRole('tab')).toHaveText(['General', 'Escriba Virtual', 'Estado'])
+	await expect(page.getByRole('tab')).toHaveText(['General', 'Buscar en documentos', 'Escriba Virtual', 'Estado'])
 	await expect(general).toHaveAttribute('aria-selected', 'true')
 	await expect(shown(page, 'Modelo de voz')).toBeVisible()
 	expect(await fits(page), '«General» at 390 px').toBe(true)
 	await general.focus()
 
 	const voice = shown(page, 'Modelo de voz')
+	const documents = page.getByRole('list', { name: 'Documentos que faltan' })
 	const users = page.getByText('Lo usa todo el personal.', { exact: true })
 	const last = shown(page, 'Último trabajo terminado')
 	for (const [key, tab, hash, data] of [
+		['ArrowRight', search, /#configuracion\/buscar$/, documents],
 		['ArrowRight', escriba, /#configuracion\/escriba$/, users],
 		['ArrowRight', estado, /#configuracion\/estado$/, last],
 		['ArrowRight', general, /#configuracion$/, voice],
 		['ArrowLeft', estado, /#configuracion\/estado$/, last],
 		['ArrowLeft', escriba, /#configuracion\/escriba$/, users],
+		['ArrowLeft', search, /#configuracion\/buscar$/, documents],
 		['ArrowLeft', general, /#configuracion$/, voice],
 	]) {
 		await page.keyboard.press(key)
@@ -163,7 +167,7 @@ test('«Configuración» shows its tabs once the server says the person administ
 		await expect(page.getByRole('tab')).toHaveCount(0)
 		await expect(microphone).toHaveCount(0)
 		held.release()
-		await expect(page.getByRole('tab')).toHaveCount(3)
+		await expect(page.getByRole('tab')).toHaveCount(4)
 		await page.unroute(ME)
 	})
 
