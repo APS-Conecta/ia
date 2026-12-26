@@ -208,6 +208,11 @@ A stretch of a document's text with its place in it (an article, a page, a secti
 Question finds.
 _Avoid_: fragmento, extracto
 
+**Embedding model** (modelo de vectores):
+The model that turns a Passage or a Question into a vector, so that a Question also finds Passages by meaning. It writes
+nothing, and it is not the Model nor offered as one. While it doesn't answer, words alone find Passages.
+_Avoid_: modelo semántico
+
 **Unread file** (archivo sin leer):
 A file the suite's reader could not get text from, kept by its id with the reason: it asks for a password, it is damaged,
 it holds only images with no text, it is too large. It is not tried again until it changes or someone asks.
@@ -232,7 +237,8 @@ the groups «IA»'s page in Nextcloud's administration is delegated to. Its tabs
 _Avoid_: ajustes, settings page
 
 **Engine** (motor):
-The server of the suite that holds the Models and runs the one in use. «IA» calls it only for a Model switch.
+The server of the suite that holds the Models and runs the one in use, and the embedding model. «IA» calls it only for a
+Model switch and for vectors.
 _Avoid_: backend, runtime
 
 **Model switch** (cambio de modelo):
