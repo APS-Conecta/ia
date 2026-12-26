@@ -32,6 +32,8 @@ class Search {
 	private const AROUND = 2;
 	/** Bytes at a passage's end within which the reader takes what the next one repeats: up to 52 tokens. */
 	private const REPEATED = 600;
+	/** The name of its article that a passage opens with, as the reader writes it: «Artículo 13.-», «Artículo 5 bis.-». */
+	private const ARTICLE = '(?:Art[íi]culo|ART[ÍI]CULO)\s[^\n.\-–]+(?:\.º[^\n.\-–]*)?[.\-–]+';
 
 	public function __construct(
 		private Access $access,
@@ -110,19 +112,22 @@ class Search {
 	}
 
 	/**
-	 * The reader opens a passage with the last sentences of the one before it, after the name of their article.
+	 * The reader opens a passage with the last sentences or lines of the one before it, after the name of their article.
+	 * A stretch counts as repeated only when nothing else stands before it in $next, it starts a sentence or a line of
+	 * $text, and in $next a line ends after it or, when it ends a sentence, a space follows. Any other likeness is the
+	 * document's own words: nothing is trimmed, and a line break joins the two.
 	 *
 	 * @return array{int, int} how many bytes of $text's end $next repeats, and where in $next they end
 	 */
 	private static function repeated(#[\SensitiveParameter] string $text, #[\SensitiveParameter] string $next): array {
-		$end = substr($text, -self::REPEATED);
-		// From each word on, the longest stretch first.
-		preg_match_all('/\s\K\S/', $end, $words, PREG_OFFSET_CAPTURE);
-		foreach ($words[0] as [, $word]) {
-			$stretch = substr($end, $word);
-			$at = strpos($next, $stretch);
-			if ($at !== false && str_contains($text, rtrim(substr($next, 0, $at)))) {
-				return [strlen($stretch), $at + strlen($stretch)];
+		$end = mb_strcut($text, -self::REPEATED, null, 'UTF-8');
+		// From each sentence or line on, the longest stretch first.
+		preg_match_all('/\n\K.|[.!?;:]\s\K[A-ZÁÉÍÓÚÑ¿¡«"(]/u', $end, $starts, PREG_OFFSET_CAPTURE);
+		foreach ($starts[0] as [, $start]) {
+			$stretch = substr($end, $start);
+			$ends = preg_match('/[.!?;:]$/D', $stretch) ? '\s' : '\n';
+			if (preg_match('/^(?:(' . self::ARTICLE . ')\s)?' . preg_quote($stretch, '/') . "(?=$ends|\\z)/u", $next, $opening) && str_contains($text, $opening[1] ?? '')) {
+				return [strlen($stretch), strlen($opening[0])];
 			}
 		}
 		return [0, 0];

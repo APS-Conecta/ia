@@ -87,17 +87,19 @@ export default {
 			this.$emit('read', null)
 			let state = 'done'
 			let sources = []
+			let failure = null
 			try {
 				sources = (await ocsPost('search', { question: this.question })).passages
 			} catch (error) {
 				// The status alone: the error holds the question.
 				console.error('ia: a search failed', error.response?.status)
 				state = 'failed'
-				this.failure = refusal(error) ?? 'No se pudo buscar. Espera un momento y vuelve a intentarlo.'
+				failure = refusal(error) ?? 'No se pudo buscar. Espera un momento y vuelve a intentarlo.'
 			}
 			// An answer that comes after another question was asked is dropped.
 			if (asked === this.asked) {
 				this.state = state
+				this.failure = failure
 				this.sources = sources.map((source, index) => ({ ...source, number: index + 1 }))
 			}
 		},
