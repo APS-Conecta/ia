@@ -57,6 +57,8 @@ class Answers implements Kind {
 	private const SOURCES = '\h*(?:\[\h*(?:Fuentes?\h+)?' . self::NUMBERS . '\h*\]|\(\h*Fuentes?\h+' . self::NUMBERS . '\h*\))';
 	/** The start of a sentence that an answer without its END line leaves half-way. */
 	private const HALF = '/(?<=[.!?…\]])\s+[\p{Lu}¿¡"][^.!?…\]]*$/u';
+	/** The same in an answer that starts with a mark, where that sentence's own mark goes with it. */
+	private const HALF_MARKED = '/^((?i:' . self::SOURCES . ').*[.!?…])\s+(?i:' . self::SOURCES . ')+\s+[\p{Lu}¿¡"][^.!?…\]]*$/su';
 
 	public function __construct(
 		private Search $search,
@@ -226,17 +228,19 @@ class Answers implements Kind {
 
 	/**
 	 * What the Model answered: each statement with the numbers of its sources, of the $sources there are, which follow it,
-	 * or go before it in an answer that starts with them. Joined, their texts are the whole Answer. None when the sources
-	 * don't answer; null when the Model wrote nothing.
+	 * or go before it in an answer that starts with them and doesn't end with them. Joined, their texts are the whole
+	 * Answer. None when the sources don't answer; null when the Model wrote nothing.
 	 *
 	 * @return ?list<IaStatement>
 	 */
 	private static function statements(#[\SensitiveParameter] string $answer, int $sources): ?array {
 		$text = ModelGateway::prose("$answer\n" . ModelGateway::END);
 		if ($text !== ModelGateway::prose($answer)) {
-			$text = (string)preg_replace(self::HALF, '', $text);
+			$text = (string)preg_replace([self::HALF_MARKED, self::HALF], ['$1', ''], $text);
 		}
 		$text = str_replace('**', '', $text);
+		// An answer that ends with a mark too has each one after its statement: the first is of none.
+		$text = (string)preg_replace('/^(?:' . self::SOURCES . ')+[.,;:!?…]*(?=.*' . self::SOURCES . '[.,;:!?…]*$)/isu', '', $text);
 		$marksFirst = preg_match('/^' . self::SOURCES . '/iu', $text) === 1;
 		// The punctuation after the sources goes with the text before them; when the text comes after them, it is the mark's own.
 		$text = (string)preg_replace('/((?:' . self::SOURCES . ')+)([.,;:!?…]+)/iu', $marksFirst ? '$1' : '$2$1', $text);
