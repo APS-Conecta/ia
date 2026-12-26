@@ -17,9 +17,7 @@ final class AnswersTest extends IndexTestCase {
 	private const FITS = 21576;
 	/** Seconds the real Model may take on a CPU runner, once loaded or not. */
 	private const WRITES = 1500;
-	private const LAW = 'Los prestadores deben conservar la ficha clínica por al menos quince años.';
 	private const DECREE = 'La copia de la ficha clínica la puede pedir su titular.';
-	private const QUESTION = '¿Cuántos años se conserva la ficha clínica?';
 
 	protected function setUp(): void {
 		parent::setUp();

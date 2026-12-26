@@ -14,7 +14,7 @@ namespace OCA\Ia\Tests\Seam;
  */
 final class MeaningTest extends IndexTestCase {
 	/** A question, a text that answers it with none of its words, and words that nothing here is near of. */
-	private const QUESTION = '¿Cuánto tiempo hay que conservar la ficha clínica?';
+	protected const QUESTION = '¿Cuánto tiempo hay que conservar la ficha clínica?';
 	private const MEANING = 'El archivo con los antecedentes médicos de cada paciente se guarda durante quince años.';
 	private const NOBODY = 'xilófono desafinado';
 	/** Seconds in which what the engine or the web server's app config holds up shows: an account may ask 30 questions a minute. */
@@ -163,7 +163,7 @@ final class MeaningTest extends IndexTestCase {
 		self::backupTime(gmdate('H:i', time() + 10 * 60));
 		self::indexJob();
 		self::occ('config:app:delete', 'ia', 'backup_time');
-		self::assertSame(0, self::asked(), 'not while «IA» has other work, nor near the nightly backup');
+		self::assertSame(0, self::textsAsked(), 'not while «IA» has other work, nor near the nightly backup');
 		self::indexJob();
 		self::assertSame(100, self::withVector('uno', $few));
 
@@ -197,13 +197,13 @@ final class MeaningTest extends IndexTestCase {
 		self::indexJob();
 		self::assertSame(2, self::withVector('uno', $file));
 		unlink(self::$dir . '/limit');
-		$asked = self::asked();
+		$asked = self::textsAsked();
 		self::indexJob();
 		self::assertSame(4, self::withVector('uno', $file));
 		// The two left, and the text that keeps the model loaded.
-		self::assertSame($asked + 3, self::asked());
+		self::assertSame($asked + 3, self::textsAsked());
 		self::indexJob();
-		self::assertSame($asked + 4, self::asked(), 'nothing is asked for twice');
+		self::assertSame($asked + 4, self::textsAsked(), 'nothing is asked for twice');
 	}
 
 	public function testATextRefusedOnceHasItsVectorAfterTheSameTurn(): void {
@@ -249,7 +249,7 @@ final class MeaningTest extends IndexTestCase {
 	}
 
 	/** How many texts the stand-in was asked for so far. */
-	private static function asked(): int {
+	private static function textsAsked(): int {
 		return count(@file(self::$dir . '/calls') ?: []);
 	}
 
