@@ -36,14 +36,47 @@ final class FormatsTest extends SeamTestCase {
 		self::assertSame('now', $created['data']['start']);
 		$review = self::waitFor($owner, $created['data']['review']['id'], ['done', 'failed'], self::WAIT);
 		self::assertSame('done', $review['state'], 'the Review failed: ' . ($review['error'] ?? ''));
+		$kinds = array_count_values(array_column($review['findings'], 'kind'));
+		$counts = 'the report holds of each kind: ' . json_encode($kinds);
 		$quoted = array_filter($review['findings'], static fn (array $finding): bool => $finding['quote'] !== null);
-		self::assertNotEmpty($quoted, 'a protocol with a contradiction got no quoted finding');
+		self::assertNotEmpty($quoted, "a protocol with a contradiction got no quoted finding; $counts");
 		foreach ($quoted as $finding) {
-			self::assertMatchesRegularExpression($where, $finding['where']);
+			self::assertMatchesRegularExpression($where, $finding['where'], $counts);
 		}
 		if ($kind !== '') {
-			self::assertContains($kind, array_column($review['findings'], 'kind'), "the report holds no finding of the kind «{$kind}»");
+			self::assertArrayHasKey($kind, $kinds, $counts);
 		}
+	}
+
+	/** @return iterable<string, array{0: string, 1: list<string>}> how an answer without the END line ends, and the findings its report keeps */
+	public static function unended(): iterable {
+		yield 'whole' => ['Agregar un responsable.', ['Primera falta.', 'Segunda falta.']];
+		yield 'whole, in brackets' => ['Agregar un responsable (jefatura, etc.)', ['Primera falta.', 'Segunda falta.']];
+		yield 'cut' => ['Agregar un respon', ['Primera falta.']];
+	}
+
+	/** The Model leaves out the END line now and then (APS-Conecta/ia#284): the answer is given here, not by it. */
+	#[DataProvider('unended')]
+	public function testAnAnswerWithoutItsEndLineLosesItsLastFindingOnlyWhenItWasCut(string $end, array $kept): void {
+		self::settle();
+		self::offHoursLater();
+		$owner = self::person();
+		$name = 'protocolo-12-paginas.pdf';
+		$created = self::ocs($owner, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload($owner, $name, self::fixture($name))]);
+		self::assertSame('offHours', $created['data']['start']);
+		self::offHoursNow();
+		// The worker, on the real clock, leaves the task of a tick 5 minutes ahead waiting.
+		self::tickIn(5);
+		$held = self::tasks();
+		self::assertSame(['STATUS_SCHEDULED'], array_column($held, 'status'), 'the tick asks the Review\'s one step');
+		$answer = json_encode(['output' => "TIPO: Falta | DONDE: Inicio | PROBLEMA: Primera falta. | ARREGLO: Agregar un plazo.\nTIPO: Falta | DONDE: Final | PROBLEMA: Segunda falta. | ARREGLO: $end"]);
+		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 3, output = '$answer' WHERE id = " . (int)$held[0]['id']);
+		// The engine takes the answer; then a health probe a tick sent ends here, not 5 minutes on.
+		self::work(self::tickIn(5));
+		self::offHoursLater();
+		$review = self::ocs($owner, 'GET', '/apps/ia/api/v1/reviews/' . $created['data']['review']['id'])['data']['review'];
+		self::assertSame('done', $review['state'], (string)$review['error']);
+		self::assertSame($kept, array_column($review['findings'], 'text'));
 	}
 
 	/** @return iterable<string, array{0: string, 1: string}> */
