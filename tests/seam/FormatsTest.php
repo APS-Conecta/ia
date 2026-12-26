@@ -123,8 +123,4 @@ final class FormatsTest extends SeamTestCase {
 		self::assertStringContainsString('dañado', (string)$review['error']);
 		self::assertSame([], self::tasks());
 	}
-
-	private static function fixture(string $name): string {
-		return (string)file_get_contents(__DIR__ . '/fixtures/' . $name);
-	}
 }

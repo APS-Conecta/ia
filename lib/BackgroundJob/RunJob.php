@@ -9,9 +9,13 @@ namespace OCA\Ia\BackgroundJob;
 use OCA\Ia\Model\ModelSwitch;
 use OCA\Ia\Run\Runs;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\BackgroundJob\IJobList;
 use OCP\BackgroundJob\TimedJob;
 
-/** The run engine's tick, every scheduler interval: 5 minutes (gestion-aio#162, Limits). It asks for the Model switch's job too while that has work left. */
+/**
+ * The run engine's tick, every scheduler interval: 5 minutes (gestion-aio#162, Limits). It asks for the Model switch's job
+ * too while that has work left, and puts the index's job in line again: Nextcloud holds a job that a restart cut for 12 hours.
+ */
 class RunJob extends TimedJob {
 	public const INTERVAL = 5 * 60;
 
@@ -19,6 +23,7 @@ class RunJob extends TimedJob {
 		ITimeFactory $time,
 		private Runs $runs,
 		private ModelSwitch $switch,
+		private IJobList $jobs,
 	) {
 		parent::__construct($time);
 		$this->setInterval(self::INTERVAL);
@@ -27,5 +32,6 @@ class RunJob extends TimedJob {
 	protected function run($argument): void {
 		$this->switch->schedule();
 		$this->runs->tick();
+		$this->jobs->add(IndexJob::class);
 	}
 }

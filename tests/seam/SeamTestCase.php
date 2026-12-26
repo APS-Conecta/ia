@@ -372,6 +372,11 @@ abstract class SeamTestCase extends TestCase {
 		self::job(self::SWITCH_JOB, self::clock($minutes));
 	}
 
+	/** A turn of the index's upkeep, as the scheduler would run its TimedJob. */
+	protected static function indexJob(): void {
+		self::job('OCA\\Ia\\BackgroundJob\\IndexJob', []);
+	}
+
 	/**
 	 * One of «IA»'s jobs, as the scheduler would run it, in the environment $env (clock, at).
 	 *
@@ -763,6 +768,15 @@ abstract class SeamTestCase extends TestCase {
 		return self::http($person, $method, 'http://localhost' . $path, ['Content-Type: ' . $type], $body)[0];
 	}
 
+	/**
+	 * A WebDAV call as the person to $path under the server's root, with $to, another such path, as its destination.
+	 *
+	 * @return array{int, string} status and body
+	 */
+	protected static function davTo(string $person, string $method, string $path, string $to = ''): array {
+		return array_slice(self::http($person, $method, 'http://localhost' . $path, $to === '' ? [] : ["Destination: http://localhost$to"]), 0, 2);
+	}
+
 	/** Shares the person's $path with the group $group, read-only; the share's id. */
 	protected static function shareWithGroup(string $person, string $path, string $group): int {
 		return self::share($person, $path, 1, $group, 1);
@@ -792,6 +806,11 @@ abstract class SeamTestCase extends TestCase {
 	protected static function transfer(string $person, string $method, string $from, string $to): void {
 		[$status] = self::http($person, $method, self::DAV . $person . '/' . self::path($from), ['Destination: ' . self::DAV . $person . '/' . self::path($to)]);
 		self::assertContains($status, [201, 204], "$method $from answered $status");
+	}
+
+	/** The content of the fixture $name. */
+	protected static function fixture(string $name): string {
+		return (string)file_get_contents(__DIR__ . '/fixtures/' . $name);
 	}
 
 	/** Moves the person's file to their trash, so they can no longer open it. */

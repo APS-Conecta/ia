@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Ia\Model;
 
 use OCA\Ia\AppInfo\Application;
+use OCA\Ia\BackgroundJob\Lock;
 use OCA\Ia\BackgroundJob\ModelSwitchJob;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
@@ -16,7 +17,6 @@ use OCA\Ia\Unavailable;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\IAppConfig;
-use OCP\ITempManager;
 
 /**
  * The Model switch (APS-Conecta/ia#134): an admin's choice of another of the Models this server
@@ -34,6 +34,8 @@ use OCP\ITempManager;
 class ModelSwitch {
 	/** The switch under way, or the last one while it stays failed. */
 	private const SWITCH = 'model_switch';
+	/** What keeps two processes from switching at once. */
+	private const LOCK = 'model-switch';
 	/** Each Model to delete once it isn't in use, with the Unix time it was replaced at; 0 for one a switch downloads, never in use yet. */
 	private const REPLACED = 'model_replaced';
 	/**
@@ -48,7 +50,7 @@ class ModelSwitch {
 		private Engine $engine,
 		private IAppConfig $config,
 		private IJobList $jobs,
-		private ITempManager $temp,
+		private Lock $lock,
 		private ITimeFactory $time,
 		private Health $health,
 	) {
@@ -77,7 +79,7 @@ class ModelSwitch {
 	 * @throws Refused when this server doesn't offer it, it is in use, or another switch is under way
 	 */
 	public function start(string $model): void {
-		$lock = $this->lock();
+		$lock = $this->lock->take(self::LOCK);
 		$offered = $this->settings->offeredModels()[$model] ?? null;
 		if ($lock === null || $this->pending()) {
 			throw new Refused('Ya hay un cambio de modelo en curso. Espera a que termine.');
@@ -101,7 +103,7 @@ class ModelSwitch {
 
 	/** The job: goes on with the switch under way, then deletes the replaced Models whose time has come. */
 	public function run(): void {
-		$lock = $this->lock();
+		$lock = $this->lock->take(self::LOCK);
 		if ($lock === null) {
 			return;
 		}
@@ -213,16 +215,5 @@ class ModelSwitch {
 
 	private function fail(string $reason): void {
 		$this->config->setValueArray(Application::APP_ID, self::SWITCH, ['error' => $reason] + $this->state());
-	}
-
-	/**
-	 * The one hold on the switch, given back when the caller lets go of it, or null while another has it. A
-	 * lock on a file, not one of Nextcloud's: the system gives it back when a restart kills its holder.
-	 *
-	 * @return ?resource
-	 */
-	private function lock() {
-		$file = fopen($this->temp->getTempBaseDir() . '/ia-model-switch', 'c');
-		return flock($file, LOCK_EX | LOCK_NB) ? $file : null;
 	}
 }
