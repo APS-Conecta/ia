@@ -61,13 +61,15 @@ attempts = for attempt in 1 2 3; do \
 	done
 
 # A store app from its archive, downloaded only when the cache does not hold it at the pinned SHA-256: GitHub can
-# refuse a download, and Nextcloud's app:install tries once (#280). $(call store-app,<app>,<version>,<SHA-256>).
+# refuse a download, and Nextcloud's app:enable and app:install each download a missing app in one attempt (#280),
+# so app:enable runs once the app is in custom_apps. $(call store-app,<app>,<version>,<SHA-256>).
 define store-app
-	$(OCC) app:enable $(1) 2>/dev/null || { \
+	$(COMPOSE) exec --user www-data nextcloud test -d custom_apps/$(1) || { \
 		archive=$(HOME)/.cache/ia-apps/$(1)-$(2).tar.gz; held() { echo "$(3)  $$archive" | sha256sum --check --quiet; }; \
 		held 2>/dev/null || $(call attempts,The download of $(1) $(2),curl -fsSL --create-dirs -o "$$archive" \
 			$(APP_RELEASES)/$(1)/releases/download/v$(2)/$(1)-v$(2).tar.gz && held); \
-		$(COMPOSE) exec -T --user www-data nextcloud tar -xz -C custom_apps < "$$archive" && $(OCC) app:enable $(1); }
+		$(COMPOSE) exec -T --user www-data nextcloud tar -xz -C custom_apps < "$$archive"; }
+	$(OCC) app:enable $(1)
 endef
 
 .PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest app-versions clean
