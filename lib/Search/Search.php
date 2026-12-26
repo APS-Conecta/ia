@@ -37,7 +37,7 @@ class Search {
 	/** Bytes at a passage's end within which the reader takes what the next one repeats: up to 52 tokens. */
 	private const REPEATED = 600;
 	/** An article's number, as a question names it and as a passage opens with it: «artículo 35 bis». */
-	private const NUMBER = 'art[íi]culo\s+(\d+)(?:\s*[º°])?(?:\s+(bis|ter|qu[áa]ter|quinquies))?\b';
+	private const NUMBER = 'art[íi]culo\s+(\d+)(?:\s*[º°])?(?:\s+(bis|ter|qu[áa]ter|quinquies|sexies|septies|octies|nonies|decies))?\b';
 	/** The name of its article that a passage opens with, as the reader writes it: «Artículo 13.-», «Artículo 5 bis.-». */
 	private const ARTICLE = '(?:Art[íi]culo|ART[ÍI]CULO)\s[^\n.\-–]+(?:\.º[^\n.\-–]*)?[.\-–]+';
 
@@ -105,7 +105,7 @@ class Search {
 	private static function namedFirst(#[\SensitiveParameter] string $question, #[\SensitiveParameter] array $ranking): array {
 		$numbers = static function (string $pattern, string $text): array {
 			preg_match_all("/$pattern/iu", $text, $found, PREG_SET_ORDER);
-			return array_map(static fn (array $one): string => $one[1] . mb_strtolower($one[2] ?? ''), $found);
+			return array_map(static fn (array $one): string => $one[1] . str_replace('á', 'a', mb_strtolower($one[2] ?? '')), $found);
 		};
 		$asked = $numbers(self::NUMBER, $question);
 		$named = array_filter($ranking, static fn (array $hit): bool => array_intersect($numbers('^' . self::NUMBER, $hit['text']), $asked) !== []);

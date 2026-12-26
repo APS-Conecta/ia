@@ -49,7 +49,10 @@ class Embeddings {
 	}
 
 	/**
-	 * @return ?list<float> $passage's vector, or null when the model makes none of it, though it does of another text
+	 * One failed ask says nothing of $passage, since an Engine that is starting fails too: once it has made a vector of
+	 * another text, it is asked for this one once more.
+	 *
+	 * @return ?list<float> $passage's vector, or null when that second ask fails too
 	 * @throws Unavailable when the Engine doesn't answer
 	 */
 	public function ofPassage(#[\SensitiveParameter] string $passage): ?array {
@@ -57,6 +60,10 @@ class Embeddings {
 			return $this->ask($passage, self::PASSAGE);
 		} catch (Unavailable) {
 			$this->load();
+		}
+		try {
+			return $this->ask($passage, self::PASSAGE);
+		} catch (Unavailable) {
 			return null;
 		}
 	}
