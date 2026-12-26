@@ -71,7 +71,7 @@ jobs:
       - name: The Model's digest, the cache key
         id: model
         run: echo "digest=$(make -s model-digest)" >> "$GITHUB_OUTPUT"
-      # Pulled once (4.6 GB) and kept by digest: a moved pin is a new key. The path is
+      # Pulled once, with the embedding model (5.8 GB), and kept by digest: a moved pin is a new key. The path is
       # compose.dev.yaml's default; actions/cache refuses one with '..' in it.
       - name: The Model, cached by its digest
         uses: actions/cache@v4

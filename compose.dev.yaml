@@ -36,13 +36,14 @@ services:
     environment:
       OLLAMA_HOST: 0.0.0.0:11434
       OLLAMA_NUM_PARALLEL: "1"
-      OLLAMA_MAX_LOADED_MODELS: "1"
+      # The Model and the embedding model, both loaded, as where the suite runs the two (gestion-aio#375).
+      OLLAMA_MAX_LOADED_MODELS: "2"
       OLLAMA_NO_CLOUD: "1"
       # The Model context (#162's limits table): Ollama serves 4096 tokens unless told.
       OLLAMA_CONTEXT_LENGTH: "8192"
     volumes:
       # The models alone (not Ollama's key beside them), outside the repo and the instance's
-      # volumes: the Model survives instance-clean, and CI caches this directory by its digest.
+      # volumes: the Model survives instance-clean, and CI caches this directory by the digests of the models.
       - ${IA_OLLAMA_MODELS:-${HOME}/.cache/ia-ollama}:/root/.ollama/models
     healthcheck:
       test: ["CMD", "ollama", "list"]
