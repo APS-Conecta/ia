@@ -37,7 +37,7 @@ class Search {
 	/** Bytes at a passage's end within which the reader takes what the next one repeats: up to 52 tokens. */
 	private const REPEATED = 600;
 	/** An article's number, as a question names it and as a passage opens with it: «artículo 35 bis». */
-	private const NUMBER = 'art[íi]culo\s+(\d+)\s*[º°]?(?:\s+(bis|ter|qu[áa]ter|quinquies))?\b';
+	private const NUMBER = 'art[íi]culo\s+(\d+)(?:\s*[º°])?(?:\s+(bis|ter|qu[áa]ter|quinquies))?\b';
 	/** The name of its article that a passage opens with, as the reader writes it: «Artículo 13.-», «Artículo 5 bis.-». */
 	private const ARTICLE = '(?:Art[íi]culo|ART[ÍI]CULO)\s[^\n.\-–]+(?:\.º[^\n.\-–]*)?[.\-–]+';
 

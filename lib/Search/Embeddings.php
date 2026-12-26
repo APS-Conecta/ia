@@ -22,6 +22,8 @@ class Embeddings {
 	private const QUESTION = 2;
 	/** Seconds a passage may take, the model's load included. */
 	private const PASSAGE = 120;
+	/** The processor's threads for a vector. By default the Engine takes them all, and on a busy server they wait for each other: seconds instead of tenths. */
+	private const THREADS = 2;
 	/** A text that every embedding model takes. */
 	private const WORD = 'hola';
 
@@ -77,7 +79,7 @@ class Embeddings {
 		try {
 			$answer = $this->clients->newClient()->request('POST', rtrim($url, '/') . '/api/embed', [
 				// Loaded until the Engine stops: its own 5 minutes would leave most questions waiting for the load.
-				'json' => ['model' => $model, 'input' => $text, 'keep_alive' => -1],
+				'json' => ['model' => $model, 'input' => $text, 'keep_alive' => -1, 'options' => ['num_thread' => self::THREADS]],
 				'timeout' => $timeout,
 				'http_errors' => false,
 				'nextcloud' => ['allow_local_address' => true],

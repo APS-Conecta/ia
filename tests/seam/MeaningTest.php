@@ -85,7 +85,7 @@ final class MeaningTest extends IndexTestCase {
 		self::indexJob();
 		$first = static fn (string $question): ?string => self::ask(self::$medico, $question)[0]['place'] ?? null;
 		self::until(static fn (): bool => $first('¿me defiende un abogado si un paciente me golpea?') === 'Artículo 35 bis', 'the search goes by meaning too', self::SHOWS);
-		foreach (['35 bis', '34', '135'] as $number) {
+		foreach (['35 bis', '35', '34', '135'] as $number) {
 			self::assertSame("Artículo $number", $first("artículo $number"));
 		}
 	}
