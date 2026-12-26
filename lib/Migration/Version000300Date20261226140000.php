@@ -13,7 +13,7 @@ use OCP\DB\Types;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
-/** The topic of a Question that follows another (Question, APS-Conecta/ia#215). */
+/** The Topic of a Question that follows another (Question, APS-Conecta/ia#215). */
 class Version000300Date20261226140000 extends SimpleMigrationStep {
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
 		/** @var ISchemaWrapper $schema */

@@ -50,7 +50,7 @@ class Search {
 	}
 
 	/**
-	 * What is searched for $question: its own words and, when it follows $opening, the Question that opened its topic, those too.
+	 * What is searched for $question: its own words and, when it follows $opening, the Question that opened its Topic, those too.
 	 *
 	 * @throws Refused when $question is empty, no text in UTF-8, or too long
 	 */

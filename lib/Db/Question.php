@@ -12,7 +12,7 @@ use OCP\AppFramework\Db\Entity;
 /**
  * A Question of «Buscar en documentos», for the person who asked it alone (ADR 0008): what they asked, the words that
  * were searched, its Answer sources as JSON, a list of {fileId, position, etag}, and its Answer as JSON, null until it is
- * written. Never the text of a source. A follow-up has the id of the Question that opened its topic, which has none.
+ * written. Never the text of a source. A follow-up has the id of the Question that opened its Topic, which has none.
  *
  * @method string getUserId()
  * @method void setUserId(string $userId)

@@ -397,7 +397,7 @@ final class AnswersTest extends IndexTestCase {
 		self::assertStringNotContainsString('respuesta anterior', $prompt);
 	}
 
-	/** @return array<string, mixed> the Question $question of $person's as asking it answers, in the topic that the Question $topic opened, or in one of its own */
+	/** @return array<string, mixed> the Question $question of $person's as asking it answers, in the Topic that the Question $topic opened, or in one of its own */
 	private static function asked(string $person, string $question, ?int $topic = null): array {
 		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question] + ($topic === null ? [] : ['topic' => $topic]));
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));

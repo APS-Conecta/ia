@@ -32,7 +32,7 @@ use OCP\TaskProcessing\Task;
  *   asks the Model nothing. After a failed attempt it waits until the Model has answered again, however long, so that an
  *   outage spends one attempt.
  * - **From what.** The Question's Answer sources alone, read again as its person if the ask had to wait; when they can't
- *   open one any more, the Run ends without an Answer. A follow-up goes with the Question that opened its topic, never
+ *   open one any more, the Run ends without an Answer. A follow-up goes with the Question that opened its Topic, never
  *   with that one's sources or Answer. Their text goes between marks that no document can write
  *   (ModelGateway::quoted).
  * - **What is kept.** The Model's statements, each with the numbers of its sources; a number of no source is dropped.
@@ -74,7 +74,7 @@ class Answers implements Kind {
 	}
 
 	/**
-	 * Asks $question for $userId, in the topic that their Question $topic opened or in a new one, and the Model for its
+	 * Asks $question for $userId, in the Topic that their Question $topic opened or in a new one, and the Model for its
 	 * Answer; the sources come at once.
 	 *
 	 * @return IaQuestion

@@ -45,7 +45,7 @@ import { mdiMagnify } from './icons.js'
 import { POLL, underWay } from './reviews.js'
 import { goTo } from './search.js'
 
-/** A Question of a topic: the words searched when they are not its own, its Answer sources, and its Answer, looked at until it is written. */
+/** A Question of a Topic: the words searched when they are not its own, its Answer sources, and its Answer, looked at until it is written. */
 export default {
 	name: 'SearchTurn',
 	components: { NcEmptyContent, NcIconSvgWrapper, SearchAnswer, SearchSources },
@@ -98,8 +98,8 @@ export default {
 			}
 			this.lost = question === null
 			if (question !== null) {
-				if (question.passages.length < this.question.passages.length) {
-					// The panel may show one that can't be opened any more, and the others' numbers change.
+				if (question.passages.length < this.question.passages.length && this.selected?.question === question.id) {
+					// The panel shows one of this Question's: it may not open any more, and the others' numbers change.
 					this.$emit('read', null)
 				}
 				this.question = question
@@ -119,7 +119,7 @@ export default {
 	outline: none;
 }
 
-/* The topic's first Question, with the page's title and «Nueva pregunta» above it. */
+/* The Topic's first Question, with the page's title and «Nueva pregunta» above it. */
 .ia-turn:first-child {
 	scroll-margin-block-start: calc(var(--default-clickable-area) * 6);
 }

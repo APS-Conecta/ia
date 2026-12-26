@@ -77,7 +77,7 @@ const STEPS = [
 	{ icon: mdiOpenInNew, name: 'Abre el archivo', text: 'Confirma la respuesta.' },
 ]
 
-/** «Buscar en documentos»: the Questions of a topic, one under the other, and where to ask the next one. */
+/** «Buscar en documentos»: the Questions of a Topic, one under the other, and where to ask the next one. */
 export default {
 	name: 'SearchHome',
 	components: { NcButton, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, NcTextField, SearchTurn },
@@ -106,7 +106,7 @@ export default {
 			const asked = ++this.asked
 			const text = this.question
 			this.state = 'loading'
-			// The panel's source goes with the answer it was in.
+			// The panel closes: the new Question is what comes into view.
 			this.$emit('read', null)
 			let state = 'done'
 			let question = null

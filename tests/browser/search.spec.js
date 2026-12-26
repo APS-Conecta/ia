@@ -52,7 +52,7 @@ const sources = (page) => page.getByRole('region', { name: 'Dónde lo dice' }).g
 const reads = (page, number) => page.getByRole('button', { name: `Leer aquí: Fuente ${number}`, exact: true })
 const opens = (page, number) => page.getByRole('link', { name: `Abrir archivo: Fuente ${number}`, exact: true })
 
-/** Asks $question as a person does, the first of a topic or, given the $input under its answers, a follow-up. */
+/** Asks $question as a person does, the first of a Topic or, given the $input under its answers, a follow-up. */
 async function ask(page, question, input = field(page)) {
 	await input.fill(question)
 	await page.getByRole('button', { name: 'Buscar', exact: true }).click()
@@ -322,7 +322,7 @@ test('the page waits with a named spinner, and only the last thing asked shows',
 	await expect(failure(page)).toBeVisible()
 	await expect(page.getByText('Llegó tarde.', { exact: true })).toHaveCount(0)
 
-	// The first one's look answers once its topic has left the page: it is not looked at any more.
+	// The first one's look answers once its Topic has left the page: it is not looked at any more.
 	const looked = hold()
 	const looks = []
 	await page.unroute(SEARCH)
