@@ -9,7 +9,7 @@ namespace OCA\Ia\Tests\Tools;
 use PHPUnit\Framework\TestCase;
 
 /**
- * What the tests in tests/tools/ share, those of the scripts in tools/ and of the Makefile's instance-up:
+ * What the tests in tests/tools/ share, those of the scripts in tools/ and of the Makefile's instance-up and deps:
  * a fresh temporary directory per test, a script of the tool in the directory static::TOOL run through its
  * command line, by Python when it is a .py, and a PHP server that stands in for one the script or target asks.
  */
