@@ -400,8 +400,7 @@ final class DestinationsTest extends SeamTestCase {
 	 */
 	private static function team(string $kind, string $name, string $parent, string $group, string $jefatura): array {
 		$folder = "$parent/$name " . bin2hex(random_bytes(3));
-		$id = (int)self::occ('groupfolders:create', $folder);
-		self::occ('groupfolders:group', (string)$id, $group, 'read', 'write', 'delete');
+		$id = self::newTeamFolder($folder, $group, 'read', 'write', 'delete');
 		self::$teamFolders[] = $id;
 		return ['id' => $folder, 'kind' => $kind, 'name' => $name, 'folder' => $folder, 'jefatura' => $jefatura];
 	}

@@ -107,8 +107,7 @@ final class ReadyActaTest extends SeamTestCase {
 		// A team folder the Secretario can create files in until they ask «Rehacer acta», and only read after.
 		$team = self::group($secretary);
 		$name = 'Sector ' . bin2hex(random_bytes(3));
-		self::$teamFolder = (int)self::occ('groupfolders:create', $name);
-		self::occ('groupfolders:group', (string)self::$teamFolder, $team, 'read', 'write', 'delete');
+		self::$teamFolder = self::newTeamFolder($name, $team, 'read', 'write', 'delete');
 		$id = self::startMeeting($secretary, ['title' => 'Reunión de sector', 'folder' => self::file($secretary, $name)['fileId'], 'consent' => true])['data']['meeting']['id'];
 		self::putPiece($secretary, $id, 0, 0, 7_080, self::$audio);
 		self::assertSame('done', self::transcribed($secretary, $id, 0)['state']);

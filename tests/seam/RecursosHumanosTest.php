@@ -34,8 +34,7 @@ final class RecursosHumanosTest extends SeamTestCase {
 		self::$beaEditors = self::group(self::$bea);
 		self::$readers = self::group(self::person());
 		self::editorGroups(self::$anaEditors, self::$beaEditors);
-		self::$teamFolder = (int)self::occ('groupfolders:create', 'Unidades/Recursos Humanos');
-		self::occ('groupfolders:group', (string)self::$teamFolder, $hr, 'read', 'write', 'delete', 'share');
+		self::$teamFolder = self::newTeamFolder('Unidades/Recursos Humanos', $hr, 'read', 'write', 'delete', 'share');
 
 		self::$inside['Unidades/Recursos Humanos'] = self::file(self::$ana, 'Unidades/Recursos Humanos')['fileId'];
 		self::$inside['Unidades/Recursos Humanos/ficha.txt'] = self::upload(self::$ana, 'Unidades/Recursos Humanos/ficha.txt', "Ficha del personal\nFeriado legal: 15 días hábiles.\n");

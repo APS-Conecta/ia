@@ -46,6 +46,10 @@ class Settings {
 	private const MODELS = 'models';
 	private const OFF_LIST_MODEL = 'off_list_model';
 	private const HOURS = 'off_hours';
+	/** The «IA» contract's address of the suite's reader. */
+	private const READER_URL = 'reader_url';
+	/** The suite's full-text search app, which holds Elasticsearch's address. */
+	private const FULL_TEXT = 'fulltextsearch_elasticsearch';
 	/** The «IA» contract's time of the suite's nightly backup, HH:MM in UTC, written by the installer once the install is done. */
 	private const BACKUP_TIME = 'backup_time';
 	private const ESCRIBA_ENABLED = 'escriba_enabled';
@@ -116,6 +120,16 @@ class Settings {
 	/** The Engine's base address with its final slash, from the «IA» contract; '' on a server without one. */
 	public function engineUrl(): string {
 		return $this->appConfig->getValueString(Application::APP_ID, self::ENGINE_URL);
+	}
+
+	/** The address of the suite's reader with its final slash, from the «IA» contract; '' on a server without one. */
+	public function readerUrl(): string {
+		return $this->appConfig->getValueString(Application::APP_ID, self::READER_URL);
+	}
+
+	/** Elasticsearch's address as the suite gave it to its full-text search, '' without one. It holds a password: never log, show or copy it. */
+	public function elasticHost(): string {
+		return $this->appConfig->getValueString(self::FULL_TEXT, 'elastic_host', lazy: true);
 	}
 
 	/**

@@ -53,6 +53,15 @@ namespace OCA\Ia;
  *     name: string,
  * }
  *
+ * @psalm-type IaPassage = array{
+ *     quote: string,
+ *     fileId: int,
+ *     name: string,
+ *     folder: string,
+ *     place: string,
+ *     date: string,
+ * }
+ *
  * @psalm-type IaSchedule = array{
  *     kind: 'daily'|'weekly'|'monthly'|'sources',
  *     day: ?int,
