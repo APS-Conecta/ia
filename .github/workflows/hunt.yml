@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        row: [real-269, real-277, forced-a, forced-b]
+        row: [forced-a, forced-b, forced-unfixed-a, forced-unfixed-b]
     env:
       DEV_PROJECT: ia-dev
       DEV_PORT: '8093'
@@ -21,6 +21,11 @@ jobs:
       COMPOSE_PROJECT_NAME: ia-dev
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The tests as main has them
+        if: ${{ contains(matrix.row, 'unfixed') }}
+        run: git checkout aa3440d9 -- tests/browser && git status --short
       - uses: actions/setup-node@v4
         with:
           node-version-file: package.json
@@ -59,10 +64,10 @@ jobs:
         run: |
           docker compose exec -T nextcloud sh -c 'echo "first 6" > /tmp/hunt.rule'
           NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser bulletin-redaccion --repeat-each=2
-      - name: Forced, the list of Destinations takes 3 s
+      - name: Forced, the list of Destinations asked after a Meeting's end takes 3 s
         if: ${{ !cancelled() && startsWith(matrix.row, 'forced') }}
         run: |
-          docker compose exec -T nextcloud sh -c 'echo "#/api/v1/destinations(\?|$)# 3" > /tmp/hunt.rule'
+          docker compose exec -T nextcloud sh -c 'echo "after-end 3" > /tmp/hunt.rule'
           NODE_OPTIONS="--require $PWD/tests/browser/hunt/trace.js" npx playwright test -c tests/browser escriba-limits --repeat-each=2 -g 'refuses leaves the recording'
       - name: Forced, the contacts menu takes 5 s
         if: ${{ !cancelled() && startsWith(matrix.row, 'forced') }}
