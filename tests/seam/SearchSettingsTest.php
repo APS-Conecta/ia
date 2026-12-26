@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Tests\Seam;
 
+use SplFileObject;
+
 /**
  * «Buscar en documentos» in «Configuración» (APS-Conecta/ia#220): those who administer «IA» turn it off or limit it to
  * groups, see how many of its documents are ready and why the others are not, and have the Unread files read again.
@@ -159,7 +161,7 @@ final class SearchSettingsTest extends IndexTestCase {
 			self::assertEqualsCanonicalizing([[$locked, '/Dirección', 'pide contraseña'], [$broken, '/Clínica', 'archivo dañado']],
 				array_map(static fn (array $file): array => [$file['name'], $file['folder'], $file['reason']], $files));
 		});
-		self::assertSame([], self::logsHolding(self::$tag), 'no log names a file');
+		self::assertSame([], self::linesNaming(self::$tag), 'no log names a file');
 	}
 
 	public function testLeerDeNuevoReadsAFileRepairedSince(): void {
@@ -193,6 +195,28 @@ final class SearchSettingsTest extends IndexTestCase {
 		} finally {
 			self::elasticAt(self::$elastic);
 		}
+	}
+
+	/**
+	 * The log lines with $needle that «IA» answers for. Nextcloud writes the URL of the request into every line, and the
+	 * test's own uploads have the file's name in theirs: that field, and what Nextcloud logs while it serves them, don't count.
+	 *
+	 * @return list<string>
+	 */
+	private static function linesNaming(string $needle): array {
+		$lines = [];
+		foreach (self::logsHolding($needle) as $log) {
+			foreach (new SplFileObject($log) as $line) {
+				$entry = json_decode($line, true) ?? ['message' => $line];
+				$uploads = str_starts_with($entry['url'] ?? '', '/remote.php/dav/') && $entry['app'] !== 'ia';
+				unset($entry['url']);
+				$text = (string)json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+				if (!$uploads && str_contains($text, $needle)) {
+					$lines[] = $text;
+				}
+			}
+		}
+		return $lines;
 	}
 
 	/** Who uses the section, as on a new server. */
