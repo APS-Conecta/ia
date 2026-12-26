@@ -106,7 +106,7 @@ for (const [way, endSession] of Object.entries(ENDS)) {
 			expect(nextKey).not.toBe(key)
 			await page.goto('about:blank')
 			await context.clearCookies()
-			remove(next.uid)
+			await remove(next.uid)
 		})
 
 		await test.step('the same person signs in again: the Piece is sent, the server holds it, and it leaves the browser', async () => {

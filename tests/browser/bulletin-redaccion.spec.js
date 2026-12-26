@@ -20,9 +20,10 @@ test('an Editor chooses the length and adds instructions with the keyboard at 39
 	occ(['config:app:set', 'ia', 'editor_groups', '--type=array', `--value=${JSON.stringify([editors])}`])
 	let id = null
 	try {
+		// The account's first request, in which Nextcloud copies its example files, can take longer than the poll below waits.
+		const source = { type: 'folder', id: String(await folder(who, 'Protocolos')) }
 		// The web server keeps app config in APCu for 3 s, which occ can't clear.
 		await expect.poll(async () => (await ocs(who, 'GET', 'me')).data.editorGroups.map(({ id }) => id)).toEqual([editors])
-		const source = { type: 'folder', id: String(await folder(who, 'Protocolos')) }
 		const made = await ocs(who, 'POST', 'bulletins', { name: 'Boletín clínico', editorGroup: editors, sources: [source], readers: [editors], schedule: { kind: 'weekly', day: 1 } })
 		expect(made.status).toBe(201)
 		id = made.data.bulletin.id

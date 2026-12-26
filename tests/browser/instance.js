@@ -51,18 +51,26 @@ function person(name = undefined) {
 	return { uid, password }
 }
 
-/** Removes the account $uid made by person(). */
-function remove(uid) {
-	occ(['user:delete', uid])
+/** How many requests the web server still works on whose page has left: connections to its port 80 (0050) that the browser closed and it has not (state 08, CLOSE_WAIT). */
+function leftBehind() {
+	const connections = execFileSync('docker', [...COMPOSE, 'exec', '-T', 'nextcloud', 'cat', '/proc/net/tcp', '/proc/net/tcp6'], { encoding: 'utf8' })
+	return connections.match(/:0050 \w+:\w+ 08 /g)?.length ?? 0
 }
 
 /**
- * Closes $context's pages, then removes their account $uid. An open page goes on asking, and for up to
- * 10 seconds after occ removes the account Nextcloud records each request of its session as a failed sign-in.
+ * Removes the account $uid made by person(), its pages closed or gone elsewhere, once the server is done
+ * with what they had sent: for up to 10 seconds after occ removes an account, Nextcloud records each
+ * request of its session as a failed sign-in.
  */
+async function remove(uid) {
+	await expect.poll(leftBehind, { message: 'requests the server still works on after their page left', timeout: 30_000 }).toBe(0)
+	occ(['user:delete', uid])
+}
+
+/** Closes $context's pages, which would go on asking, then removes their account $uid. */
 async function closeAndRemove(context, uid) {
 	await Promise.all(context.pages().map((page) => page.close()))
-	remove(uid)
+	await remove(uid)
 }
 
 /**
