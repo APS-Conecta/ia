@@ -17,7 +17,6 @@ final class SearchSettingsTest extends IndexTestCase {
 	private const SETTINGS = '/apps/ia/api/v1/admin/search';
 	private const UNREAD = self::SETTINGS . '/unread';
 	private const AGAIN = self::UNREAD . '/again';
-	private const QUESTIONS = '/apps/ia/api/v1/questions/';
 	private const REFUSED = ['status' => 403, 'data' => ['message' => '«Buscar en documentos» no está disponible para ti. Pide a quien administra «IA» que te lo active.']];
 
 	public static function tearDownAfterClass(): void {
@@ -62,6 +61,12 @@ final class SearchSettingsTest extends IndexTestCase {
 					'search' => self::answer($person, 'conserva'),
 					'question' => self::ocs($person, 'GET', self::QUESTIONS . $id),
 					'passageText' => self::ocs($person, 'GET', "/apps/ia/api/v1/passages/{$source['fileId']}/{$source['position']}?etag={$source['etag']}"),
+					'topics' => self::ocs($person, 'GET', self::TOPICS),
+					'topic' => self::ocs($person, 'GET', self::TOPICS . "/$id"),
+					'eraseTopic' => self::ocs($person, 'DELETE', self::TOPICS . "/$id"),
+					'eraseTopics' => self::ocs($person, 'DELETE', self::TOPICS),
+					// Last: the next turn of this loop finds it again.
+					'restoreTopics' => self::ocs($person, 'POST', self::TOPICS . '/restore', ['topics' => [$id]]),
 				] as $route => $answer) {
 					self::assertSame($open ? 200 : self::REFUSED, $open ? $answer['status'] : $answer, "$when: $route");
 				}

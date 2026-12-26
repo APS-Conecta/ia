@@ -15,6 +15,13 @@ use ZipArchive;
  */
 abstract class IndexTestCase extends SeamTestCase {
 	protected const SEARCH = '/apps/ia/api/v1/search';
+	protected const QUESTIONS = '/apps/ia/api/v1/questions/';
+	protected const TOPICS = '/apps/ia/api/v1/topics';
+	protected const NOT_FOUND = ['status' => 404, 'data' => ['message' => 'Esta pregunta ya no está. Pregunta de nuevo.']];
+	/** What a document says, the question it answers, and one that follows it. */
+	protected const LAW = 'Los prestadores deben conservar la ficha clínica por al menos quince años.';
+	protected const QUESTION = '¿Cuántos años se conserva la ficha clínica?';
+	protected const FOLLOW_UP = '¿Y quién puede pedir una copia?';
 	/** Where the stand-in for the Model listens. */
 	protected const MODEL_STAND_IN = '127.0.0.1:8097';
 	/** An address nothing answers at. */
@@ -166,6 +173,31 @@ abstract class IndexTestCase extends SeamTestCase {
 	/** @return list<int> the files of the passages $question gives $person */
 	protected static function found(string $person, string $question): array {
 		return array_column(self::ask($person, $question), 'fileId');
+	}
+
+	/** What the Model answers from now on. */
+	protected static function says(string $answer): void {
+		file_put_contents(self::$modelDir . '/answer', $answer);
+	}
+
+	/** @return array<string, mixed> the Question $question of $person's as asking it answers, in the Topic that the Question $topic opened, or in one of its own */
+	protected static function asked(string $person, string $question, ?int $topic = null): array {
+		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question] + ($topic === null ? [] : ['topic' => $topic]));
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data'];
+	}
+
+	/** @return array<string, mixed> $person's Question $id, as opening it answers */
+	protected static function opened(string $person, int $id): array {
+		$answer = self::ocs($person, 'GET', self::QUESTIONS . $id);
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data'];
+	}
+
+	/** @return array<string, mixed> the same, once its answer waits for nothing more */
+	protected static function answered(string $person, int $id, int $seconds = self::SOON): array {
+		self::until(static fn (): bool => !in_array(self::opened($person, $id)['answer']['state'], ['waiting', 'working'], true), 'the answer is written', $seconds);
+		return self::opened($person, $id);
 	}
 
 	/** @return list<string> the texts in the index that hold $needle, read from Elasticsearch itself */

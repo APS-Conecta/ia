@@ -147,7 +147,7 @@ class MetadataTest extends TestCase {
 			}
 		}
 		// The routes whose refusal SearchSettingsTest reads: a new one goes there too.
-		self::assertSame(['search', 'question', 'passageText'], $routes);
+		self::assertSame(['search', 'question', 'passageText', 'topics', 'topic', 'eraseTopic', 'eraseTopics', 'restoreTopics'], $routes);
 	}
 
 	/**

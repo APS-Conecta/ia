@@ -62,16 +62,13 @@ abstract class SeamTestCase extends TestCase {
 	private static string|false|null $timezone = false;
 
 	public static function tearDownAfterClass(): void {
-		foreach (array_keys(self::$people) as $name) {
-			self::occ('user:delete', $name);
-		}
+		array_map(self::deleteAccount(...), array_keys(self::$people));
 		foreach (self::$groups as $group) {
 			self::occ('group:delete', $group);
 		}
 		foreach (['escriba_teams', 'escriba_managers', 'escriba_teams_seen', 'backup_time'] as $key) {
 			self::occ('config:app:delete', 'ia', $key);
 		}
-		self::$people = [];
 		self::$groups = [];
 		self::$clockStart = null;
 		if (self::$timezone !== false) {
@@ -113,6 +110,12 @@ abstract class SeamTestCase extends TestCase {
 		self::occWithEnv(['OC_PASS' => $password], 'user:add', '--password-from-env', ...[...($displayName === null ? [] : ['--display-name=' . $displayName]), $name]);
 		self::$people[$name] = $password;
 		return $name;
+	}
+
+	/** Deletes the account $name that person() made, as an administrator does. */
+	protected static function deleteAccount(string $name): void {
+		self::occ('user:delete', $name);
+		unset(self::$people[$name]);
 	}
 
 	/** A fresh account that is a Nextcloud admin. */
@@ -1173,34 +1176,45 @@ abstract class SeamTestCase extends TestCase {
 
 	/**
 	 * What $person's GET of $path answers when the done Review $id finishes, with no finding, in the
-	 * middle of it. The Review goes back under way with an empty report, and a transaction holds the
-	 * Runs' table; once the read waits for it, the transaction stores the finish, the Run and the
-	 * report together as Reviews::finish does, and lets the read go on.
+	 * middle of it. The Review goes back under way with an empty report, and once the read waits for the
+	 * Runs, the finish is stored, the Run and the report together as Reviews::finish does.
 	 *
 	 * @return array<string, mixed>
 	 */
 	protected static function readAsItFinishes(string $person, int $id, string $path): array {
+		$store = static fn (string $state, string $findings): array => ["UPDATE *PREFIX*ia_runs SET state = '$state' WHERE kind = 'review' AND target = '$id'", "UPDATE *PREFIX*ia_reports SET findings = $findings WHERE id = $id"];
+		array_map(self::sql(...), $store('working', 'NULL'));
+		$answer = self::changedMeanwhile('ia_runs', 'ACCESS EXCLUSIVE', $store('done', "'[]'"), $person, 'GET', $path);
+		self::assertSame(200, $answer['status']);
+		return $answer['data'];
+	}
+
+	/**
+	 * What $person's call answers when $changes, SQL as sql() takes it, are made in the middle of it: a transaction holds
+	 * $table in the lock mode $mode, and once the call waits for it, the transaction makes them and lets the call go on.
+	 *
+	 * @param list<string> $changes
+	 * @param array<string, mixed>|null $body
+	 * @return array{status: int, data: mixed}
+	 */
+	protected static function changedMeanwhile(string $table, string $mode, array $changes, string $person, string $method, string $path, ?array $body = null): array {
 		[$db, $prefix] = self::database();
-		$store = static fn (string $state, string $findings): int|false => $db->exec("UPDATE {$prefix}ia_runs SET state = '$state' WHERE kind = 'review' AND target = '$id'; "
-			. "UPDATE {$prefix}ia_reports SET findings = $findings WHERE id = $id");
-		$store('working', 'NULL');
 		$db->beginTransaction();
-		$db->exec("LOCK TABLE {$prefix}ia_runs");
+		$db->exec("LOCK TABLE {$prefix}$table IN $mode MODE");
 		$all = curl_multi_init();
-		$read = self::request($person, 'GET', self::BASE . $path, ['OCS-APIRequest: true', 'Accept: application/json'], null);
-		curl_multi_add_handle($all, $read);
-		self::until(static function () use ($all, $db, $prefix): bool {
+		$call = self::request($person, $method, self::BASE . $path, ['OCS-APIRequest: true', 'Accept: application/json', ...($body === null ? [] : ['Content-Type: application/json'])], $body === null ? null : json_encode($body));
+		curl_multi_add_handle($all, $call);
+		self::until(static function () use ($all, $db, $prefix, $table): bool {
 			curl_multi_exec($all, $running);
-			return $db->query("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = '{$prefix}ia_runs'::regclass")->fetchColumn() > 0;
-		}, 'the read waits for the Runs');
-		$store('done', "'[]'");
+			return $db->query("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = '{$prefix}$table'::regclass")->fetchColumn() > 0;
+		}, "the call waits for $table");
+		$db->exec(str_replace('*PREFIX*', $prefix, implode('; ', $changes)));
 		$db->commit();
 		do {
 			curl_multi_exec($all, $running);
 			curl_multi_select($all);
 		} while ($running > 0);
-		self::assertSame(200, curl_getinfo($read, CURLINFO_RESPONSE_CODE));
-		return json_decode((string)curl_multi_getcontent($read), true)['ocs']['data'];
+		return ['status' => curl_getinfo($call, CURLINFO_RESPONSE_CODE), 'data' => json_decode((string)curl_multi_getcontent($call), true)['ocs']['data']];
 	}
 
 	/** Runs «IA»'s migration $version anew, as an upgrade does. */
