@@ -7,7 +7,7 @@
 // Only what doesn't depend on the Speech model's wording is asserted.
 
 const path = require('node:path')
-const { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, answered, changeAnswer, end, expect, go, played, refused, shown, shows, start, test, timer, transcript, uploads } = require('./escriba')
+const { DESTINATION, END, LOOK, MEETINGS, MICROPHONE_REFUSED, PIECE, answered, changeAnswer, end, expect, go, meter, played, refused, shown, shows, start, test, timer, transcript, uploads } = require('./escriba')
 const { download, login, ocs } = require('./instance')
 
 /** Milliseconds the Model may take to write the Acta of a short Meeting on a CPU runner. */
@@ -46,8 +46,7 @@ test('a Meeting records, its text appears piece by piece, «Terminar reunión» 
 	await expect(page.getByRole('heading', { name: 'Consejo técnico', level: 2 })).toBeVisible()
 	const recorded = timer(page)
 	await expect(recorded).toHaveText(/^00:0[3-9]$/)
-	const meter = page.getByRole('meter', { name: 'Nivel de sonido' })
-	await expect.poll(async () => Number(await meter.getAttribute('aria-valuenow')), { timeout: 15_000 }).toBeGreaterThan(0)
+	await expect.poll(async () => Number(await meter(page).getAttribute('aria-valuenow')), { timeout: 15_000 }).toBeGreaterThan(0)
 
 	await test.step('the first Piece waits as «procesando…», then its text appears', async () => {
 		await expect.poll(() => sent.length, { timeout: 40_000 }).toBeGreaterThanOrEqual(1)
