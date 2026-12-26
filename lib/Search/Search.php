@@ -12,6 +12,7 @@ use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Unavailable;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\Files\File;
 
 /**
  * A question answered with passages of the documents its person can open (ADR 0008), found by its words and by its
@@ -76,17 +77,7 @@ class Search {
 					$files[$hit['file']] = false;
 					continue;
 				}
-				$passages[] = [
-					'quote' => $hit['text'],
-					'fileId' => $hit['file'],
-					'position' => $hit['position'],
-					'etag' => $hit['etag'],
-					'name' => $file->getName(),
-					'folder' => $this->access->path($userId, $file->getParent()),
-					'place' => $hit['place'],
-					'scanned' => $hit['scanned'],
-					'date' => $hit['date'],
-				];
+				$passages[] = $this->passage($userId, $hit, $file);
 				if (count($passages) === self::PASSAGES) {
 					return $passages;
 				}
@@ -94,6 +85,44 @@ class Search {
 			// Too few: again, without the files that were dropped.
 		} while ($dropped !== array_keys($files, false, true));
 		return $passages;
+	}
+
+	/**
+	 * The passages $sources, those of an earlier answer, that $userId can still open as they were read, in the same order.
+	 *
+	 * @param list<array{fileId: int, position: int, etag: string}> $sources
+	 * @return list<IaPassage>
+	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
+	 */
+	public function again(string $userId, array $sources): array {
+		$hits = $sources === [] ? [] : $this->index->at($sources);
+		$passages = [];
+		foreach ($sources as ['fileId' => $fileId, 'position' => $position, 'etag' => $etag]) {
+			$hit = $hits["$fileId-$position"] ?? null;
+			$file = $hit !== null && $hit['etag'] === $etag ? $this->access->file($userId, $fileId) : null;
+			if ($file?->getEtag() === $etag) {
+				$passages[] = $this->passage($userId, $hit, $file);
+			}
+		}
+		return $passages;
+	}
+
+	/**
+	 * @param Hit $hit
+	 * @return IaPassage
+	 */
+	private function passage(string $userId, #[\SensitiveParameter] array $hit, File $file): array {
+		return [
+			'quote' => $hit['text'],
+			'fileId' => $hit['file'],
+			'position' => $hit['position'],
+			'etag' => $hit['etag'],
+			'name' => $file->getName(),
+			'folder' => $this->access->path($userId, $file->getParent()),
+			'place' => $hit['place'],
+			'scanned' => $hit['scanned'],
+			'date' => $hit['date'],
+		];
 	}
 
 	/**

@@ -65,6 +65,19 @@ namespace OCA\Ia;
  *     date: string,
  * }
  *
+ * @psalm-type IaStatement = array{
+ *     text: string,
+ *     sources: list<int>,
+ * }
+ *
+ * @psalm-type IaQuestion = array{
+ *     id: int,
+ *     question: string,
+ *     searched: string,
+ *     passages: list<IaPassage>,
+ *     answer: array{state: 'none'|'waiting'|'working'|'done'|'failed'|'gone', ahead: ?int, statements: list<IaStatement>},
+ * }
+ *
  * @psalm-type IaPassageText = array{
  *     before: string,
  *     quote: string,
@@ -237,7 +250,7 @@ namespace OCA\Ia;
  *
  * @psalm-type IaRunItem = array{
  *     id: int,
- *     kind: 'manual'|'action'|'flow'|'edition'|'reading'|'acta',
+ *     kind: 'manual'|'action'|'flow'|'edition'|'reading'|'acta'|'answer',
  *     name: ?string,
  *     date: ?string,
  *     error: ?string,
@@ -334,7 +347,7 @@ namespace OCA\Ia;
  * @psalm-type IaEstado = array{
  *     model: IaModelHealth,
  *     speech: IaModelHealth,
- *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int, acta: int, pieces: int},
+ *     waiting: array{manual: int, action: int, flow: int, edition: int, reading: int, acta: int, answer: int, pieces: int},
  *     disk: IaRecordingsDisk,
  *     lastDone: ?IaRunItem,
  *     failed: list<IaRunItem>,

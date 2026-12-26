@@ -4,9 +4,14 @@
 -->
 <template>
 	<section aria-labelledby="ia-sources">
-		<h3 id="ia-sources">
-			Dónde lo dice
-		</h3>
+		<div class="ia-sources__title">
+			<h3 id="ia-sources">
+				Dónde lo dice
+			</h3>
+			<NcButton variant="tertiary" class="ia-sources__answer" @click="$emit('answer')">
+				Ir a la respuesta
+			</NcButton>
+		</div>
 		<p class="ia-hint">
 			Pulsa <strong>Abrir archivo</strong> para ver el documento completo.
 		</p>
@@ -27,7 +32,7 @@
 							</template>
 							Leer aquí
 						</NcButton>
-						<!-- In another tab: this one keeps the question and its sources, which are saved nowhere. -->
+						<!-- In another tab: this one keeps the question, its sources and its answer. -->
 						<NcButton
 							variant="primary"
 							:aria-label="`Abrir archivo: Fuente ${source.number}`"
@@ -64,12 +69,27 @@ export default {
 		selected: { type: Object, default: null },
 	},
 
-	emits: ['read'],
+	emits: ['answer', 'read'],
 	setup: () => ({ generateUrl, mdiOpenInNew, mdiTextBoxOutline, whereText }),
 }
 </script>
 
 <style scoped>
+.ia-sources__title {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: calc(var(--default-grid-baseline) * 3);
+	align-items: end;
+	justify-content: space-between;
+}
+
+/* Where the answer stands beside the sources: SearchHome's two columns and their gap. */
+@container (min-width: 856px) {
+	.ia-sources__title .ia-sources__answer {
+		display: none;
+	}
+}
+
 .ia-sources {
 	display: grid;
 	gap: calc(var(--default-grid-baseline) * 3);

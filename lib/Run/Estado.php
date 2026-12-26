@@ -26,8 +26,8 @@ use OCP\IUserManager;
  * Run that ended well, the failed ones with their last error, the space the Recordings take and
  * that is free on their disk, and the Interrumpida Meetings (#66). «Reintentar» puts a failed one
  * back in line; an Interrumpida Meeting is ended («Terminar y escribir el acta») or deleted
- * («Borrar grabación»). Nothing of a Meeting's content shows: an «acta» Run has no name, Pieces
- * are only counted, and an Interrumpida Meeting shows its Secretario de actas, title and times.
+ * («Borrar grabación»). Nothing of a Meeting's content nor of a Question shows: an «acta» or «answer»
+ * Run has no name, Pieces are only counted, and an Interrumpida Meeting shows its Secretario de actas, title and times.
  *
  * @psalm-import-type IaEstado from ResponseDefinitions
  * @psalm-import-type IaRunItem from ResponseDefinitions
@@ -48,7 +48,7 @@ class Estado {
 
 	/** @return IaEstado */
 	public function view(): array {
-		$waiting = ['manual' => 0, 'action' => 0, 'flow' => 0, 'edition' => 0, 'reading' => 0, 'acta' => 0];
+		$waiting = ['manual' => 0, 'action' => 0, 'flow' => 0, 'edition' => 0, 'reading' => 0, 'acta' => 0, 'answer' => 0];
 		foreach ($this->runs->inState(Run::WAITING, Run::WORKING) as $run) {
 			$waiting[$run->origin()]++;
 		}

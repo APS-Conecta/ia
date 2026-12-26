@@ -42,9 +42,20 @@
 		<NcNoteCard v-if="state === 'failed'" type="error">
 			{{ failure }}
 		</NcNoteCard>
-		<!-- The sources take the row: the answer goes beside them, or under them where there is no room. -->
+		<!-- The answer goes beside the sources, or under them where there is no room. -->
 		<div v-if="state === 'done' && sources.length > 0" class="ia-answer">
-			<SearchSources :sources="sources" :selected="selected" @read="$emit('read', $event)" />
+			<div>
+				<SearchSources
+					:sources="sources"
+					:selected="selected"
+					@answer="goToAnswer"
+					@read="$emit('read', $event)" />
+				<SearchAnswer
+					ref="answer"
+					:answer="answer"
+					:lost="lost"
+					@read="$emit('read', sources[$event - 1])" />
+			</div>
 		</div>
 	</div>
 </template>
@@ -56,9 +67,11 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import SearchAnswer from './SearchAnswer.vue'
 import SearchSources from './SearchSources.vue'
-import { ocsPost, refusal } from './api.js'
+import { ocsGet, ocsPost, refusal } from './api.js'
 import { mdiMagnify, mdiOpenInNew, mdiTextBoxOutline } from './icons.js'
+import { POLL, underWay } from './reviews.js'
 
 /** What a person does here, before their first Question. */
 const STEPS = [
@@ -67,10 +80,10 @@ const STEPS = [
 	{ icon: mdiOpenInNew, name: 'Abre el archivo', text: 'Confirma la respuesta.' },
 ]
 
-/** «Buscar en documentos»: a Question, and its Answer sources. */
+/** «Buscar en documentos»: a Question, its Answer sources, and its Answer, looked at until it is written. */
 export default {
 	name: 'SearchHome',
-	components: { NcButton, NcEmptyContent, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, NcTextField, SearchSources },
+	components: { NcButton, NcEmptyContent, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, NcTextField, SearchAnswer, SearchSources },
 	props: {
 		/** The Answer source whose text the panel shows, or null. */
 		selected: { type: Object, default: null },
@@ -78,18 +91,28 @@ export default {
 
 	emits: ['read'],
 	setup: () => ({ STEPS, mdiMagnify }),
-	data: () => ({ question: '', state: 'start', sources: [], failure: null, asked: 0 }),
+	data: () => ({ question: '', state: 'start', sources: [], answer: null, lost: false, failure: null, asked: 0, timer: null }),
+	unmounted() {
+		this.leave()
+	},
+
 	methods: {
+		/** Drops whatever still comes for the last question; its number to know the next one's by. */
+		leave() {
+			clearTimeout(this.timer)
+			return ++this.asked
+		},
+
 		async ask() {
-			const asked = ++this.asked
+			const asked = this.leave()
 			this.state = 'loading'
 			// The panel's source goes with the answer it was in.
 			this.$emit('read', null)
 			let state = 'done'
-			let sources = []
+			let question = null
 			let failure = null
 			try {
-				sources = (await ocsPost('search', { question: this.question })).passages
+				question = await ocsPost('search', { question: this.question })
 			} catch (error) {
 				// The status alone: the error holds the question.
 				console.error('ia: a search failed', error.response?.status)
@@ -100,8 +123,54 @@ export default {
 			if (asked === this.asked) {
 				this.state = state
 				this.failure = failure
-				this.sources = sources.map((source, index) => ({ ...source, number: index + 1 }))
+				this.show(question)
 			}
+		},
+
+		/**
+		 * Shows a Question as the server gives it, and looks again while its Answer is under way.
+		 *
+		 * @param question
+		 */
+		show(question) {
+			this.lost = false
+			this.sources = (question?.passages ?? []).map((source, index) => ({ ...source, number: index + 1 }))
+			this.answer = question?.answer
+			if (question !== null && underWay(question.answer)) {
+				this.lookLater(question.id)
+			}
+		},
+
+		lookLater(id) {
+			this.timer = setTimeout(() => this.look(id), POLL * 1000)
+		},
+
+		async look(id) {
+			const asked = this.asked
+			let question = null
+			try {
+				question = await ocsGet(`questions/${id}`)
+			} catch (error) {
+				console.error('ia: a look at an answer failed', error.response?.status)
+			}
+			if (asked !== this.asked) {
+				return
+			}
+			if (question === null) {
+				this.lost = true
+				this.lookLater(id)
+				return
+			}
+			if (question.passages.length < this.sources.length) {
+				// The panel may show one that can't be opened any more, and the others' numbers change.
+				this.$emit('read', null)
+			}
+			this.show(question)
+		},
+
+		goToAnswer() {
+			this.$refs.answer.$el.scrollIntoView()
+			this.$refs.answer.$el.focus({ preventScroll: true })
 		},
 	},
 }
@@ -130,7 +199,7 @@ export default {
 }
 
 .ia-steps,
-.ia-answer {
+.ia-answer > div {
 	display: grid;
 	gap: calc(var(--default-grid-baseline) * 4);
 }
@@ -154,7 +223,12 @@ export default {
 	align-items: center;
 }
 
+/* What SearchSources measures to know whether the answer stands beside it. */
 .ia-answer {
+	container-type: inline-size;
+}
+
+.ia-answer > div {
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--default-grid-baseline) * 105)), 1fr));
 }
 </style>

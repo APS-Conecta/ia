@@ -1140,12 +1140,12 @@ abstract class SeamTestCase extends TestCase {
 		return trim(self::occ('config:system:get', 'datadirectory')) . "/$account/files";
 	}
 
-	/** @return list<string> the tables of «IA»'s Meetings and Runs and of TaskProcessing with a row that holds $needle */
+	/** @return list<string> the tables of «IA»'s Meetings, Questions and Runs and of TaskProcessing with a row that holds $needle */
 	protected static function tablesHolding(string $needle): array {
 		// A JSON column keeps accents escaped: the needle is looked for both ways.
 		$forms = [$needle, trim((string)json_encode($needle), '"')];
 		$holding = [];
-		foreach (['ia_meetings', 'ia_pieces', 'ia_runs', 'taskprocessing_tasks'] as $table) {
+		foreach (['ia_meetings', 'ia_pieces', 'ia_questions', 'ia_runs', 'taskprocessing_tasks'] as $table) {
 			$values = implode("\n", array_map('strval', array_merge(...array_map('array_values', self::rows($table)))));
 			if (array_filter($forms, static fn (string $form): bool => str_contains($values, $form)) !== []) {
 				$holding[] = $table;

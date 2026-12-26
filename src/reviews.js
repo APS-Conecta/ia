@@ -23,8 +23,11 @@ export const KINDS = {
 	unclear: { label: 'Poco claro', many: 'poco claro', variant: 'primary' },
 }
 
+/** Seconds between two looks at a Review or an Answer still under way. */
+export const POLL = 5
+
 /**
- * A Review still under way: waiting or working.
+ * A Review, or an Answer, still under way: waiting or working.
  *
  * @param review
  */

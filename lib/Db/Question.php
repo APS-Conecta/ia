@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Ia\Db;
+
+use OCP\AppFramework\Db\Entity;
+
+/**
+ * A Question of «Buscar en documentos», for the person who asked it alone (ADR 0008): what they asked, the words that
+ * were searched, its Answer sources as JSON, a list of {fileId, position, etag}, and its Answer as JSON, null until it is
+ * written. Never the text of a source.
+ *
+ * @method string getUserId()
+ * @method void setUserId(string $userId)
+ * @method string getQuestion()
+ * @method void setQuestion(string $question)
+ * @method string getSearched()
+ * @method void setSearched(string $searched)
+ * @method string getSources()
+ * @method void setSources(string $sources)
+ * @method string|null getAnswer()
+ * @method void setAnswer(?string $answer)
+ * @method int getAskedAt()
+ * @method void setAskedAt(int $askedAt)
+ */
+class Question extends Entity {
+	// Null until set: Entity writes only the fields a setter changed.
+	protected ?string $userId = null;
+	protected ?string $question = null;
+	protected ?string $searched = null;
+	protected ?string $sources = null;
+	protected ?string $answer = null;
+	protected ?int $askedAt = null;
+
+	public function __construct() {
+		$this->addType('askedAt', 'integer');
+	}
+}

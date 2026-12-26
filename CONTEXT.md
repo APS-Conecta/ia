@@ -196,11 +196,13 @@ _Avoid_: alerta as a separate kind, incidente
 ### «Buscar en documentos»
 
 **«Buscar en documentos»**:
-The «IA» section where a person asks the suite's documents a Question and gets Passages of those they can open.
+The «IA» section where a person asks the suite's documents a Question and gets Passages of those they can open, and an Answer
+written from them.
 _Avoid_: buscador, chat
 
 **Question** (pregunta):
-What a person asks «Buscar en documentos», in their own words.
+What a person asks «Buscar en documentos», in their own words. It is kept with its Answer and with the files and places
+of its Answer sources, never their text, for that person alone.
 _Avoid_: consulta
 
 **Passage** (pasaje):
@@ -222,6 +224,11 @@ _Avoid_: error, archivo fallido
 A Passage shown to the person who asked, with its quote, its file, its place and its date. On the page it is «Fuente 1»;
 elsewhere it is never called just a Source, which is a Bulletin's. «Leer aquí» shows its quote in the text around it.
 _Avoid_: resultado, referencia
+
+**Answer** (respuesta):
+What the Model writes to a Question from its Answer sources alone, each statement with the number of its source. It shows
+only while the person can open every one of them.
+_Avoid_: resumen, conclusión
 
 ### Operations
 

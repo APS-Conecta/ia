@@ -155,10 +155,27 @@ class ModelGateway {
 		}
 	}
 
+	/** How many of the Model's tasks, any app's, go before $taskId, which waits for its turn; null once it has it. They are taken oldest first. */
+	public function ahead(int $taskId): ?int {
+		if ($this->task($taskId)?->getStatus() !== Task::STATUS_SCHEDULED) {
+			return null;
+		}
+		$before = static fn (Task $task): bool => $task->getId() < $taskId;
+		return count(array_filter([
+			...$this->taskProcessing->getTasks('', TextToText::ID, null, null, Task::STATUS_SCHEDULED),
+			...$this->taskProcessing->getTasks('', TextToText::ID, null, null, Task::STATUS_RUNNING),
+		], $before));
+	}
+
 	/** Cancels a stuck task and deletes it: a late answer to it is never taken. */
 	public function cancel(Task $task): void {
 		$this->taskProcessing->cancelTask((int)$task->getId());
 		$this->forget($task);
+	}
+
+	/** The characters that fit the context beside $instruction and the answer. */
+	public static function room(string $instruction): int {
+		return (self::CONTEXT_TOKENS - self::MAX_TOKENS) * self::CHARS_PER_TOKEN - mb_strlen($instruction);
 	}
 
 	/**
@@ -168,7 +185,7 @@ class ModelGateway {
 	 * @return list<string>
 	 */
 	public static function chunks(string $text, string $instruction): array {
-		$room = (self::CONTEXT_TOKENS - self::MAX_TOKENS) * self::CHARS_PER_TOKEN - mb_strlen($instruction);
+		$room = self::room($instruction);
 		$pieces = [];
 		foreach (explode("\n", $text) as $line) {
 			while (mb_strlen($line) > $room) {

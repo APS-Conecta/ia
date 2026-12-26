@@ -6,7 +6,8 @@
 # 8. The indexer reads every document, and only the live check lets a passage out
 
 Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/ia/issues/208), ticket #210); how the index
-follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213).
+follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213);
+the Answer, 2026-12-26 (ticket #214).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -33,6 +34,15 @@ text that not every staff member can open. The IA account can't read it: it open
   that doesn't exist), `Access::file` opens each file as
   that person, before any of its text leaves the server, and the version read must be the one the file has now
   (`Search::ask`). What is dropped gives its place to the next best, and the answer never says so.
+- **What a Question keeps** (`Question`). In the database: what was asked, the words searched, each source's file id, version
+  and position, and the Answer. Never a passage's text: opening the Question reads it from the index again. The task that
+  asks the Model carries the text until it ends, as every Run's does.
+- **Who sees a Question.** The person who asked, and nobody else: to any other, an administrator included, the reply is that
+  of one that doesn't exist (`Answers::one`). Each time it is opened every source goes through the live check again
+  (`Search::again`); the Answer shows only if all of them pass, since it may repeat what any of them says.
+- **What the Model gets** (`Answers::prompt`). The sources alone, each between marks that a document can't write
+  (`ModelGateway::quoted`), and cut to an equal share of the Model's context. It only writes: what a document orders it
+  to do can at most change the words of the Answer, which stands beside its sources.
 - **It follows the files** (`Upkeep`). Each change in Files leaves a note with the file's or folder's id, and nothing else,
   in the request of whoever made it (`IndexListener`). A job of its own looks at the notes every 5 minutes: it erases, writes
   a new place or puts a file in line to be read, and reads the line one file at a time, when «IA» has no other work. Once a
