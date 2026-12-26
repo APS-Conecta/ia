@@ -14,8 +14,8 @@ declare(strict_types=1);
  * `mudo:` downloads and doesn't answer; any other works. One with `fijo` in it can't be deleted.
  *
  * It is an embedding model too (MeaningTest): every text gets the same vector, of 8 numbers, but one with «IMPOSIBLE» in
- * it, which is refused. While the file `hold` is there it holds each text, and after as many as the file `limit` says it
- * refuses them all.
+ * it, which is refused. While the file `hold` is there it holds each text, after as many as the file `limit` says it
+ * refuses them all, and with the file `once` there it refuses the next one, whatever it says, and deletes the file.
  */
 
 $path = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -66,7 +66,7 @@ switch ($path) {
 			clearstatcache();
 		}
 		$limit = (int)(@file_get_contents("$dir/limit") ?: PHP_INT_MAX);
-		if (str_contains($text, 'IMPOSIBLE') || substr_count((string)file_get_contents("$dir/calls"), $path) > $limit) {
+		if (str_contains($text, 'IMPOSIBLE') || substr_count((string)file_get_contents("$dir/calls"), $path) > $limit || @unlink("$dir/once")) {
 			http_response_code(500);
 			say(['error' => 'failed to encode response: json: unsupported value: NaN']);
 			break;

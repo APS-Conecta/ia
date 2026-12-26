@@ -22,22 +22,13 @@ final class MeaningTest extends IndexTestCase {
 	/** Seconds that a question may take when the engine never answers: the 2 it waits, and what a search takes on a slow machine. */
 	private const PROMPT = 5;
 
-	/** The stand-in's folder and process. */
-	private static string $dir;
-	/** @var resource */
-	private static $standIn;
-
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
-		self::$dir = sys_get_temp_dir() . '/ia-engine-' . self::$tag;
-		mkdir(self::$dir);
-		self::$standIn = self::standIn(['ENGINE_DIR' => self::$dir], __DIR__ . '/fixtures/engine.php');
+		self::standInStarts('engine');
 	}
 
 	public static function tearDownAfterClass(): void {
-		proc_terminate(self::$standIn);
-		array_map(unlink(...), glob(self::$dir . '/*'));
-		rmdir(self::$dir);
+		self::standInStops();
 		parent::tearDownAfterClass();
 	}
 
@@ -78,6 +69,8 @@ final class MeaningTest extends IndexTestCase {
 			'35' => 'Las personas deben respetar el reglamento interno del establecimiento.',
 			'35 bis' => 'Los funcionarios agredidos en su trabajo tienen derecho a defensa jurídica.',
 			'35 ter' => 'El establecimiento denuncia los delitos contra su personal dentro de un día.',
+			'35 quáter' => 'El personal recibe cada año un curso de primeros auxilios.',
+			'35 sexies' => 'La dirección publica sus horarios de atención en la entrada.',
 			'36' => 'Quien trate mal a un funcionario puede ser atendido en otro lugar.',
 			'135' => 'Los montos se reajustan una vez al año.',
 		];
@@ -85,9 +78,19 @@ final class MeaningTest extends IndexTestCase {
 		self::indexJob();
 		$first = static fn (string $question): ?string => self::ask(self::$medico, $question)[0]['place'] ?? null;
 		self::until(static fn (): bool => $first('¿me defiende un abogado si un paciente me golpea?') === 'Artículo 35 bis', 'the search goes by meaning too', self::SHOWS);
-		foreach (['35 bis', '35', '34', '135'] as $number) {
-			self::assertSame("Artículo $number", $first("artículo $number"));
+		$named = [];
+		foreach (['35 bis', '35 quater', '35 quáter', '35 sexies', '35', '34', '135'] as $number) {
+			$named[$number] = $first("artículo $number");
 		}
+		self::assertSame([
+			'35 bis' => 'Artículo 35 bis',
+			'35 quater' => 'Artículo 35 quáter',
+			'35 quáter' => 'Artículo 35 quáter',
+			'35 sexies' => 'Artículo 35 sexies',
+			'35' => 'Artículo 35',
+			'34' => 'Artículo 34',
+			'135' => 'Artículo 135',
+		], $named);
 	}
 
 	public function testWithNoVectorForTheQuestionTheSameSearchAnswersByWordsInAboutTheUsualTime(): void {
@@ -189,8 +192,8 @@ final class MeaningTest extends IndexTestCase {
 	public function testAnEngineThatStopsHalfWayGoesOnWhereItWasAndATextItCannotTakeHoldsNobody(): void {
 		self::embeddingsAt(self::standInModel('uno'));
 		$file = self::put('Clínica/cinco.txt', "Artículo 1.- Uno.\nArtículo 2.- IMPOSIBLE.\nArtículo 3.- Tres.\nArtículo 4.- Cuatro.\nArtículo 5.- Cinco.");
-		// The first, the second in vain, the check that the engine takes another text, and the third.
-		file_put_contents(self::$dir . '/limit', '4');
+		// The first; the second in vain; the check that the engine takes another text; the second again in vain; the third.
+		file_put_contents(self::$dir . '/limit', '5');
 		self::indexJob();
 		self::assertSame(2, self::withVector('uno', $file));
 		unlink(self::$dir . '/limit');
@@ -201,6 +204,15 @@ final class MeaningTest extends IndexTestCase {
 		self::assertSame($asked + 3, self::asked());
 		self::indexJob();
 		self::assertSame($asked + 4, self::asked(), 'nothing is asked for twice');
+	}
+
+	public function testATextRefusedOnceHasItsVectorAfterTheSameTurn(): void {
+		self::embeddingsAt(self::standInModel('uno'));
+		$file = self::put('Clínica/horario.txt', 'El vacunatorio abre a las ocho.');
+		touch(self::$dir . '/once');
+		self::indexJob();
+		self::assertFileDoesNotExist(self::$dir . '/once', 'its first ask was refused');
+		self::assertSame(1, self::withVector('uno', $file));
 	}
 
 	/** Last: every document of this class held the tag, and its questions these words. */
@@ -248,7 +260,7 @@ final class MeaningTest extends IndexTestCase {
 
 	/** How many passages of $file have a vector of $model, read from Elasticsearch itself. */
 	private static function withVector(string $model, int $file): int {
-		$query = ['bool' => ['filter' => [['term' => ['file' => $file]], ['exists' => ['field' => 'vector_' . strtr($model, '.', '_')]]]]];
+		$query = ['bool' => ['filter' => [['term' => ['file' => $file]], ['exists' => ['field' => self::vectorField($model)]]]]];
 		return self::elastic('POST', 'ia-passages-*/_search', ['size' => 0, 'query' => $query])['hits']['total']['value'];
 	}
 }

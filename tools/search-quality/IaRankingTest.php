@@ -51,7 +51,7 @@ final class IaRankingTest extends IndexTestCase {
 		foreach (\embed(rtrim($engine, '/'), $questions)[0] as $vector) {
 			$rankings['meaning'][] = self::articles(array_column(self::elastic('POST', 'ia-passages-*/_search', [
 				'size' => 50, '_source' => ['file', 'place'],
-				'knn' => ['field' => 'vector_' . strtr($model, '.', '_'), 'query_vector' => $vector, 'k' => 50, 'num_candidates' => 100],
+				'knn' => ['field' => self::vectorField($model), 'query_vector' => $vector, 'k' => 50, 'num_candidates' => 100],
 			])['hits']['hits'], '_source'), 'file');
 		}
 		file_put_contents(self::RANKINGS, json_encode($rankings + ['vectors' => "$all/$all"]));

@@ -37,6 +37,10 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected static string $elastic;
 	protected static string $reader;
 	protected static string $embeddings;
+	/** The folder and the process of the stand-in that a class runs from its first test to its last (standInStarts). */
+	protected static string $dir;
+	/** @var resource */
+	private static $standIn;
 
 	public static function setUpBeforeClass(): void {
 		// Everything is logged, so that what is not in the logs is never there.
@@ -154,6 +158,11 @@ abstract class IndexTestCase extends SeamTestCase {
 		return $answer;
 	}
 
+	/** The field where the index keeps the vectors of the embedding model $model. */
+	protected static function vectorField(string $model): string {
+		return 'vector_' . strtr($model, '.', '_');
+	}
+
 	/**
 	 * PHP's built-in server at STAND_IN, run with $args.
 	 *
@@ -162,6 +171,24 @@ abstract class IndexTestCase extends SeamTestCase {
 	 */
 	protected static function standIn(array $env, string ...$args) {
 		return proc_open([PHP_BINARY, '-S', self::STAND_IN, ...$args], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, $env + getenv());
+	}
+
+	/**
+	 * Runs fixtures/$fixture.php at STAND_IN until standInStops(), with $env and the folder $dir, which it gets as
+	 * ENGINE_DIR or READER_DIR.
+	 *
+	 * @param array<string, string> $env
+	 */
+	protected static function standInStarts(string $fixture, array $env = []): void {
+		self::$dir = sys_get_temp_dir() . "/ia-$fixture-" . self::$tag;
+		mkdir(self::$dir);
+		self::$standIn = self::standIn([strtoupper($fixture) . '_DIR' => self::$dir] + $env, __DIR__ . "/fixtures/$fixture.php");
+	}
+
+	protected static function standInStops(): void {
+		proc_terminate(self::$standIn);
+		array_map(unlink(...), glob(self::$dir . '/*'));
+		rmdir(self::$dir);
 	}
 
 	/**

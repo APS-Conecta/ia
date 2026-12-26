@@ -17,24 +17,15 @@ use ZipArchive;
 final class UpkeepTest extends IndexTestCase {
 	private const INDEX_JOB = 'OCA\\Ia\\BackgroundJob\\IndexJob';
 
-	/** The stand-in's folder and process. */
-	private static string $dir;
-	/** @var resource */
-	private static $standIn;
-
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
-		self::$dir = sys_get_temp_dir() . '/ia-reader-' . self::$tag;
-		mkdir(self::$dir);
-		self::$standIn = self::standIn(['READER_DIR' => self::$dir, 'READER_BEHIND' => self::$reader], __DIR__ . '/fixtures/reader.php');
+		self::standInStarts('reader', ['READER_BEHIND' => self::$reader]);
 		self::readerAt('http://' . self::STAND_IN . '/');
 	}
 
 	public static function tearDownAfterClass(): void {
 		self::readerAt(self::$reader);
-		proc_terminate(self::$standIn);
-		array_map(unlink(...), glob(self::$dir . '/*'));
-		rmdir(self::$dir);
+		self::standInStops();
 		parent::tearDownAfterClass();
 	}
 
