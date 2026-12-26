@@ -73,4 +73,23 @@ final class SpeechStuckTest extends SeamTestCase {
 		self::assertSame([], self::pieceTasks(), 'the stuck task is gone');
 		self::assertSame(self::$before, self::estado(self::$admin)['waiting']['pieces']);
 	}
+
+	/** The server stops with the worker on the Piece: its task stays running for good (APS-Conecta/ia#254). */
+	#[Depends('testATickLeavesATaskStillBeingAskedAloneAndOnePastStuckFailsThePiece')]
+	public function testAPieceTheNightlyBackupCutsIsAskedForAgainAfterIt(): void {
+		$backup = intdiv(time(), 60) * 60;
+		self::backupTime(gmdate('H:i', $backup));
+		self::assertSame(201, self::putPiece(self::$secretary, self::$meeting, 1, 7_080, 7_080, (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav'))['status']);
+		self::sql("UPDATE *PREFIX*taskprocessing_tasks SET status = 2, started_at = $backup WHERE id = " . (int)self::tasks()[0]['id']);
+		self::tickAt($backup + 19 * 60);
+		self::assertSame(['STATUS_RUNNING'], self::pieceTasks(), 'nothing is asked until the pause is over');
+		self::tickAt($backup + 20 * 60);
+		self::assertSame('transcribing', self::meeting(self::$secretary, self::$meeting)['pieces'][1]['state']);
+		self::assertSame(['STATUS_SCHEDULED'], self::pieceTasks(), 'the Piece is asked for again');
+
+		self::backupTime('24:00');
+		self::loseTask();
+		self::tick();
+		self::assertSame('failed', self::meeting(self::$secretary, self::$meeting)['pieces'][1]['state'], 'a task lost outside the backup');
+	}
 }

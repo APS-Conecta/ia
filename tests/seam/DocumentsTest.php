@@ -150,6 +150,19 @@ final class DocumentsTest extends SeamTestCase {
 		self::assertSame([], self::watchedDocument(self::$bea, 'curaciones.txt')['appearsIn'], 'Bea edits the Bulletin but cannot see its Edition: she no longer opens privado.txt');
 	}
 
+	/** @depends testADocumentShowsItsReadingAndTheEditionsItAppearsIn */
+	public function testADocumentReadAsItsReviewFinishesOrStartsOverNeverShowsItWithoutItsFindings(): void {
+		$norma = self::watchedDocument(self::$ana, 'norma.txt');
+		$path = self::API . "/documents/{$norma['fileId']}";
+		self::assertSame([], self::readAsItFinishes(self::$ana, $norma['review']['id'], $path)['document']['latestReview']['findings']);
+
+		// «Revisar de nuevo» empties the report before it stores the Run.
+		self::sql('UPDATE *PREFIX*ia_reports SET findings = NULL WHERE id = ' . (int)$norma['review']['id']);
+		$read = self::ocs(self::$ana, 'GET', $path);
+		self::assertSame(200, $read['status']);
+		self::assertNull($read['data']['document']['latestReview']);
+	}
+
 	/** @param list<array<string, mixed>> $rows */
 	private static function names(array $rows): array {
 		return array_column($rows, 'name');

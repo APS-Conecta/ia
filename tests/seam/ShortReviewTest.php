@@ -111,6 +111,16 @@ final class ShortReviewTest extends SeamTestCase {
 		self::assertNotTheirs($other);
 	}
 
+	public function testAReviewReadAsItFinishesOrStartsOverNeverSaysDoneWithoutItsFindings(): void {
+		$path = '/apps/ia/api/v1/reviews/' . self::$review['id'];
+		$read = static fn (array $data): array => [$data['review']['state'], $data['review']['findings']];
+		self::assertSame(['done', []], $read(self::readAsItFinishes(self::$owner, self::$review['id'], $path)));
+
+		// «Revisar de nuevo» empties the report before it stores the Run.
+		self::sql('UPDATE *PREFIX*ia_reports SET findings = NULL WHERE id = ' . (int)self::$review['id']);
+		self::assertSame(['waiting', null], $read(self::ocs(self::$owner, 'GET', $path)['data']));
+	}
+
 	public function testReviewAgainReviewsTheCurrentVersion(): void {
 		$text = str_replace('cada 3 a 5 días', 'cada 2 a 3 días', self::$text);
 		self::upload(self::$owner, self::NAME, $text);

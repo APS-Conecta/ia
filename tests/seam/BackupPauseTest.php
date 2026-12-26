@@ -13,8 +13,8 @@ use PHPUnit\Framework\Attributes\Depends;
  * The nightly backup, which stops the whole server (APS-Conecta/ia#135): no Run starts from 20
  * minutes before the `backup_time` of the «IA» contract to 20 minutes after it, an Off-hours Run
  * waits until the Model has answered since, and the attempt the backup cut is not counted. Each
- * night's ticks, and TaskProcessing's worker, run on a clock moved to it (libfaketime), so no Run's
- * step reaches the Model.
+ * night's ticks, and TaskProcessing's worker, run on a clock moved to it (libfaketime), so no
+ * Review's step reaches the Model. A Piece the backup cut is transcribed after it (APS-Conecta/ia#254).
  *
  * The backup is at 00:05 UTC, which is the evening before in the server's timezone: its pause
  * crosses midnight in UTC, and Off hours hold it.
@@ -98,6 +98,39 @@ final class BackupPauseTest extends SeamTestCase {
 		self::loseTask();
 		self::tickAt(self::minute(30));
 		self::assertSame('failed', self::state($owner, $id), 'a failure after the backup counts, on top of the two before it');
+		self::settle();
+	}
+
+	/** The Speech model can't read the Piece's audio during the backup, and can after it. */
+	public function testAPieceThatFailsDuringTheBackupIsTranscribedAfterItAndItsMeetingHasItsWholeTranscript(): void {
+		$audio = (string)file_get_contents(__DIR__ . '/fixtures/pregunta-chilena.wav');
+		[$secretary, $id] = self::freshMeeting();
+		self::assertSame(201, self::putPiece($secretary, $id, 0, 0, 7_080, $audio)['status']);
+		$before = self::transcribed($secretary, $id, 0);
+		self::$backup = intdiv(time(), 60) * 60;
+		self::backupTime(gmdate('H:i', self::$backup));
+		self::assertSame(201, self::putPiece($secretary, $id, 1, 7_080, 7_080, self::noAudio())['status']);
+		self::assertSame(200, self::endMeeting($secretary, $id)['status']);
+		self::until(static fn (): bool => array_intersect(self::pieceTasks(), ['STATUS_SCHEDULED', 'STATUS_RUNNING']) === [], 'the Speech model refuses the Piece', self::PIECE_WAIT);
+		self::tickAt(self::minute(19));
+		$meeting = self::meeting($secretary, $id);
+		self::assertSame(['transcribing', 'transcribing'], [$meeting['state'], $meeting['pieces'][1]['state']], 'the backup explains the failure');
+		self::assertSame(['STATUS_FAILED'], self::pieceTasks(), 'nothing is asked until the pause is over');
+
+		file_put_contents(self::recordings() . "/$id/1.wav", $audio);
+		self::occ('files:scan', '--path=/' . self::ACCOUNT . '/files');
+		self::tickAt(self::minute(20));
+		self::assertSame(['STATUS_SCHEDULED'], self::pieceTasks(), 'the Piece the backup cut is asked for again, and no other');
+		// The health probes, the Piece and the Acta.
+		for ($run = 0; $run < 8 && self::tasks() !== []; $run++) {
+			self::workAt(self::minute(20));
+		}
+		$meeting = self::meeting($secretary, $id);
+		self::assertSame($before, $meeting['pieces'][0]);
+		self::assertSame('done', $meeting['pieces'][1]['state']);
+		self::assertNotSame('', trim((string)$meeting['pieces'][1]['text']), 'spoken Spanish came back without text');
+		self::assertContains($meeting['state'], ['writing', 'ready'], 'its Acta is written once it has its whole Transcript');
+		self::backupTime('24:00');
 		self::settle();
 	}
 

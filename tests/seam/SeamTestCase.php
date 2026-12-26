@@ -481,6 +481,11 @@ abstract class SeamTestCase extends TestCase {
 		self::occ('config:app:set', 'ia', 'backup_time', '--type=string', '--value=' . $time);
 	}
 
+	/** A nightly backup that explains no failure now: the last one was 12 hours ago. */
+	protected static function backupHalfADayAway(): void {
+		self::backupTime(gmdate('H:i', time() - 12 * 60 * 60));
+	}
+
 	/** @return string the state of the Review $id, as $person sees it */
 	protected static function state(string $person, int $id): string {
 		return self::ocs($person, 'GET', "/apps/ia/api/v1/reviews/$id")['data']['review']['state'];
@@ -1120,9 +1125,46 @@ abstract class SeamTestCase extends TestCase {
 
 	/** @return list<array<string, mixed>> the rows $sql answers, *PREFIX* standing for the instance's table prefix */
 	protected static function sql(string $sql): array {
+		[$db, $prefix] = self::database();
+		return $db->query(str_replace('*PREFIX*', $prefix, $sql))->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	/** @return array{0: PDO, 1: string} the instance's database and its table prefix */
+	private static function database(): array {
 		$config = static fn (string $key): string => trim(self::occ('config:system:get', $key));
-		$db = new PDO('pgsql:host=' . $config('dbhost') . ';dbname=' . $config('dbname'), $config('dbuser'), $config('dbpassword'));
-		return $db->query(str_replace('*PREFIX*', $config('dbtableprefix'), $sql))->fetchAll(PDO::FETCH_ASSOC);
+		return [new PDO('pgsql:host=' . $config('dbhost') . ';dbname=' . $config('dbname'), $config('dbuser'), $config('dbpassword')), $config('dbtableprefix')];
+	}
+
+	/**
+	 * What $person's GET of $path answers when the done Review $id finishes, with no finding, in the
+	 * middle of it. The Review goes back under way with an empty report, and a transaction holds the
+	 * Runs' table; once the read waits for it, the transaction stores the finish, the Run and the
+	 * report together as Reviews::finish does, and lets the read go on.
+	 *
+	 * @return array<string, mixed>
+	 */
+	protected static function readAsItFinishes(string $person, int $id, string $path): array {
+		[$db, $prefix] = self::database();
+		$store = static fn (string $state, string $findings): int|false => $db->exec("UPDATE {$prefix}ia_runs SET state = '$state' WHERE kind = 'review' AND target = '$id'; "
+			. "UPDATE {$prefix}ia_reports SET findings = $findings WHERE id = $id");
+		$store('working', 'NULL');
+		$db->beginTransaction();
+		$db->exec("LOCK TABLE {$prefix}ia_runs");
+		$all = curl_multi_init();
+		$read = self::request($person, 'GET', self::BASE . $path, ['OCS-APIRequest: true', 'Accept: application/json'], null);
+		curl_multi_add_handle($all, $read);
+		self::until(static function () use ($all, $db, $prefix): bool {
+			curl_multi_exec($all, $running);
+			return $db->query("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = '{$prefix}ia_runs'::regclass")->fetchColumn() > 0;
+		}, 'the read waits for the Runs');
+		$store('done', "'[]'");
+		$db->commit();
+		do {
+			curl_multi_exec($all, $running);
+			curl_multi_select($all);
+		} while ($running > 0);
+		self::assertSame(200, curl_getinfo($read, CURLINFO_RESPONSE_CODE));
+		return json_decode((string)curl_multi_getcontent($read), true)['ocs']['data'];
 	}
 
 	/** Runs «IA»'s migration $version anew, as an upgrade does. */

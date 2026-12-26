@@ -200,6 +200,15 @@ for (const width of [390, 1280]) {
 			expect(await last.evaluate((value) => value.offsetWidth / value.parentElement.offsetWidth), 'the value\'s share of the list').toBeGreaterThan(1 / 3)
 			await page.unroute(ESTADO)
 		})
+
+		await test.step('nor does that name on a failed Run widen the page', async () => {
+			await changeAnswer(page, ESTADO, (data) => ({ ...data, failed: [{ id: 1, kind: 'action', name: LONG_NAME, date: null, error: 'El modelo no respondió.', at: 1_798_200_000 }] }))
+			await open(page, '#configuracion/estado')
+			await expect(page.getByRole('list', { name: 'Fallas', exact: true })).toContainText(LONG_NAME)
+			expect(await fits(page), 'the page with the long name').toBe(true)
+			expect(await covered(page)).toEqual([])
+			await page.unroute(ESTADO)
+		})
 	})
 }
 
