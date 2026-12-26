@@ -68,9 +68,14 @@ jobs:
       - run: npm ci
       # the bundle the instance serves: js/ is built, not committed
       - run: npm run build
-      - name: The Model's digest, the cache key
+      - name: The Model's digest and the store apps' versions, the cache keys
         id: model
-        run: echo "digest=$(make -s model-digest)" >> "$GITHUB_OUTPUT"
+        run: printf 'digest=%s\napps=%s\n' "$(make -s model-digest)" "$(make -s app-versions)" >> "$GITHUB_OUTPUT"
+      - name: The store apps' archives, cached by their versions
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ia-apps
+          key: store-apps-${{ steps.model.outputs.apps }}
       # Pulled once (4.6 GB) and kept by digest: a moved pin is a new key. The path is
       # compose.dev.yaml's default; actions/cache refuses one with '..' in it.
       - name: The Model, cached by its digest
@@ -128,9 +133,14 @@ jobs:
       # bound fails a stalled download fast, under its own name.
       - run: npx playwright install chromium
         timeout-minutes: 5
-      - name: The Model's digest, the cache key
+      - name: The Model's digest and the store apps' versions, the cache keys
         id: model
-        run: echo "digest=$(make -s model-digest)" >> "$GITHUB_OUTPUT"
+        run: printf 'digest=%s\napps=%s\n' "$(make -s model-digest)" "$(make -s app-versions)" >> "$GITHUB_OUTPUT"
+      - name: The store apps' archives, cached by their versions
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ia-apps
+          key: store-apps-${{ steps.model.outputs.apps }}
       # instance-up pulls the Model too: the seam job's cache, by the same key.
       - name: The Model, cached by its digest
         uses: actions/cache@v4
