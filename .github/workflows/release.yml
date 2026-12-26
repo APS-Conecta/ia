@@ -1,8 +1,9 @@
 # The app's release: build and pack on every pull request, sign and publish on a v* tag
 # (Estadística's release.yml).
 #
-# The work lives in the org's shared workflow, pinned by commit SHA. A pull request only builds
-# the frontend and packs the tarball: that is the PR build check. A v* tag must equal v + the
+# The work lives in the org's shared workflow, pinned by commit SHA. A pull request only checks
+# that NOVEDADES.md has the version's section, builds the frontend and packs the tarball: that is
+# the PR build check. A v* tag must equal v + the
 # version in appinfo/info.xml, and then, inside this repo's `release` environment (the app key's
 # only home, with the owner as required reviewer), the shared workflow signs SHA256SUMS, proves
 # the signature against the suite's apps.pub and publishes ia.tar.gz, info.xml, SHA256SUMS and
@@ -18,7 +19,7 @@ on:
 
 jobs:
   release:
-    uses: APS-Conecta/.github/.github/workflows/app-release.yml@064711df8c14749c1de0be7f4975cf737103eed9 # 2026-11-10
+    uses: APS-Conecta/.github/.github/workflows/app-release.yml@2492f352cefa9ad37df94338c86e82a3f4a6ccab # 2026-12-25
     permissions:
       contents: write
     with:
