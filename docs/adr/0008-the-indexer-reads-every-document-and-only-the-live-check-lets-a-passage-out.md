@@ -5,7 +5,8 @@
 
 # 8. The indexer reads every document, and only the live check lets a passage out
 
-Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/ia/issues/208), ticket #210).
+Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/ia/issues/208), ticket #210); how the index
+follows the files, 2026-12-26 (ticket #212).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -23,8 +24,15 @@ text that not every staff member can open. The IA account can't read it: it open
   team folder they have now (`Access::roots`). That narrows; it decides nothing. Then `Access::file` opens each file as
   that person, before any of its text leaves the server, and the version read must be the one the file has now
   (`Search::ask`). What is dropped gives its place to the next best, and the answer never says so.
-- **It is a copy.** `occ ia:index` reads one file or all of them. The index's name carries its format's number: when it is
-  missing or the number changed, the command makes it anew and deletes the old one.
+- **It follows the files** (`Upkeep`). Each change in Files leaves a note with the file's or folder's id, and nothing else,
+  in the request of whoever made it (`IndexListener`). A job of its own looks at the notes every 5 minutes: it erases, writes
+  a new place or puts a file in line to be read, and reads the line one file at a time, when «IA» has no other work. Once a
+  night it compares every file's version and place with the index's own, for what no event tells: `occ files:scan` or a restored
+  backup.
+- **It is a copy.** Elasticsearch holds what is indexed; the database, only what is left to do and the Unread files
+  (`IndexFile`), by id. The index's name carries its format's number: when it is missing or the number changed, it is made
+  anew, the old one is deleted, and the night's comparison finds every file to read. `occ ia:index` reads one or all without
+  waiting for their turn.
 
 ## Considered Options
 
@@ -33,12 +41,17 @@ text that not every staff member can open. The IA account can't read it: it open
 - Storing who can open each file with its passages: a share withdrawn or a group left would keep answering until the file
   was read again.
 - The suite's full-text search app and its index: it stores who can open each file, and splits no file into passages.
+- A table of every file indexed, beside the index: two records of the same thing, which part when the index is lost or a
+  backup brings back only the database.
+- Reading or erasing inside the event: whoever moves a folder would wait for all it holds.
 
 ## Consequences
 
 - Elasticsearch holds the text of private documents, as the suite's own search already makes it. It answers on the suite's
   internal network, with a password, which «IA» reads where the suite keeps it (`Settings::elasticHost`) and never logs or
   copies. What Elasticsearch says is not logged either: an error can quote a passage.
-- A file changed since it was read is left out of the answers until it is read again.
-- What moved into «Recursos Humanos», to the trash or out of a person's reach stops being found at once; its text leaves
-  the index when the file, or all of them, are read again.
+- A file changed since it was read is left out of the answers until it is read again, by the job's next turns.
+- What moved into «Recursos Humanos», to the trash or out of a person's reach stops being found at once. The text of what
+  went to «Recursos Humanos» or to the trash leaves the index at the job's next turn, or when Elasticsearch answers again.
+- One file can hold the job for as long as the reader takes, up to an hour; the rest wait. Work of «IA» that arrives
+  meanwhile doesn't: it is another job's.

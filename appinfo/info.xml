@@ -19,6 +19,7 @@ El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que 
         <job>OCA\Ia\BackgroundJob\RunJob</job>
         <job>OCA\Ia\BackgroundJob\RetentionJob</job>
         <job>OCA\Ia\BackgroundJob\ReadingSweepJob</job>
+        <job>OCA\Ia\BackgroundJob\IndexJob</job>
     </background-jobs>
     <repair-steps>
         <install>

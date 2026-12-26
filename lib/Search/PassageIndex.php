@@ -15,7 +15,7 @@ use Throwable;
 
 /**
  * The passages of the suite's documents, in an index of «IA»'s own in the suite's Elasticsearch: a copy, which
- * `occ ia:index` builds again (ADR 0008). It answers whatever matches: who may read it is Search's to check.
+ * Upkeep builds again (ADR 0008). It answers whatever matches: who may read it is Search's to check.
  *
  * What Elasticsearch says is never logged nor shown, since it can quote a passage or a question; only the call and its
  * status are. Nextcloud logs an exception's trace with its arguments: those that carry either are SensitiveParameter.
@@ -30,6 +30,13 @@ class PassageIndex {
 	private const BATCH = 500;
 	/** Seconds a call may take. */
 	private const TIMEOUT = 30;
+	/** Seconds a call that changes every passage of a folder may take. */
+	private const LONG_TIMEOUT = 600;
+	/** Files held() asks for at a time. */
+	private const PAGE = 1000;
+	/** Puts params.above in place of what a passage has from params.id on. */
+	private const RELOCATE = 'List above = ctx._source.above; int at = 0; while (((Number) above.get(at)).longValue() != ((Number) params.id).longValue()) { at++; } '
+		. 'ctx._source.above = new ArrayList(above.subList(0, at)); ctx._source.above.addAll(params.above);';
 	private const DOWN = 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.';
 	private const EMPTY = '«IA» todavía no ha leído los documentos. Prueba de nuevo más tarde.';
 
@@ -72,9 +79,10 @@ class PassageIndex {
 	 * @throws Unavailable
 	 */
 	public function put(int $file, string $etag, array $above, string $date, int $stored, #[\SensitiveParameter] array $passages): void {
-		$this->exist();
+		$this->ready();
 		$this->remove($file);
-		foreach (array_chunk($passages, self::BATCH, true) as $batch) {
+		// The first passage goes last: held() tells by it that the file has them all.
+		foreach (array_reverse(array_chunk($passages, self::BATCH, true)) as $batch) {
 			$lines = '';
 			foreach ($batch as $position => ['text' => $text, 'place' => $place]) {
 				$passage = compact('file', 'position', 'etag', 'above', 'text', 'place', 'date', 'stored');
@@ -88,12 +96,50 @@ class PassageIndex {
 	}
 
 	/**
-	 * Erases the passages of the file $file.
+	 * What the index holds: each file's version when it was read and the ids above it (put), by the file's id. Nothing when it is missing.
+	 *
+	 * @param ?int $at the file, or the folder it is under; null for all
+	 * @return array<int, array{string, list<int>}>
+	 * @throws Unavailable
+	 */
+	public function held(?int $at = null): array {
+		$query = [
+			'size' => self::PAGE,
+			'query' => ['bool' => ['filter' => [['term' => ['position' => 0]], ...($at === null ? [] : [['term' => ['above' => $at]]])]]],
+			'sort' => [['file' => 'asc']],
+			'_source' => ['file', 'etag', 'above'],
+		];
+		$held = [];
+		do {
+			$hits = $this->ask('POST', self::name() . '/_search', json_encode($query, JSON_THROW_ON_ERROR))['hits']['hits'] ?? [];
+			foreach ($hits as ['_source' => $passage, 'sort' => $last]) {
+				$held[$passage['file']] = [$passage['etag'], $passage['above']];
+				$query['search_after'] = $last;
+			}
+		} while (count($hits) === self::PAGE);
+		return $held;
+	}
+
+	/**
+	 * Writes that $id, a file or folder that moved, is now under $above, on every passage it holds.
+	 *
+	 * @param list<int> $above its id and those of every folder above it
+	 * @throws Unavailable
+	 */
+	public function relocate(int $id, array $above): void {
+		$this->ask('POST', self::name() . '/_update_by_query?refresh=true&conflicts=proceed', json_encode([
+			'query' => ['term' => ['above' => $id]],
+			'script' => ['source' => self::RELOCATE, 'params' => ['id' => $id, 'above' => $above]],
+		], JSON_THROW_ON_ERROR), self::LONG_TIMEOUT);
+	}
+
+	/**
+	 * Erases the passages of each file or folder of $ids, with all it holds.
 	 *
 	 * @throws Unavailable
 	 */
-	public function remove(int $file): void {
-		$this->erase(['term' => ['file' => $file]]);
+	public function remove(int ...$ids): void {
+		$this->erase(['terms' => ['above' => $ids]]);
 	}
 
 	/**
@@ -128,8 +174,12 @@ class PassageIndex {
 		} while (count($answer['hits']['hits']) === $page);
 	}
 
-	/** Makes the index when it is missing, and deletes those of another format. */
-	private function exist(): void {
+	/**
+	 * Makes the index when it is missing, and deletes those of another format.
+	 *
+	 * @throws Unavailable
+	 */
+	public function ready(): void {
 		if ($this->ask('GET', self::name()) !== null) {
 			return;
 		}
@@ -145,7 +195,7 @@ class PassageIndex {
 	/** @param array<string, mixed> $query */
 	private function erase(array $query): void {
 		// No index, nothing to erase.
-		$this->ask('POST', self::name() . '/_delete_by_query?refresh=true&conflicts=proceed', json_encode(['query' => $query], JSON_THROW_ON_ERROR));
+		$this->ask('POST', self::name() . '/_delete_by_query?refresh=true&conflicts=proceed', json_encode(['query' => $query], JSON_THROW_ON_ERROR), self::LONG_TIMEOUT);
 	}
 
 	private static function name(): string {
@@ -156,7 +206,7 @@ class PassageIndex {
 	 * @return ?array<mixed> what Elasticsearch answers, or null when there is no such index
 	 * @throws Unavailable when it answers anything else, or nothing
 	 */
-	private function ask(string $method, string $path, #[\SensitiveParameter] string $body = ''): ?array {
+	private function ask(string $method, string $path, #[\SensitiveParameter] string $body = '', int $timeout = self::TIMEOUT): ?array {
 		$address = parse_url($this->settings->elasticHost()) ?: [];
 		try {
 			// The password goes apart from the address, which an error could quote.
@@ -164,7 +214,7 @@ class PassageIndex {
 				'auth' => [rawurldecode($address['user'] ?? ''), rawurldecode($address['pass'] ?? '')],
 				'headers' => ['Content-Type' => 'application/json'],
 				'body' => $body,
-				'timeout' => self::TIMEOUT,
+				'timeout' => $timeout,
 				'http_errors' => false,
 				'nextcloud' => ['allow_local_address' => true],
 			]);

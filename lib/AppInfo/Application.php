@@ -12,6 +12,7 @@ use OCA\Ia\Listener\ActionListener;
 use OCA\Ia\Listener\FileListener;
 use OCA\Ia\Listener\FilesScriptListener;
 use OCA\Ia\Listener\FlowListener;
+use OCA\Ia\Listener\IndexListener;
 use OCA\Ia\Listener\RecordingsTrashListener;
 use OCA\Ia\Listener\TaskListener;
 use OCA\Ia\Notification\Notifier;
@@ -48,6 +49,9 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(LoadSettingsScriptsEvent::class, FlowListener::class);
 		foreach ([NodeCreatedEvent::class, NodeWrittenEvent::class, NodeRenamedEvent::class, NodeCopiedEvent::class] as $event) {
 			$context->registerEventListener($event, ActionListener::class);
+		}
+		foreach (IndexListener::EVENTS as $event) {
+			$context->registerEventListener($event, IndexListener::class);
 		}
 		$context->registerNotifierService(Notifier::class);
 		$context->registerDashboardWidget(BulletinsWidget::class);

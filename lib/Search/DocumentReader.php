@@ -21,6 +21,9 @@ use Throwable;
 class DocumentReader {
 	/** The endings of the files the reader knows. */
 	private const FORMATS = ['pdf', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'pptx', 'odp', 'txt', 'md', 'eml', 'zip', 'png', 'jpg', 'jpeg', 'tif', 'tiff'];
+	/** Those of the files whose text can be in images. */
+	private const IMAGES = ['pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff'];
+	private const ONLY_IMAGES = 'solo imágenes sin texto';
 	/** Seconds a file may take: a little over the hour after which the reader gives it up. */
 	private const TIMEOUT = 3700;
 	/** Why the reader can't read a file, by the reason it gives. */
@@ -46,15 +49,16 @@ class DocumentReader {
 	}
 
 	/**
-	 * @return list<array{text: string, place: string}> $file's passages, in its order
+	 * @param ?int $scanned the most pages with no text layer that $file may have, null for any number
+	 * @return ?list<array{text: string, place: string}> $file's passages, in its order, or null when it has more such pages
 	 * @throws Refused with the reason, in a few words, when the file can't be read
 	 * @throws Unavailable when the reader doesn't answer
 	 */
-	public function passages(File $file): array {
+	public function passages(File $file, ?int $scanned = null): ?array {
 		$copy = self::copy($file);
 		try {
 			// The file's ending alone: Nextcloud's diagnostics can log an address, and a name tells about its document.
-			$answer = $this->clients->newClient()->request('POST', $this->settings->readerUrl() . 'v1/passages?name=documento.' . self::ending($file->getName()), [
+			$answer = $this->clients->newClient()->request('POST', $this->settings->readerUrl() . 'v1/passages?name=documento.' . self::ending($file->getName()) . ($scanned === null ? '' : "&ocr_pages=$scanned"), [
 				'body' => $copy,
 				'timeout' => self::TIMEOUT,
 				'http_errors' => false,
@@ -66,7 +70,11 @@ class DocumentReader {
 			$status = $e::class;
 		}
 		if (isset($said['reason'])) {
-			throw new Refused(self::REASONS[$said['reason']] ?? $said['reason']);
+			$images = $said['reason'] === 'no_text' && in_array(self::ending($file->getName()), self::IMAGES, true);
+			throw new Refused($images ? self::ONLY_IMAGES : self::REASONS[$said['reason']] ?? $said['reason']);
+		}
+		if (isset($said['needs_ocr'])) {
+			return null;
 		}
 		if (!isset($said['passages'])) {
 			$this->logger->warning('The reader did not read the file {file}: {status}', ['file' => $file->getId(), 'status' => $status]);
