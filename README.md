@@ -46,7 +46,7 @@ phpunit.seam.xml    clases de la primera costura, repartidas en los fragmentos d
 - Un proveedor de generación de texto (`core:text2text`) en la inteligencia artificial de Nextcloud: el conector estándar `integration_openai` apuntando al modelo. La suite usa `gemma4:e2b`, que el `Makefile` fija en `MODEL` y `MODEL_DIGEST`.
 - Para «Escriba Virtual», además, un proveedor de voz a texto (`core:audio2text`): el mismo conector, con su dirección de voz apuntando al modelo de voz.
 - Para buscar en los documentos, además, el Elasticsearch de la suite, cuya dirección «IA» toma de `fulltextsearch_elasticsearch`, y su lector de documentos, en la clave `reader_url` de «IA». `occ ia:index` lee todos los documentos, y `occ ia:index <id>`, uno; cada persona encuentra solo lo que puede abrir ([ADR 0008](docs/adr/0008-the-indexer-reads-every-document-and-only-the-live-check-lets-a-passage-out.md)).
-- Para desarrollar: Docker con Compose, GNU Make, Node.js 20, 22 o 24 con npm (`engines` de `package.json`) y, para la segunda costura, el Chromium de Playwright 1.65.1 (`package-lock.json`).
+- Para desarrollar: Docker con Compose, GNU Make, curl, Node.js 20, 22 o 24 con npm (`engines` de `package.json`) y, para la segunda costura, el Chromium de Playwright 1.65.1 (`package-lock.json`).
 
 ## Instalación
 

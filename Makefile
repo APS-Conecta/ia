@@ -29,7 +29,14 @@ OCC := $(COMPOSE) exec --user www-data nextcloud php occ
 # and the harness refuses any other digest (make model-check). Move both with the suite's pin.
 MODEL := gemma4:e2b
 MODEL_DIGEST := sha256:b37049369adfe3d2b653af0ab301a062ca5cbe96ace6aa0d3f2559ee9b563fc2
+# The store apps, each at one version of nextcloud-releases on GitHub and that archive's SHA-256. The suite
+# installs the App Store's newest: move a pin when the App Store has a newer version for Nextcloud 34.
 CONNECTOR := integration_openai
+CONNECTOR_VERSION := 4.5.2
+CONNECTOR_SHA256 := ca08bcde90962e8f920f00db664a9cb286a3073a165099f38e742ec4c4da3717
+GROUPFOLDERS_VERSION := 22.0.8
+GROUPFOLDERS_SHA256 := 627c5f0f360c036d2c51ec5cec6a15b800b151338beba215e2ef76334832a01b
+APP_RELEASES := https://github.com/nextcloud-releases
 # What «IA local» imports for the connector on the suite (gestion-aio's local_ai.py and #167). The
 # Model thinks by default, which spends max_tokens before it answers: reasoning_effort none stops it.
 # The speech address sends audio to the Speech model (compose.dev.yaml), whose one model takes any
@@ -46,7 +53,24 @@ SETTINGS := {"apps": {"$(CONNECTOR)": {"url": "http://ollama:11434/v1", "default
 # (SeamTestCase::timezone).
 WORKER := while :; do php occ background-job:worker -t 30 'OC\TaskProcessing\SynchronousBackgroundJob'; done
 
-.PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest clean
+# What a registry or GitHub can refuse for a moment, tried three times: $(call attempts,<what>,<command>).
+attempts = for attempt in 1 2 3; do \
+		$(2) && break; \
+		if [ $$attempt = 3 ]; then echo "::error::$(1) failed on attempt 3"; exit 1; fi; \
+		echo "$(1) failed (attempt $$attempt of 3); retrying in 60 s."; sleep 60; \
+	done
+
+# A store app from its archive, downloaded only when the cache does not hold it at the pinned SHA-256: GitHub can
+# refuse a download, and Nextcloud's app:install tries once (#280). $(call store-app,<app>,<version>,<SHA-256>).
+define store-app
+	$(OCC) app:enable $(1) 2>/dev/null || { \
+		archive=$(HOME)/.cache/ia-apps/$(1)-$(2).tar.gz; held() { echo "$(3)  $$archive" | sha256sum --check --quiet; }; \
+		held 2>/dev/null || $(call attempts,The download of $(1) $(2),curl -fsSL --create-dirs -o "$$archive" \
+			$(APP_RELEASES)/$(1)/releases/download/v$(2)/$(1)-v$(2).tar.gz && held); \
+		$(COMPOSE) exec -T --user www-data nextcloud tar -xz -C custom_apps < "$$archive" && $(OCC) app:enable $(1); }
+endef
+
+.PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest app-versions clean
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -104,19 +128,15 @@ instance-up:
 	# pull is retried before the job fails, as an outage can also meet a cold cache's pull, which
 	# ollama pull resumes (gestion-aio's suite.py).
 	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/model-held.php $(MODEL) $(MODEL_DIGEST) \
-		|| for attempt in 1 2 3; do \
-			$(COMPOSE) exec ollama ollama pull $(MODEL) && exit 0; \
-			if [ $$attempt = 3 ]; then echo "::error::The Model's pull failed on attempt 3"; exit 1; fi; \
-			echo "The Model's pull failed (attempt $$attempt of 3); retrying in 60 s."; sleep 60; \
-		done
-	# Docker creates custom_apps/ root-owned for this repo's bind mount, and the App Store
-	# installs the connector there.
+		|| $(call attempts,The Model's pull,$(COMPOSE) exec ollama ollama pull $(MODEL))
+	# Docker creates custom_apps/ root-owned for this repo's bind mount, and the store apps
+	# are unpacked there.
 	$(COMPOSE) exec nextcloud chown www-data:www-data /var/www/html/custom_apps
 	# libfaketime: a seam test runs a tick later than now, as a server would half an hour on.
 	$(COMPOSE) exec nextcloud sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends libfaketime >/dev/null'
-	$(OCC) app:enable $(CONNECTOR) 2>/dev/null || $(OCC) app:install $(CONNECTOR)
+	$(call store-app,$(CONNECTOR),$(CONNECTOR_VERSION),$(CONNECTOR_SHA256))
 	# Team folders, as on the suite: «IA» never reads the «Recursos Humanos» one.
-	$(OCC) app:enable groupfolders 2>/dev/null || $(OCC) app:install groupfolders
+	$(call store-app,groupfolders,$(GROUPFOLDERS_VERSION),$(GROUPFOLDERS_SHA256))
 	echo '$(SETTINGS)' | $(COMPOSE) exec -T --user www-data nextcloud php occ config:import
 	$(OCC) app:enable ia
 	# Restart AFTER enabling: the web workers cache the route collection and the enabled apps
@@ -224,6 +244,10 @@ openapi:
 # CI's cache key for the Model's directory.
 model-digest:
 	@echo $(MODEL_DIGEST)
+
+# CI's cache key for the store apps' archives.
+app-versions:
+	@echo $(CONNECTOR)-$(CONNECTOR_VERSION)-groupfolders-$(GROUPFOLDERS_VERSION)
 
 clean:
 	docker rmi $(IMG) 2>/dev/null || true
