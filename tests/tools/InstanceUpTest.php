@@ -16,12 +16,14 @@ final class InstanceUpTest extends ToolTestCase {
 	/**
 	 * What instance-up asks of the instance, over the folder apps/, which stands for custom_apps/: app:enable and
 	 * app:install each download a missing app in one attempt, as Nextcloud's do (Installer::downloadApp).
+	 * Without a ~/.cache, the start leaves one that nobody else can write in, as Docker's root does for the Model's folder.
 	 */
 	private const DOCKER = <<<'SH'
 		#!/bin/sh
 		for app; do :; done
 		download() { curl -fsS -o "$HOME/store.tar.gz" "$RELEASES/$app/store.tar.gz" && tar -xz -C "$HOME/apps" -f "$HOME/store.tar.gz"; }
 		case "$*" in
+			*' up -d --wait') test -d "$HOME/.cache" || touch "$HOME/.cache" ;;
 			*' test -d custom_apps/'*) test -d "$HOME/apps/${app#custom_apps/}" ;;
 			*' app:enable '*) test -d "$HOME/apps/$app" || download ;;
 			*' app:install '*) download ;;

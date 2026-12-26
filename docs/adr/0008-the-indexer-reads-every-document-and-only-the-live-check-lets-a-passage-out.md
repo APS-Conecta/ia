@@ -6,7 +6,7 @@
 # 8. The indexer reads every document, and only the live check lets a passage out
 
 Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/ia/issues/208), ticket #210); how the index
-follows the files, 2026-12-26 (ticket #212).
+follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -20,7 +20,13 @@ text that not every staff member can open. The IA account can't read it: it open
   nobody can open isn't read. While a file is read nobody is kept from changing it: a copy goes to the reader.
 - **What is stored.** In an index of «IA»'s own in the suite's Elasticsearch (`PassageIndex`): each passage, its place in
   the file, the file's id, version and date, whether some page of it was read from a scan, and the ids of the folders above
-  it. No name and no path.
+  it. No name and no path. Beside it, once made, its vector: numbers from which a text can be guessed in part, so they are
+  kept as the text is, and go with it.
+- **What finds it.** Its words, as soon as it is read, and its meaning, once it has its vector. «IA» joins the two rankings
+  (`Search::joined`), since Elasticsearch's own joining is not in its free licence; meaning weighs 0.8, as measured in
+  APS-Conecta/ia#209, but an article whose number the Question names («artículo 35 bis») comes first, since to a vector «35»
+  and «35 bis» are nearly the same. A passage under a least likeness to the Question doesn't count, or every Question would find something.
+  A Question waits up to 2 seconds for its vector (`Embeddings`); without one the words alone answer, and nobody is told.
 - **Who gets a passage.** The index is asked only for what is under the person's own roots: their home, and each share and
   team folder they have now (`Access::roots`). That narrows; it decides nothing. Then, and for the text
   around a quote too (`Search::around`, whose reply is the same for a file that is not theirs, one that changed and one
@@ -31,7 +37,9 @@ text that not every staff member can open. The IA account can't read it: it open
   in the request of whoever made it (`IndexListener`). A job of its own looks at the notes every 5 minutes: it erases, writes
   a new place or puts a file in line to be read, and reads the line one file at a time, when «IA» has no other work. Once a
   night it compares every file's version and place with the index's own, for what no event tells: `occ files:scan` or a restored
-  backup.
+  backup. With no file left to read, and only then, it has the vectors made of the Passages that lack theirs, one at a time and
+  each kept as it comes; by day only while they are few. Another embedding model has a field of its own, so its vectors are
+  made one after another while the words answer.
 - **It is a copy.** Elasticsearch holds what is indexed; the database, only what is left to do and the Unread files
   (`IndexFile`), by id. The index's name carries its format's number: when it is missing or the number changed, it is made
   anew, the old one is deleted, and the night's comparison finds every file to read. `occ ia:index` reads one or all without

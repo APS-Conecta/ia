@@ -25,12 +25,15 @@ Accepted, 2026-12-07 (owner's grill, spec [APS-Conecta/ia#110](https://github.co
   ([0005](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0005-our-apps-reach-the-model-only-through-nextclouds-ai-layer.md)
   for the Model,
   [0004](https://github.com/APS-Conecta/gestion-aio/blob/4c30d69c54e23aaa99c49e05ee88406100473a12/docs/adr/0004-speech-to-text-runs-parakeet-in-its-own-container.md)
-  for the Speech model). One exception, amended 2026-12-25 (APS-Conecta/ia#134) with the installer's ADRs
+  for the Speech model). Two exceptions. The first, amended 2026-12-25 (APS-Conecta/ia#134) with the installer's ADRs
   [0005](https://github.com/APS-Conecta/gestion-aio/blob/4e5d1260fda1ca387bb6fa7ee6022fc60188c594/docs/adr/0005-our-apps-reach-the-model-only-through-nextclouds-ai-layer.md)
   and [0006](https://github.com/APS-Conecta/gestion-aio/blob/4e5d1260fda1ca387bb6fa7ee6022fc60188c594/docs/adr/0006-the-suite-ai-serves-a-model-of-the-release-s-list-fitted-to-each-server.md):
   «Modelo» in «Configuración» manages Models on the Engine itself (`Engine`). It downloads one, checks that it
   answers one fixed word, points the standard connector at it and deletes the one it replaced, or the one it downloaded
-  when the switch fails (APS-Conecta/ia#251). All that the Model
+  when the switch fails (APS-Conecta/ia#251). The second, amended 2026-12-26 (APS-Conecta/ia#213) with the installer's
+  APS-Conecta/gestion-aio#375: «Buscar en documentos» asks the Engine for the vectors of its Passages and of each
+  Question (`Embeddings`), at the address and of the embedding model that the installer's contract gives (`embeddings`),
+  because Nextcloud 34's AI layer has no task that gives a vector. The embedding model writes nothing. All that the Model
   writes still goes through Nextcloud's AI layer.
 - **Buscador Documental stays outside the suite**, archived in its own repo. «IA» reuses one part of it, amended
   2026-12-25 (APS-Conecta/ia#210): its worker, which turns a file into passages, scans included. It runs as the suite's

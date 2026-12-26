@@ -13,6 +13,7 @@
 #   `make acta-quality` the five synthetic meetings through seam 2, before a release (#67).
 #   `make acta-kit`   the quality check with staff's kit, and `make acta-check ACTAS=<dir>` its
 #                     pass mark on a folder of Actas from the suite (#69).
+#   `make search-quality` how often «IA» finds the right article for a set of questions, by hand (#213).
 
 IMG := ia-test
 DOCKER := docker run --rm -v "$(CURDIR)":/app -w /app $(IMG)
@@ -29,6 +30,9 @@ OCC := $(COMPOSE) exec --user www-data nextcloud php occ
 # and the harness refuses any other digest (make model-check). Move both with the suite's pin.
 MODEL := gemma4:e2b
 MODEL_DIGEST := sha256:b37049369adfe3d2b653af0ab301a062ca5cbe96ace6aa0d3f2559ee9b563fc2
+# The embedding model of «Buscar en documentos», pinned the same way: the one measured in APS-Conecta/ia#209.
+EMBEDDING_MODEL := bge-m3:latest
+EMBEDDING_DIGEST := sha256:7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab
 # The store apps, each at one version of nextcloud-releases on GitHub and that archive's SHA-256. The suite
 # installs the App Store's newest: move a pin when the App Store has a newer version for Nextcloud 34.
 CONNECTOR := integration_openai
@@ -72,7 +76,7 @@ define store-app
 	$(OCC) app:enable $(1)
 endef
 
-.PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest app-versions clean
+.PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality search-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest app-versions clean
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -120,6 +124,8 @@ bundles:
 # The connector gets the settings «IA local» gives it on the suite (gestion-aio#167). The enable
 # runs the app's migrations as a clinic's occ app:enable does.
 instance-up:
+	# With no models cached, Docker would make their folder's parent too, as root, and the store apps' archives go there.
+	mkdir -p $(HOME)/.cache
 	$(COMPOSE) up -d --wait
 	# The Model, pulled only when Ollama does not hold it at the pinned digest, asked from the
 	# instance's Nextcloud container (model-held, as model-check asks it at the gate): ollama pull
@@ -131,6 +137,9 @@ instance-up:
 	# ollama pull resumes (gestion-aio's suite.py).
 	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/model-held.php $(MODEL) $(MODEL_DIGEST) \
 		|| $(call attempts,The Model's pull,$(COMPOSE) exec ollama ollama pull $(MODEL))
+	# The embedding model, the same way.
+	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/model-held.php $(EMBEDDING_MODEL) $(EMBEDDING_DIGEST) \
+		|| $(call attempts,The embedding model's pull,$(COMPOSE) exec ollama ollama pull $(EMBEDDING_MODEL))
 	# Docker creates custom_apps/ root-owned for this repo's bind mount, and the store apps
 	# are unpacked there.
 	$(COMPOSE) exec nextcloud chown www-data:www-data /var/www/html/custom_apps
@@ -140,6 +149,8 @@ instance-up:
 	# Team folders, as on the suite: «IA» never reads the «Recursos Humanos» one.
 	$(call store-app,groupfolders,$(GROUPFOLDERS_VERSION),$(GROUPFOLDERS_SHA256))
 	echo '$(SETTINGS)' | $(COMPOSE) exec -T --user www-data nextcloud php occ config:import
+	# The «IA» contract's embedding model (gestion-aio#375): config:import takes no array.
+	$(OCC) config:app:set ia embeddings --type=array --value='{"url": "http://ollama:11434/", "model": "$(EMBEDDING_MODEL)"}'
 	$(OCC) app:enable ia
 	# Restart AFTER enabling: the web workers cache the route collection and the enabled apps
 	# in APCu, and occ cannot invalidate it (Estadística's Makefile, farmacia d4b7e43).
@@ -159,8 +170,10 @@ instance-down:
 instance-clean:
 	$(COMPOSE) down -v
 
-# The Model answers one core:text2text task through TaskProcessing, at the pinned digest.
+# The Model answers one core:text2text task through TaskProcessing, at the pinned digest; Ollama holds the embedding
+# model at its own.
 model-check:
+	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/model-held.php $(EMBEDDING_MODEL) $(EMBEDDING_DIGEST)
 	$(COMPOSE) exec --user www-data nextcloud php custom_apps/ia/scripts/model-check.php $(MODEL) $(MODEL_DIGEST)
 
 # The Speech model answers one core:audio2text task through TaskProcessing, in Spanish.
@@ -239,13 +252,18 @@ acta-quality: speech-check build-test-image acta-kit
 	-ACTA_OUT=$(ACTA)/out npx playwright test -c tests/browser/acta-quality.config.js
 	$(DOCKER) php $(ACTA)/compare.php $(ACTA)/out/key.json $(ACTA)/out/actas
 
+# The search quality test on «IA»'s own ranking (tools/search-quality/IaRankingTest.php), on the instance: a
+# report, never a gate.
+search-quality:
+	$(PHPUNIT) tools/search-quality/IaRankingTest.php
+
 # Regenerate openapi.json from ApiController's attributes and docblocks.
 openapi:
 	scripts/openapi.sh
 
-# CI's cache key for the Model's directory.
+# CI's cache key for the models' directory.
 model-digest:
-	@echo $(MODEL_DIGEST)
+	@echo $(MODEL_DIGEST)-$(EMBEDDING_DIGEST)
 
 # CI's cache key for the store apps' archives.
 app-versions:

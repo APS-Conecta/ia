@@ -1,0 +1,266 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Ia\Tests\Seam;
+
+/**
+ * «Buscar en documentos» by meaning too (APS-Conecta/ia#213, ADR 0008): with the harness's embedding model, whose vectors
+ * the index's upkeep makes, a question finds a passage it shares no word with. What the real one can't be made to do,
+ * such as to hang or to refuse one text, comes from the stand-in of fixtures/engine.php.
+ */
+final class MeaningTest extends IndexTestCase {
+	/** A question, a text that answers it with none of its words, and words that nothing here is near of. */
+	private const QUESTION = '¿Cuánto tiempo hay que conservar la ficha clínica?';
+	private const MEANING = 'El archivo con los antecedentes médicos de cada paciente se guarda durante quince años.';
+	private const NOBODY = 'xilófono desafinado';
+	/** Seconds in which what the engine or the web server's app config holds up shows: an account may ask 30 questions a minute. */
+	private const SHOWS = 20;
+	/** Seconds that a question may take when the engine never answers: the 2 it waits, and what a search takes on a slow machine. */
+	private const PROMPT = 5;
+
+	public static function setUpBeforeClass(): void {
+		parent::setUpBeforeClass();
+		self::standInStarts('engine');
+	}
+
+	public static function tearDownAfterClass(): void {
+		self::standInStops();
+		parent::tearDownAfterClass();
+	}
+
+	protected function setUp(): void {
+		parent::setUp();
+		array_map(unlink(...), glob(self::$dir . '/*'));
+		self::offHoursLater();
+		self::emptied();
+		// What earlier tests, of other classes too, left in line.
+		self::sql('DELETE FROM *PREFIX*ia_index_files');
+		self::embeddingsAt(self::$embeddings);
+	}
+
+	public function testAQuestionThatSharesNoWordWithAPassageFindsItOnceItHasItsVector(): void {
+		$file = self::put('Clínica/archivo.txt', self::MEANING);
+		self::put('Clínica/casino.txt', 'El casino sirve el almuerzo desde las doce y media.');
+		self::assertSame([], self::found(self::$medico, self::QUESTION));
+		self::assertSame([$file], self::found(self::$medico, 'antecedentes médicos'), 'by its words at once');
+		self::indexJob();
+		self::assertFoundByMeaning([$file], self::$medico);
+		self::assertSame([], self::found(self::$medico, self::NOBODY), 'nothing is near it');
+
+		// A move keeps its vector, and a change of the file makes another.
+		self::folder(self::$directora, 'Clínica/otra');
+		self::transfer(self::$directora, 'MOVE', 'Clínica/archivo.txt', 'Clínica/otra/archivo.txt');
+		self::indexJob();
+		self::assertFoundByMeaning([$file], self::$medico);
+		self::assertSame('/Clínica/otra', self::ask(self::$medico, self::QUESTION)[0]['folder']);
+		self::put('Clínica/otra/archivo.txt', 'La bicicleta se estaciona junto al portón norte.');
+		self::indexJob();
+		self::assertSame([], self::found(self::$medico, self::QUESTION));
+	}
+
+	public function testAnExactNumberStillFindsItsPassageFirst(): void {
+		$articles = [
+			'33' => 'Las personas pueden reclamar ante el prestador, que debe responder por escrito.',
+			'34' => 'La Superintendencia de Salud vela por el cumplimiento de esta ley.',
+			'35' => 'Las personas deben respetar el reglamento interno del establecimiento.',
+			'35 bis' => 'Los funcionarios agredidos en su trabajo tienen derecho a defensa jurídica.',
+			'35 ter' => 'El establecimiento denuncia los delitos contra su personal dentro de un día.',
+			'35 quáter' => 'El personal recibe cada año un curso de primeros auxilios.',
+			'35 sexies' => 'La dirección publica sus horarios de atención en la entrada.',
+			'36' => 'Quien trate mal a un funcionario puede ser atendido en otro lugar.',
+			'135' => 'Los montos se reajustan una vez al año.',
+		];
+		self::put('Clínica/ley.txt', implode("\n", array_map(static fn (string $n, string $text): string => "Artículo $n.- $text", array_map(strval(...), array_keys($articles)), $articles)));
+		self::indexJob();
+		$first = static fn (string $question): ?string => self::ask(self::$medico, $question)[0]['place'] ?? null;
+		self::until(static fn (): bool => $first('¿me defiende un abogado si un paciente me golpea?') === 'Artículo 35 bis', 'the search goes by meaning too', self::SHOWS);
+		$named = [];
+		foreach (['35 bis', '35 quater', '35 quáter', '35 sexies', '35', '34', '135'] as $number) {
+			$named[$number] = $first("artículo $number");
+		}
+		self::assertSame([
+			'35 bis' => 'Artículo 35 bis',
+			'35 quater' => 'Artículo 35 quáter',
+			'35 quáter' => 'Artículo 35 quáter',
+			'35 sexies' => 'Artículo 35 sexies',
+			'35' => 'Artículo 35',
+			'34' => 'Artículo 34',
+			'135' => 'Artículo 135',
+		], $named);
+	}
+
+	public function testWithNoVectorForTheQuestionTheSameSearchAnswersByWordsInAboutTheUsualTime(): void {
+		$byMeaning = self::put('Clínica/archivo.txt', self::MEANING);
+		$byWords = self::put('Clínica/conservar.txt', 'Conservar las vacunas entre dos y ocho grados.');
+		self::indexJob();
+		// Hers, as his 30 questions a minute go to the tests beside this one.
+		$found = static fn (): array => self::found(self::$directora, self::QUESTION);
+		self::until(static fn (): bool => in_array($byMeaning, $found(), true), 'the search goes by meaning too', self::SHOWS);
+		$off = [
+			'the engine is stopped' => json_encode(['url' => 'http://' . self::NOWHERE . '/', 'model' => 'bge-m3:latest']),
+			'the engine never answers' => self::standInModel('cualquiera'),
+			'the contract gives none' => '[]',
+			'the contract gives half' => json_encode(['url' => 'http://' . self::STAND_IN . '/']),
+		];
+		touch(self::$dir . '/hold');
+		foreach ($off as $why => $embeddings) {
+			self::embeddingsAt($embeddings);
+			// The web server keeps app config for some seconds.
+			self::until(static fn (): bool => $found() === [$byWords], "by words alone: $why", self::SHOWS);
+			$asked = microtime(true);
+			self::assertSame([$byWords], $found());
+			self::assertLessThan(self::PROMPT, microtime(true) - $asked, $why);
+		}
+		self::embeddingsAt(self::$embeddings);
+		self::until(static fn (): bool => in_array($byMeaning, $found(), true), 'by meaning again', self::SHOWS);
+	}
+
+	public function testAPassageFoundByMeaningIsOnlyForWhoeverCanOpenItsFileNow(): void {
+		// Every file says the same, so that whoever finds one by meaning would find them all.
+		self::folder(self::$directora, 'Clínica/reservado');
+		$invitados = self::group(self::$medico);
+		self::teamFolder('Invitados', self::$direccion, $invitados);
+		$files = [];
+		foreach (['Clínica/equipo.txt', 'Clínica/cambia.txt', 'Clínica/se va.txt', 'Clínica/reservado/cerrado.txt', 'Dirección/acta.txt', 'Invitados/invitado.txt', 'propio.txt', 'prestado.txt', 'por vencer.txt'] as $name) {
+			$files[$name] = self::put($name, self::MEANING);
+		}
+		$share = self::shareWithPerson(self::$directora, '/prestado.txt', self::$medico);
+		$expiry = self::shareWithPerson(self::$directora, '/por vencer.txt', self::$medico);
+		self::indexJob();
+		// She can open nine and a search gives six: he, whom three are kept from, gets the other six.
+		$his = array_diff_key($files, ['Dirección/acta.txt' => 0, 'propio.txt' => 0, 'Clínica/reservado/cerrado.txt' => 0]);
+		$clinica = (string)self::$folders['Clínica'];
+		self::occ('groupfolders:permissions', $clinica, '--enable');
+		self::occ('groupfolders:permissions', $clinica, '--user', self::$medico, 'reservado', '--', '-read');
+		self::assertFoundByMeaning(array_values($his), self::$medico);
+		self::assertCount(6, self::found(self::$directora, self::QUESTION));
+
+		// One after another they leave his reach, with nothing read again, and at the very next search.
+		$gone = [
+			'por vencer.txt' => static fn () => self::sql("UPDATE *PREFIX*share SET expiration = '2026-01-01' WHERE id = $expiry"),
+			'prestado.txt' => static fn () => self::ocs(self::$directora, 'DELETE', "/apps/files_sharing/api/v1/shares/$share"),
+			'Invitados/invitado.txt' => static fn () => self::occ('groupfolders:group', (string)self::$folders['Invitados'], $invitados, '--delete'),
+			'Clínica/se va.txt' => static fn () => self::transfer(self::$directora, 'MOVE', 'Clínica/se va.txt', 'Unidades/Recursos Humanos/se va.txt'),
+			'Clínica/cambia.txt' => static fn () => self::upload(self::$directora, 'Clínica/cambia.txt', 'Otra cosa. ' . self::$tag),
+		];
+		foreach ($gone as $name => $leave) {
+			$leave();
+			unset($his[$name]);
+			self::assertFoundByMeaning(array_values($his), self::$medico, $name);
+		}
+		self::assertNotContains($files['Clínica/se va.txt'], self::found(self::$directora, self::QUESTION), '«Recursos Humanos» is for nobody');
+		self::assertCount(9, self::stored(self::MEANING), 'all of it is still in the index');
+	}
+
+	public function testVectorsGoBehindTheOtherWorkAndWaitForOffHoursWhenTheyAreMany(): void {
+		self::embeddingsAt(self::standInModel('uno'));
+		$few = self::put('Clínica/pocos.txt', self::articles(100));
+		self::whileAPieceIsTranscribed(static fn () => self::indexJob());
+		self::backupTime(gmdate('H:i', time() + 10 * 60));
+		self::indexJob();
+		self::occ('config:app:delete', 'ia', 'backup_time');
+		self::assertSame(0, self::asked(), 'not while «IA» has other work, nor near the nightly backup');
+		self::indexJob();
+		self::assertSame(100, self::withVector('uno', $few));
+
+		// One more than those of a day's documents.
+		$many = self::put('Clínica/muchos.txt', self::articles(101));
+		self::indexJob();
+		self::assertSame(0, self::withVector('uno', $many));
+		self::atNight(static fn () => self::until(static function () use ($many): bool {
+			self::indexJob();
+			return self::withVector('uno', $many) === 101;
+		}, 'every passage has its vector'));
+	}
+
+	public function testAnotherModelMakesAllVectorsAgainWithWordsAnsweringMeanwhile(): void {
+		$file = self::put('Clínica/archivo.txt', self::MEANING);
+		self::indexJob();
+		self::assertFoundByMeaning([$file], self::$medico);
+		self::embeddingsAt(self::standInModel('otro:v1.5'));
+		self::until(static fn (): bool => self::found(self::$medico, self::QUESTION) === [], 'the first model\'s vectors answer no more', self::SHOWS);
+		self::assertSame([$file], self::found(self::$medico, 'antecedentes médicos'));
+		self::indexJob();
+		self::assertFoundByMeaning([$file], self::$medico);
+		self::assertSame(0, self::withVector('bge-m3:latest', $file), 'the old vectors are gone');
+	}
+
+	public function testAnEngineThatStopsHalfWayGoesOnWhereItWasAndATextItCannotTakeHoldsNobody(): void {
+		self::embeddingsAt(self::standInModel('uno'));
+		$file = self::put('Clínica/cinco.txt', "Artículo 1.- Uno.\nArtículo 2.- IMPOSIBLE.\nArtículo 3.- Tres.\nArtículo 4.- Cuatro.\nArtículo 5.- Cinco.");
+		// The first; the second in vain; the check that the engine takes another text; the second again in vain; the third.
+		file_put_contents(self::$dir . '/limit', '5');
+		self::indexJob();
+		self::assertSame(2, self::withVector('uno', $file));
+		unlink(self::$dir . '/limit');
+		$asked = self::asked();
+		self::indexJob();
+		self::assertSame(4, self::withVector('uno', $file));
+		// The two left, and the text that keeps the model loaded.
+		self::assertSame($asked + 3, self::asked());
+		self::indexJob();
+		self::assertSame($asked + 4, self::asked(), 'nothing is asked for twice');
+	}
+
+	public function testATextRefusedOnceHasItsVectorAfterTheSameTurn(): void {
+		self::embeddingsAt(self::standInModel('uno'));
+		$file = self::put('Clínica/horario.txt', 'El vacunatorio abre a las ocho.');
+		touch(self::$dir . '/once');
+		self::indexJob();
+		self::assertFileDoesNotExist(self::$dir . '/once', 'its first ask was refused');
+		self::assertSame(1, self::withVector('uno', $file));
+	}
+
+	/** Last: every document of this class held the tag, and its questions these words. */
+	public function testNoTextAndNoQuestionIsInTheLog(): void {
+		self::assertNotSame([], self::logsHolding('The embedding model did not answer'), 'the failures are');
+		foreach ([self::$tag, 'conservar la ficha', 'antecedentes médicos', self::NOBODY] as $text) {
+			self::assertSame([], self::logsHolding($text));
+		}
+	}
+
+	/** Uploads $text, with the tag at its end, as the directora's file $name and reads it into the index; its id. */
+	private static function put(string $name, string $text): int {
+		$file = self::upload(self::$directora, $name, "$text " . self::$tag);
+		self::assertStringContainsString('Pasajes en el índice', self::occ('ia:index', (string)$file));
+		return $file;
+	}
+
+	/**
+	 * QUESTION, which shares no word with any document here, gives $person the files $files, each once. A question whose
+	 * vector comes late is answered by words alone, that is with none, so an empty answer is asked for again.
+	 */
+	private static function assertFoundByMeaning(array $files, string $person, string $why = ''): void {
+		$found = [];
+		self::until(static function () use (&$found, $person): bool {
+			$found = self::found($person, self::QUESTION);
+			return $found !== [];
+		}, 'the search goes by meaning too', self::SHOWS);
+		self::assertEqualsCanonicalizing($files, $found, $why);
+	}
+
+	/** The contract with the stand-in's embedding model $model. */
+	private static function standInModel(string $model): string {
+		return json_encode(['url' => 'http://' . self::STAND_IN . '/', 'model' => $model]);
+	}
+
+	/** How many texts the stand-in was asked for so far. */
+	private static function asked(): int {
+		return count(@file(self::$dir . '/calls') ?: []);
+	}
+
+	/** A text of $count passages. */
+	private static function articles(int $count): string {
+		return implode("\n", array_map(static fn (int $n): string => "Artículo $n.- Norma $n.", range(1, $count)));
+	}
+
+	/** How many passages of $file have a vector of $model, read from Elasticsearch itself. */
+	private static function withVector(string $model, int $file): int {
+		$query = ['bool' => ['filter' => [['term' => ['file' => $file]], ['exists' => ['field' => self::vectorField($model)]]]]];
+		return self::elastic('POST', 'ia-passages-*/_search', ['size' => 0, 'query' => $query])['hits']['total']['value'];
+	}
+}
