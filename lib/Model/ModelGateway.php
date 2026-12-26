@@ -30,7 +30,7 @@ class ModelGateway {
 	public const MAX_TOKENS = 1000;
 	/** Characters per token, counted low for Spanish so that a chunk never overflows. */
 	private const CHARS_PER_TOKEN = 3;
-	/** The line a prompt asks the Model to end on: without it, the last line is unfinished. */
+	/** The line a prompt asks the Model to end on; it leaves it out now and then (APS-Conecta/ia#284). */
 	public const END = 'FIN';
 	/** How every prompt asks for the END line. */
 	public const CLOSE = 'Al terminar, escribe una última línea con la palabra ' . self::END . '.';
@@ -235,8 +235,8 @@ class ModelGateway {
 	}
 
 	/**
-	 * The Model's prose answer: its text up to the END line; an answer without it was cut, so its
-	 * last line is dropped.
+	 * The Model's prose answer: its text up to the END line; an answer without it loses its last
+	 * line, which may be cut.
 	 */
 	public static function prose(string $answer): string {
 		return trim(implode("\n", self::upToEnd(explode("\n", trim(str_replace("\r", '', $answer))))));
@@ -244,7 +244,7 @@ class ModelGateway {
 
 	/**
 	 * @param list<string> $lines an answer's lines
-	 * @return list<string> those before the END line; all but the last when there is none, as the answer was cut
+	 * @return list<string> those before the END line; all but the last when there is none, as that one may be cut
 	 */
 	private static function upToEnd(array $lines): array {
 		$end = array_search(self::END, array_map(static fn (string $line): string => strtoupper(trim($line, ' *.#')), $lines), true);
