@@ -2,11 +2,24 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de «IA»
 
-## 0.4.0 - AAAA-MM-DD
+## 0.4.0 - 2026-12-27
 
+- En «Buscar en documentos», en el menú de «IA», escribes una pregunta y ves en qué documentos está lo que buscas, con la cita, el archivo y la fecha. Al lado, «IA» escribe una respuesta breve y dice de qué fuente sale cada parte.
+- Puedes seguir preguntando sobre el mismo tema. En «Tus preguntas» encuentras las que hiciste, para retomarlas o borrarlas. Nadie más las ve, y cada tema se borra solo a los 90 días de su última pregunta.
+- «Buscar en documentos» queda activada para todo el personal si la suite tiene activada su búsqueda. Quienes administran «IA» pueden apagarla o limitarla a algunos grupos en «Configuración».
 - Para quienes administran «IA»: desde la primera noche, «IA» lee los documentos de toda la suite, también los archivos personales, para «Buscar en documentos». Los lee de a uno y, si son muchos, tarda varias noches. Nunca lee la carpeta «Recursos Humanos».
 - Cada persona encuentra solo lo que puede abrir. Mientras «IA» no termina de leer, una búsqueda no encuentra los documentos que le faltan.
 - Si apagas «Buscar en documentos» en «Configuración», la sección sale del menú, pero «IA» sigue leyendo los documentos.
+- Boletines: en la pestaña «Redacción», quienes editan un boletín eligen si su resumen es «Breve», «Normal» o «Detallado», y pueden agregar instrucciones.
+- Boletines: si una edición falla, sus editores y los administradores reciben un aviso con el motivo, y el widget «Boletines» dice «Edición atrasada» hasta que sale una edición nueva.
+- Boletines y acciones automáticas también leen las páginas de la intranet, como «Avisos», si están en las carpetas elegidas.
+- Las revisiones, también las de las acciones automáticas, ya no dejan fuera del informe algunos hallazgos, sobre todo lo que le falta al documento.
+- En «Escriba Virtual», si tu sesión se cierra durante una reunión, lo que falta por enviar queda guardado en ese navegador y se envía cuando vuelves a entrar en él. Si alguien usa «Cerrar sesión» en Edge, Firefox o Safari, se borra.
+- En «Escriba Virtual», «Probar» muestra cómo llega el sonido mientras grabas la prueba, y el acta lista muestra en «Transcripción» los tramos silenciados.
+- Para quienes administran «IA»: «Configuración», al pie del menú, reúne «General», «Buscar en documentos», «Escriba Virtual» y «Estado». El resto del personal ve ahí su micrófono y los destinos de actas que puede abrir.
+- Para los administradores de Nextcloud: en «Configuración» › «General» › «Modelo» cambias el modelo de «IA» por otro de los que ofrece el servidor. Si algo falla, sigue en uso el anterior.
+- «IA» se detiene durante el respaldo nocturno de la suite y sigue cuando termina.
+- Después de actualizar, solo puedes volver a la versión 0.3.0 con un respaldo hecho antes.
 
 ## 0.3.0 - 2026-12-23
 
