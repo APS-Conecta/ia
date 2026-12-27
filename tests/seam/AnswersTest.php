@@ -262,6 +262,8 @@ final class AnswersTest extends IndexTestCase {
 		$ids = [];
 		foreach ([self::$medico, self::$directora, self::$medico] as $person) {
 			$ids[] = [$person, self::asked($person, self::QUESTION)['id']];
+			// Before the next is asked: TaskProcessing takes any of the tasks of the same second first.
+			self::until(static fn (): bool => self::opened(...$ids[0])['answer']['state'] === 'working', 'the Model has the first');
 		}
 		$line = static fn (): array => array_map(static fn (array $one): array => array_slice(self::opened(...$one)['answer'], 0, 2), $ids);
 		self::until(static fn (): bool => $line() === [['state' => 'working', 'ahead' => null], ['state' => 'waiting', 'ahead' => 1], ['state' => 'waiting', 'ahead' => 2]], 'one is written and two wait');

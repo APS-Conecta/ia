@@ -99,8 +99,9 @@ final class SearchSettingsTest extends IndexTestCase {
 
 		$held = self::modelHeld();
 		$in = self::asked(self::$medico, 'conserva')['id'];
-		$out = self::asked(self::$directora, 'conserva')['id'];
+		// Before the second is asked: TaskProcessing takes either of two tasks of the same second first.
 		self::until(static fn (): bool => $state(self::$medico, $in) === 'working', 'the Model has the first');
+		$out = self::asked(self::$directora, 'conserva')['id'];
 		self::save($admin, true, self::group(self::$medico));
 		self::assertCount(1, self::tasks(), 'the one of whoever is out is taken from the Model\'s line');
 		self::assertSame(1, self::estado($admin)['waiting']['answer']);
