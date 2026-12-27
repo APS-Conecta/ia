@@ -7,7 +7,8 @@
 
 Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/ia/issues/208), ticket #210); how the index
 follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213);
-the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220); the Topic, 2026-12-26 (ticket #215).
+the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220); the Topic, 2026-12-26 (ticket #215);
+how long a Topic is kept, 2026-12-26 (ticket #216).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -50,6 +51,11 @@ text that not every staff member can open. The IA account can't read it: it open
 - **A Topic** (`Answers::ask`). A Question can follow the first one of a Topic, of the same person. It is searched with its own
   words and that one's (`Search::words`), never through the Model, so its sources come as fast. It has its own sources, and
   the live check and the Answer are each Question's own: what one loses takes nothing from another.
+- **How long a Topic is kept** (`Answers::forget`). Whole, 90 days from its last Question, each new one starting them again
+  (`RetentionJob`); less when its person erases it or their account is deleted (`AccountListener`). An erased Topic is
+  in no list and opens for nobody from that moment, and for one minute its person can bring it back («Deshacer», which
+  the page offers for 10 seconds); then the next turn of the Runs' job, every 5 minutes, deletes it. With the Questions go
+  their Runs, and the tasks that carry their text to the Model. Only the database's backups still hold them, under their own policy.
 - **What the Model gets** (`Answers::prompt`). The Question, the first one of its Topic when it follows it, never that one's
   sources or Answer, and its own sources, each between marks that a document can't write
   (`ModelGateway::quoted`), and cut to an equal share of the Model's context. It only writes: what a document orders it

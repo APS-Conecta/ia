@@ -208,7 +208,13 @@ _Avoid_: consulta
 **Topic** (tema):
 A Question and those its person asks under it with «Sigue preguntando sobre este tema». Each of those is searched with its
 own words and the first one's, which «Busqué» shows, and has its own Answer sources and Answer. «Nueva pregunta» opens another.
+It is deleted whole 90 days after its last Question, when its person erases it, or with their account.
 _Avoid_: conversación, hilo
+
+**«Tus preguntas»**:
+The page where a person finds their own Topics by the day of their last Question, opens one to go on with it, and erases one or
+all of them. The start of «Buscar en documentos» offers the latest three under «Retoma una pregunta».
+_Avoid_: historial
 
 **Passage** (pasaje):
 A stretch of a document's text with its place in it (an article, a page, a section): what the index holds and a

@@ -17,7 +17,6 @@ final class SearchSettingsTest extends IndexTestCase {
 	private const SETTINGS = '/apps/ia/api/v1/admin/search';
 	private const UNREAD = self::SETTINGS . '/unread';
 	private const AGAIN = self::UNREAD . '/again';
-	private const QUESTIONS = '/apps/ia/api/v1/questions/';
 	private const REFUSED = ['status' => 403, 'data' => ['message' => '«Buscar en documentos» no está disponible para ti. Pide a quien administra «IA» que te lo active.']];
 
 	public static function tearDownAfterClass(): void {
@@ -62,6 +61,12 @@ final class SearchSettingsTest extends IndexTestCase {
 					'search' => self::answer($person, 'conserva'),
 					'question' => self::ocs($person, 'GET', self::QUESTIONS . $id),
 					'passageText' => self::ocs($person, 'GET', "/apps/ia/api/v1/passages/{$source['fileId']}/{$source['position']}?etag={$source['etag']}"),
+					'topics' => self::ocs($person, 'GET', self::TOPICS),
+					'topic' => self::ocs($person, 'GET', self::TOPICS . "/$id"),
+					'eraseTopic' => self::ocs($person, 'DELETE', self::TOPICS . "/$id"),
+					'eraseTopics' => self::ocs($person, 'DELETE', self::TOPICS),
+					// Last: the next turn of this loop finds it again.
+					'restoreTopics' => self::ocs($person, 'POST', self::TOPICS . '/restore', ['topics' => [$id]]),
 				] as $route => $answer) {
 					self::assertSame($open ? 200 : self::REFUSED, $open ? $answer['status'] : $answer, "$when: $route");
 				}
@@ -89,19 +94,14 @@ final class SearchSettingsTest extends IndexTestCase {
 	public function testAnAnswerInLineIsNotWrittenForWhoeverIsLeftOut(): void {
 		$admin = self::admin();
 		self::indexed(self::$directora, 'Clínica/plazos.txt', 'La ficha clínica se conserva quince años.');
-		file_put_contents(self::$modelDir . '/answer', "Quince años [1].\nFIN");
-		$asks = static function (string $person): int {
-			$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => 'conserva']);
-			self::assertSame(200, $answer['status'], json_encode($answer['data']));
-			return $answer['data']['id'];
-		};
+		self::says("Quince años [1].\nFIN");
 		$state = static fn (string $person, int $id): string => self::ocs($person, 'GET', self::QUESTIONS . $id)['data']['answer']['state'];
 
-		$held = fopen(self::$modelDir . '/lock', 'c');
-		flock($held, LOCK_EX);
-		$in = $asks(self::$medico);
-		$out = $asks(self::$directora);
+		$held = self::modelHeld();
+		$in = self::asked(self::$medico, 'conserva')['id'];
+		// Before the second is asked: TaskProcessing takes either of two tasks of the same second first.
 		self::until(static fn (): bool => $state(self::$medico, $in) === 'working', 'the Model has the first');
+		$out = self::asked(self::$directora, 'conserva')['id'];
 		self::save($admin, true, self::group(self::$medico));
 		self::assertCount(1, self::tasks(), 'the one of whoever is out is taken from the Model\'s line');
 		self::assertSame(1, self::estado($admin)['waiting']['answer']);
@@ -110,7 +110,7 @@ final class SearchSettingsTest extends IndexTestCase {
 
 		// Off, with the Model at work on one.
 		flock($held, LOCK_EX);
-		$cut = $asks(self::$medico);
+		$cut = self::asked(self::$medico, 'conserva')['id'];
 		self::until(static fn (): bool => $state(self::$medico, $cut) === 'working', 'the Model has it');
 		self::save($admin, false);
 		self::assertSame([], self::tasks());

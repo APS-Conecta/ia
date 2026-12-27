@@ -13,16 +13,11 @@ namespace OCA\Ia\Tests\Seam;
  * the Model (IndexTestCase), but in the one test that asks the real one.
  */
 final class AnswersTest extends IndexTestCase {
-	private const QUESTIONS = '/apps/ia/api/v1/questions/';
-	private const NOT_FOUND = ['status' => 404, 'data' => ['message' => 'Esta pregunta ya no está. Pregunta de nuevo.']];
 	/** Characters a prompt has at most, as «IA» counts what fits the Model beside its answer: 3 for each of 8192 - 1000 tokens. */
 	private const FITS = 21576;
 	/** Seconds the real Model may take on a CPU runner, once loaded or not. */
 	private const WRITES = 1500;
-	private const LAW = 'Los prestadores deben conservar la ficha clínica por al menos quince años.';
 	private const DECREE = 'La copia de la ficha clínica la puede pedir su titular.';
-	private const QUESTION = '¿Cuántos años se conserva la ficha clínica?';
-	private const FOLLOW_UP = '¿Y quién puede pedir una copia?';
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -263,11 +258,12 @@ final class AnswersTest extends IndexTestCase {
 		self::twoSources();
 		self::says("Quince años [1].\nFIN");
 		$admin = self::admin();
-		$held = fopen(self::$modelDir . '/lock', 'c');
-		flock($held, LOCK_EX);
+		$held = self::modelHeld();
 		$ids = [];
 		foreach ([self::$medico, self::$directora, self::$medico] as $person) {
 			$ids[] = [$person, self::asked($person, self::QUESTION)['id']];
+			// Before the next is asked: TaskProcessing takes any of the tasks of the same second first.
+			self::until(static fn (): bool => self::opened(...$ids[0])['answer']['state'] === 'working', 'the Model has the first');
 		}
 		$line = static fn (): array => array_map(static fn (array $one): array => array_slice(self::opened(...$one)['answer'], 0, 2), $ids);
 		self::until(static fn (): bool => $line() === [['state' => 'working', 'ahead' => null], ['state' => 'waiting', 'ahead' => 1], ['state' => 'waiting', 'ahead' => 2]], 'one is written and two wait');
@@ -370,11 +366,6 @@ final class AnswersTest extends IndexTestCase {
 		return [self::indexed(self::$directora, 'Clínica/ley.txt', self::LAW), self::indexed(self::$directora, 'Clínica/decreto.txt', self::DECREE)];
 	}
 
-	/** What the Model answers from now on. */
-	private static function says(string $answer): void {
-		file_put_contents(self::$modelDir . '/answer', $answer);
-	}
-
 	/** @param array<string, list<array{text: string, sources: list<int>}>> $cases the statements each answer of the Model's, a key, must give */
 	private static function assertStatements(array $cases): void {
 		foreach ($cases as $says => $statements) {
@@ -395,25 +386,5 @@ final class AnswersTest extends IndexTestCase {
 		self::assertStringContainsString('Pregunta anterior, que da el tema: «' . self::QUESTION . "»\n\nPregunta: «{$question}»\n\nFuente 1\n", $prompt);
 		self::assertSame($sources, preg_match_all('/^<<<$/m', $prompt));
 		self::assertStringNotContainsString('respuesta anterior', $prompt);
-	}
-
-	/** @return array<string, mixed> the Question $question of $person's as asking it answers, in the Topic that the Question $topic opened, or in one of its own */
-	private static function asked(string $person, string $question, ?int $topic = null): array {
-		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question] + ($topic === null ? [] : ['topic' => $topic]));
-		self::assertSame(200, $answer['status'], json_encode($answer['data']));
-		return $answer['data'];
-	}
-
-	/** @return array<string, mixed> $person's Question $id, as opening it answers */
-	private static function opened(string $person, int $id): array {
-		$answer = self::ocs($person, 'GET', self::QUESTIONS . $id);
-		self::assertSame(200, $answer['status'], json_encode($answer['data']));
-		return $answer['data'];
-	}
-
-	/** @return array<string, mixed> the same, once its answer waits for nothing more */
-	private static function answered(string $person, int $id, int $seconds = self::SOON): array {
-		self::until(static fn (): bool => !in_array(self::opened($person, $id)['answer']['state'], ['waiting', 'working'], true), 'the answer is written', $seconds);
-		return self::opened($person, $id);
 	}
 }

@@ -13,6 +13,8 @@ use OCP\AppFramework\Db\Entity;
  * A Question of «Buscar en documentos», for the person who asked it alone (ADR 0008): what they asked, the words that
  * were searched, its Answer sources as JSON, a list of {fileId, position, etag}, and its Answer as JSON, null until it is
  * written. Never the text of a source. A follow-up has the id of the Question that opened its Topic, which has none.
+ * That one answers for the whole Topic: its askedAt is when the last of them was asked, and its erasedAt when the
+ * person erased it, null while they have not.
  *
  * @method string getUserId()
  * @method void setUserId(string $userId)
@@ -28,6 +30,7 @@ use OCP\AppFramework\Db\Entity;
  * @method void setAnswer(?string $answer)
  * @method int getAskedAt()
  * @method void setAskedAt(int $askedAt)
+ * @method int|null getErasedAt()
  */
 class Question extends Entity {
 	// Null until set: Entity writes only the fields a setter changed.
@@ -38,9 +41,11 @@ class Question extends Entity {
 	protected ?string $sources = null;
 	protected ?string $answer = null;
 	protected ?int $askedAt = null;
+	protected ?int $erasedAt = null;
 
 	public function __construct() {
 		$this->addType('topic', 'integer');
 		$this->addType('askedAt', 'integer');
+		$this->addType('erasedAt', 'integer');
 	}
 }

@@ -16,6 +16,10 @@ const ME = /\/api\/v1\/me$/
 const SEARCH = /\/api\/v1\/search$/
 /** A look at a question. */
 const QUESTIONS = /\/api\/v1\/questions\/\d+$/
+/** The person's topics, all of them or one, and what brings back those erased. */
+const TOPICS = /\/api\/v1\/topics$/
+const TOPIC = /\/api\/v1\/topics\/\d+$/
+const RESTORE = /\/api\/v1\/topics\/restore$/
 const TEXT = /\/api\/v1\/passages\/\d+\/\d+\?etag=/
 /** Nine short articles: the fifth is the one asked for. */
 const LAW = Array.from({ length: 9 }, (_, i) => `Artículo ${i + 1}.- ${i === 4 ? 'La ficha clínica se conserva quince años.' : `Norma general ${i + 1}.`}`).join('\n')
@@ -57,6 +61,17 @@ async function ask(page, question, input = field(page)) {
 	await input.fill(question)
 	await page.getByRole('button', { name: 'Buscar', exact: true }).click()
 }
+
+/** The part of the page that holds a question of a topic with its answer. */
+const turn = (page, question) => page.getByRole('region', { name: question, exact: true })
+/** The person's topics under $heading: a day of «Tus preguntas», or the start's «Retoma una pregunta». */
+const topics = (page, heading) => page.getByRole('list', { name: heading, exact: true }).getByRole('listitem')
+const erase = (page, question) => page.getByRole('button', { name: `Borrar: ${question}`, exact: true })
+/** The notice that says $text and offers «Deshacer»; a screen reader's own line says it too. */
+const notice = (page, text) => page.getByRole('alert').filter({ hasText: text })
+const undo = (page) => page.getByRole('button', { name: 'Deshacer', exact: true })
+/** Where a person without topics is told so. */
+const noTopics = (page) => page.getByText('Aquí verás tus preguntas', { exact: true })
 
 const startOver = (page) => page.getByRole('button', { name: 'Nueva pregunta', exact: true }).click()
 
@@ -438,26 +453,25 @@ test('an answer that is not there says why, and its sources stay', async ({ page
 test('a follow-up stands under its topic, says what was searched and comes into view, and «Nueva pregunta» starts clean', async ({ page, who }) => {
 	// Six sources, more than a screen of them.
 	await indexed(who, 'reglamento.txt', Array.from({ length: 6 }, (_, i) => `Artículo ${i + 1}.- La ficha se conserva. ${'Norma general. '.repeat(40)}`).join('\n'))
-	const turn = (question) => page.getByRole('region', { name: question, exact: true })
 	const searched = page.getByText(/Busqué: /)
 	await login(page, who, '#buscar')
 	await ask(page, QUESTION)
 	await expect(sources(page)).toHaveCount(6)
-	await expect(turn(QUESTION)).toBeFocused()
+	await expect(turn(page, QUESTION)).toBeFocused()
 	await expect(page.getByRole('heading', { name: 'Buscar en documentos', level: 2 })).toBeInViewport()
 	await expect(searched).toHaveCount(0)
 
 	await ask(page, FOLLOW_UP, next(page))
-	await expect(turn(FOLLOW_UP)).toBeFocused()
-	await expect(turn(FOLLOW_UP).getByText(`Busqué: ${FOLLOW_UP} ${QUESTION}`, { exact: true })).toBeInViewport()
-	await expect(turn(FOLLOW_UP).getByText('Fuente 1', { exact: true })).toBeInViewport()
+	await expect(turn(page, FOLLOW_UP)).toBeFocused()
+	await expect(turn(page, FOLLOW_UP).getByText(`Busqué: ${FOLLOW_UP} ${QUESTION}`, { exact: true })).toBeInViewport()
+	await expect(turn(page, FOLLOW_UP).getByText('Fuente 1', { exact: true })).toBeInViewport()
 	await expect(searched).toHaveCount(1)
 	await expect(page.getByRole('heading', { level: 3 })).toHaveText([QUESTION, FOLLOW_UP])
 	await expect(next(page)).toHaveValue('')
 	expect(await fits(page)).toBe(true)
 	expect(await covered(page, 'main')).toEqual([])
 
-	await reads(turn(FOLLOW_UP), 2).click()
+	await reads(turn(page, FOLLOW_UP), 2).click()
 	await expect(sidebar(page, 'reglamento.txt')).toBeVisible()
 	await expect(page.locator('.ia-sources__selected'), 'not the second one of the first question too').toHaveCount(1)
 
@@ -465,7 +479,7 @@ test('a follow-up stands under its topic, says what was searched and comes into 
 	await expect(field(page)).toBeFocused()
 	await expect(field(page)).toHaveValue('')
 	await expect(sidebar(page, 'reglamento.txt')).toHaveCount(0)
-	await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0)
+	await expect(turn(page, QUESTION)).toHaveCount(0)
 	await expect(page.getByText('1. Pregunta.', { exact: true })).toBeVisible()
 	await ask(page, FOLLOW_UP)
 	await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible()
@@ -575,4 +589,175 @@ test('the menu has no «Buscar en documentos» where the suite lacks its reader 
 	await page.unroute(ME)
 	await open(page)
 	await expect(page.locator('a[href="#buscar"]')).toBeVisible()
+})
+
+test('«Tus preguntas» opens each topic whole and erases it, and «Deshacer» brings back one or all of them', async ({ page, who }) => {
+	await indexed(who, 'reglamento.txt', LAW)
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(1)
+	await ask(page, FOLLOW_UP, next(page))
+	await expect(turn(page, FOLLOW_UP)).toBeFocused()
+	for (const question of ['xilófono', 'marimba', 'celesta']) {
+		await startOver(page)
+		await ask(page, question)
+		await expect(turn(page, question)).toBeVisible()
+	}
+
+	await test.step('the start offers the latest three', async () => {
+		await startOver(page)
+		await expect(topics(page, 'Retoma una pregunta')).toHaveText([/^celesta\s*Hoy$/, /^marimba\s*Hoy$/, /^xilófono\s*Hoy$/])
+		await topics(page, 'Retoma una pregunta').getByRole('link', { name: 'marimba' }).click()
+		await expect(turn(page, 'marimba')).toBeFocused()
+		await expect(topics(page, 'Retoma una pregunta')).toHaveCount(0)
+	})
+
+	const all = [/^celesta$/, /^marimba$/, /^xilófono$/, new RegExp(`^${QUESTION.replace('?', '\\?')}\\s*Y 1 más\\s*$`)]
+	await test.step('the menu leads to all of them, under «Buscar en documentos»', async () => {
+		await page.getByRole('navigation', { name: 'IA' }).getByRole('link', { name: 'Tus preguntas', exact: true }).click()
+		await expect(page.getByRole('heading', { name: 'Tus preguntas', level: 2 })).toBeVisible()
+		expect(await page.getByRole('navigation', { name: 'IA' }).getByRole('link').evaluateAll((links) => links.slice(1, 3).map((link) => link.getAttribute('href')))).toEqual(['#buscar', '#buscar/preguntas'])
+		await expect(page.getByText('Son privadas y se borran a los 90 días.', { exact: false })).toBeVisible()
+		await expect(topics(page, 'Hoy')).toHaveText(all)
+	})
+
+	await test.step('one is erased and brought back', async () => {
+		await erase(page, 'marimba').click()
+		await expect(notice(page, 'Pregunta borrada.')).toBeVisible()
+		await expect(topics(page, 'Hoy')).toHaveText(all.toSpliced(1, 1))
+		await undo(page).click()
+		await expect(topics(page, 'Hoy')).toHaveText(all)
+	})
+
+	await test.step('so are all of them', async () => {
+		await page.getByRole('button', { name: 'Borrar todas', exact: true }).click()
+		await expect(notice(page, 'Preguntas borradas.')).toBeVisible()
+		await expect(noTopics(page)).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Borrar todas', exact: true })).toHaveCount(0)
+		await undo(page).click()
+		await expect(topics(page, 'Hoy')).toHaveText(all)
+	})
+
+	await test.step('one that is not brought back stays erased', async () => {
+		await erase(page, 'celesta').click()
+		await expect(notice(page, 'Pregunta borrada.')).toBeVisible()
+		await expect(notice(page, 'Pregunta borrada.')).toBeHidden({ timeout: 15_000 })
+		await open(page, '#buscar/preguntas')
+		await expect(topics(page, 'Hoy')).toHaveText(all.slice(1))
+	})
+
+	await test.step('a topic opens whole, and goes on', async () => {
+		await topics(page, 'Hoy').getByRole('link', { name: QUESTION }).click()
+		await expect(page).toHaveURL(/#buscar\/\d+$/)
+		await expect(turn(page, QUESTION)).toBeFocused()
+		await expect(page.getByRole('heading', { level: 3 })).toHaveText([QUESTION, FOLLOW_UP])
+		await expect(turn(page, QUESTION).getByText(QUOTE, { exact: true })).toBeVisible()
+		await ask(page, '¿Y desde cuándo?', next(page))
+		await expect(turn(page, '¿Y desde cuándo?').getByText(`Busqué: ¿Y desde cuándo? ${QUESTION}`, { exact: true })).toBeVisible()
+		await startOver(page)
+		await expect(page).toHaveURL(/#buscar$/)
+		await expect(field(page)).toBeFocused()
+		await expect(turn(page, QUESTION)).toHaveCount(0)
+		await expect(topics(page, 'Retoma una pregunta').first()).toHaveText(new RegExp(`^${QUESTION.replace('?', '\\?')}\\s*Hoy$`))
+	})
+})
+
+test('«Tus preguntas» groups them by day and works with the keyboard alone at 390 px, where nothing overlaps', async ({ page, who }) => {
+	const daysAgo = (days) => new Date(new Date().setHours(12, 0, 0, 0) - days * 86_400_000).getTime() / 1000
+	const long = 'protocolo_'.repeat(20)
+	let left = [
+		{ id: 4, question: 'de hoy', followUps: 0, askedAt: daysAgo(0) },
+		{ id: 3, question: long, followUps: 2, askedAt: daysAgo(1) },
+		{ id: 2, question: 'también de ayer', followUps: 0, askedAt: daysAgo(1) },
+		{ id: 1, question: 'antigua', followUps: 0, askedAt: new Date(2026, 2, 1, 12).getTime() / 1000 },
+	]
+	await page.route(TOPICS, (route) => route.fulfill(ocsAnswer({ topics: left })))
+	await page.route(TOPIC, (route) => {
+		const id = Number(route.request().url().split('/').pop())
+		left = left.filter((topic) => topic.id !== id)
+		return route.fulfill(ocsAnswer({ erased: [id] }))
+	})
+	await page.setViewportSize({ width: 390, height: 844 })
+	await login(page, who, '#buscar')
+	await expect(topics(page, 'Retoma una pregunta')).toHaveCount(3)
+	expect(await fits(page), 'the start fits').toBe(true)
+	expect(await covered(page, 'main'), 'the start').toEqual([])
+
+	await go(page, '#buscar/preguntas')
+	await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Hoy', 'Ayer', '1 de marzo de 2026'])
+	await expect(topics(page, 'Ayer')).toHaveCount(2)
+	expect(await fits(page), 'the list fits').toBe(true)
+	expect(await covered(page, 'main'), 'the list').toEqual([])
+
+	await tabTo(page, erase(page, 'de hoy'))
+	await page.keyboard.press('Enter')
+	await expect(topics(page, 'Hoy')).toHaveCount(0)
+	await expect(page.getByRole('heading', { name: 'Tus preguntas', level: 2 }), 'the focus is not lost with the button').toBeFocused()
+	await expect(undo(page)).toBeInViewport({ ratio: 1 })
+})
+
+test('what the server refuses about the topics is said, and the list shows what is left', async ({ page, who }) => {
+	const refuse = (message = null) => (route) => route.fulfill(message === null ? { status: 500, body: '' } : { status: 404, json: refused(message) })
+	const gone = 'Esta pregunta ya no está. Pregunta de nuevo.'
+	await page.route(TOPICS, refuse())
+	await login(page, who, '#buscar')
+	await expect(page.getByText('1. Pregunta.', { exact: true })).toBeVisible()
+	await expect(page.getByRole('heading', { name: 'Retoma una pregunta' })).toHaveCount(0)
+	await go(page, '#buscar/preguntas')
+	await expect(page.getByText('No se pudieron cargar tus preguntas. Vuelve a intentarlo en un momento.', { exact: true })).toBeVisible()
+	await expect(noTopics(page)).toHaveCount(0)
+	await page.unroute(TOPICS)
+
+	await open(page, '#buscar/preguntas')
+	await expect(noTopics(page)).toBeVisible()
+	await page.getByRole('link', { name: 'Hacer una pregunta', exact: true }).click()
+	await ask(page, 'xilófono')
+	await expect(turn(page, 'xilófono')).toBeVisible()
+	await go(page, '#buscar/preguntas')
+	await expect(topics(page, 'Hoy')).toHaveCount(1)
+
+	for (const [answer, says] of [[refuse(), 'No se pudo borrar. Vuelve a intentarlo en un momento.'], [refuse(gone), gone]]) {
+		await page.route(TOPIC, answer)
+		await erase(page, 'xilófono').click()
+		await shows(page, says)
+		await expect(topics(page, 'Hoy')).toHaveCount(1)
+		await expect(undo(page)).toHaveCount(0)
+		await page.unroute(TOPIC)
+	}
+
+	for (const [answer, says] of [[refuse(), 'No se pudo abrir tu pregunta. Vuelve a intentarlo en un momento.'], [refuse(gone), gone]]) {
+		await page.route(TOPIC, answer)
+		await topics(page, 'Hoy').getByRole('link').click()
+		await expect(page.locator('main').getByText(says, { exact: true })).toBeVisible()
+		await expect(field(page), 'another one can be asked').toBeVisible()
+		await page.unroute(TOPIC)
+		await go(page, '#buscar/preguntas')
+	}
+
+	// Two topics asked for one after the other: only the last one shows.
+	const slow = hold()
+	await page.route(TOPIC, async (route) => {
+		const late = route.request().url().endsWith('/7')
+		await (late ? slow.until : null)
+		const { json } = asked({ state: 'done' })
+		await route.fulfill(ocsAnswer({ questions: [{ ...json.ocs.data, question: late ? 'la primera' : 'la segunda' }] }))
+	})
+	await go(page, '#buscar/7')
+	await expect(page.getByRole('img', { name: 'Abriendo tu pregunta', exact: true })).toBeVisible()
+	await expect(field(page)).toHaveCount(0)
+	await go(page, '#buscar/8')
+	await expect(turn(page, 'la segunda')).toBeVisible()
+	const late = page.waitForResponse(/\/topics\/7$/)
+	slow.release()
+	await (await late).finished()
+	await expect(turn(page, 'la segunda')).toBeVisible()
+	await expect(turn(page, 'la primera')).toHaveCount(0)
+	await page.unroute(TOPIC)
+
+	await go(page, '#buscar/preguntas')
+	await page.route(RESTORE, refuse())
+	await erase(page, 'xilófono').click()
+	await undo(page).click()
+	await shows(page, 'No se pudo deshacer.')
+	await expect(noTopics(page)).toBeVisible()
 })

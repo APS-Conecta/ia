@@ -18,10 +18,13 @@
 					v-if="search"
 					name="Buscar en documentos"
 					href="#buscar"
-					:active="view.name === 'buscar'">
+					:active="view.name === 'buscar'"
+					allowCollapse
+					:open="true">
 					<template #icon>
 						<NcIconSvgWrapper :path="mdiMagnify" />
 					</template>
+					<NcAppNavigationItem name="Tus preguntas" href="#buscar/preguntas" :active="view.name === 'preguntas'" />
 				</NcAppNavigationItem>
 				<NcAppNavigationItem
 					name="Boletines"
@@ -92,7 +95,12 @@
 				</NcButton>
 			</div>
 			<ParaTi v-if="view.name === 'para-ti'" />
-			<SearchHome v-else-if="view.name === 'buscar'" :selected="sidebar?.kind === 'passage' ? sidebar.source : null" @read="read" />
+			<SearchHome
+				v-else-if="view.name === 'buscar'"
+				:topic="view.topic"
+				:selected="sidebar?.kind === 'passage' ? sidebar.source : null"
+				@read="read" />
+			<SearchHistory v-else-if="view.name === 'preguntas'" />
 			<BulletinList
 				v-else-if="view.name === 'boletines'"
 				:bulletins="bulletins"
@@ -180,6 +188,7 @@ import ParaTi from './ParaTi.vue'
 import PassageSidebar from './PassageSidebar.vue'
 import ReviewList from './ReviewList.vue'
 import ReviewReport from './ReviewReport.vue'
+import SearchHistory from './SearchHistory.vue'
 import SearchHome from './SearchHome.vue'
 import { ocsGet, ocsPost } from './api.js'
 import { clock, recording } from './escriba.js'
@@ -190,11 +199,11 @@ import { reads, requestedText, requestFailedText } from './reviews.js'
 import '@nextcloud/dialogs/style.css'
 
 /** Each place's page heading, for screen readers. */
-const HEADINGS = { 'para-ti': 'Para ti', buscar: 'Buscar en documentos', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual', configuracion: 'Configuración' }
+const HEADINGS = { 'para-ti': 'Para ti', buscar: 'Buscar en documentos', preguntas: 'Tus preguntas', boletines: 'Boletines', boletin: 'Boletines', revisiones: 'Revisiones', revision: 'Revisiones', documentos: 'Documentos', acciones: 'Acciones automáticas', escriba: 'Escriba Virtual', 'escriba-nueva': 'Escriba Virtual', 'escriba-reunion': 'Escriba Virtual', configuracion: 'Configuración' }
 
 /**
  * The page's place, from the URL's hash: a section, one Bulletin or one Review in it, one of a
- * Bulletin's Editions, «Escriba Virtual»'s «Nueva acta» or one Meeting, or one tab of
+ * Bulletin's Editions, «Tus preguntas» or one Topic, «Escriba Virtual»'s «Nueva acta» or one Meeting, or one tab of
  * «Configuración», where the address «Escriba Virtual»'s own had also leads.
  *
  * @param hash
@@ -207,7 +216,10 @@ function viewOf(hash) {
 	if (section === 'configuracion') {
 		return { name: section, tab: ['buscar', 'escriba', 'estado'].includes(id) ? id : 'general' }
 	}
-	if (['acciones', 'buscar', 'documentos'].includes(section)) {
+	if (section === 'buscar') {
+		return id === 'preguntas' ? { name: 'preguntas' } : { name: section, topic: /^\d+$/.test(id ?? '') ? Number(id) : null }
+	}
+	if (['acciones', 'documentos'].includes(section)) {
 		return { name: section }
 	}
 	if (section === 'escriba') {
@@ -228,7 +240,7 @@ function viewOf(hash) {
 
 export default {
 	name: 'App',
-	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, Configuracion, DocumentList, DocumentSidebar, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, PassageSidebar, ReviewList, ReviewReport, SearchHome },
+	components: { ActionList, ActionSidebar, BulletinList, BulletinPage, BulletinSidebar, Configuracion, DocumentList, DocumentSidebar, EscribaHome, EscribaMeeting, EscribaNew, EscribaSidebar, NcAppContent, NcAppNavigation, NcAppNavigationCaption, NcAppNavigationItem, NcAppNavigationNew, NcButton, NcContent, NcIconSvgWrapper, ParaTi, PassageSidebar, ReviewList, ReviewReport, SearchHistory, SearchHome },
 	setup: () => ({ HEADINGS, clock, mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMagnify, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline, recording }),
 	data: () => ({ view: viewOf(window.location.hash), editorGroups: [], admin: null, escriba: false, search: false, bulletins: [], sidebar: null, version: 0 }),
 	async mounted() {
@@ -339,6 +351,15 @@ export default {
 	min-height: var(--default-clickable-area);
 	margin: var(--app-navigation-padding) 0 0;
 	padding-inline: calc(var(--default-clickable-area) + var(--default-grid-baseline) * 3) 24px;
+}
+
+/* A notice stands beside the open navigation, and @nextcloud/dialogs 7.5.0 takes it for open when it is closed: it looks for
+   «app-navigation--close», and @nextcloud/vue writes «--closed». Below its 1024 px, where the navigation starts closed,
+   «Deshacer» would stay outside a phone's screen. */
+@media (max-width: 1023px) {
+	body [class*='_toastContainer_navOpen_'] {
+		left: var(--body-container-margin);
+	}
 }
 
 /* The way back to the recording, above every view while this page records. */

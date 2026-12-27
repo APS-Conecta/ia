@@ -79,6 +79,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaQuestion from ResponseDefinitions
  * @psalm-import-type IaPassageText from ResponseDefinitions
  * @psalm-import-type IaSearchSettings from ResponseDefinitions
+ * @psalm-import-type IaTopic from ResponseDefinitions
  * @psalm-import-type IaUnreadFile from ResponseDefinitions
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
@@ -1291,6 +1292,94 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/passages/{fileId}/{position}')]
 	public function passageText(int $fileId, int $position, string $etag): DataResponse {
 		return $this->searching(fn (): DataResponse => new DataResponse($this->search->around($this->user(), $fileId, $position, $etag)), self::NO_PASSAGE);
+	}
+
+	/**
+	 * «Tus preguntas»: the caller's topics, the last asked first
+	 *
+	 * A topic has the id and the text of the question that opened it, how many follow it, and when the last one was asked
+	 * (a Unix time), from which its 90 days count.
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{topics: list<IaTopic>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN, array{message: string}, array{}>
+	 *
+	 * 200: The caller's topics, nobody else's
+	 * 403: «Buscar en documentos» is off for the caller
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/topics')]
+	public function topics(): DataResponse {
+		return $this->searching(fn (): DataResponse => new DataResponse(['topics' => $this->answers->topics($this->user())]));
+	}
+
+	/**
+	 * The questions of one of the caller's topics in the order asked, each as GET questions/{id} gives it
+	 *
+	 * @param int $id The id of the question that opened it
+	 * @return DataResponse<Http::STATUS_OK, array{questions: list<IaQuestion>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: Its questions
+	 * 403: «Buscar en documentos» is off for the caller
+	 * 404: The same for another person's topic, an administrator asking or not, for one the caller erased, for a question that follows another and for one that doesn't exist
+	 * 503: Elasticsearch doesn't answer, or no document was read yet
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/topics/{id}')]
+	public function topic(int $id): DataResponse {
+		return $this->searching(fn (): DataResponse => new DataResponse(['questions' => $this->answers->topic($this->user(), $id)]));
+	}
+
+	/**
+	 * «Borrar»: erases one of the caller's topics, which is gone at once and can come back for a minute (POST topics/restore)
+	 *
+	 * @param int $id The id of the question that opened it
+	 * @return DataResponse<Http::STATUS_OK, array{erased: list<int>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: The topic erased
+	 * 403: «Buscar en documentos» is off for the caller
+	 * 404: As GET topics/{id}
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/topics/{id}')]
+	public function eraseTopic(int $id): DataResponse {
+		return $this->searching(fn (): DataResponse => new DataResponse(['erased' => $this->answers->erase($this->user(), $id)]));
+	}
+
+	/**
+	 * «Borrar todas»: erases all of the caller's topics, as DELETE topics/{id} does one
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{erased: list<int>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN, array{message: string}, array{}>
+	 *
+	 * 200: The topics erased, none when there were none
+	 * 403: «Buscar en documentos» is off for the caller
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/topics')]
+	public function eraseTopics(): DataResponse {
+		return $this->searching(fn (): DataResponse => new DataResponse(['erased' => $this->answers->erase($this->user())]));
+	}
+
+	/**
+	 * «Deshacer»: brings back topics the caller erased less than a minute ago
+	 *
+	 * @param list<int> $topics The topics, as erasing them answered
+	 * @return DataResponse<Http::STATUS_OK, array{}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND, array{message: string}, array{}>
+	 *
+	 * 200: Those that could come back are back
+	 * 403: «Buscar en documentos» is off for the caller
+	 * 404: None could: their minute is over, or they are another person's
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/topics/restore')]
+	public function restoreTopics(array $topics): DataResponse {
+		return $this->searching(function () use ($topics): DataResponse {
+			$this->answers->restore($this->user(), array_map(intval(...), array_values($topics)));
+			return new DataResponse([]);
+		});
 	}
 
 	/** @return list<IaGroup> up to GROUPS_SHOWN groups whose name or id holds $search */
