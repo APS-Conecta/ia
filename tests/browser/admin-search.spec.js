@@ -190,6 +190,7 @@ test('the documents of a whole centre fit 390 px, and what fails says so', async
 
 	await test.step('the counts', async () => {
 		await expect(page.getByText('4.812 de 5.240 listos', { exact: true })).toBeVisible()
+		await expect(page.getByText('Los documentos que ya estaban en la suite se suman a esta cuenta la primera noche.', { exact: true })).toBeVisible()
 		for (const text of ['Esperan esta noche: 400', 'Nuevos o cambiados: 12', 'Por revisar: 16']) {
 			await expect(lacking(page, text)).toBeVisible()
 		}

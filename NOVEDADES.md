@@ -2,6 +2,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de «IA»
 
+## 0.4.0 - AAAA-MM-DD
+
+- Para quienes administran «IA»: desde la primera noche, «IA» lee los documentos de toda la suite, también los archivos personales, para «Buscar en documentos». Los lee de a uno y, si son muchos, tarda varias noches. Nunca lee la carpeta «Recursos Humanos».
+- Cada persona encuentra solo lo que puede abrir. Mientras «IA» no termina de leer, una búsqueda no encuentra los documentos que le faltan.
+- Si apagas «Buscar en documentos» en «Configuración», la sección sale del menú, pero «IA» sigue leyendo los documentos.
+
 ## 0.3.0 - 2026-12-23
 
 - Al pedir una revisión, escribes en «Qué más revisar (opcional)» lo que quieres que compruebe además. Si la pides otra vez con otras instrucciones, «IA» revisa el documento de nuevo.

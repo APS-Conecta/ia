@@ -38,6 +38,9 @@
 				</p>
 				<template v-else>
 					<p><strong>{{ number(settings.documents.ready) }} de {{ number(settings.documents.total) }} listos</strong></p>
+					<p class="ia-hint">
+						Los documentos que ya estaban en la suite se suman a esta cuenta la primera noche.
+					</p>
 					<ul aria-label="Documentos que faltan">
 						<li>Esperan esta noche: {{ number(settings.documents.tonight) }}</li>
 						<li>Nuevos o cambiados: {{ number(settings.documents.new) }}</li>
