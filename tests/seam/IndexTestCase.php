@@ -180,6 +180,13 @@ abstract class IndexTestCase extends SeamTestCase {
 		file_put_contents(self::$modelDir . '/answer', $answer);
 	}
 
+	/** Keeps the Model's answers back until what it gives is unlocked or closed. @return resource */
+	protected static function modelHeld() {
+		$held = fopen(self::$modelDir . '/lock', 'c');
+		flock($held, LOCK_EX);
+		return $held;
+	}
+
 	/** @return array<string, mixed> the Question $question of $person's as asking it answers, in the Topic that the Question $topic opened, or in one of its own */
 	protected static function asked(string $person, string $question, ?int $topic = null): array {
 		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question] + ($topic === null ? [] : ['topic' => $topic]));

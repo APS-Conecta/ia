@@ -258,8 +258,7 @@ final class AnswersTest extends IndexTestCase {
 		self::twoSources();
 		self::says("Quince años [1].\nFIN");
 		$admin = self::admin();
-		$held = fopen(self::$modelDir . '/lock', 'c');
-		flock($held, LOCK_EX);
+		$held = self::modelHeld();
 		$ids = [];
 		foreach ([self::$medico, self::$directora, self::$medico] as $person) {
 			$ids[] = [$person, self::asked($person, self::QUESTION)['id']];

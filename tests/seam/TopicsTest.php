@@ -59,7 +59,8 @@ final class TopicsTest extends IndexTestCase {
 		}
 		self::assertSame(self::NOT_FOUND, self::ocs(self::$medico, 'POST', self::SEARCH, ['question' => self::FOLLOW_UP, 'topic' => $topic]));
 
-		// The engine's turn leaves it while it can still come back.
+		// The engine's turn leaves it while it can still come back: 45 of its 60 seconds have gone.
+		self::sql('UPDATE *PREFIX*ia_questions SET erased_at = ' . (time() - 45) . " WHERE id = $topic");
 		self::tick();
 		self::assertSame(200, self::restore(self::$medico, $topic)['status']);
 		self::assertSame([$list, $whole], [self::ocs(self::$medico, 'GET', self::TOPICS), self::ocs(self::$medico, 'GET', self::TOPICS . "/$topic")]);
@@ -142,13 +143,6 @@ final class TopicsTest extends IndexTestCase {
 			self::$medico, 'POST', self::SEARCH, ['question' => 'marimba', 'topic' => $topic]);
 		self::assertSame(self::NOT_FOUND, $answer);
 		self::assertSame([], self::rows('ia_questions', "user_id = '" . self::$medico . "'"));
-	}
-
-	/** Keeps the Model's answers back until what it gives is closed. @return resource */
-	private static function modelHeld() {
-		$held = fopen(self::$modelDir . '/lock', 'c');
-		flock($held, LOCK_EX);
-		return $held;
 	}
 
 	/** The id of $person's Question $question, asked as asked() does, once its Answer is written. */
