@@ -7,6 +7,63 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- En «Configuración» › «General» › «Modelo», los administradores de Nextcloud cambian el modelo de «IA» por otro de los que el servidor ofrece: se descarga con su avance a la vista, se comprueba que responda y recién entonces reemplaza al anterior, que se borra. Si algo falla, sigue en uso el de antes y la página dice por qué (#134).
+- Si el modelo en uso sale de la lista de modelos aprobados, sigue respondiendo; «Modelo» lo dice y los administradores reciben un aviso (#134).
+- «IA» starts no Run from 20 minutes before the suite's nightly backup to 20 minutes after it, its Off-hours Runs go on once the Model answers again, and an attempt the backup cut is not counted as a failure (#135).
+- «IA» reads IntraVox pages: their title and the text of their text, heading, news and link blocks, so a Bulletin with «Avisos» among its sources reads its avisos (#148).
+- Los editores de un boletín eligen el largo de su resumen (breve, normal o detallado) y pueden agregar instrucciones en la pestaña «Redacción»; las reglas de «IA» siempre mandan sobre ellas (#149).
+- A failed Edition tells its Bulletin's Editors and the administrators why, and the «Boletines» widget marks the Bulletin «Edición atrasada» until the next good Edition (#150).
+- `occ ia:bulletin:preset <editor-group> <source>...` makes «Resumen del establecimiento» once: a weekly Bulletin for «Todo el personal», written from Sunday night, that reads its Sources as the «IA» account (#152).
+- `tools/search-quality/` measures «Buscar en documentos»' search by hand: how often the right article is the first passage and among the first 6 for words, for meaning and for both, over 36 questions on 6 laws (#209).
+- «IA» puede leer los documentos de la suite, escaneos incluidos, y buscar en ellos con una pregunta: `occ ia:index` arma el índice y la API responde hasta 6 pasajes con su cita, archivo, carpeta, lugar y fecha, sin que cuenten los acentos ni las terminaciones. Cada persona recibe solo pasajes de lo que puede abrir en ese momento, y nadie, de la carpeta Recursos Humanos (#210).
+- «Buscar en documentos», en el menú de «IA» después de «Para ti»: escribes una pregunta y ves las fuentes, cada una con su cita, archivo, lugar y fecha, y marcada «Escaneado» si viene de un escaneo. «Leer aquí» muestra el texto que rodea la cita y «Abrir archivo» abre el documento. Aparece donde la suite tiene su lector y Elasticsearch (#211).
+- «IA» lee por sí sola los documentos nuevos y los que cambian, de a uno y detrás de todo su otro trabajo; los escaneos de más de 5 páginas y la primera lectura completa esperan el fuera de horario. Lo que se borra o pasa a la carpeta Recursos Humanos deja las respuestas al instante y su texto sale del índice a los pocos minutos; una vez por noche «IA» compara todos los archivos con el índice (#212).
+- `occ ia:index --unread` muestra los archivos que no se pudieron leer, con su motivo: pide contraseña, archivo dañado, solo imágenes sin texto o demasiado grande (#212).
+- «Buscar en documentos» también busca por significado: una pregunta encuentra el pasaje que la responde aunque no comparta con él ninguna palabra. Cada documento se encuentra por sus palabras apenas se lee; sus vectores se hacen después, detrás de todo el otro trabajo de «IA» y casi siempre fuera de horario. Si el motor no responde a tiempo, la búsqueda usa solo las palabras (#213).
+- «Buscar en documentos» responde: al lado de las fuentes, «IA» escribe una respuesta breve en la que cada afirmación lleva el número de su fuente. Las fuentes salen de inmediato y se leen mientras la respuesta espera su turno. La pregunta y su respuesta se guardan solo para quien preguntó, sin el texto de los documentos, y la respuesta se muestra mientras esa persona pueda abrir todas sus fuentes (#214).
+- «Buscar en documentos» permite seguir preguntando sobre el mismo tema, sin repetirlo: «¿Y quién puede pedir una copia?» se busca con sus palabras y las de la primera pregunta, y «Busqué» las muestra. Cada pregunta queda debajo de la anterior, con sus propias fuentes y su propia respuesta, y «Nueva pregunta» empieza otro tema (#215).
+- «Tus preguntas», bajo «Buscar en documentos» en el menú, reúne por día las preguntas que hace cada persona: con un clic retoma una, y borra una o todas, con «Deshacer». Son privadas, nadie más las ve, y se borran a los 90 días de la última pregunta de cada tema o al eliminar la cuenta. La página de inicio de la sección ofrece las tres últimas en «Retoma una pregunta» (#216).
+- «Configuración» tiene la pestaña «Buscar en documentos», para quienes administran «IA»: la activan o la apagan, para todo el personal o para algunos grupos, y ven cuántos documentos están listos, cuántos esperan esta noche, cuántos son nuevos y cuántos no se pudieron leer. «Ver por revisar» muestra el motivo de cada uno, con el nombre solo de los que esa persona puede abrir, y «Leer de nuevo» los pone otra vez en la fila (#220).
+- Si el servidor tiene una tarjeta gráfica y el modelo en uso corre en el procesador, «Configuración» › «General» › «Modelo» lo dice: las respuestas tardan más de lo que podrían y hay que revisar el controlador de la tarjeta (#250).
+
+### Changed
+
+- «Configuración», al pie del menú de «IA», reúne «General» y «Estado» para quienes administran «IA»; la página de administración de Nextcloud solo lleva ahí (#218).
+- «Escriba Virtual» se configura en una pestaña propia de «Configuración»: quién lo usa, el micrófono de este equipo, dónde se guardan las actas y su membrete. El resto del personal ve ahí solo su micrófono y las carpetas que puede abrir (#219).
+- Quienes administran «IA» administran todos los destinos de actas cuya carpeta pueden abrir (#219).
+
+### Fixed
+
+- The Interrumpida Meeting and Piece tests wait until the worker has handed an answer to «IA», so `files:scan` never meets the lock of the text it stores (#157).
+- A Review's report keeps a finding the Model writes over two lines (#190).
+- En el teléfono, los avisos de «IA» se ven enteros: antes quedaban fuera de la pantalla mientras el menú no se había abierto (#216).
+- Un destino solo lo quita quien puede abrir su carpeta (#219).
+- The «Equipo» filter of «Escriba Virtual» lines up with the page, and «Volumen del micrófono» sits below «Micrófono» (#227).
+- «Estado» fits a phone's screen, and each term sits clear of its value (#234).
+- The browser tests close their pages before they remove the account, so a run records no failed sign-in and Nextcloud stops answering 429; the suite checks it at its end (#235).
+- A long name without spaces breaks inside its value in «Estado», so the page fits a phone (#238).
+- «Escriba Virtual» no longer loses the Pieces still waiting in the browser when the session ends (the account disabled, the session closed elsewhere, «Cerrar sesión» in another tab): they wait there encrypted, and are sent when the same person opens «IA» in that browser again. Another person who signs in there cannot read them. In Edge, Firefox and Safari, anyone's «Cerrar sesión» in that browser deletes them (#241).
+- A Review's report keeps the Faltas the Model finds: the prompt asks for a Falta's whole line, with what is missing and what to add (#243).
+- The instructions of a Review, an Automatic action or a Flow rule, a Bulletin's name and a typed Tabla reach the Model without the marks that divide its prompt; long instructions keep their lines, and everything is stored and shown as typed (#247).
+- Si un cambio de modelo falla, «IA» borra del servidor el modelo que ese cambio descargó; uno que ya estaba no se toca. Cuando el disco se llena, la página dice cuándo se borra lo que alcanzó a bajar (#251).
+- Si el respaldo nocturno de la suite corta un cambio de modelo o la transcripción de una reunión, «IA» los retoma cuando termina el respaldo, en vez de darlos por fallidos (#254).
+- Una revisión que se consulta justo cuando termina o vuelve a empezar ya no aparece como lista sin sus hallazgos (#259).
+- El nombre de un documento o de un grupo de cargo llega al modelo sin las marcas que dividen su instrucción, y el grupo se sigue reconociendo en la respuesta (#261).
+- The browser test of «Redacción» makes its account's first request, in which Nextcloud copies the example files, before the wait that is only for the settings (#269).
+- The browser tests remove an account once the server is done with the requests its pages had sent, so a late one no longer counts as a failed sign-in (#277).
+- El nombre largo y sin espacios de un trabajo que falló o de una reunión interrumpida se corta dentro de su bloque en «Estado», y la página cabe en un teléfono (#270).
+- The app's package leaves out `changelog.d/`, which only the releases read (#278).
+- `make instance-up` survives a refused download of the connector or Team folders: each is pinned by version and SHA-256, kept in a cache, and tried up to three times (#280).
+- A Review keeps the last finding, often a Falta, of an answer that the Model ended without its closing line (#284).
+- `make deps` and `make instance-up` survive a registry that refuses an image for a moment: the images are pulled first, up to three times; an image or a digest that does not exist, or a build error, still fails at once (#285).
+- «Probar» shows the level's bar and word («Muy bajo», «Bien» or «Muy alto: se satura») while it records, in «Nueva acta» and in «Configuración», and closes the microphone at once when the person leaves the page; the tab «Transcripción» of a ready Acta shows the muted stretches at their time; «Continuar grabación» records with the microphone this browser remembers, or with its default one when that one is gone (#292).
+- «Escriba Virtual» keeps the remembered microphone chosen, as «Micrófono que elegiste antes», while the browser hides its devices, and records with it; a microphone unplugged during «Probar» ends the test with a message, and «Probar» and «Comenzar grabación» work again (#296).
+- Sin resultados, «Buscar en documentos» dice que «IA» puede no haber leído todavía todos los documentos, y en «Configuración», junto a la cuenta de los que están listos, que los que ya estaban en la suite se suman la primera noche (#301).
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
