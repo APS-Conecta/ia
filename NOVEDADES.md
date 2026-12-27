@@ -16,7 +16,7 @@
 - Las revisiones, también las de las acciones automáticas, ya no dejan fuera del informe algunos hallazgos, sobre todo lo que le falta al documento.
 - En «Escriba Virtual», si tu sesión se cierra durante una reunión, lo que falta por enviar queda guardado en ese navegador y se envía cuando vuelves a entrar en él. Si alguien usa «Cerrar sesión» en Edge, Firefox o Safari, se borra.
 - En «Escriba Virtual», «Probar» muestra cómo llega el sonido mientras grabas la prueba, y el acta lista muestra en «Transcripción» los tramos silenciados.
-- Para quienes administran «IA»: «Configuración», al pie del menú, reúne «General», «Buscar en documentos», «Escriba Virtual» y «Estado». El resto del personal ve ahí su micrófono y las carpetas de actas que puede abrir.
+- Para quienes administran «IA»: «Configuración», al pie del menú, reúne «General», «Buscar en documentos», «Escriba Virtual» y «Estado». El resto del personal ve ahí su micrófono y los destinos de actas que puede abrir.
 - Para los administradores de Nextcloud: en «Configuración» › «General» › «Modelo» cambias el modelo de «IA» por otro de los que ofrece el servidor. Si algo falla, sigue en uso el anterior.
 - «IA» se detiene durante el respaldo nocturno de la suite y sigue cuando termina.
 - Después de actualizar, solo puedes volver a la versión 0.3.0 con un respaldo hecho antes.
