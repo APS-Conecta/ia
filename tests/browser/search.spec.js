@@ -245,7 +245,11 @@ test('a question with no match, or that the server refuses, says so', async ({ p
 
 	await ask(page, 'xilófono')
 	await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible()
-	await expect(page.getByText('Prueba con otras palabras.', { exact: true })).toBeVisible()
+	for (const [width, height] of [[390, 844], [1366, 768]]) {
+		await page.setViewportSize({ width, height })
+		await expect(page.getByText('Prueba con otras palabras. Puede que «IA» todavía no haya leído todos los documentos.', { exact: true })).toBeVisible()
+		expect(await fits(page), `no result at ${width} px`).toBe(true)
+	}
 	await expect(sources(page)).toHaveCount(0)
 
 	await startOver(page)
