@@ -12,7 +12,7 @@
 		<NcEmptyContent
 			v-if="sources.length === 0"
 			name="0 resultados en tus documentos"
-			description="Prueba con otras palabras.">
+			description="Prueba con otras palabras. Puede que «IA» todavía no haya leído todos los documentos.">
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiMagnify" />
 			</template>
