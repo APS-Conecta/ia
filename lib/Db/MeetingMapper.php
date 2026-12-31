@@ -56,15 +56,14 @@ class MeetingMapper extends QBMapper {
 	}
 
 	/**
-	 * The Meetings being recorded or paused whose recording page last answered at $before or earlier.
+	 * Every Meeting being recorded or paused.
 	 *
 	 * @return list<Meeting>
 	 */
-	public function silentSince(int $before): array {
+	public function allRunning(): array {
 		$query = $this->db->getQueryBuilder();
 		$query->select('*')->from($this->getTableName())
-			->where($query->expr()->in('state', $query->createNamedParameter([Meeting::RECORDING, Meeting::PAUSED], IQueryBuilder::PARAM_STR_ARRAY)))
-			->andWhere($query->expr()->lte('heartbeat_at', $query->createNamedParameter($before, IQueryBuilder::PARAM_INT)));
+			->where($query->expr()->in('state', $query->createNamedParameter([Meeting::RECORDING, Meeting::PAUSED], IQueryBuilder::PARAM_STR_ARRAY)));
 		return $this->findEntities($query);
 	}
 
