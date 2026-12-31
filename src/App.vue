@@ -98,6 +98,7 @@
 			<SearchHome
 				v-else-if="view.name === 'buscar'"
 				:topic="view.topic"
+				:admin="admin"
 				:selected="sidebar?.kind === 'passage' ? sidebar.source : null"
 				@read="read" />
 			<SearchHistory v-else-if="view.name === 'preguntas'" />

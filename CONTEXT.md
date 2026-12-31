@@ -232,12 +232,15 @@ _Avoid_: buscador, chat
 
 **Question** (pregunta):
 What a person asks «Buscar en documentos», in their own words. It is kept with its Answer and with the files and places
-of its Answer sources, never their text, for that person alone.
+of its Answer sources, never their text, for that person alone. «Buscar en» says where it is searched: in all that the person
+can open («todas mis carpetas», their own files and what is shared with them too), or in the team folders they pick, of those
+that «IA» uses. The page says which Protected folders that they can open were left out, the same ones for every Question.
 _Avoid_: consulta
 
 **Topic** (tema):
 A Question and those its person asks under it with «Sigue preguntando sobre este tema». Each of those is searched with its
-own words and the first one's, which «Busqué» shows, and has its own Answer sources and Answer. «Nueva pregunta» opens another.
+own words and the first one's, which «Busqué» shows, in the folders picked for the first one, and has its own Answer sources
+and Answer. «Nueva pregunta» opens another.
 It is deleted whole 90 days after its last Question, when its person erases it, or with their account.
 _Avoid_: conversación, hilo
 
