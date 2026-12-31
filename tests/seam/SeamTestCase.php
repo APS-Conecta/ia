@@ -17,7 +17,7 @@ use RuntimeException;
  * an app class. Every person a test needs is a fresh account, removed when its class ends.
  */
 abstract class SeamTestCase extends TestCase {
-	private const BASE = 'http://localhost/ocs/v2.php';
+	protected const BASE = 'http://localhost/ocs/v2.php';
 	private const DAV = 'http://localhost/remote.php/dav/files/';
 	protected const OCC = '/var/www/html/occ';
 	private const LOGS = '/var/www/html/data/*.log*';
@@ -1248,7 +1248,7 @@ abstract class SeamTestCase extends TestCase {
 	 * @param list<string> $headers
 	 * @return array{0: int, 1: string, 2: string} status, body and media type
 	 */
-	private static function http(?string $person, string $method, string $url, array $headers, ?string $body = null): array {
+	protected static function http(?string $person, string $method, string $url, array $headers, ?string $body = null): array {
 		$curl = self::request($person, $method, $url, $headers, $body);
 		$text = curl_exec($curl);
 		if ($text === false) {

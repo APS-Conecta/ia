@@ -42,6 +42,11 @@ final class WhoUsesTest extends IndexTestCase {
 				$answer = self::ocs(self::$medico, $method, $path);
 				self::assertSame(self::REFUSED, $path === self::ADMINS_ALONE ? ['status' => $answer['status']] + self::REFUSED : $answer, "$method $path");
 			}
+			// Without a format asked for, Nextcloud answers in XML.
+			[$status, $xml, $type] = self::http(self::$medico, 'GET', self::BASE . self::ME, ['OCS-APIRequest: true']);
+			self::assertSame(403, $status);
+			self::assertStringStartsWith('application/xml', $type);
+			self::assertSame(self::CLOSED . ' ' . self::WHO_OPENS, (string)simplexml_load_string($xml)->data->message);
 			[$status, $page] = self::get(self::$medico, self::PAGE);
 			self::assertSame(403, $status);
 			self::assertStringContainsString(self::CLOSED, $page);
