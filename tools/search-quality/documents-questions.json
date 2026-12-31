@@ -1,0 +1,1087 @@
+[
+	{
+		"question": "¿quién va a ir una vez al mes a las poblaciones a ayudar a la gente a poner sus quejas por escrito?",
+		"group": "actas own words",
+		"documents": [
+			"Acta consejo de desarrollo local 2026-11-26"
+		],
+		"answer": "Verónica Salas, jefa de OIRS",
+		"quotes": {
+			"Acta consejo de desarrollo local 2026-11-26, 4": "Ofreció ir a la sede un día al mes con formularios, para ayudar a escribir a quien lo necesite.",
+			"Acta consejo de desarrollo local 2026-11-26, 9": "Fijar un día al mes de OIRS en cada sede\tVerónica Salas"
+		}
+	},
+	{
+		"question": "En el consejo de desarrollo local de noviembre, ¿qué se acordó sobre las llamadas perdidas de la mañana?",
+		"group": "actas clear",
+		"documents": [
+			"Acta consejo de desarrollo local 2026-11-26"
+		],
+		"answer": "Devolverlas antes de las 13:00, a prueba, desde el 9 de diciembre (Rosa Cifuentes)",
+		"quotes": {
+			"Acta consejo de desarrollo local 2026-11-26, 6": "También planteó devolver las llamadas perdidas antes de las 13:00.",
+			"Acta consejo de desarrollo local 2026-11-26, 9": "Devolver antes de las 13:00 las llamadas perdidas de la mañana, a prueba\tRosa Cifuentes"
+		}
+	},
+	{
+		"question": "por dónde hacen pasar a la gente que se viene a pinchar contra la gripe, para que no se mezcle con la cola de los exámenes",
+		"group": "actas own words",
+		"documents": [
+			"Acta consejo técnico 2026-03-18"
+		],
+		"answer": "Por la puerta lateral",
+		"quotes": {
+			"Acta consejo técnico 2026-03-18, 3": "Desde el martes la vacunación entra por la puerta lateral."
+		}
+	},
+	{
+		"question": "¿Quién quedó a cargo del protocolo de retiro de medicamentos por terceros?",
+		"group": "actas clear",
+		"documents": [
+			"Acta consejo técnico 2026-03-18"
+		],
+		"answer": "Daniela Oyarzún, jefa de Farmacia",
+		"quotes": {
+			"Acta consejo técnico 2026-03-18, 4": "Daniela Oyarzún ofrece partir ella, porque el retiro de medicamentos por terceros genera discusiones",
+			"Acta consejo técnico 2026-03-18, 5": "Protocolo de retiro de medicamentos por terceros\tDaniela Oyarzún\tLunes 23 de marzo"
+		}
+	},
+	{
+		"question": "en el consejo de abril, ¿por qué dijeron que se demoraban tanto las cartas para la gente que se queja?",
+		"group": "actas own words",
+		"documents": [
+			"Acta consejo técnico 2026-04-22"
+		],
+		"answer": "El borrador queda esperando en la jefatura que debe informar (y hubo cartas detenidas en el escritorio de la Directora)",
+		"quotes": {
+			"Acta consejo técnico 2026-04-22, 3": "el borrador queda esperando en la jefatura que debe informar"
+		}
+	},
+	{
+		"question": "¿Cuántas observaciones del Servicio de Salud tuvo el REM de marzo?",
+		"group": "actas clear",
+		"documents": [
+			"Acta consejo técnico 2026-04-22",
+			"Acta reunión cierre REM 2026-09-02"
+		],
+		"answer": "37",
+		"quotes": {
+			"Acta consejo técnico 2026-04-22, 4": "Héctor Molina recuerda que marzo tuvo 37 observaciones del Servicio de Salud.",
+			"Acta reunión cierre REM 2026-09-02, 3": "Recordó que en marzo hubo 37 observaciones y en junio 22."
+		}
+	},
+	{
+		"question": "¿quién dio el visto bueno para reemplazar el aparatito del oxígeno de los niños que se cayó al suelo?",
+		"group": "actas own words",
+		"documents": [
+			"Acta consejo técnico 2026-06-17"
+		],
+		"answer": "Rodrigo Cárdenas, subdirector médico",
+		"quotes": {
+			"Acta consejo técnico 2026-06-17, 5": "Rodrigo autoriza la compra y presta mientras tanto el del box 6.",
+			"Acta consejo técnico 2026-06-17, 8": "Comprar el saturómetro pediátrico\tRodrigo Cárdenas\tMiércoles 24 de junio"
+		}
+	},
+	{
+		"question": "consejo técnico de junio: qué pasó con la agresión verbal a la administrativa de SOME",
+		"group": "actas clear",
+		"documents": [
+			"Acta consejo técnico 2026-06-17"
+		],
+		"answer": "Un usuario le gritó, la insultó y golpeó el mesón porque no quedaban horas para el día; se fue antes de que llegara el guardia",
+		"quotes": {
+			"Acta consejo técnico 2026-06-17, 6": "El jueves 11 un usuario gritó e insultó a una administrativa porque no quedaban horas para el día."
+		}
+	},
+	{
+		"question": "en el consejo de septiembre, ¿qué dijeron que hay que hacer si un paciente no avisó que venía y aparece igual?",
+		"group": "actas own words",
+		"documents": [
+			"Acta consejo técnico 2026-09-23"
+		],
+		"answer": "Se le atiende si hay espacio y nunca se le reta",
+		"quotes": {
+			"Acta consejo técnico 2026-09-23, 4": "se le atiende si hay espacio, y nunca se le reta"
+		}
+	},
+	{
+		"question": "¿Cuándo se publica el plan de evacuación?",
+		"group": "actas clear",
+		"documents": [
+			"Acta consejo técnico 2026-09-23"
+		],
+		"answer": "El lunes 28 de septiembre",
+		"quotes": {
+			"Acta consejo técnico 2026-09-23, 4": "El plan de evacuación se publica el lunes 28.",
+			"Acta consejo técnico 2026-09-23, 5": "Publicar el plan de evacuación\tMarcela Fuentes\tLunes 28 de septiembre"
+		}
+	},
+	{
+		"question": "¿cuánto nos demoramos en salir todos del edificio en el ensayo de emergencia?",
+		"group": "actas own words",
+		"documents": [
+			"Acta consejo técnico 2026-10-28"
+		],
+		"answer": "4 minutos y 35 segundos (187 personas)",
+		"quotes": {
+			"Acta consejo técnico 2026-10-28, 3": "Salieron 187 personas en 4 minutos y 35 segundos, hasta el estacionamiento norte."
+		}
+	},
+	{
+		"question": "En el consejo técnico de octubre, ¿qué frase se acordó poner al final del mensaje de texto de confirmación?",
+		"group": "actas clear",
+		"documents": [
+			"Acta consejo técnico 2026-10-28"
+		],
+		"answer": "«Si no confirma, daremos su hora a otra persona»",
+		"quotes": {
+			"Acta consejo técnico 2026-10-28, 4": "Se acuerda cambiar la frase final para que diga claramente «si no confirma, daremos su hora a otra persona»."
+		}
+	},
+	{
+		"question": "¿puedo mandar nombres o antecedentes de los enfermos por el sistema nuevo para conversar entre nosotros?",
+		"group": "actas own words",
+		"documents": [
+			"Acta consejo técnico 2026-12-02"
+		],
+		"answer": "No: en las carpetas y en el chat no van datos de pacientes; la ficha clínica sigue donde siempre",
+		"quotes": {
+			"Acta consejo técnico 2026-12-02, 5": "En las carpetas y en el chat no van datos de pacientes."
+		}
+	},
+	{
+		"question": "¿Desde cuándo se extiende la atención de sábados al Sector Norte?",
+		"group": "actas clear",
+		"documents": [
+			"Acta consejo técnico 2026-12-02",
+			"Acta reunión Sector Norte 2026-12-09"
+		],
+		"answer": "Desde marzo de 2027",
+		"quotes": {
+			"Acta consejo técnico 2026-12-02, 3": "Decisión: la atención de sábados se extiende al Sector Norte desde marzo de 2027.",
+			"Acta reunión Sector Norte 2026-12-09, 3": "la atención de sábados se extiende al Sector Norte desde marzo de 2027"
+		}
+	},
+	{
+		"question": "cuando se echó a perder la silla del dentista, ¿por qué no mandaron a los pacientes a otro consultorio?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Dental 2026-09-03"
+		],
+		"answer": "El más cercano tiene la agenda llena y para la gente son dos locomociones",
+		"quotes": {
+			"Acta reunión Dental 2026-09-03, 4": "el más cercano tiene su agenda llena, y para la gente significa dos locomociones"
+		}
+	},
+	{
+		"question": "¿Para cuándo tiene que estar el instructivo de mantención de los sillones dentales?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Dental 2026-09-03",
+			"Acta consejo técnico 2026-09-23"
+		],
+		"answer": "Para el 13 de noviembre",
+		"quotes": {
+			"Acta reunión Dental 2026-09-03, 6": "Preparar un instructivo de mantención\tDra. Paulina Reyes\t13 de noviembre",
+			"Acta consejo técnico 2026-09-23, 5": "Instructivo de mantención de sillones\tPaulina Reyes\tViernes 13 de noviembre"
+		}
+	},
+	{
+		"question": "¿qué cosas viejas hay que sacar para hacer hueco donde se guardan los remedios?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Farmacia 2026-07-30"
+		],
+		"answer": "Las cajas con afiches de campañas antiguas (el árbol de Navidad se queda)",
+		"quotes": {
+			"Acta reunión Farmacia 2026-07-30, 4": "El árbol se queda, los afiches se van."
+		}
+	},
+	{
+		"question": "En la reunión de Farmacia de julio, ¿para cuándo quedó la devolución de los 18.000 comprimidos del préstamo?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Farmacia 2026-07-30"
+		],
+		"answer": "En septiembre, a más tardar el 11",
+		"quotes": {
+			"Acta reunión Farmacia 2026-07-30, 5": "Daniela Oyarzún propuso devolver todo junto en septiembre, cuando haya llegado también el pedido de agosto",
+			"Acta reunión Farmacia 2026-07-30, 7": "Devolver 18.000 comprimidos\tQ.F. Daniela Oyarzún\t11 de septiembre"
+		}
+	},
+	{
+		"question": "reunión de los cardiovasculares de abril: ¿qué estaban haciendo mal los colegas al medirle la presión a los pacientes?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Programa Cardiovascular 2026-04-28"
+		],
+		"answer": "Conversaban durante la toma, dejaban el brazo colgando y medían una sola vez",
+		"quotes": {
+			"Acta reunión Programa Cardiovascular 2026-04-28, 4": "vio tres cosas: conversación durante la toma, brazo colgando y una sola medición"
+		}
+	},
+	{
+		"question": "¿Cuántos cupos diarios de toma de muestras se reservan para el programa cardiovascular?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Programa Cardiovascular 2026-04-28"
+		],
+		"answer": "12",
+		"quotes": {
+			"Acta reunión Programa Cardiovascular 2026-04-28, 5": "Rosa Cifuentes necesita reservar 12 cupos diarios para el programa.",
+			"Acta reunión Programa Cardiovascular 2026-04-28, 7": "Reservar 12 cupos diarios de toma de muestras\tRosa Cifuentes\t11 de mayo"
+		}
+	},
+	{
+		"question": "¿a qué pacientes había que telefonear antes que al resto después de que faltó la pastilla de la presión?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Programa Cardiovascular 2026-07-28"
+		],
+		"answer": "A quienes tienen además diabetes o daño renal y a los que viven solos",
+		"quotes": {
+			"Acta reunión Programa Cardiovascular 2026-07-28, 4": "Lorena Huenchul propone partir por quienes tienen además diabetes o daño renal."
+		}
+	},
+	{
+		"question": "En la reunión cardiovascular de julio, ¿qué hay que hacer antes de cambiar el tratamiento por una sola toma de presión alta?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Programa Cardiovascular 2026-07-28"
+		],
+		"answer": "Primero retomar el tratamiento indicado y repetir la medición",
+		"quotes": {
+			"Acta reunión Programa Cardiovascular 2026-07-28, 3": "Primero se retoma el tratamiento indicado y se repite la medición.",
+			"Acta reunión Programa Cardiovascular 2026-07-28, 4": "Primero se retoma el tratamiento indicado y se repite la medición."
+		}
+	},
+	{
+		"question": "¿qué señales graves hay que explicarle a los papás de un cabro chico que está con tos y pecho apretado?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Programa Infantil 2026-05-05"
+		],
+		"answer": "Se le hunden las costillas al respirar, labios morados, no quiere comer, cuesta despertarlo",
+		"quotes": {
+			"Acta reunión Programa Infantil 2026-05-05, 4": "se le hunden las costillas al respirar, labios morados, no quiere comer, cuesta despertarlo"
+		}
+	},
+	{
+		"question": "¿Cuántas horas semanales de refuerzo de kinesiología se pidieron para la sala IRA?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Programa Infantil 2026-05-05"
+		],
+		"answer": "22 horas semanales, de junio a agosto",
+		"quotes": {
+			"Acta reunión Programa Infantil 2026-05-05, 3": "Pide un refuerzo de 22 horas semanales de junio a agosto",
+			"Acta reunión Programa Infantil 2026-05-05, 5": "Pedir a Subdirección el refuerzo de 22 horas de kinesiología\tCamila Toledo"
+		}
+	},
+	{
+		"question": "en la reunión de los niños de septiembre, ¿qué lugar sugirieron para que las mamás den pecho tranquilas acá en el consultorio?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Programa Infantil 2026-09-08"
+		],
+		"answer": "La salita junto al vacunatorio, donde están las cajas de archivo de 2019",
+		"quotes": {
+			"Acta reunión Programa Infantil 2026-09-08, 5": "Matías sugiere la salita junto al vacunatorio, donde hoy viven las cajas de archivo de 2019."
+		}
+	},
+	{
+		"question": "¿Qué ofreció Felipe Sandoval para el rescate de los niños de 18 meses que no se han encontrado?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Programa Infantil 2026-09-08"
+		],
+		"answer": "Que su equipo pase por las casas cuando ya esté en el barrio por otra visita",
+		"quotes": {
+			"Acta reunión Programa Infantil 2026-09-08, 4": "Felipe Sandoval ofrece que su equipo pase por las casas cuando ya esté en el barrio por otra visita."
+		}
+	},
+	{
+		"question": "¿quién debe telefonear a los que están en la cola del psicólogo, los administrativos o un profesional?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Programa Salud Mental 2026-03-26"
+		],
+		"answer": "Alguien con criterio clínico, no SOME: el equipo de Salud Mental",
+		"quotes": {
+			"Acta reunión Programa Salud Mental 2026-03-26, 3": "Matías Riquelme pide que llame alguien con criterio clínico y no se deje a SOME esa conversación.",
+			"Acta reunión Programa Salud Mental 2026-03-26, 5": "Llamar a las otras 127 y actualizar la lista\tEquipo de Salud Mental\t24 de abril"
+		}
+	},
+	{
+		"question": "En la reunión de Salud Mental de marzo, ¿cuántas personas de la lista de espera eran de prioridad alta?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Programa Salud Mental 2026-03-26"
+		],
+		"answer": "11",
+		"quotes": {
+			"Acta reunión Programa Salud Mental 2026-03-26, 3": "De ellas, 11 parecen de prioridad alta, 57 media y 70 baja.",
+			"Acta reunión Programa Salud Mental 2026-03-26, 5": "Atender a las 11 personas de prioridad alta\tAndrés Valdebenito\t1 de abril"
+		}
+	},
+	{
+		"question": "reunión de salud mental de agosto: qué descanso le van a dar a los psicólogos en la semana para que no terminen reventados",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Programa Salud Mental 2026-08-27"
+		],
+		"answer": "Media hora los viernes a las 12:00, sin casos ni metas",
+		"quotes": {
+			"Acta reunión Programa Salud Mental 2026-08-27, 4": "Se propone un espacio de 30 minutos los viernes a las 12:00, sin pauta de casos ni metas.",
+			"Acta reunión Programa Salud Mental 2026-08-27, 7": "Reservar los viernes de 12:00 a 12:30 en las agendas\tAndrés Valdebenito\t4 de septiembre"
+		}
+	},
+	{
+		"question": "¿Quién tiene que conseguir la estufa para la sede de Los Aromos?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Programa Salud Mental 2026-08-27"
+		],
+		"answer": "Patricia Gallardo, jefa de Sector Norte",
+		"quotes": {
+			"Acta reunión Programa Salud Mental 2026-08-27, 7": "Conseguir una estufa para la sede de Los Aromos\tPatricia Gallardo\t10 de septiembre"
+		}
+	},
+	{
+		"question": "¿qué le digo al paciente que se pone a preguntar otras cosas cuando lo telefoneo para recordarle su cita?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión SOME 2026-04-08"
+		],
+		"answer": "«Eso se lo resuelven en su sector, yo le confirmo la hora»",
+		"quotes": {
+			"Acta reunión SOME 2026-04-08, 3": "Propuso una frase de cierre amable: «eso se lo resuelven en su sector, yo le confirmo la hora»."
+		}
+	},
+	{
+		"question": "En la reunión de SOME de abril, ¿cómo quedó el reparto de los listados de llamadas entre las administrativas?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión SOME 2026-04-08"
+		],
+		"answer": "Por sector: cada administrativa toma uno, con unas 48 llamadas al día",
+		"quotes": {
+			"Acta reunión SOME 2026-04-08, 4": "Desde mañana cada administrativa toma un sector, con alrededor de 48 llamadas al día.",
+			"Acta reunión SOME 2026-04-08, 7": "Repartir el listado diario por sector\tRosa Cifuentes\t9 de abril"
+		}
+	},
+	{
+		"question": "¿por qué le quitaron la cita a dos pacientes de la presión que sí habían respondido que venían?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión SOME 2026-10-14"
+		],
+		"answer": "Respondieron «ahí estaré» y «ok gracias», y el sistema solo reconoce SÍ o NO",
+		"quotes": {
+			"Acta reunión SOME 2026-10-14, 4": "habían contestado el mensaje con «ahí estaré» y «ok gracias», y el sistema solo reconoce SÍ o NO"
+		}
+	},
+	{
+		"question": "reunión de SOME de octubre: ¿cuántos mensajes no llegaron por número malo?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión SOME 2026-10-14"
+		],
+		"answer": "182, el 12 % de los enviados",
+		"quotes": {
+			"Acta reunión SOME 2026-10-14, 3": "Mensajes que no llegaron por número malo\t182",
+			"Acta reunión SOME 2026-10-14, 5": "El 12 % de los mensajes no llegó.",
+			"Acta reunión SOME 2026-10-14, 6": "Llamar a los 182 números malos por el segundo contacto o corregirlos"
+		}
+	},
+	{
+		"question": "¿qué le respondemos a una señora con guata que tiene miedo de pincharse contra la gripe?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Este 2026-04-21"
+		],
+		"answer": "Que se puede poner en cualquier etapa del embarazo y protege a la madre y al recién nacido",
+		"quotes": {
+			"Acta reunión Sector Este 2026-04-21, 4": "la vacuna se puede poner en cualquier etapa del embarazo, protege a la madre y también al recién nacido"
+		}
+	},
+	{
+		"question": "¿Qué día es la tarde extra de PAP del Sector Este?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Este 2026-04-21"
+		],
+		"answer": "El 6 de mayo, de 17:00 a 20:00",
+		"quotes": {
+			"Acta reunión Sector Este 2026-04-21, 7": "Tarde extra de PAP, de 17:00 a 20:00\tLorena Huenchul\t6 de mayo"
+		}
+	},
+	{
+		"question": "¿qué hago si una paciente que toma pastillas para la presión me cuenta que cree que está esperando guagua?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Este 2026-07-21"
+		],
+		"answer": "Avisar al médico ese mismo día, porque el losartán no debe usarse en el embarazo",
+		"quotes": {
+			"Acta reunión Sector Este 2026-07-21, 3": "Si al conversar con una mujer aparece un embarazo o una sospecha, se avisa al médico ese mismo día."
+		}
+	},
+	{
+		"question": "En la reunión del Sector Este de julio, ¿con qué TENS y en qué horario se apoya a la sala IRA?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Este 2026-07-21"
+		],
+		"answer": "Una TENS del sector, los martes y jueves de 16:00 a 18:00",
+		"quotes": {
+			"Acta reunión Sector Este 2026-07-21, 5": "una TENS los martes y jueves de 16:00 a 18:00",
+			"Acta reunión Sector Este 2026-07-21, 7": "TENS de apoyo a la sala IRA, martes y jueves\tLorena Huenchul\tDesde el 23 de julio"
+		}
+	},
+	{
+		"question": "en el ensayo de emergencia, ¿a quién le toca en el Este ayudar a salir a los que no pueden caminar?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Este 2026-10-20"
+		],
+		"answer": "A una TENS del sector",
+		"quotes": {
+			"Acta reunión Sector Este 2026-10-20, 3": "una TENS acompaña a quien use silla de ruedas"
+		}
+	},
+	{
+		"question": "reunión del Sector Este de octubre: ¿quién revisa a las 11:00 las embarazadas sin confirmar?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Este 2026-10-20"
+		],
+		"answer": "La administrativa del sector, desde el 22 de octubre",
+		"quotes": {
+			"Acta reunión Sector Este 2026-10-20, 4": "Revisar a las 11:00 las embarazadas sin confirmar\tAdministrativa del sector\tDesde el 22 de octubre"
+		}
+	},
+	{
+		"question": "¿por qué no pueden ir dos grupos al mismo tiempo a pinchar casa por casa?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Norte 2026-04-14"
+		],
+		"answer": "Hay dos cajas térmicas, pero una tiene la tapa quebrada y no cierra bien",
+		"quotes": {
+			"Acta reunión Sector Norte 2026-04-14, 3": "hay dos cajas térmicas, pero una tiene la tapa quebrada y no cierra bien"
+		}
+	},
+	{
+		"question": "¿Cuántas personas con dependencia severa del Sector Norte faltan por vacunar contra la influenza?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Norte 2026-04-14"
+		],
+		"answer": "36 (de 58)",
+		"quotes": {
+			"Acta reunión Sector Norte 2026-04-14, 5": "De las 58 personas, 22 ya están vacunadas y faltan 36.",
+			"Acta reunión Sector Norte 2026-04-14, 6": "Vacunar en domicilio a las 36 personas pendientes\tPatricia Gallardo\t29 de mayo"
+		}
+	},
+	{
+		"question": "¿qué le decimos a los papás que llegan enojados porque no están pinchando a los niños por el apagón?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Norte 2026-08-18"
+		],
+		"answer": "El texto único: hubo un corte de luz y por seguridad se revisan las vacunas; no se usó ninguna en duda; se les llamará para dar nueva hora",
+		"quotes": {
+			"Acta reunión Sector Norte 2026-08-18, 5": "«Tuvimos un corte de luz y, por seguridad, estamos revisando las vacunas."
+		}
+	},
+	{
+		"question": "En la reunión del Sector Norte de agosto, ¿quiénes son los primeros en recuperar su hora de vacunación?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Norte 2026-08-18",
+			"Acta reunión extraordinaria cadena de frío 2026-08-19"
+		],
+		"answer": "Los lactantes",
+		"quotes": {
+			"Acta reunión Sector Norte 2026-08-18, 4": "Camila Toledo pide que los lactantes sean los primeros en recuperar su hora.",
+			"Acta reunión Sector Norte 2026-08-18, 6": "Lista de lactantes con vacuna pendiente, por orden de prioridad",
+			"Acta reunión extraordinaria cadena de frío 2026-08-19, 6": "Camila entregará mañana la lista de lactantes, que van primero."
+		}
+	},
+	{
+		"question": "¿tengo que dar explicaciones si no puedo trabajar el fin de semana porque nadie me cuida a los niños?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Norte 2026-12-09"
+		],
+		"answer": "No: nadie tendrá que justificar un «no puedo»",
+		"quotes": {
+			"Acta reunión Sector Norte 2026-12-09, 6": "Se acuerda que nadie tendrá que justificar un «no puedo»."
+		}
+	},
+	{
+		"question": "reunión del Sector Norte de diciembre: ¿en qué horario podría abrir la farmacia los sábados?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Norte 2026-12-09"
+		],
+		"answer": "De 11:00 a 13:00, si hay un químico farmacéutico presente (respuesta el 15 de enero)",
+		"quotes": {
+			"Acta reunión Sector Norte 2026-12-09, 5": "está dispuesta a abrir la farmacia de 11:00 a 13:00, siempre que haya un químico farmacéutico presente",
+			"Acta reunión Sector Norte 2026-12-09, 8": "Responder si la farmacia abre de 11:00 a 13:00\tDaniela Oyarzún\t15 de enero"
+		}
+	},
+	{
+		"question": "en la reunión del Oeste de mayo, ¿cómo van a evitar que varios colegas molesten a la misma casa cada uno por su cuenta?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Oeste 2026-05-19"
+		],
+		"answer": "Cada familia tendrá una persona de referencia, y quien necesite ir habla primero con ella",
+		"quotes": {
+			"Acta reunión Sector Oeste 2026-05-19, 4": "Se define que cada familia tendrá una persona de referencia. Quien necesite ir habla primero con ella.",
+			"Acta reunión Sector Oeste 2026-05-19, 6": "Asignar persona de referencia a las 26 familias\tTrabajadora social del sector\t29 de mayo"
+		}
+	},
+	{
+		"question": "¿Desde cuándo se prueba una tercera persona al teléfono de 8:00 a 9:30?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Oeste 2026-05-19"
+		],
+		"answer": "Desde el 1 de junio",
+		"quotes": {
+			"Acta reunión Sector Oeste 2026-05-19, 6": "Probar tercera persona al teléfono de 8:00 a 9:30\tRosa Cifuentes\tDesde el 1 de junio"
+		}
+	},
+	{
+		"question": "¿qué se va a hacer para que la señora que ve a su marido postrado no venga tantas veces a buscar los remedios?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Oeste 2026-09-22"
+		],
+		"answer": "Juntar los retiros en un solo día cuando el tratamiento lo permita (Daniela Oyarzún)",
+		"quotes": {
+			"Acta reunión Sector Oeste 2026-09-22, 4": "Ofrece juntar los retiros en un solo día cuando el tratamiento lo permita.",
+			"Acta reunión Sector Oeste 2026-09-22, 6": "Unificar fechas de retiro de medicamentos\tDaniela Oyarzún\t16 de octubre"
+		}
+	},
+	{
+		"question": "¿Cuántas visitas a personas con dependencia severa le faltan al Sector Oeste antes de fin de año?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Oeste 2026-09-22"
+		],
+		"answer": "38",
+		"quotes": {
+			"Acta reunión Sector Oeste 2026-09-22, 3": "Para cumplir el mínimo faltan 38 visitas antes de fin de año.",
+			"Acta reunión Sector Oeste 2026-09-22, 6": "Calendario de las 38 visitas que faltan\tFelipe Sandoval\t30 de septiembre"
+		}
+	},
+	{
+		"question": "¿qué rumor corre entre los vecinos para no querer pincharse contra el resfrío fuerte del invierno?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Sur 2026-05-12"
+		],
+		"answer": "Que la vacuna «da la gripe»",
+		"quotes": {
+			"Acta reunión Sector Sur 2026-05-12, 3": "En la villa corre el comentario de que la vacuna «da la gripe»."
+		}
+	},
+	{
+		"question": "En la reunión del Sector Sur de mayo, ¿cuál es la meta de dosis del operativo en Villa El Esfuerzo?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Sur 2026-05-12"
+		],
+		"answer": "120 dosis",
+		"quotes": {
+			"Acta reunión Sector Sur 2026-05-12, 4": "La meta es llegar a 120 dosis."
+		}
+	},
+	{
+		"question": "¿por qué no había que contarle todavía a la gente de afuera que íbamos a abrir el fin de semana?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Sur 2026-09-15"
+		],
+		"answer": "Porque el piloto no estaba aprobado: se presentaba en el consejo técnico del 23 de septiembre",
+		"quotes": {
+			"Acta reunión Sector Sur 2026-09-15, 3": "el piloto no está aprobado. Se presenta en el consejo técnico del miércoles 23."
+		}
+	},
+	{
+		"question": "¿Qué frase del afiche de los sábados objetó Verónica Salas?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Sur 2026-09-15"
+		],
+		"answer": "«Atención sin espera»",
+		"quotes": {
+			"Acta reunión Sector Sur 2026-09-15, 6": "Ya objetó la frase «atención sin espera» del primer borrador: «eso no lo prometa nadie»."
+		}
+	},
+	{
+		"question": "en la reunión del Sur de noviembre, ¿por qué dijeron que un sábado llegó mucho menos gente que los otros?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión Sector Sur 2026-11-10"
+		],
+		"answer": "El 10 de octubre era fin de semana largo",
+		"quotes": {
+			"Acta reunión Sector Sur 2026-11-10, 3": "Matías Riquelme explica la baja del día 10: era fin de semana largo."
+		}
+	},
+	{
+		"question": "¿Qué se hará con las horas de sábado que quedan sin confirmar el viernes a las 12:00?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión Sector Sur 2026-11-10"
+		],
+		"answer": "Ofrecerlas el mismo viernes por la tarde a una lista de espera corta",
+		"quotes": {
+			"Acta reunión Sector Sur 2026-11-10, 5": "se ofrezcan el mismo viernes por la tarde a una lista de espera corta",
+			"Acta reunión Sector Sur 2026-11-10, 6": "Lista de espera corta para horas liberadas del viernes\tRosa Cifuentes\t13 de noviembre"
+		}
+	},
+	{
+		"question": "si el que junta los números del mes se enferma, ¿quién los manda?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión cierre REM 2026-09-02"
+		],
+		"answer": "El reemplazo: cada área nombra una persona titular y un reemplazo",
+		"quotes": {
+			"Acta reunión cierre REM 2026-09-02, 5": "Se nombrará una persona titular y un reemplazo por área.",
+			"Acta reunión cierre REM 2026-09-02, 7": "Informar titular y reemplazo de cada área\tTodas las jefaturas\t9 de septiembre"
+		}
+	},
+	{
+		"question": "¿Desde cuándo el REM se cierra al tercer día hábil y no al quinto?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión cierre REM 2026-09-02"
+		],
+		"answer": "Desde septiembre de 2026",
+		"quotes": {
+			"Acta reunión cierre REM 2026-09-02, 3": "desde septiembre el REM se cierra al tercer día hábil del mes, y ya no al quinto"
+		}
+	},
+	{
+		"question": "¿por qué el señor que vigila de noche no le avisó a nadie del apagón?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión extraordinaria cadena de frío 2026-08-19"
+		],
+		"answer": "Creyó que el corte era general y nadie le había dicho que debía llamar",
+		"quotes": {
+			"Acta reunión extraordinaria cadena de frío 2026-08-19, 5": "El guardia sí notó el corte, pero creyó que era general y esperó a que volviera la luz."
+		}
+	},
+	{
+		"question": "En la reunión extraordinaria de cadena de frío, ¿se aprobó comprar un tercer refrigerador?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión extraordinaria cadena de frío 2026-08-19"
+		],
+		"answer": "No, quedó pendiente: es más útil saber qué pasa con los dos que hay",
+		"quotes": {
+			"Acta reunión extraordinaria cadena de frío 2026-08-19, 6": "Comprar un tercer refrigerador. Queda pendiente."
+		}
+	},
+	{
+		"question": "cuando se acabó la pastilla de la presión, ¿por qué no le dieron otra distinta a todo el mundo?",
+		"group": "actas own words",
+		"documents": [
+			"Acta reunión extraordinaria losartán 2026-07-15"
+		],
+		"answer": "Son 640 recetas por revisar, abre otros problemas y no hay horas médicas para hacerlo bien",
+		"quotes": {
+			"Acta reunión extraordinaria losartán 2026-07-15, 3": "Rodrigo Cárdenas descarta el cambio masivo: abre otros problemas y no hay horas médicas para hacerlo bien."
+		}
+	},
+	{
+		"question": "¿Qué día parte la entrega de losartán para 15 días?",
+		"group": "actas clear",
+		"documents": [
+			"Acta reunión extraordinaria losartán 2026-07-15"
+		],
+		"answer": "El viernes 17 de julio, a las 8:00",
+		"quotes": {
+			"Acta reunión extraordinaria losartán 2026-07-15, 3": "La entrega parte el viernes 17 a las 8:00.",
+			"Acta reunión extraordinaria losartán 2026-07-15, 5": "Iniciar la entrega para 15 días\tDaniela Oyarzún\tViernes 17 de julio"
+		}
+	},
+	{
+		"question": "¿cuántas horas más a la semana le tocaron a los psicólogos para el próximo año?",
+		"group": "actas own words",
+		"documents": [
+			"Acta taller de programación 2027"
+		],
+		"answer": "22",
+		"quotes": {
+			"Acta taller de programación 2027, 7": "33 irán a Cardiovascular, 22 a Salud Mental y 22 a dependencia severa",
+			"Acta taller de programación 2027, 9": "Plan de ingresos de Salud Mental con 22 horas\tAndrés Valdebenito"
+		}
+	},
+	{
+		"question": "En el taller de programación 2027, ¿qué prioridades ganaron la votación?",
+		"group": "actas clear",
+		"documents": [
+			"Acta taller de programación 2027"
+		],
+		"answer": "Hipertensión, salud mental, inasistencias y dependencia severa",
+		"quotes": {
+			"Acta taller de programación 2027, 6": "hipertensión 21, salud mental 18, inasistencias 14, dependencia severa 12"
+		}
+	},
+	{
+		"question": "acta del consejo técnico de septiembre",
+		"group": "rest by name",
+		"documents": [
+			"Acta consejo técnico 2026-09-23"
+		]
+	},
+	{
+		"question": "acta de la reunión del Sector Sur de noviembre",
+		"group": "rest by name",
+		"documents": [
+			"Acta reunión Sector Sur 2026-11-10"
+		]
+	},
+	{
+		"question": "acta del taller de programación",
+		"group": "rest by name",
+		"documents": [
+			"Acta taller de programación 2027"
+		]
+	},
+	{
+		"question": "protocolo de cadena de frío",
+		"group": "rest by name",
+		"documents": [
+			"Protocolo cadena de frío vacunatorio v2",
+			"Protocolo cadena de frío vacunatorio v1"
+		]
+	},
+	{
+		"question": "instructivo de los sillones dentales",
+		"group": "rest by name",
+		"documents": [
+			"Instructivo mantención de sillones dentales"
+		]
+	},
+	{
+		"question": "informe de la campaña de invierno",
+		"group": "rest by name",
+		"documents": [
+			"Informe campaña de invierno 2026"
+		]
+	},
+	{
+		"question": "acta de farmacia de julio",
+		"group": "rest by name",
+		"documents": [
+			"Acta reunión Farmacia 2026-07-30"
+		]
+	},
+	{
+		"question": "resumen de reclamos del tercer trimestre",
+		"group": "rest by name",
+		"documents": [
+			"Resumen reclamos tercer trimestre 2026"
+		]
+	},
+	{
+		"question": "¿qué hago si se corta la luz y las vacunas se calientan?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo cadena de frío vacunatorio v2",
+			"Protocolo cadena de frío vacunatorio v1"
+		]
+	},
+	{
+		"question": "mi vecina quiere retirar mis remedios, ¿qué tiene que llevar?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo retiro de medicamentos por terceros"
+		]
+	},
+	{
+		"question": "un usuario le pegó a una funcionaria, ¿cómo actuamos?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo agresiones al personal"
+		]
+	},
+	{
+		"question": "¿cuánto rato tiene que descansar el paciente antes de tomarle la presión?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo toma de presión arterial"
+		]
+	},
+	{
+		"question": "alguien me dice que no quiere seguir viviendo, ¿qué hago?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo atención de persona con riesgo suicida"
+		]
+	},
+	{
+		"question": "se nos acabó un remedio, ¿a quién le avisamos?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo quiebre de stock de medicamentos"
+		]
+	},
+	{
+		"question": "¿cada cuánto hay que revisar los pies de un diabético?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo evaluación del pie diabético"
+		]
+	},
+	{
+		"question": "¿a quién se atiende primero en la fila?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo atención preferente"
+		]
+	},
+	{
+		"question": "¿cuántos días tenemos para contestar una queja?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo gestión de reclamos y sugerencias"
+		]
+	},
+	{
+		"question": "guagua de un año y medio con atraso en el desarrollo",
+		"group": "rest own words",
+		"documents": [
+			"Instructivo control de los 18 meses"
+		]
+	},
+	{
+		"question": "dónde nos juntamos si hay un terremoto",
+		"group": "rest own words",
+		"documents": [
+			"Plan de evacuación y emergencias"
+		]
+	},
+	{
+		"question": "¿por qué la gente falta a sus horas al médico?",
+		"group": "rest own words",
+		"documents": [
+			"Resumen inasistencias 2026"
+		]
+	},
+	{
+		"question": "¿cómo están las personas que cuidan a un familiar postrado?",
+		"group": "rest own words",
+		"documents": [
+			"Resumen encuesta a cuidadores"
+		]
+	},
+	{
+		"question": "ideas para que el equipo trabaje más contento",
+		"group": "rest own words",
+		"documents": [
+			"Ideas para mejorar el clima laboral"
+		]
+	},
+	{
+		"question": "cuánta gente espera psicólogo",
+		"group": "rest own words",
+		"documents": [
+			"Resumen lista de espera salud mental 2026"
+		]
+	},
+	{
+		"question": "¿funcionó abrir los fines de semana?",
+		"group": "rest own words",
+		"documents": [
+			"Informe piloto atención de sábados"
+		]
+	},
+	{
+		"question": "me duele mucho una muela, ¿me atienden hoy?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo urgencia dental GES"
+		]
+	},
+	{
+		"question": "¿cómo se limpian las pinzas del dentista antes de volver a usarlas?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo esterilización instrumental dental"
+		]
+	},
+	{
+		"question": "un niño que no ha venido a sus controles, ¿cómo lo buscamos?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo rescate de controles infantiles atrasados"
+		]
+	},
+	{
+		"question": "¿cuándo vamos a la casa de un paciente postrado?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo visita domiciliaria integral a dependencia severa"
+		]
+	},
+	{
+		"question": "¿hasta qué día puedo entregar los datos del mes?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo registro y cierre REM",
+			"Acta reunión cierre REM 2026-09-02"
+		]
+	},
+	{
+		"question": "guagua con tos y pecho apretado en invierno",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo sala IRA campaña de invierno",
+			"Informe campaña de invierno 2026"
+		]
+	},
+	{
+		"question": "¿cómo avisamos al paciente para que no se olvide de su hora?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo confirmación de horas médicas v2",
+			"Protocolo confirmación de horas médicas v1",
+			"Idea mensajes de texto para confirmar horas"
+		]
+	},
+	{
+		"question": "quiero que me vea un psicólogo, ¿cuánto demora la primera hora?",
+		"group": "rest own words",
+		"documents": [
+			"Protocolo ingreso a salud mental",
+			"Resumen lista de espera salud mental 2026"
+		]
+	},
+	{
+		"question": "qué decirle a alguien para que coma con menos sal",
+		"group": "rest own words",
+		"documents": [
+			"Pauta de consejería para bajar la sal"
+		]
+	},
+	{
+		"question": "¿qué hago si se echa a perder el sillón del dentista?",
+		"group": "rest own words",
+		"documents": [
+			"Instructivo mantención de sillones dentales",
+			"Acta reunión Dental 2026-09-03"
+		]
+	},
+	{
+		"question": "familia con problemas de plata, ¿a quién la mando?",
+		"group": "rest own words",
+		"documents": [
+			"Instructivo derivación a trabajo social"
+		]
+	},
+	{
+		"question": "mujer que recién sabe que está esperando guagua",
+		"group": "rest own words",
+		"documents": [
+			"Instructivo control prenatal en el sector"
+		]
+	},
+	{
+		"question": "¿quién guarda las llaves y la caja al final del día?",
+		"group": "rest own words",
+		"documents": [
+			"Instructivo apertura y cierre de ventanillas"
+		]
+	},
+	{
+		"question": "llevarle los remedios a la casa a los que no pueden salir",
+		"group": "rest own words",
+		"documents": [
+			"Idea entrega de medicamentos a domicilio"
+		]
+	},
+	{
+		"question": "una sola hora con el doctor para el que tiene varias enfermedades",
+		"group": "rest own words",
+		"documents": [
+			"Idea policlínico de multimorbilidad"
+		]
+	},
+	{
+		"question": "mamá que necesita un lugar tranquilo para dar pecho",
+		"group": "rest own words",
+		"documents": [
+			"Idea sala de lactancia abierta"
+		]
+	},
+	{
+		"question": "abuelitos que se sienten solos",
+		"group": "rest own words",
+		"documents": [
+			"Idea grupo de apoyo para personas mayores solas"
+		]
+	},
+	{
+		"question": "cómo evitar que los viejitos se caigan",
+		"group": "rest own words",
+		"documents": [
+			"Idea taller de prevención de caídas"
+		]
+	},
+	{
+		"question": "¿de qué se queja la gente?",
+		"group": "rest own words",
+		"documents": [
+			"Resumen reclamos tercer trimestre 2026"
+		]
+	},
+	{
+		"question": "¿cuántos remedios se vencieron en la bodega?",
+		"group": "rest own words",
+		"documents": [
+			"Resumen inventario general de farmacia 2026"
+		]
+	},
+	{
+		"question": "¿llegamos a lo que nos pedían este año?",
+		"group": "rest own words",
+		"documents": [
+			"Resumen metas sanitarias a noviembre 2026",
+			"Resumen metas sanitarias primer semestre 2026",
+			"Borrador cuenta pública 2026"
+		]
+	},
+	{
+		"question": "salir a andar con los vecinos",
+		"group": "rest own words",
+		"documents": [
+			"Idea caminatas saludables Los Aromos"
+		]
+	},
+	{
+		"question": "¿qué le preocupa a la junta de vecinos?",
+		"group": "rest own words",
+		"documents": [
+			"Diagnóstico participativo Los Aromos",
+			"Acta consejo de desarrollo local 2026-11-26"
+		]
+	},
+	{
+		"question": "¿cuánto nos demoramos en salir del edificio en el ensayo?",
+		"group": "rest own words",
+		"documents": [
+			"Informe simulacro de evacuación 21 de octubre"
+		]
+	}
+]
