@@ -18,8 +18,8 @@ use Throwable;
  * Nextcloud's AI layer has no task for it (ADR 0006). Neither a text nor what the Engine says of it is logged.
  */
 class Embeddings {
-	/** Seconds a question waits for its vector: with the model loaded it takes less than one. */
-	private const QUESTION = 2;
+	/** Seconds a question waits for its vector at most: with the model loaded and the server free it takes less than one. */
+	private const QUESTION = 10;
 	/** Seconds a passage may take, the model's load included. */
 	private const PASSAGE = 120;
 	/** The processor's threads for a vector. By default the Engine takes them all, and on a busy server they wait for each other: seconds instead of tenths. */
@@ -49,20 +49,22 @@ class Embeddings {
 	}
 
 	/**
-	 * One failed ask says nothing of $passage, since an Engine that is starting fails too: once it has made a vector of
-	 * another text, it is asked for this one once more.
+	 * The vector of $passage, made of $name too, its document's, which often says what the passage doesn't: whose meeting
+	 * it was, or when. One failed ask says nothing of the two, since an Engine that is starting fails too: once it has made
+	 * a vector of another text, it is asked for this one once more.
 	 *
-	 * @return ?list<float> $passage's vector, or null when that second ask fails too
+	 * @return ?list<float> the vector, or null when that second ask fails too
 	 * @throws Unavailable when the Engine doesn't answer
 	 */
-	public function ofPassage(#[\SensitiveParameter] string $passage): ?array {
+	public function ofPassage(#[\SensitiveParameter] string $name, #[\SensitiveParameter] string $passage): ?array {
+		$text = "$name\n$passage";
 		try {
-			return $this->ask($passage, self::PASSAGE);
+			return $this->ask($text, self::PASSAGE);
 		} catch (Unavailable) {
 			$this->load();
 		}
 		try {
-			return $this->ask($passage, self::PASSAGE);
+			return $this->ask($text, self::PASSAGE);
 		} catch (Unavailable) {
 			return null;
 		}

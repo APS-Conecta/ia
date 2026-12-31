@@ -31,7 +31,7 @@ El final de cada grupo dice cómo está hecha la pregunta: `own words`, con las 
 Cada fila es una forma de buscar:
 
 - `words`: solo por palabras.
-- `meaning`: solo por significado, con los vectores.
+- `meaning`: solo por significado, con los vectores. El de un pasaje se hace con el nombre de su documento y su texto.
 - `both`: las dos juntas, unidas por el propio código de «IA» (`Search::joined`) y con su peso. Si ese código cambia, la tabla lo sigue. En la tabla de las leyes esta fila es `«IA»`: lo que la app responde de verdad.
 - `weight 0` a `weight 1`, solo en la tabla de los documentos: `both` con otros pesos del significado. 0 es solo palabras; 1, solo significado.
 

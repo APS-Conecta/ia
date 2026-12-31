@@ -23,7 +23,7 @@ final class IaRankingTest extends IndexTestCase {
 	private const EACH = 25;
 	/** Seconds that all the vectors may take, and that a question waits for its own at most. */
 	private const VECTORS = 3600;
-	private const LATE = 2;
+	private const LATE = 10;
 
 	/** @var array<int, string> the law in each file */
 	private static array $laws = [];
