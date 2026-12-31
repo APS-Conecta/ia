@@ -23,7 +23,7 @@
 		<NcNoteCard v-else-if="answer.state === 'gone'" type="warning">
 			Una de sus fuentes cambió o ya no puedes abrirla. Pregunta de nuevo para tener una respuesta.
 		</NcNoteCard>
-		<NcNoteCard v-else-if="answer.statements.length === 0" type="info" heading="Revisa las fuentes">
+		<NcNoteCard v-else-if="answer.statements.length === 0 && !answer.note" type="info" heading="Revisa las fuentes">
 			«IA» no encontró en ellas la respuesta.
 		</NcNoteCard>
 		<template v-else>
@@ -31,7 +31,7 @@
 				<WrittenByAi />
 				<strong>Verifica la fuente.</strong>
 			</div>
-			<p class="ia-written">
+			<p v-if="answer.statements.length > 0" class="ia-written">
 				<template v-for="(statement, index) in answer.statements" :key="index">
 					{{ statement.text }}
 					<NcButton
@@ -44,6 +44,17 @@
 					</NcButton>
 				</template>
 			</p>
+			<NcNoteCard v-if="answer.note" type="warning" class="ia-written">
+				{{ answer.note.text }}
+				<NcButton
+					v-for="number in answer.note.sources"
+					:key="number"
+					size="small"
+					variant="secondary"
+					@click="$emit('read', number)">
+					Fuente {{ number }}
+				</NcButton>
+			</NcNoteCard>
 			<NcButton variant="tertiary" @click="copy">
 				<template #icon>
 					<NcIconSvgWrapper :path="mdiContentCopy" />
@@ -64,12 +75,12 @@ import { mdiContentCopy } from './icons.js'
 import { underWay } from './reviews.js'
 import { lineText } from './search.js'
 
-/** A Question's Answer: where it stands, then what the Model wrote, each statement with its sources. */
+/** A Question's Answer: where it stands, then what the Model wrote, each statement with its sources, and its note on an older one. */
 export default {
 	name: 'SearchAnswer',
 	components: { NcButton, NcIconSvgWrapper, NcNoteCard, WrittenByAi },
 	props: {
-		/** The Answer: its state, how many go before it, and its statements. */
+		/** The Answer: its state, how many go before it, its statements, and its note or null. */
 		answer: { type: Object, required: true },
 		/** Whether the last look at it failed. */
 		lost: { type: Boolean, default: false },
@@ -80,7 +91,8 @@ export default {
 	methods: {
 		async copy() {
 			try {
-				await navigator.clipboard.writeText(this.answer.statements.map(({ text }) => text).join(''))
+				const { statements, note } = this.answer
+				await navigator.clipboard.writeText([statements.map(({ text }) => text).join(''), note?.text].filter(Boolean).join('\n'))
 				showSuccess('Respuesta copiada.')
 			} catch {
 				// Without HTTPS, or where the browser does not allow it.

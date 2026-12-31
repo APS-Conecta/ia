@@ -263,13 +263,19 @@ it holds only images with no text, it is too large. It is not tried again until 
 _Avoid_: error, archivo fallido
 
 **Answer source** (fuente de una respuesta):
-A Passage shown to the person who asked, with its quote, its file, its place and its date. On the page it is «Fuente 1»;
+A Passage shown to the person who asked, with its quote, its file, its place and its Document date. On the page it is «Fuente 1»;
 elsewhere it is never called just a Source, which is a Bulletin's. «Leer aquí» shows its quote in the text around it.
 _Avoid_: resultado, referencia
 
+**Document date** (fecha del documento):
+The day a document says it is of («Santiago, 12 de noviembre de 2026», «Fecha: 12-11-2026»), found by rules and never by the
+Model; an acta's is its meeting's. When its text says none, or it isn't sure, it is its file's.
+_Avoid_: fecha de modificación
+
 **Answer** (respuesta):
 What the Model writes to a Question from its Answer sources alone, each statement with the number of its source. It shows
-only while the person can open every one of them.
+only while the person can open every one of them. When two disagree it follows the one with the newest Document date, and
+ends with a note of what the older one said; the page then marks them «Más reciente» and «Anterior».
 _Avoid_: resumen, conclusión
 
 ### Operations

@@ -1300,7 +1300,7 @@ class ApiController extends OCSController {
 	 * @param ?int $topic The id of the caller's question that opened the topic this one follows; null opens another
 	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
-	 * 200: The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)
+	 * 200: The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and the document's date (YYYY-MM-DD), which is its file's when its text says none
 	 * 403: «Buscar en documentos» is off for the caller
 	 * 404: The same for a topic of another person's, for a question that follows another and for one that doesn't exist
 	 * 422: The question is empty or too long
@@ -1320,10 +1320,13 @@ class ApiController extends OCSController {
 	 * known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source
 	 * changed or can no longer be opened, or the section was turned off for the caller while the answer was in line).
 	 *
+	 * A done answer has a note when an older passage says otherwise than the newest one it cites, and only then those of the two
+	 * documents have an age.
+	 *
 	 * @param int $id The question's id
 	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
-	 * 200: The question; each statement of its answer names its passages by their place in the list, from 1
+	 * 200: The question; each statement of its answer, and its note, names its passages by their place in the list, from 1
 	 * 403: «Buscar en documentos» is off for the caller
 	 * 404: The same for another person's question, an administrator asking or not, and for one that doesn't exist
 	 * 503: Elasticsearch doesn't answer, or no document was read yet

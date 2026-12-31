@@ -1408,7 +1408,8 @@
                     "folder",
                     "place",
                     "scanned",
-                    "date"
+                    "date",
+                    "age"
                 ],
                 "properties": {
                     "quote": {
@@ -1439,6 +1440,14 @@
                     },
                     "date": {
                         "type": "string"
+                    },
+                    "age": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "newest",
+                            "older"
+                        ]
                     }
                 }
             },
@@ -1542,7 +1551,8 @@
                         "required": [
                             "state",
                             "ahead",
-                            "statements"
+                            "statements",
+                            "note"
                         ],
                         "properties": {
                             "state": {
@@ -1566,6 +1576,14 @@
                                 "items": {
                                     "$ref": "#/components/schemas/Statement"
                                 }
+                            },
+                            "note": {
+                                "nullable": true,
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/Statement"
+                                    }
+                                ]
                             }
                         }
                     }
@@ -13519,7 +13537,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and its date (YYYY-MM-DD)",
+                        "description": "The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and the document's date (YYYY-MM-DD), which is its file's when its text says none",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -13735,7 +13753,7 @@
             "get": {
                 "operationId": "api-question",
                 "summary": "A question the caller asked, its sources checked again: those they can still open, and its answer while that is all of them",
-                "description": "The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source changed or can no longer be opened, or the section was turned off for the caller while the answer was in line).",
+                "description": "The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source changed or can no longer be opened, or the section was turned off for the caller while the answer was in line).\nA done answer has a note when an older passage says otherwise than the newest one it cites, and only then those of the two documents have an age.",
                 "tags": [
                     "api"
                 ],
@@ -13771,7 +13789,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The question; each statement of its answer names its passages by their place in the list, from 1",
+                        "description": "The question; each statement of its answer, and its note, names its passages by their place in the list, from 1",
                         "content": {
                             "application/json": {
                                 "schema": {

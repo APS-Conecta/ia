@@ -172,6 +172,8 @@ class Search {
 			'place' => $hit['place'],
 			'scanned' => $hit['scanned'],
 			'date' => $hit['date'],
+			// An Answer's note says it (Answers::noted).
+			'age' => null,
 		];
 	}
 

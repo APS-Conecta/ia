@@ -63,6 +63,7 @@ namespace OCA\Ia;
  *     place: string,
  *     scanned: bool,
  *     date: string,
+ *     age: 'newest'|'older'|null,
  * }
  *
  * @psalm-type IaStatement = array{
@@ -75,7 +76,7 @@ namespace OCA\Ia;
  *     question: string,
  *     searched: string,
  *     passages: list<IaPassage>,
- *     answer: array{state: 'none'|'waiting'|'working'|'done'|'failed'|'gone', ahead: ?int, statements: list<IaStatement>},
+ *     answer: array{state: 'none'|'waiting'|'working'|'done'|'failed'|'gone', ahead: ?int, statements: list<IaStatement>, note: ?IaStatement},
  * }
  *
  * @psalm-type IaTopic = array{

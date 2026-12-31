@@ -10,7 +10,8 @@ follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (
 the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220); the Topic, 2026-12-26 (ticket #215);
 how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 (spec #309, ticket #310);
 the protected folders, 2026-12-31 (ticket #313); the document's name in the vectors
-and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317).
+and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317); the Document date and the newest document,
+2026-12-31 (ticket #217).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -23,9 +24,10 @@ text that not every staff member can open. The IA account can't read it: it open
   (`Access::anyones`): the owner of a personal file, a member of a team folder. No account can open everything, and a file
   nobody can open isn't read. While a file is read nobody is kept from changing it: a copy goes to the reader.
 - **What is stored.** In an index of «IA»'s own in the suite's Elasticsearch (`PassageIndex`): each passage, its place in
-  the file, the file's id, version and date, whether some page of it was read from a scan, and the ids of the folders above
-  it. No name and no path. Beside it, once made, its vector: numbers from which a text can be guessed in part, so they are
-  kept as the text is, and go with it. It is made of the document's name and the passage, since the name often says whose
+  the file, the file's id and version, its Document date, whether some page of it was read from a scan, and the ids of the
+  folders above it. No name and no path. The date is found when the file is read, by rules over how the text opens and ends
+  (`DocumentDate`), never by the Model; without one there it is the file's. Beside it, once made,
+  its vector: numbers from which a text can be guessed in part, so they are kept as the text is, and go with it. It is made of the document's name and the passage, since the name often says whose
   meeting a passage is of, or when (`Embeddings::ofPassage`); what is stored of that name is a mark of 8 characters that
   tells it from another (`Upkeep::mark`).
 - **What finds it.** Its words, as soon as it is read, and its meaning, once it has its vector. «IA» joins the two rankings
@@ -63,9 +65,14 @@ text that not every staff member can open. The IA account can't read it: it open
   the page offers for 10 seconds); then the next turn of the Runs' job, every 5 minutes, deletes it. With the Questions go
   their Runs, and the tasks that carry their text to the Model. Only the database's backups still hold them, under their own policy.
 - **What the Model gets** (`Answers::prompt`). The Question, the first one of its Topic when it follows it, never that one's
-  sources or Answer, and its own sources, each between marks that a document can't write
-  (`ModelGateway::quoted`), and cut to an equal share of the Model's context. It only writes: what a document orders it
+  sources or Answer, and its own sources, the best first, each with its Document date, between marks that a document can't
+  write (`ModelGateway::quoted`), and cut to an equal share of the Model's context. It only writes: what a document orders it
   to do can at most change the words of the Answer, which stands beside its sources.
+- **Which document wins** (`Answers::noted`). The newest, by its Document date: the Model is told to follow it and to end
+  with what the older one said. «IA» shows that as a note, and marks the documents of the two, only when the dates bear it
+  out: a source it names is on the person's list and older than the newest one cited, and the years it says are theirs.
+  Otherwise the Answer shows without it. It is worked out each time the Question is opened, so nothing more is kept, and it
+  goes with the Answer.
 - **It follows the files** (`Upkeep`). Each change in Files leaves a note with the file's or folder's id, and nothing else,
   in the request of whoever made it (`IndexListener`). A job of its own looks at the notes every 5 minutes: it erases, writes
   a new place or puts a file in line to be read, and reads the line one file at a time, when «IA» has no other work. A
