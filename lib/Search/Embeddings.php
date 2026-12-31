@@ -85,10 +85,12 @@ class Embeddings {
 	 */
 	private function ask(#[\SensitiveParameter] string $text, int $timeout): array {
 		['url' => $url, 'model' => $model] = $this->settings->embeddings() ?? ['url' => '', 'model' => ''];
+		// The same for every text: the Engine loads the model again when its options change.
+		$options = ['num_thread' => self::THREADS] + ($this->settings->embedsOnProcessor() ? ['num_gpu' => 0] : []);
 		try {
 			$answer = $this->clients->newClient()->request('POST', rtrim($url, '/') . '/api/embed', [
 				// Loaded until the Engine stops: its own 5 minutes would leave most questions waiting for the load.
-				'json' => ['model' => $model, 'input' => $text, 'keep_alive' => -1, 'options' => ['num_thread' => self::THREADS]],
+				'json' => ['model' => $model, 'input' => $text, 'keep_alive' => -1, 'options' => $options],
 				'timeout' => $timeout,
 				'http_errors' => false,
 				'nextcloud' => ['allow_local_address' => true],
