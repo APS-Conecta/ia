@@ -37,7 +37,6 @@
         <testsuite name="suite-3">
             <file>tests/seam/BackupPauseTest.php</file>
             <file>tests/seam/DocumentsTest.php</file>
-            <file>tests/seam/LateEditionTest.php</file>
             <file>tests/seam/MeetingPiecesTest.php</file>
             <file>tests/seam/RecordingsDiskTest.php</file>
             <file>tests/seam/RefusalTest.php</file>
@@ -64,6 +63,8 @@
             <file>tests/seam/BulletinPresetTest.php</file>
             <file>tests/seam/EditionsTest.php</file>
             <file>tests/seam/IntraVoxPageTest.php</file>
+            <!-- Between these two: its Off hours end the Reviews that the first leaves waiting, which at night go before the second's vectors. -->
+            <file>tests/seam/LateEditionTest.php</file>
             <file>tests/seam/MeaningTest.php</file>
             <file>tests/seam/ModelSwitchTest.php</file>
             <file>tests/seam/ParaTiTest.php</file>
