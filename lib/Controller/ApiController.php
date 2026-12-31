@@ -1314,7 +1314,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * A question the caller asked, its sources checked again: those they can still open, and its answer while that is all of them
+	 * A question the caller asked, its sources checked again: the first six they can still open and each other one its answer cites, and that answer while they can open all that the Model read
 	 *
 	 * The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not
 	 * known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source

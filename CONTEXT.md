@@ -263,7 +263,9 @@ it holds only images with no text, it is too large. It is not tried again until 
 _Avoid_: error, archivo fallido
 
 **Answer source** (fuente de una respuesta):
-A Passage shown to the person who asked, with its quote, its file, its place and its Document date. On the page it is «Fuente 1»;
+A Passage that the Model reads to write an Answer: the best 20 that the Question finds, or as many of them as fit it whole. The
+page shows the first six, whether they fit or not, and each other one that the Answer cites, with its quote, its file, its place
+and its Document date. On the page it is «Fuente 1»;
 elsewhere it is never called just a Source, which is a Bulletin's. «Leer aquí» shows its quote in the text around it.
 _Avoid_: resultado, referencia
 

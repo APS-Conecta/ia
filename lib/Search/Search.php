@@ -25,8 +25,8 @@ use OCP\Files\File;
  * @psalm-import-type Hit from PassageIndex
  */
 class Search {
-	/** The passages an answer holds at most (spec ia#208). */
-	private const PASSAGES = 6;
+	/** The passages a question gets at most, as measured (spec ia#309). */
+	private const PASSAGES = 20;
 	/** What meaning weighs against words, from 0 to 1, as measured (APS-Conecta/ia#209). */
 	public const MEANING = 0.8;
 	/** The least likeness, a cosine, of a question's nearest passage for it to find by meaning: it keeps out most questions on another matter, not all (APS-Conecta/ia#317). */
@@ -138,20 +138,20 @@ class Search {
 	}
 
 	/**
-	 * The passages $sources, those of an earlier answer, that $userId can still open as they were read, in the same order.
+	 * The passages $sources, those of an earlier answer, that $userId can still open as they were read, each at its place in $sources.
 	 *
 	 * @param list<array{fileId: int, position: int, etag: string}> $sources
-	 * @return list<IaPassage>
+	 * @return array<int, IaPassage>
 	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
 	 */
 	public function again(string $userId, array $sources): array {
 		$hits = $sources === [] ? [] : $this->index->at($sources);
-		$passages = [];
-		foreach ($sources as ['fileId' => $fileId, 'position' => $position, 'etag' => $etag]) {
+		$passages = $files = [];
+		foreach ($sources as $at => ['fileId' => $fileId, 'position' => $position, 'etag' => $etag]) {
 			$hit = $hits["$fileId-$position"] ?? null;
-			$file = $hit !== null && $hit['etag'] === $etag ? $this->access->file($userId, $fileId) : null;
-			if ($file?->getEtag() === $etag) {
-				$passages[] = $this->passage($userId, $hit, $file);
+			$file = $hit !== null && $hit['etag'] === $etag ? $this->opened($userId, $hit, $files) : null;
+			if ($file !== null) {
+				$passages[$at] = $this->passage($userId, $hit, $file);
 			}
 		}
 		return $passages;
