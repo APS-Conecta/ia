@@ -134,13 +134,15 @@ final class WhoUsesTest extends IndexTestCase {
 	public function testAListThatLeavesDireccionWithoutAccessIsRefused(): void {
 		$admin = self::admin();
 		$tecnicos = self::group($tecnico = self::person());
-		self::contract([], [self::$direccion]);
+		// Their own group: the class's also has the directora of each test before.
+		$direccion = self::group(self::$directora);
+		self::contract([], [$direccion]);
 		self::list(self::$personal);
 		self::untilUses($tecnico, false);
 		foreach ([[$tecnicos], []] as $groups) {
 			$refused = self::saves($admin, $groups);
 			self::assertSame(422, $refused['status'], json_encode($groups));
-			self::assertStringContainsString('«' . self::$direccion . '»', $refused['data']['message']);
+			self::assertStringContainsString('«' . $direccion . '»', $refused['data']['message']);
 			self::assertStringNotContainsString(self::$directora, $refused['data']['message'], 'the reason names nobody');
 		}
 		self::assertSame([self::$personal], array_column(self::shown($admin)['groups'], 'id'));
@@ -149,7 +151,7 @@ final class WhoUsesTest extends IndexTestCase {
 		$gone = self::person();
 		self::occ('user:disable', $gone);
 		foreach ([$gone, $admin] as $member) {
-			self::occ('group:adduser', self::$direccion, $member);
+			self::occ('group:adduser', $direccion, $member);
 		}
 		$theirs = self::group(self::$directora);
 		self::assertSame(200, self::saves($admin, [$theirs])['status']);
