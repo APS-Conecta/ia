@@ -30,7 +30,7 @@ text that not every staff member can open. The IA account can't read it: it open
   tells it from another (`Upkeep::mark`).
 - **What finds it.** Its words, as soon as it is read, and its meaning, once it has its vector. «IA» joins the two rankings
   (`Search::joined`), since Elasticsearch's own joining is not in its free licence; meaning weighs 0.8, as measured in
-  APS-Conecta/ia#209, but an article whose number the Question names («artículo 35 bis») comes first, since to a vector «35»
+  APS-Conecta/ia#209 and, with the names in the vectors, in APS-Conecta/ia#317, but an article whose number the Question names («artículo 35 bis») comes first, since to a vector «35»
   and «35 bis» are nearly the same. A Question finds by meaning only when its nearest passage, of those the person can open, has a
   least likeness to it (`Search::near`), or every Question would find something; the others then come by their rank, however far they are.
   A Question waits up to 10 seconds for its vector (`Embeddings`); without one the words alone answer, and nobody is told.

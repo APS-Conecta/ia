@@ -138,7 +138,7 @@ final class MeaningTest extends IndexTestCase {
 		self::folder(self::$directora, 'Clínica/aparte');
 		// More passages than a search looks at, each as near as can be.
 		$closed = self::put('Clínica/aparte/cerrado.txt', self::articles(51));
-		$under = self::put('Clínica/lejos.txt', 'PARECIDO 44.');
+		$under = self::put('Clínica/lejos.txt', 'PARECIDO 46.');
 		self::keptFromHim('aparte');
 		self::indexJob();
 		self::until(static fn (): bool => self::found(self::$directora, self::NOBODY) === array_fill(0, 6, $closed), 'the search goes by meaning too', self::SHOWS);
@@ -146,7 +146,7 @@ final class MeaningTest extends IndexTestCase {
 		self::assertSame([], self::found(self::$medico, self::NOBODY), 'what he can\'t open brings him nothing');
 		self::assertSame($asked + 1, self::textsAsked(), 'his question had its vector');
 
-		$near = self::put('Clínica/cerca.txt', 'PARECIDO 50.');
+		$near = self::put('Clínica/cerca.txt', 'PARECIDO 48.');
 		self::indexJob();
 		self::assertSame([$near, $under], self::found(self::$medico, self::NOBODY));
 	}
@@ -176,6 +176,8 @@ final class MeaningTest extends IndexTestCase {
 		self::assertStringContainsString('El vacunatorio abre', $held);
 		self::assertStringNotContainsString('VIOLETA', $held);
 		self::assertSame([], self::logsHolding($name));
+		// A night of the tests after this one would read it, and its name find it there.
+		self::remove(self::$directora, "Clínica/$name.txt");
 	}
 
 	public function testAFileThatIsGoneWithNoEventIsErasedInsteadOfGettingItsVector(): void {

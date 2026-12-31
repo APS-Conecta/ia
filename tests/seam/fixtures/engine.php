@@ -14,8 +14,8 @@ declare(strict_types=1);
  * The Model's tag says how it behaves: `lleno:` finds the disk full, `cortado:` stops half-way,
  * `mudo:` downloads and doesn't answer; any other works. One with `fijo` in it can't be deleted.
  *
- * It is an embedding model too (MeaningTest): every text gets the same vector, of 8 numbers, but one with «PARECIDO 44» in
- * it, whose own has a cosine of 0.44 to that one, or of what it says, one with «VIOLETA», whose cosine to that one is 0, and
+ * It is an embedding model too (MeaningTest): every text gets the same vector, of 8 numbers, but one with «PARECIDO 46» in
+ * it, whose own has a cosine of 0.46 to that one, or of what it says, one with «VIOLETA», whose cosine to that one is 0, and
  * one with «IMPOSIBLE», which is refused. While the file `hold` is there it holds
  * each text, with the file `late` there it takes the seconds that one says, after as many as the file `limit` says it
  * refuses them all, and with the file `once` there it refuses the next one, whatever it says, and deletes the file.
