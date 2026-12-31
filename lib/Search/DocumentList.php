@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace OCA\Ia\Search;
+
+use OCA\Ia\Access\Access;
+use OCA\Ia\Db\IndexFileMapper;
+use OCA\Ia\Refused;
+use OCA\Ia\ResponseDefinitions;
+use OCA\Ia\Unavailable;
+use OCP\Files\File;
+
+/**
+ * The Document list (CONTEXT.md): the documents of the team folders a person can open now, each with its type, team and
+ * date, and how many there are. It starts from what Access lets them open and asks the index only for those, so nothing in
+ * it, its time included, tells of any other (ADR 0008). A document that changed since it was read keeps the type and the date
+ * it had until a turn of the index takes it. A scan with more pages than are read by day (Upkeep::SCANNED_BY_DAY) is then off
+ * the list until it is read in Off hours: Indexer::index removes its passages and keeps no reason. One that waits to be read
+ * for the first time isn't there.
+ *
+ * @psalm-import-type IaDocumentList from ResponseDefinitions
+ * @psalm-type Listed = array{file: File, type: value-of<DocumentType::ALL>, team: int, year: int, date: string}
+ */
+class DocumentList {
+	/** Documents given at a time. */
+	private const PART = 50;
+
+	public function __construct(
+		private Access $access,
+		private PassageIndex $index,
+		private IndexFileMapper $files,
+		private DocumentDate $dates,
+	) {
+	}
+
+	/**
+	 * What $type, $team and $year leave of the list, null for any: how many documents they are, all of them counted, and
+	 * those from the number $offset on, the newest first. Of each type, team and year it says how many the other two filters leave.
+	 *
+	 * @param ?int $team the id of the team's folder
+	 * @return IaDocumentList
+	 * @throws Refused when there is no such type
+	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
+	 */
+	public function part(string $userId, ?string $type, ?int $team, ?int $year, int $offset): array {
+		if ($type !== null && !in_array($type, DocumentType::ALL, true)) {
+			throw new Refused('Ese tipo de documento no existe.');
+		}
+		// A team is called as its folder is now, so another name needs no second reading.
+		$names = array_map(static fn (string $path): string => (string)preg_replace('#^.*/#', '', $path), $this->access->teamFoldersOf($userId));
+		$all = $this->all($userId, array_keys($names));
+		$filters = array_filter(compact('type', 'team', 'year'), static fn (string|int|null $value): bool => $value !== null);
+		$count = static fn (string $field): array => array_count_values(array_column(self::kept($all, array_diff_key($filters, [$field => true])), $field))
+			+ array_fill_keys(array_column($all, $field), 0);
+		$teams = [];
+		foreach ($count('team') as $id => $documents) {
+			$teams[] = ['id' => $id, 'name' => $names[$id], 'count' => $documents];
+		}
+		usort($teams, static fn (array $a, array $b): int => mb_strtolower($a['name']) <=> mb_strtolower($b['name']));
+		$years = $count('year');
+		krsort($years);
+		$kept = self::kept($all, $filters);
+		usort($kept, static fn (array $a, array $b): int => [$b['date'], mb_strtolower($a['file']->getName()), $a['file']->getId()] <=> [$a['date'], mb_strtolower($b['file']->getName()), $b['file']->getId()]);
+		return [
+			'count' => count($kept),
+			'types' => array_replace(array_fill_keys(DocumentType::ALL, 0), $count('type')),
+			'teams' => $teams,
+			'years' => array_map(static fn (int $year, int $count): array => compact('year', 'count'), array_keys($years), $years),
+			'documents' => array_map(fn (array $one): array => [
+				'fileId' => $one['file']->getId(),
+				'name' => $one['file']->getName(),
+				'folder' => $this->access->path($userId, $one['file']->getParent()),
+				'type' => $one['type'],
+				'team' => ['id' => $one['team'], 'name' => $names[$one['team']]],
+				'date' => $one['date'],
+			], array_slice($kept, max(0, $offset), self::PART)),
+		];
+	}
+
+	/**
+	 * @param list<int> $teams the ids of the team folders of $userId
+	 * @return list<Listed> every document they can open now, in no order
+	 * @throws Unavailable
+	 */
+	private function all(string $userId, array $teams): array {
+		$files = $teamOf = [];
+		foreach ($teams as $team) {
+			foreach ($this->access->filesOfTeam($userId, $team) as $file) {
+				if (DocumentReader::reads($file->getName())) {
+					$files[$file->getId()] = $file;
+					$teamOf[$file->getId()] = $team;
+				}
+			}
+		}
+		$read = $this->index->documents(array_keys($files));
+		$unread = array_fill_keys($this->files->unread(array_keys(array_diff_key($files, $read))), null);
+		$all = [];
+		foreach ($read + $unread as $id => $document) {
+			$file = $files[$id];
+			$date = $document['date'] ?? $this->dates->of('', $file->getMTime());
+			$all[] = [
+				'file' => $file,
+				// Of an Unread file there is only its name.
+				'type' => $document['type'] ?? DocumentType::of(Indexer::title($file->getName())),
+				'team' => $teamOf[$id],
+				'year' => (int)substr($date, 0, 4),
+				'date' => $date,
+			];
+		}
+		return $all;
+	}
+
+	/**
+	 * @param list<Listed> $all
+	 * @param array<string, string|int> $filters what each of these fields must be
+	 * @return list<Listed>
+	 */
+	private static function kept(array $all, array $filters): array {
+		return array_values(array_filter($all, static fn (array $one): bool => array_intersect_key($one, $filters) == $filters));
+	}
+}

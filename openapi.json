@@ -476,6 +476,109 @@
                     }
                 }
             },
+            "DocumentList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "types",
+                    "teams",
+                    "years",
+                    "documents"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "types": {
+                        "type": "object",
+                        "required": [
+                            "acta",
+                            "protocolo",
+                            "instructivo",
+                            "informe",
+                            "resolucion",
+                            "otro"
+                        ],
+                        "properties": {
+                            "acta": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "protocolo": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "instructivo": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "informe": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "resolucion": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "otro": {
+                                "type": "integer",
+                                "format": "int64"
+                            }
+                        }
+                    },
+                    "teams": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "id",
+                                "name",
+                                "count"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "count": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                }
+                            }
+                        }
+                    },
+                    "years": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "year",
+                                "count"
+                            ],
+                            "properties": {
+                                "year": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "count": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                }
+                            }
+                        }
+                    },
+                    "documents": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ListedDocument"
+                        }
+                    }
+                }
+            },
             "Documents": {
                 "type": "object",
                 "required": [
@@ -1152,6 +1255,46 @@
                         "type": "string"
                     },
                     "logo": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ListedDocument": {
+                "type": "object",
+                "required": [
+                    "fileId",
+                    "name",
+                    "folder",
+                    "type",
+                    "team",
+                    "date"
+                ],
+                "properties": {
+                    "fileId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "folder": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "acta",
+                            "protocolo",
+                            "instructivo",
+                            "informe",
+                            "resolucion",
+                            "otro"
+                        ]
+                    },
+                    "team": {
+                        "$ref": "#/components/schemas/Folder"
+                    },
+                    "date": {
                         "type": "string"
                     }
                 }
@@ -8270,6 +8413,221 @@
                     },
                     "404": {
                         "description": "Not a document the caller's groups watch, or one they can't open",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/ia/api/v1/document-list": {
+            "get": {
+                "operationId": "api-document-list",
+                "summary": "The documents of the team folders that the caller can open, each with its type, its team and its date, and how many there are: those that the filters leave, in parts of 50, the newest first",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "description": "The type; without it, any",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null,
+                            "enum": [
+                                "acta",
+                                "protocolo",
+                                "instructivo",
+                                "informe",
+                                "resolucion",
+                                "otro"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "team",
+                        "in": "query",
+                        "description": "The id of the team's folder; without it, any",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "description": "The year of the date; without it, any",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "offset",
+                        "in": "query",
+                        "description": "How many documents to leave out before the first one given",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "default": 0
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A part of the documents, how many there are in all, and how many of each type, team and year the other two filters leave",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/DocumentList"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "No such type",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The suite's search doesn't answer, or no document was read yet",
                         "content": {
                             "application/json": {
                                 "schema": {

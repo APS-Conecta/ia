@@ -33,7 +33,7 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   stand-in `tests/seam/fixtures/engine.php`. The classes of `IndexTestCase` take what the Model writes from it too, but
   for AnswersTest's one test of the real Model. A suite's reader that takes its time on demand comes from
   `tests/seam/fixtures/reader.php`, which can also pass each document on to the harness's own reader and count them.
-  AnswersTest, SearchTest, UpkeepTest, MeaningTest and ProtectedFoldersTest also ask Elasticsearch itself, for what must
+  AnswersTest, SearchTest, UpkeepTest, MeaningTest, DocumentListTest and ProtectedFoldersTest also ask Elasticsearch itself, for what must
   not be in the index.
   Seam 2, `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
   meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it sends;
@@ -44,7 +44,7 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   their classes. A new seam class must go into one shard, as that file's header says; `MetadataTest` fails on a class in
   no shard or in two. `browser` runs in shards too: Playwright deals the spec files, each file whole, so a spec file must
   pass on a fresh instance and after any other. `tests/unit/` holds the static gates
-  and the rules that find a Document date (`DocumentDateTest`), over texts alone, nothing else, and `tests/tools/` tests the scripts in `tools/` through their command line, and the Makefile's
+  and the rules that find a Document date (`DocumentDateTest`) and a Document type (`DocumentTypeTest`), over texts alone, nothing else, and `tests/tools/` tests the scripts in `tools/` through their command line, and the Makefile's
   `instance-up` and `deps` when a download or an image is refused. A PR names the seam
   its test lives at; a test at any other seam is a review finding.
 - **Gate before opening a PR**, what `ci.yml`, `release.yml`, `aps-agent-rules.yml` and `aps-voice-check.yml` run:

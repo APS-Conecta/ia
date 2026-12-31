@@ -207,7 +207,7 @@ final class ProtectedFoldersTest extends IndexTestCase {
 
 	/** Writes the list of protected folders, as the installer does, and waits for the web server, which keeps app config in APCu for 3 seconds. */
 	private static function protect(string ...$folders): void {
-		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
+		self::protectedFolders(...$folders);
 		$folder = self::file(self::$directora, self::FOLDER)['fileId'];
 		$status = in_array(self::FOLDER, $folders, true) ? 422 : 200;
 		// Each test asserts what follows from the list, so one that nothing reads fails there.
