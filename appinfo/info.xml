@@ -39,10 +39,4 @@ El modelo funciona en el servidor del establecimiento, y «IA» lee solo lo que 
         <admin>OCA\Ia\Settings\Admin</admin>
         <admin-section>OCA\Ia\Settings\AdminSection</admin-section>
     </settings>
-    <navigations>
-        <navigation>
-            <name>IA</name>
-            <route>ia.page.index</route>
-        </navigation>
-    </navigations>
 </info>

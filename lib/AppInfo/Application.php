@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Ia\AppInfo;
 
 use OCA\Files\Event\LoadAdditionalScriptsEvent;
+use OCA\Ia\Access\AccessMiddleware;
 use OCA\Ia\Dashboard\BulletinsWidget;
 use OCA\Ia\Listener\AccountListener;
 use OCA\Ia\Listener\ActionListener;
@@ -14,6 +15,7 @@ use OCA\Ia\Listener\FileListener;
 use OCA\Ia\Listener\FilesScriptListener;
 use OCA\Ia\Listener\FlowListener;
 use OCA\Ia\Listener\IndexListener;
+use OCA\Ia\Listener\NavigationListener;
 use OCA\Ia\Listener\RecordingsTrashListener;
 use OCA\Ia\Listener\TaskListener;
 use OCA\Ia\Notification\Notifier;
@@ -28,6 +30,7 @@ use OCP\Files\Events\Node\NodeCopiedEvent;
 use OCP\Files\Events\Node\NodeCreatedEvent;
 use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\Files\Events\Node\NodeWrittenEvent;
+use OCP\Navigation\Events\LoadAdditionalEntriesEvent;
 use OCP\TaskProcessing\Events\TaskFailedEvent;
 use OCP\TaskProcessing\Events\TaskSuccessfulEvent;
 use OCP\User\Events\UserDeletedEvent;
@@ -43,6 +46,8 @@ class Application extends App implements IBootstrap {
 	}
 
 	public function register(IRegistrationContext $context): void {
+		$context->registerMiddleware(AccessMiddleware::class);
+		$context->registerEventListener(LoadAdditionalEntriesEvent::class, NavigationListener::class);
 		$context->registerEventListener(TaskSuccessfulEvent::class, TaskListener::class);
 		$context->registerEventListener(TaskFailedEvent::class, TaskListener::class);
 		$context->registerEventListener(BeforeNodeDeletedEvent::class, FileListener::class);

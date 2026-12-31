@@ -3472,7 +3472,7 @@
                                     },
                                     "groups": {
                                         "type": "array",
-                                        "description": "The ids of the groups it is limited to; none for all staff",
+                                        "description": "The ids of the groups it is limited to; none for everyone who uses «IA»",
                                         "items": {
                                             "type": "string"
                                         }
@@ -3771,7 +3771,7 @@
                                     },
                                     "groups": {
                                         "type": "array",
-                                        "description": "The ids of the groups it is limited to; none for all staff",
+                                        "description": "The ids of the groups it is limited to; none for everyone who uses «IA»",
                                         "items": {
                                             "type": "string"
                                         }
@@ -14334,7 +14334,7 @@
     "tags": [
         {
             "name": "api",
-            "description": "«IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back. Every route is attribute-routed and rate-limited, and is either open to any signed-in person, each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\\Admin is delegated to, but for the Model switch, for admins alone (MetadataTest holds all of it)."
+            "description": "«IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back. Every route answers 403 to whoever doesn't use «IA» (AccessMiddleware), is attribute-routed and rate-limited, and is either open to anyone who does, each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\\Admin is delegated to, but for the Model switch, for admins alone (MetadataTest holds all of it)."
         }
     ]
 }

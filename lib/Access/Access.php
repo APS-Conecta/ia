@@ -222,6 +222,15 @@ class Access {
 		return array_values(array_intersect($this->settings->editorGroups(), $this->groupsOf($userId)));
 	}
 
+	/**
+	 * Whether $userId uses «IA», the one check of all its routes (AccessMiddleware) and of all that leads to it: a Nextcloud
+	 * admin, a member of a group of its list, or anyone while there is no list (ADR 0009).
+	 */
+	public function uses(string $userId): bool {
+		$groups = $this->settings->iaGroups();
+		return $groups === null || array_intersect(['admin', ...$groups], $this->groupsOf($userId)) !== [];
+	}
+
 	/** Whether $userId may use «Escriba Virtual»: it is on, and limited to no group or to one of theirs. */
 	public function escriba(string $userId): bool {
 		return $this->settings->escribaEnabled() && $this->among($userId, $this->settings->escribaGroups());
@@ -232,7 +241,7 @@ class Access {
 		return $this->settings->searchEnabled() && $this->among($userId, $this->settings->searchGroups());
 	}
 
-	/** @param list<string> $groups the ids of the groups a section is limited to, none for all staff */
+	/** @param list<string> $groups the ids of the groups a section is limited to, none for everyone who uses «IA» */
 	private function among(string $userId, array $groups): bool {
 		return $groups === [] || array_intersect($groups, $this->groupsOf($userId)) !== [];
 	}
