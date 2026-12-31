@@ -29,6 +29,7 @@
         <testsuite name="suite-2">
             <file>tests/seam/ActaTest.php</file>
             <file>tests/seam/ActionsTest.php</file>
+            <file>tests/seam/DocumentListTest.php</file>
             <file>tests/seam/EstadoTest.php</file>
             <file>tests/seam/FlowRuleTest.php</file>
             <file>tests/seam/FormatsTest.php</file>

@@ -9,6 +9,7 @@ namespace OCA\Ia\Tests\Unit;
 use DOMDocument;
 use OCA\Ia\Controller\ApiController;
 use OCA\Ia\Controller\PageController;
+use OCA\Ia\Search\DocumentList;
 use OCA\Ia\Settings\Admin;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
@@ -141,11 +142,13 @@ class MetadataTest extends TestCase {
 	/**
 	 * «Buscar en documentos» has one door: each route for the staff that uses anything of OCA\Ia\Search goes through
 	 * ApiController::searching, which asks Access::search. A new one without it fails here (APS-Conecta/ia#220).
+	 * The Document list is not of that section: it is for whoever uses «IA» (APS-Conecta/ia#321).
 	 */
 	public function testEveryRouteOfBuscarEnDocumentosGoesThroughItsDoor(): void {
 		$services = [];
 		foreach ((new ReflectionClass(ApiController::class))->getConstructor()->getParameters() as $parameter) {
-			if (str_starts_with((string)$parameter->getType(), 'OCA\\Ia\\Search\\')) {
+			$type = (string)$parameter->getType();
+			if (str_starts_with($type, 'OCA\\Ia\\Search\\') && $type !== DocumentList::class) {
 				$services[] = $parameter->getName();
 			}
 		}
