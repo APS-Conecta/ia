@@ -143,11 +143,6 @@ abstract class IndexTestCase extends SeamTestCase {
 		}
 	}
 
-	/** Writes the list of protected folders, by their mount points, as the installer does. */
-	protected static function protectedFolders(string ...$folders): void {
-		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
-	}
-
 	/** Has the médico not open the folder $name of «Clínica», which stays one of his team folders. */
 	protected static function keptFromHim(string $name): void {
 		$clinica = (string)self::$folders['Clínica'];
@@ -369,6 +364,11 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected static function modelAt(string $url): void {
 		self::occ('config:app:set', 'integration_openai', 'url', '--value=' . $url);
 		self::workerRenewed();
+	}
+
+	/** Writes the contract's `protected_folders`, as the installer does. The web server keeps app config for 3 seconds more. */
+	protected static function protectedFolders(string ...$folders): void {
+		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
 	}
 
 	/** Writes the contract's `embeddings`, $json, as the installer does. */
