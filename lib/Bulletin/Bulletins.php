@@ -41,8 +41,9 @@ use OCP\Notification\IManager as INotificationManager;
  * - **Sources the whole Editor group can open**: a night run reads them as any of its members, so
  *   a Source one member can't open is refused, naming who — or, when the Bulletin is marked to
  *   read as the IA account, as that account (ADR 0007), and a Source it cannot open fails the Run.
- * - **Readers** are the Reader groups' members; the preview counts those who can open every
- *   Source, checked live, and names the others with the Sources they can't open.
+ * - **Readers** are the Reader groups' members who use «IA» (Access::uses, ADR 0009), asked live;
+ *   the preview counts those who can open every Source, checked live too, and names the others with
+ *   the Sources they can't open.
  * - **Deleted** with its Editions and their Runs.
  *
  * @psalm-import-type IaBulletin from ResponseDefinitions
@@ -191,7 +192,7 @@ class Bulletins {
 		return ['readers' => count($readers) - count($leftOut), 'leftOut' => $leftOut];
 	}
 
-	/** @return list<IUser> the Bulletin's Readers: its Reader groups' active members, each once */
+	/** @return list<IUser> the Bulletin's Readers: its Reader groups' active members who use «IA», each once */
 	public function readers(Bulletin $bulletin): array {
 		return $this->membersOf(self::decode($bulletin->getReaders()));
 	}
@@ -447,13 +448,15 @@ class Bulletins {
 
 	/**
 	 * @param list<string> $groups
-	 * @return list<IUser> the groups' active members, each once
+	 * @return list<IUser> the groups' active members who use «IA» now, each once
 	 */
-	private function membersOf(array $groups): array {
+	public function membersOf(array $groups): array {
 		$members = [];
 		foreach ($groups as $group) {
 			foreach ($this->access->members($group) as $user) {
-				$members[$user->getUID()] = $user;
+				if ($this->access->uses($user->getUID())) {
+					$members[$user->getUID()] = $user;
+				}
 			}
 		}
 		return array_values($members);

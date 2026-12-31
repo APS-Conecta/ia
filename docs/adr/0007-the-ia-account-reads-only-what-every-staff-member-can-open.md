@@ -10,9 +10,9 @@ Accepted, 2026-12-17 (spec APS-Conecta/IntraVox#34, Implementation Decisions, ia
 A Bulletin's Run acts as its actor, the first active member of its Editor group, by id, who can open every Source
 (`Bulletins::actor`) — or, when the Bulletin is marked to read as the IA account, that account: an Editor may open more
 than every staff member can, so a Resumen could draw on a folder none of its Readers may read. The weekly Bulletin the
-spec sets up («Resumen del establecimiento») has every staff member as its Reader, so it is read as a dedicated account
-instead: the IA account, a member of «Todo el personal» (`all-staff`) only, and so limited to what every staff member
-can open (ADR 0001), never a private folder.
+spec sets up («Resumen del establecimiento») has every staff member who uses «IA» as its Reader (ADR 0009), all of them
+the day «IA» is open to all, so it is read as a dedicated account instead: the IA account, a member of «Todo el
+personal» (`all-staff`) only, and so limited to what every staff member can open (ADR 0001), never a private folder.
 
 The IA account, `ia-lectura`, is created by «IA» when it is installed or upgraded and the account is missing
 (`IaAccount::run`, a repair step in `appinfo/info.xml`): disabled for login, with no quota and a password nobody
