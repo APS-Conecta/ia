@@ -155,6 +155,27 @@ class ModelGateway {
 		}
 	}
 
+	/** @return array<int, Task> «IA»'s tasks for the Model that wait for their turn, by their ids */
+	public function inLine(): array {
+		$line = [];
+		foreach ($this->taskProcessing->getTasks('', TextToText::ID, Application::APP_ID, null, Task::STATUS_SCHEDULED) as $task) {
+			$line[(int)$task->getId()] = $task;
+		}
+		return $line;
+	}
+
+	/**
+	 * Deletes a task that waits for its turn; false when the worker has it. TaskProcessing gives a task to one taker only,
+	 * the worker or this.
+	 */
+	public function takeBack(Task $task): bool {
+		if (!$this->taskProcessing->lockTask($task)) {
+			return false;
+		}
+		$this->forget($task);
+		return true;
+	}
+
 	/** How many of the Model's tasks, any app's, go before $taskId, which waits for its turn; null once it has it. They are taken oldest first. */
 	public function ahead(int $taskId): ?int {
 		if ($this->task($taskId)?->getStatus() !== Task::STATUS_SCHEDULED) {

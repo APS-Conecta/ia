@@ -37,9 +37,9 @@ use Throwable;
  *    hours ended is reminded of it, once per cut (Meetings::remind).
  * 2. **Schedule.** Every waiting short Run is asked at once; an Edition past its date is marked
  *    late (EditionRun::overdue). In Off hours, the Editions due open their Runs; when no Off-hours
- *    Run is working, the next waiting one is asked: Reviews asked for by hand first, the Readings
- *    of the action folders (ReadingRun) last, the others oldest first; at most one Off-hours task
- *    in flight. None is asked during the nightly backup's pause (Steps::ask).
+ *    Run is working, the next waiting one is asked: by turn (Steps::turn), the oldest first; at most
+ *    one Off-hours task in flight. Whatever asks a Run, the Model takes them by turn (Steps::ask).
+ *    None is asked during the nightly backup's pause (Steps::hand).
  * 3. **Fail.** The third failed attempt in a row fails a Run with its last error (Run::retry); one
  *    the nightly backup cut is not counted (Steps::failed). The next tick tells of a failed
  *    Edition (EditionRun::failed).
@@ -123,7 +123,7 @@ class Runs {
 			return;
 		}
 		$waiting = $this->runs->inState(Run::WAITING);
-		usort($waiting, static fn (Run $a, Run $b): int => [$a->origin() !== 'manual', $a->origin() === 'reading', $a->getId()] <=> [$b->origin() !== 'manual', $b->origin() === 'reading', $b->getId()]);
+		usort($waiting, static fn (Run $a, Run $b): int => [Steps::turn($a), $a->getId()] <=> [Steps::turn($b), $b->getId()]);
 		foreach ($waiting as $run) {
 			// One that ended (failed, or published without the Model) leaves the turn to the next; one
 			// put back in line keeps it, so the oldest still starts first.
