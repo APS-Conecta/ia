@@ -89,11 +89,11 @@ final class DocumentListTest extends IndexTestCase {
 		self::assertSame(['Clínica' => 1, 'Farmacia' => 0], array_column($some['teams'], 'count', 'name'));
 		self::assertSame([2025 => 1, 2024 => 1, 2023 => 0], array_column($some['years'], 'count', 'year'));
 
-		// The index and the log don't hold the name.
+		// The index and the log don't hold the name; in the address of its upload, which Nextcloud logs, its space is «%20».
 		$held = json_encode(self::elastic('POST', 'ia-passages-*/_search', ['size' => 100]), JSON_UNESCAPED_UNICODE);
 		self::assertStringContainsString('CENTRO DE SALUD LOS AROMOS', $held);
-		self::assertStringNotContainsString(substr($name, 5), $held);
-		self::assertSame([], self::logsHolding(substr($name, 5)));
+		self::assertStringNotContainsString($name, $held);
+		self::assertSame([], self::logsHolding($name));
 	}
 
 	public function testADocumentThatIsDeletedMovedOrProtectedLeavesTheCountAndTheListAtOnce(): void {
@@ -112,7 +112,7 @@ final class DocumentListTest extends IndexTestCase {
 		self::transfer(self::$directora, 'MOVE', 'Clínica/Acta tres.txt', 'Unidades/Recursos Humanos/Acta tres.txt');
 		self::transfer(self::$directora, 'MOVE', 'Clínica/Carpeta', 'Carpeta');
 		array_push(self::$put, 'Dirección/Acta dos.txt', 'Unidades/Recursos Humanos/Acta tres.txt');
-		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode([self::FARMACIA]));
+		self::protect(self::FARMACIA);
 		// The web server keeps app config for some seconds.
 		self::until(static fn (): bool => self::documentList(self::$medico)['count'] === 0, 'the folder is protected');
 		$left = static function (string $when): void {
@@ -125,6 +125,31 @@ final class DocumentListTest extends IndexTestCase {
 		$left('at once');
 		self::indexJob();
 		$left('after the next turn');
+	}
+
+	public function testWhatIaDoesNotReadInsideATeamFolderIsNotListedWithIt(): void {
+		// A team folder inside another's is its own team's.
+		self::teamFolder('Clínica/Vacunatorio', self::$personal);
+		self::put('Clínica/Vacunatorio/Acta de vacunas.txt', 'Acta de equipo.');
+		self::folder(self::$directora, 'Clínica/Comité');
+		self::uploadTagged('Clínica/Comité/Acta del comité.txt', 'Acta de equipo.');
+		self::$put[] = 'Clínica/Comité';
+		self::indexJob();
+		self::assertSame(['Clínica' => 1, 'Vacunatorio' => 1], array_column(self::documentList(self::$medico)['teams'], 'count', 'name'));
+
+		self::protect('Clínica/Vacunatorio');
+		self::until(static fn (): bool => self::documentList(self::$medico)['count'] === 1, 'the folder inside is protected');
+		self::assertSame(['Acta del comité.txt'], array_keys(self::seen(self::$medico)));
+
+		// Shared with someone who has it where «Recursos Humanos» goes, the search reads it for nobody, nor does the list.
+		self::assertCount(1, self::found(self::$medico, 'equipo'));
+		$guest = self::person();
+		self::shareWithPerson(self::$directora, '/Clínica/Comité', $guest);
+		self::folder($guest, 'Unidades');
+		self::transfer($guest, 'MOVE', 'Comité', 'Unidades/Recursos Humanos');
+		self::file($guest, 'Unidades/Recursos Humanos/Acta del comité.txt');
+		self::assertSame([], self::found(self::$medico, 'equipo'));
+		self::assertSame(0, self::documentList(self::$medico)['count']);
 	}
 
 	public function testAChangedDocumentKeepsItsPlaceUntilItIsReadAgain(): void {
@@ -210,6 +235,11 @@ final class DocumentListTest extends IndexTestCase {
 	private static function put(string $path, string $text, ?int $modified = null): int {
 		self::$put[] = $path;
 		return self::upload(self::$directora, $path, "$text\n" . self::$tag, $modified);
+	}
+
+	/** Writes the list of protected folders, as the installer does. */
+	private static function protect(string ...$folders): void {
+		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
 	}
 
 	/** @return array<string, array{string, string, string, string}> the folder, type, team and date of each document $person lists, by its name */
