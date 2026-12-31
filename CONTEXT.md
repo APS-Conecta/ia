@@ -22,13 +22,20 @@ The two keys of the «IA» contract (gestion-aio's `CONTEXT.md` has the others) 
 config once and never again, since the centre changes them:
 - `ia_groups` (array): the ids of the groups that use «IA» beside the admins:
   `["cat-jefaturas", "role-secretario-direccion"]`.
-- `protected_folders` (array): the team folders that start protected (APS-Conecta/ia#313), each by its mount point,
-  written as the `folder` of an `escriba_teams` entry: `["Unidades/Dirección", "Unidades/Subdirección"]`.
+- `protected_folders` (array): the Protected folders, each by its mount point, written as the `folder` of an
+  `escriba_teams` entry; at the start `["Unidades/Dirección", "Unidades/Subdirección"]`.
 
 **«Recursos Humanos» folder** (carpeta Recursos Humanos):
 The suite's team folder Unidades/Recursos Humanos, where the «Recursos Humanos» app keeps personnel records. «IA»
 never reads it or anything in it, whoever can open it: it is no Source, no Automatic action's folder, no Review's
 document, and none of its text is a Passage.
+
+**Protected folder** (carpeta protegida):
+A team folder, whole, that «IA» doesn't read by itself, for anybody: none of its text is a Passage, an Answer with a
+source in it doesn't show, a Bulletin comes out without it, and it has no Readings and no automatic Reviews. What a person
+asks for by hand of a file or folder they can open works as anywhere: a Review, where Actas are saved, an Acta anterior.
+Which ones they are is the list `protected_folders`, asked at each reading; without a list, or with an empty one, none is.
+_Avoid_: carpeta privada, carpeta excluida
 
 ### Reviews
 

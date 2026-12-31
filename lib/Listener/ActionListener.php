@@ -26,7 +26,7 @@ use Throwable;
  * A file created, written, moved or copied under an Automatic action's folder (a folder brings its
  * files) puts its automatic Review in line, for whoever did it (gestion-aio#162,
  * AutomaticActions); a rename that stays under the same action doesn't. Files «IA» doesn't read,
- * and those in the «Recursos Humanos» folder, are left alone.
+ * and those in the «Recursos Humanos» folder or a protected one, are left alone.
  *
  * @template-implements IEventListener<NodeCreatedEvent|NodeWrittenEvent|NodeRenamedEvent|NodeCopiedEvent>
  */

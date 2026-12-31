@@ -272,7 +272,7 @@ class ActaRun implements Kind {
 			return;
 		}
 		try {
-			$folder = $this->actas($this->access->node($meeting->getSecretary(), $meeting->getFolder(), 'folder'));
+			$folder = $this->actas($this->access->node($meeting->getSecretary(), $meeting->getFolder(), 'folder', byHand: true));
 			$base = $this->file->name($meeting);
 			$name = "$base.odt";
 			for ($n = 2; $folder->nodeExists($name); $n++) {

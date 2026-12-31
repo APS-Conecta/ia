@@ -33,13 +33,14 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   stand-in `tests/seam/fixtures/engine.php`. The classes of `IndexTestCase` take what the Model writes from it too, but
   for AnswersTest's one test of the real Model. A suite's reader that takes its time on demand comes from
   `tests/seam/fixtures/reader.php`, which can also pass each document on to the harness's own reader and count them.
-  AnswersTest, SearchTest, UpkeepTest and MeaningTest also ask Elasticsearch itself, for what must not be in the index.
+  AnswersTest, SearchTest, UpkeepTest, MeaningTest and ProtectedFoldersTest also ask Elasticsearch itself, for what must
+  not be in the index.
   Seam 2, `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
   meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it sends;
   a server answer or browser API it needs outside the instance's control is stubbed in the test (`page.route`,
   `page.evaluate`). Neither asserts the Model's or the Speech model's wording beyond «not empty».
   CI runs all of both on every PR (`ci.yml`'s `seam` and `browser` jobs). `seam` runs in shards, each on an
-  instance of its own: the testsuites of `phpunit.seam.xml` (`suite-1`, `suite-2`, `suite-3`, `phases`), which list
+  instance of its own: the testsuites of `phpunit.seam.xml` (`suite-1` to `suite-6`, `phases`), which list
   their classes. A new seam class must go into one shard, as that file's header says; `MetadataTest` fails on a class in
   no shard or in two. `browser` runs in shards too: Playwright deals the spec files, each file whole, so a spec file must
   pass on a fresh instance and after any other. `tests/unit/` holds the static gates,

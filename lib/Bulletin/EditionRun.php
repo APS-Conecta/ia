@@ -300,6 +300,10 @@ class EditionRun implements Kind {
 				continue;
 			}
 			$node = $this->access->node($actor->getUID(), (int)$source['id'], $source['type']);
+			if ($node === null && $this->access->isProtected((int)$source['id'])) {
+				// Not gone: the Edition comes out without it, and it counts again once it is allowed.
+				continue;
+			}
 			if ($node === null) {
 				// Gone since it was set up (Bulletins::actor skips it): told once to each Editor.
 				$this->tell($this->editorsOf($bulletin), 'source_gone', $bulletin, $edition, ['source', $bulletin->getId() . ':' . $source['type'] . ':' . $source['id']]);

@@ -201,7 +201,7 @@ class Bulletins {
 	 * Who a Bulletin's Run acts as: the IA account (ADR 0007) when it is marked to read as it — a
 	 * missing account fails the Run like a missing Editor does — or the first active member of its
 	 * Editor group, by id, who can open every Source now (a folder or document no longer in
-	 * anyone's Files is no Source any more); null when none can.
+	 * anyone's Files is no Source any more, nor is a protected one until it is allowed); null when none can.
 	 */
 	public function actor(Bulletin $bulletin): ?IUser {
 		if ($bulletin->getReadsAsIa()) {
@@ -240,9 +240,10 @@ class Bulletins {
 		return null;
 	}
 
-	/** @return list<IaSource> the Bulletin's Sources still there, as anyone's Files reach them */
+	/** @return list<IaSource> the Bulletin's Sources still there, as anyone's Files reach them, but the protected ones */
 	private function sourcesThere(Bulletin $bulletin): array {
-		return array_values(array_filter($this->stored($bulletin), fn (array $source): bool => $source['type'] === 'calendar' || $this->access->exists((int)$source['id'])));
+		return array_values(array_filter($this->stored($bulletin), fn (array $source): bool => $source['type'] === 'calendar'
+			|| ($this->access->exists((int)$source['id']) && !$this->access->isProtected((int)$source['id']))));
 	}
 
 	/** @return list<IaSource> the Bulletin's Sources, named as its actor or anyone sees them */
@@ -348,7 +349,7 @@ class Bulletins {
 	 * The Source as $userId sees it, with its name, or null when they can't open it.
 	 *
 	 * @return IaSource|null
-	 * @throws Refused when it is the «Recursos Humanos» folder or in it
+	 * @throws Refused when it is, or is in, the «Recursos Humanos» folder or a protected one
 	 */
 	private function named(string $userId, mixed $type, mixed $id): ?array {
 		if (!in_array($type, self::TYPES, true) || (!is_string($id) && !is_int($id)) || (string)$id === ''

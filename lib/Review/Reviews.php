@@ -112,7 +112,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	 */
 	public function create(string $userId, int $fileId, string $instructions = ''): array {
 		$instructions = Actions::instructions($instructions);
-		$file = $this->access->chosen($userId, $fileId, 'file');
+		$file = $this->access->chosen($userId, $fileId, 'file', byHand: true);
 		if (!$file instanceof File) {
 			throw new NotFoundException();
 		}
@@ -238,7 +238,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	public function all(string $userId): array {
 		$items = [];
 		foreach ([...$this->reports->requestedBy($userId), ...$this->reports->automatic()] as $report) {
-			$file = $this->access->file($userId, $report->getFileId());
+			$file = $this->file($userId, $report);
 			$run = $this->runs->of(Run::REVIEW, (string)$report->getId());
 			if ($file !== null && $run !== null) {
 				$items[] = $this->view($report, $run, $file, false);
@@ -420,13 +420,14 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 				default => null,
 			});
 		}
-		$file = $report === null || $run->getActor() === null ? null : $this->access->file($run->getActor(), $report->getFileId());
+		$file = $report === null || $run->getActor() === null ? null : $this->file($run->getActor(), $report);
 		try {
 			if ($report !== null && $file !== null) {
 				return [$report, $file, $this->reader->read($file)];
 			}
 			$run->fail(match (true) {
 				!$report?->isAutomatic() => 'El archivo ya no está disponible.',
+				$this->access->isProtected($report->getFileId()) => Access::NOT_BY_ITSELF,
 				$report->getOrigin() === Report::FLOW && $flow === null => 'Se eliminó la regla de Flujo.',
 				$flow !== null && $report->getRequester() === null => 'La regla de Flujo se activó sin una sesión: no hay a nombre de quién leer el archivo.',
 				$flow !== null => 'Quien activó la regla de Flujo ya no puede abrir el archivo.',
@@ -551,11 +552,16 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		$run = $this->runs->of(Run::REVIEW, (string)$id);
 		$report = $this->reports->byId($id);
 		$theirs = $report !== null && ($report->isAutomatic() || $report->getRequester() === $userId);
-		$file = $theirs ? $this->access->file($userId, $report->getFileId()) : null;
+		$file = $theirs ? $this->file($userId, $report) : null;
 		if ($run === null || $file === null) {
 			throw new NotFoundException();
 		}
 		return [$report, $run, $file];
+	}
+
+	/** The report's file, as $userId can open it now: by hand for the Review they asked for, not for an automatic one. */
+	private function file(string $userId, Report $report): ?File {
+		return $this->access->file($userId, $report->getFileId(), byHand: !$report->isAutomatic());
 	}
 
 	/**
@@ -564,7 +570,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	 */
 	private function actor(Report $report, Action $action): ?string {
 		$changer = $report->getRequester();
-		return $changer !== null && $this->access->file($changer, $report->getFileId()) !== null
+		return $changer !== null && $this->file($changer, $report) !== null
 			? $changer
 			: $this->actions->actor($action, $report->getFileId());
 	}
@@ -592,7 +598,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	/** Tells who asked for a report, or who added or changed the file of an automatic one while they can open it. */
 	private function notify(Report $report, File $file): void {
 		$to = $report->getRequester();
-		if ($to === null || ($report->isAutomatic() && $this->access->file($to, $report->getFileId()) === null)) {
+		if ($to === null || ($report->isAutomatic() && $this->file($to, $report) === null)) {
 			return;
 		}
 		$notification = $this->notifications->createNotification();

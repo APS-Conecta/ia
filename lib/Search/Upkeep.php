@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Ia\Search;
 
 use OCA\Ia\Access\Access;
+use OCA\Ia\Access\ProtectedFolders;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\BackgroundJob\Lock;
 use OCA\Ia\BackgroundJob\RunJob;
@@ -28,8 +29,9 @@ use Throwable;
  * Keeps the index of passages up with the files, with nobody asking (ADR 0008), a turn at a time (IndexJob). What is left
  * to do is in the database (IndexFile), so a restart loses nothing. A turn:
  *
- * 1. **Looks** at each file or folder noted since the last one (IndexListener): what nobody can open now, or is in
- *    «Recursos Humanos», is erased from the index; what moved gets its new place; what the index lacks goes in line.
+ * 1. **Looks** at each file or folder noted since the last one (IndexListener), and at each team folder protected or allowed
+ *    since: what nobody can open now, or is in «Recursos Humanos» or a protected folder, is erased from the index; what
+ *    moved gets its new place; what the index lacks goes in line.
  * 2. **Compares**, once a night, every file with what the index holds, for what no event told: the first pass and an index
  *    that was lost are this too. What it finds waits for Off hours.
  * 3. **Reads** the files in line one at a time, behind all other work of «IA» (Runs::busy), by day only those that were
@@ -49,9 +51,12 @@ class Upkeep {
 	private const EMBEDDED_BY_DAY = 100;
 	/** The date of the last night whose comparison ended, as Settings::offHoursDate gives it. */
 	private const COMPARED = 'index_compared';
+	/** The protected folders as the last turn that looked at them found them. */
+	private const PROTECTED = 'index_protected';
 
 	public function __construct(
 		private Access $access,
+		private ProtectedFolders $protected,
 		private Indexer $indexer,
 		private PassageIndex $index,
 		private Embeddings $embeddings,
@@ -73,6 +78,7 @@ class Upkeep {
 		}
 		$until = $this->time->getTime() + self::TURN;
 		try {
+			$this->noteProtection();
 			do {
 				$this->look();
 			} while (($this->read() || $this->embed()) && $this->time->getTime() < $until);
@@ -82,6 +88,21 @@ class Upkeep {
 			// By class only, as a message may name the file.
 			$this->logger->error('The index\'s upkeep ended its turn: {error}', ['error' => $e::class]);
 		}
+	}
+
+	/** Notes the team folders protected or allowed since the last turn: no event tells of their list. */
+	private function noteProtection(): void {
+		$this->protected->refresh();
+		$now = $this->protected->all();
+		$was = $this->config->getValueArray(Application::APP_ID, self::PROTECTED);
+		$changed = [...array_diff($now, $was), ...array_diff($was, $now)];
+		if ($changed === []) {
+			return;
+		}
+		foreach ($this->access->teamFolders($changed) as $folder) {
+			$this->files->note($folder);
+		}
+		$this->config->setValueArray(Application::APP_ID, self::PROTECTED, $now);
 	}
 
 	private function look(): void {

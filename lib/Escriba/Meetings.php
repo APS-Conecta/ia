@@ -179,14 +179,14 @@ class Meetings {
 	 */
 	public function carryOver(string $userId, int $id): array {
 		$meeting = $this->meetings->ofSecretary($userId, $id);
-		$file = $meeting->getActaFile() === null ? null : $this->access->chosen($userId, $meeting->getActaFile(), 'file');
+		$file = $meeting->getActaFile() === null ? null : $this->access->chosen($userId, $meeting->getActaFile(), 'file', byHand: true);
 		if (!$file instanceof File) {
 			throw new Refused(self::NO_ACTA);
 		}
 		$acta = $this->reader->read($file);
 		$pendientes = $acta->section(ActaFile::PENDIENTES);
 		$acuerdos = $acta->section(ActaFile::ACUERDOS);
-		$destination = $this->access->node($userId, $meeting->getFolder(), 'folder');
+		$destination = $this->access->node($userId, $meeting->getFolder(), 'folder', byHand: true);
 		return [
 			'title' => $meeting->getTitle(),
 			'place' => (string)$meeting->getPlace(),
@@ -764,7 +764,7 @@ class Meetings {
 
 	/** @return ?IaActaFile the Meeting's Acta file, as its Secretario finds it now; null before it is saved or once it is gone */
 	private function acta(Meeting $meeting): ?array {
-		$file = $meeting->getActaFile() === null ? null : $this->access->file($meeting->getSecretary(), $meeting->getActaFile());
+		$file = $meeting->getActaFile() === null ? null : $this->access->file($meeting->getSecretary(), $meeting->getActaFile(), byHand: true);
 		return $file === null ? null : [
 			'fileId' => $file->getId(),
 			'name' => $file->getName(),

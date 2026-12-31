@@ -209,7 +209,8 @@ class Actions {
 
 	/** @return IaAction */
 	private function view(string $userId, Action $action): array {
-		$folder = $this->access->node($userId, $action->getFolder(), 'folder');
+		// By hand: nothing is read, and whoever can open a protected folder sees its name.
+		$folder = $this->access->node($userId, $action->getFolder(), 'folder', byHand: true);
 		return [
 			'id' => $action->getId(),
 			'name' => $action->getName(),

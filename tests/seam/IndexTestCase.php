@@ -141,6 +141,11 @@ abstract class IndexTestCase extends SeamTestCase {
 		}
 	}
 
+	/** Uploads $text, with the tag at its end, as the directora's file $name; its id. */
+	protected static function uploadTagged(string $name, string $text): int {
+		return self::upload(self::$directora, $name, "$text " . self::$tag);
+	}
+
 	/** Uploads $text, with the tag at its end, as $person's file $name and reads it into the index, where it enters unless told; its id. */
 	protected static function indexed(string $person, string $name, string $text, ?int $modified = null, bool $enters = true): int {
 		$file = self::upload($person, $name, $text . ' ' . self::$tag, $modified);

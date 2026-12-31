@@ -10,7 +10,8 @@ Accepted, 2026-11-18 (grill for the «IA» app).
 «IA» lets the Model read whatever the person it works for can open, patient-data apps (Farmacia, Epidemiología)
 included. It keeps no read or view log: Reviews and Editions name the file versions they used, but nothing records
 who looked at what. Nextcloud's own permissions, checked live, are the only limit, but for the «Recursos Humanos»
-folder, which «IA» never reads (recursos-humanos ADR 0004).
+folder, which «IA» never reads (recursos-humanos ADR 0004), and the protected folders, which it doesn't read by itself
+(ADR 0009).
 The Model runs on the suite server, so no data leaves the establishment.
 
 ## Considered Options
@@ -19,7 +20,8 @@ The Model runs on the suite server, so no data leaves the establishment.
   from day one.
 - Record every read in Nextcloud's audit log: rejected, keeping the suite's rule that only confirmed writes are
   audited.
-- Read only folders the admin allows: rejected, because permissions already say who may see what.
+- Read only folders the admin allows: rejected, because permissions already say who may see what. Every folder is read
+  unless whoever is responsible for it protects it.
 
 ## Consequences
 

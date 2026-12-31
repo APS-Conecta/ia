@@ -51,7 +51,7 @@ class Destinations {
 		$managesAll = $this->managesAll($userId);
 		$shown = [];
 		foreach ($this->destinations->all() as $destination) {
-			$folder = $this->access->node($userId, $destination->getFolder(), 'folder');
+			$folder = $this->access->node($userId, $destination->getFolder(), 'folder', byHand: true);
 			if ($folder !== null) {
 				$shown[] = $this->view($userId, $destination, $folder, $teams, $managesAll);
 			}
@@ -80,7 +80,7 @@ class Destinations {
 	 * @throws Refused for a folder they can't open or create files in, or one in the «Recursos Humanos» folder
 	 */
 	public function add(string $userId, int $folder): array {
-		$node = $this->access->chosen($userId, $folder, 'folder');
+		$node = $this->access->chosen($userId, $folder, 'folder', byHand: true);
 		$teams = $this->settings->escribaTeams();
 		if ($node === null) {
 			throw new Refused(Actions::NO_FOLDER);
@@ -157,7 +157,7 @@ class Destinations {
 	 * @throws Refused when it is not, or in the «Recursos Humanos» folder, or they can't open it
 	 */
 	public function writable(string $userId, int $folder): void {
-		$node = $this->access->chosen($userId, $folder, 'folder');
+		$node = $this->access->chosen($userId, $folder, 'folder', byHand: true);
 		if ($node === null) {
 			throw new Refused(Actions::NO_FOLDER);
 		}
@@ -178,7 +178,7 @@ class Destinations {
 
 	/** @throws DoesNotExistException when $userId can't open the folder of $destination: to them, there is no such Destination */
 	private function folder(string $userId, Destination $destination): Node {
-		return $this->access->node($userId, $destination->getFolder(), 'folder') ?? throw new DoesNotExistException('no folder');
+		return $this->access->node($userId, $destination->getFolder(), 'folder', byHand: true) ?? throw new DoesNotExistException('no folder');
 	}
 
 	/** @throws Forbidden unless $manages */

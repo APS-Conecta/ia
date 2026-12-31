@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [suite-1, suite-2, suite-3, phases]
+        shard: [suite-1, suite-2, suite-3, suite-4, suite-5, suite-6, phases]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
