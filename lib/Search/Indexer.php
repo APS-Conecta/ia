@@ -19,6 +19,9 @@ use OCP\Files\File;
  * person who can open it (ADR 0008). Which file is read when is Upkeep's to say.
  */
 class Indexer {
+	/** Passages that hold a document's first lines: a title or a letterhead can be one of its own. */
+	private const OPENING = 3;
+
 	public function __construct(
 		private Access $access,
 		private DocumentReader $reader,
@@ -67,9 +70,35 @@ class Indexer {
 			throw new Refused('cambió mientras se leía');
 		}
 		$date = $this->dates->of(implode("\n", array_column($passages, 'text')), $file->getMTime());
-		$this->index->put($fileId, $etag, $this->access->above($fileId), $date, $this->time->getTime(), $passages);
+		$title = self::title($file->getName());
+		$this->index->put($fileId, $etag, $this->access->above($fileId), $date, self::type($title, $passages), self::mark($title), $this->time->getTime(), $passages);
 		$this->files->done($row);
 		return count($passages);
+	}
+
+	/**
+	 * Has the index follow the new name $title of the file $fileId, which it holds, without reading it again: its type is
+	 * found again, and its vectors are made again.
+	 *
+	 * @throws Unavailable when Elasticsearch doesn't answer
+	 */
+	public function renamed(int $fileId, #[\SensitiveParameter] string $title): void {
+		$this->index->rename($fileId, self::type($title, $this->index->between($fileId, 0, self::OPENING - 1)), self::mark($title));
+	}
+
+	/** @param list<array{text: string, ...}> $passages the first ones of the document $title, or all */
+	private static function type(#[\SensitiveParameter] string $title, #[\SensitiveParameter] array $passages): string {
+		return DocumentType::of($title, implode("\n", array_column(array_slice($passages, 0, self::OPENING), 'text')));
+	}
+
+	/** The file's name $name as it is kept, without its ending: the document's. */
+	public static function title(#[\SensitiveParameter] string $name): string {
+		return pathinfo($name, PATHINFO_FILENAME);
+	}
+
+	/** What tells the name $title from another, without telling the name. */
+	public static function mark(#[\SensitiveParameter] string $title): string {
+		return substr(hash('sha256', $title), 0, 8);
 	}
 
 	/**

@@ -145,12 +145,16 @@ class Access {
 		$found = [];
 		foreach ($node instanceof Folder ? $node->getDirectoryListing() : [] as $child) {
 			// Only a mount's root can bring a closed folder in: a folder or a share.
-			$mounted = $child->getMountPoint()->getMountPoint() === $child->getPath() . '/';
-			if (!$mounted || !$this->closed($child->getId())) {
+			if (!self::mountsItself($child) || !$this->closed($child->getId())) {
 				array_push($found, ...$this->under($child));
 			}
 		}
 		return $found;
+	}
+
+	/** Whether $node is the root of a mount, as a team folder's or a share's. */
+	private static function mountsItself(Node $node): bool {
+		return $node->getMountPoint()->getMountPoint() === $node->getPath() . '/';
 	}
 
 	/** Whether the folder or file $id is a protected folder or in one: «IA» doesn't read it by itself. */
@@ -181,9 +185,54 @@ class Access {
 		return $folders;
 	}
 
+	/**
+	 * The files in the team folder $team that $userId can open now: those that file() would open, but each folder is asked
+	 * for once and not each file. One that can be read inside a subfolder that can't be isn't given, though file() opens it.
+	 * Another team folder inside it has its own.
+	 *
+	 * @return iterable<File>
+	 */
+	public function filesOfTeam(string $userId, int $team): iterable {
+		$folder = $this->node($userId, $team, 'folder');
+		if (!$folder instanceof Folder) {
+			return;
+		}
+		// node() says that nothing above is closed. Inside, only what somebody's Files have at such a mount point is, by a share.
+		$closed = [];
+		$at = $this->closedFolders();
+		foreach ($this->mounts->getMountsForStorageId($folder->getMountPoint()->getNumericStorageId()) as $mount) {
+			if (self::isAt($mount, $at)) {
+				$closed[$mount->getRootId()] = true;
+			}
+		}
+		yield from $this->readable($folder, $closed);
+	}
+
+	/**
+	 * @param array<int, true> $closed the ids of what «IA» doesn't read
+	 * @return iterable<File>
+	 */
+	private function readable(Folder $folder, array $closed): iterable {
+		foreach ($folder->getDirectoryListing() as $child) {
+			if (self::mountsItself($child) || isset($closed[$child->getId()]) || !$child->isReadable()) {
+				continue;
+			}
+			if ($child instanceof Folder) {
+				yield from $this->readable($child, $closed);
+			} elseif ($child instanceof File) {
+				yield $child;
+			}
+		}
+	}
+
 	/** Whether «IA» doesn't read the folder or file $id: ever, or by itself unless $byHand. */
 	private function closed(int $id, bool $byHand = false): bool {
-		return $this->mountedAt($id, [self::RECURSOS_HUMANOS, ...($byHand ? [] : $this->protected->all())]);
+		return $this->mountedAt($id, $this->closedFolders($byHand));
+	}
+
+	/** @return list<string> the mount points of the team folders that «IA» doesn't read: ever, or by itself unless $byHand */
+	private function closedFolders(bool $byHand = false): array {
+		return [self::RECURSOS_HUMANOS, ...($byHand ? [] : $this->protected->all())];
 	}
 
 	/**
@@ -193,11 +242,16 @@ class Access {
 	 */
 	private function mountedAt(int $id, array $folders): bool {
 		foreach ($this->mounts->getMountsForFileId($id) as $mount) {
-			if (preg_match('#^/[^/]+/files/(.+)/$#', $mount->getMountPoint(), $at) === 1 && in_array($at[1], $folders, true)) {
+			if (self::isAt($mount, $folders)) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/** @param list<string> $folders mount points */
+	private static function isAt(ICachedMountInfo $mount, array $folders): bool {
+		return preg_match('#^/[^/]+/files/(.+)/$#', $mount->getMountPoint(), $at) === 1 && in_array($at[1], $folders, true);
 	}
 
 	/** The folder or file $fileId of the $type asked for, as $userId's Files reach it now, or null. */

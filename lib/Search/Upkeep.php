@@ -38,7 +38,7 @@ use Throwable;
  *    noted and no scan of over SCANNED_BY_DAY pages. No file is begun during the nightly backup's pause (Health::paused).
  * 4. **Embeds**, with no file left to read and under the same rules, the passages that lack their vector, one at a time;
  *    by day only when they are few. Until then their words find them. A vector is made of the document's name too: those of
- *    a renamed file, which the first two steps find, are made again.
+ *    a renamed file, which the first two steps find, are made again, and so is its type (Indexer::renamed).
  *
  * When Elasticsearch, the reader or the Engine doesn't answer the turn ends, and the next one goes on. A server
  * without the first two does nothing, and one without an embedding model only leaves out the last step.
@@ -138,11 +138,11 @@ class Upkeep {
 	}
 
 	/**
-	 * Puts in line, in $state, the files of $files that the index lacks as they are now, has the vectors of those with
-	 * another name made again, and erases those it holds, $held, that are not among them.
+	 * Puts in line, in $state, the files of $files that the index lacks as they are now, has the index follow those with
+	 * another name, and erases those it holds, $held, that are not among them.
 	 *
 	 * @param iterable<int, ICacheEntry> $files
-	 * @param array<int, array{string, list<int>, ?string}> $held PassageIndex::held
+	 * @param array<int, array{string, list<int>, string}> $held PassageIndex::held
 	 * @return array<int, true> the files compared, by id
 	 */
 	private function compare(iterable $files, array $held, int $state): array {
@@ -163,8 +163,9 @@ class Upkeep {
 			if ($was !== [$id, ...$above[$folder]]) {
 				$this->index->relocate($id, [$id, ...$above[$folder]]);
 			}
-			if ($named !== null && $named !== self::mark(self::title($file))) {
-				$this->index->embedAgain($id);
+			$title = Indexer::title($file->getName());
+			if ($named !== Indexer::mark($title)) {
+				$this->indexer->renamed($id, $title);
 			}
 		}
 		foreach (array_chunk(array_keys(array_diff_key($held, $seen)), PassageIndex::IDS) as $gone) {
@@ -232,18 +233,7 @@ class Upkeep {
 			$this->index->remove($id);
 			return true;
 		}
-		$title = self::title($file);
-		$this->index->embed($passage, $model, self::mark($title), $this->embeddings->ofPassage($title, $passage['_source']['text']));
+		$this->index->embed($passage, $model, $this->embeddings->ofPassage(Indexer::title($file->getName()), $passage['_source']['text']));
 		return true;
-	}
-
-	/** The name of $file as it is kept, without its ending. */
-	private static function title(ICacheEntry $file): string {
-		return pathinfo($file->getName(), PATHINFO_FILENAME);
-	}
-
-	/** What tells the name $title from another, without telling the name. */
-	private static function mark(#[\SensitiveParameter] string $title): string {
-		return substr(hash('sha256', $title), 0, 8);
 	}
 }

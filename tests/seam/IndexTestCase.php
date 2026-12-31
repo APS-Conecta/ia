@@ -17,6 +17,7 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected const SEARCH = '/apps/ia/api/v1/search';
 	protected const QUESTIONS = '/apps/ia/api/v1/questions/';
 	protected const TOPICS = '/apps/ia/api/v1/topics';
+	protected const DOCUMENT_LIST = '/apps/ia/api/v1/document-list';
 	protected const NOT_FOUND = ['status' => 404, 'data' => ['message' => 'Esta pregunta ya no está. Pregunta de nuevo.']];
 	/** What a document says, the question it answers, and one that follows it. */
 	protected const LAW = 'Los prestadores deben conservar la ficha clínica por al menos quince años.';
@@ -187,6 +188,16 @@ abstract class IndexTestCase extends SeamTestCase {
 		return array_column(self::ask($person, $question), 'fileId');
 	}
 
+	/**
+	 * @param array<string, int|string> $filters
+	 * @return array<string, mixed> the Document list that $filters leave $person
+	 */
+	protected static function documentList(string $person, array $filters = []): array {
+		$answer = self::ocs($person, 'GET', self::DOCUMENT_LIST . '?' . http_build_query($filters));
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data'];
+	}
+
 	/** What the Model answers from now on. */
 	protected static function says(string $answer): void {
 		file_put_contents(self::$modelDir . '/answer', $answer);
@@ -257,11 +268,14 @@ abstract class IndexTestCase extends SeamTestCase {
 		}
 	}
 
-	/** @return array<mixed> */
-	protected static function elastic(string $method, string $path, ?array $body = null): array {
+	/**
+	 * @param array<mixed>|string|null $body a string for a request of several lines
+	 * @return array<mixed>
+	 */
+	protected static function elastic(string $method, string $path, array|string|null $body = null): array {
 		$curl = curl_init(self::$elastic . "/$path");
 		curl_setopt_array($curl, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json']]
-			+ ($body === null ? [] : [CURLOPT_POSTFIELDS => json_encode($body)]));
+			+ ($body === null ? [] : [CURLOPT_POSTFIELDS => is_string($body) ? $body : json_encode($body)]));
 		$answer = json_decode((string)curl_exec($curl), true);
 		self::assertSame(200, curl_getinfo($curl, CURLINFO_RESPONSE_CODE), json_encode($answer));
 		return $answer;
@@ -349,6 +363,11 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected static function modelAt(string $url): void {
 		self::occ('config:app:set', 'integration_openai', 'url', '--value=' . $url);
 		self::workerRenewed();
+	}
+
+	/** Writes the contract's `protected_folders`, as the installer does. The web server keeps app config for 3 seconds more. */
+	protected static function protectedFolders(string ...$folders): void {
+		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
 	}
 
 	/** Writes the contract's `embeddings`, $json, as the installer does. */
