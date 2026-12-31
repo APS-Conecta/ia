@@ -25,7 +25,7 @@ use Throwable;
 class PassageIndex {
 	private const NAME = 'ia-passages-';
 	/** The shape of what is stored: an index of another number is deleted, and this one starts empty. */
-	private const FORMAT = 3;
+	private const FORMAT = 4;
 	/** Passages stored per request: a request much larger than this one could fill Elasticsearch's 512 MB. */
 	private const BATCH = 500;
 	/** Files named per request: Elasticsearch takes up to 65,536 ids in one. */
@@ -65,13 +65,13 @@ class PassageIndex {
 		'stored' => ['type' => 'long'],
 		// The embedding model that was asked for its vector, which is in that model's own field (vectorField): not every model gives as many numbers.
 		'embedded' => ['type' => 'keyword'],
+		// The mark of its document's name when that model was asked, for held() to tell a rename: never the name (ADR 0008).
+		'named' => ['type' => 'keyword', 'index' => false, 'doc_values' => false],
 	];
 	/** Passages a search gives at most. */
 	private const FOUND = 50;
 	/** Candidates each shard compares for a search by meaning, as measured (APS-Conecta/ia#209). */
 	private const CANDIDATES = 100;
-	/** The least likeness, a cosine, of a passage that can answer a question: bge-m3 gives less to one on another matter. */
-	private const LIKENESS = 0.47;
 
 	public function __construct(
 		private IClientService $clients,
@@ -107,10 +107,11 @@ class PassageIndex {
 	}
 
 	/**
-	 * What the index holds: each file's version when it was read and the ids above it (put), by the file's id. Nothing when it is missing.
+	 * What the index holds, by the file's id: its version when it was read, the ids above it (put), and the mark of the name
+	 * its vectors were made with (embed), null while they are to be made. Nothing when it is missing.
 	 *
 	 * @param ?int $at the file, or the folder it is under; null for all
-	 * @return array<int, array{string, list<int>}>
+	 * @return array<int, array{string, list<int>, ?string}>
 	 * @throws Unavailable
 	 */
 	public function held(?int $at = null): array {
@@ -118,13 +119,13 @@ class PassageIndex {
 			'size' => self::PAGE,
 			'query' => ['bool' => ['filter' => [['term' => ['position' => 0]], ...($at === null ? [] : [['term' => ['above' => $at]]])]]],
 			'sort' => [['file' => 'asc']],
-			'_source' => ['file', 'etag', 'above'],
+			'_source' => ['file', 'etag', 'above', 'named'],
 		];
 		$held = [];
 		do {
 			$hits = $this->ask('POST', self::name() . '/_search', json_encode($query, JSON_THROW_ON_ERROR))['hits']['hits'] ?? [];
 			foreach ($hits as ['_source' => $passage, 'sort' => $last]) {
-				$held[$passage['file']] = [$passage['etag'], $passage['above']];
+				$held[$passage['file']] = [$passage['etag'], $passage['above'], $passage['named'] ?? null];
 				$query['search_after'] = $last;
 			}
 		} while (count($hits) === self::PAGE);
@@ -149,10 +150,21 @@ class PassageIndex {
 	 * @throws Unavailable
 	 */
 	public function relocate(int $id, array $above): void {
-		$this->ask('POST', self::name() . '/_update_by_query?refresh=true&conflicts=proceed', json_encode([
-			'query' => ['term' => ['above' => $id]],
-			'script' => ['source' => self::RELOCATE, 'params' => ['id' => $id, 'above' => $above]],
-		], JSON_THROW_ON_ERROR), self::LONG_TIMEOUT);
+		$this->change($id, ['source' => self::RELOCATE, 'params' => ['id' => $id, 'above' => $above]]);
+	}
+
+	/**
+	 * Has the vectors of the file $file made again. Those it has find it until then.
+	 *
+	 * @throws Unavailable
+	 */
+	public function embedAgain(int $file): void {
+		$this->change($file, ['source' => "ctx._source.remove('embedded'); ctx._source.remove('named')"]);
+	}
+
+	/** @param array<string, mixed> $script what to do to each passage of the file or folder $id */
+	private function change(int $id, array $script): void {
+		$this->ask('POST', self::name() . '/_update_by_query?refresh=true&conflicts=proceed', json_encode(['query' => ['term' => ['above' => $id]], 'script' => $script], JSON_THROW_ON_ERROR), self::LONG_TIMEOUT);
 	}
 
 	/**
@@ -194,7 +206,7 @@ class PassageIndex {
 	 * @param list<float> $vector
 	 * @param list<int> $roots
 	 * @param list<int> $except
-	 * @return array<string, Hit> as byWords
+	 * @return array<string, Hit&array{likeness: float}> as byWords, each with its likeness to the question, a cosine
 	 * @throws Unavailable
 	 */
 	public function byMeaning(#[\SensitiveParameter] array $vector, string $model, array $roots, array $except): array {
@@ -203,7 +215,6 @@ class PassageIndex {
 			'query_vector' => $vector,
 			'k' => self::FOUND,
 			'num_candidates' => self::CANDIDATES,
-			'similarity' => self::LIKENESS,
 			'filter' => ['bool' => self::among($roots, $except)],
 		]]);
 	}
@@ -229,7 +240,12 @@ class PassageIndex {
 	 * @return array<string, Hit>
 	 */
 	private function found(#[\SensitiveParameter] array $query): array {
-		return array_column($this->hits($query + ['size' => self::FOUND, '_source' => ['file', 'position', 'etag', 'text', 'place', 'scanned', 'date']]), '_source', '_id');
+		$found = [];
+		foreach ($this->hits($query + ['size' => self::FOUND, '_source' => ['file', 'position', 'etag', 'text', 'place', 'scanned', 'date']]) as ['_id' => $id, '_score' => $score, '_source' => $passage]) {
+			// Elasticsearch's score of a vector is (1 + its cosine) / 2.
+			$found[$id] = $passage + (isset($query['knn']) ? ['likeness' => 2 * $score - 1] : []);
+		}
+		return $found;
 	}
 
 	/**
@@ -250,20 +266,20 @@ class PassageIndex {
 	}
 
 	/**
-	 * Keeps that $model was asked for the vector of $passage, as unembedded() gave it, and $vector, null when it makes
-	 * none. The vectors of another model go.
+	 * Keeps that $model was asked for the vector of $passage, as unembedded() gave it, with a name whose mark is $named, and
+	 * $vector, null when it makes none. The vectors of another model or name go.
 	 *
 	 * @param ?list<float> $vector
 	 * @throws Unavailable also when the passage was erased or stored again meanwhile
 	 */
-	public function embed(#[\SensitiveParameter] array $passage, string $model, #[\SensitiveParameter] ?array $vector): void {
+	public function embed(#[\SensitiveParameter] array $passage, string $model, string $named, #[\SensitiveParameter] ?array $vector): void {
 		$field = self::vectorField($model);
 		if ($vector !== null) {
 			// Nothing to do when the index has the field already.
 			$this->ask('PUT', self::name() . '/_mapping', json_encode(['properties' => [$field => ['type' => 'dense_vector', 'dims' => count($vector), 'similarity' => 'cosine']]], JSON_THROW_ON_ERROR));
 		}
 		$this->ask('PUT', self::name() . "/_doc/{$passage['_id']}?refresh=true&if_seq_no={$passage['_seq_no']}&if_primary_term={$passage['_primary_term']}",
-			json_encode(['embedded' => $model] + ($vector === null ? [] : [$field => $vector]) + $passage['_source'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+			json_encode(['embedded' => $model, 'named' => $named] + ($vector === null ? [] : [$field => $vector]) + $passage['_source'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
 	}
 
 	private static function vectorField(string $model): string {
@@ -287,7 +303,7 @@ class PassageIndex {
 
 	/**
 	 * @param array<string, mixed> $query
-	 * @return list<array{_id: string, _source: Hit}>
+	 * @return list<array{_id: string, _score: ?float, _source: Hit}>
 	 * @throws Unavailable
 	 */
 	private function hits(#[\SensitiveParameter] array $query): array {

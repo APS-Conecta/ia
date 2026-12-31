@@ -29,6 +29,8 @@ class Search {
 	private const PASSAGES = 6;
 	/** What meaning weighs against words, from 0 to 1, as measured (APS-Conecta/ia#209). */
 	public const MEANING = 0.8;
+	/** The least likeness, a cosine, of a question's nearest passage for it to find by meaning: bge-m3 gives less to one on another matter. */
+	public const LIKENESS = 0.47;
 	/** The constant of reciprocal rank fusion: how fast a rank's share falls (Cormack et al., 2009). */
 	private const FUSION = 60;
 	/** Characters a question may have. */
@@ -78,12 +80,10 @@ class Search {
 			$dropped = array_keys($files, false, true);
 			foreach (self::namedFirst($question, self::joined(
 				$this->index->byWords($question, $roots, $dropped),
-				$vector === null ? [] : $this->index->byMeaning($vector, (string)$this->embeddings->model(), $roots, $dropped),
+				$vector === null ? [] : $this->near($userId, $vector, $roots, $files),
 			)) as $hit) {
-				$file = $files[$hit['file']] ??= $this->access->file($userId, $hit['file']) ?? false;
-				// A file changed since it was read may no longer say this.
-				if ($file === false || $file->getEtag() !== $hit['etag']) {
-					$files[$hit['file']] = false;
+				$file = $this->opened($userId, $hit, $files);
+				if ($file === null) {
 					continue;
 				}
 				$passages[] = $this->passage($userId, $hit, $file);
@@ -94,6 +94,47 @@ class Search {
 			// Too few: again, without the files that were dropped.
 		} while ($dropped !== array_keys($files, false, true));
 		return $passages;
+	}
+
+	/**
+	 * The passages nearest to a question, however far they are, or none when the nearest that $userId can open is under
+	 * LIKENESS: one that they can't open must not decide what they get.
+	 *
+	 * @param list<float> $vector the question's
+	 * @param list<int> $roots
+	 * @param array<int, File|false> $files as opened() keeps it
+	 * @return array<string, Hit> by the passage's id, the best first, those of files that they can't open among them
+	 * @throws Unavailable
+	 */
+	public function near(string $userId, #[\SensitiveParameter] array $vector, array $roots, array &$files = []): array {
+		do {
+			$near = $this->index->byMeaning($vector, (string)$this->embeddings->model(), $roots, array_keys($files, false, true));
+			foreach ($near as $hit) {
+				if ($hit['likeness'] < self::LIKENESS) {
+					return [];
+				}
+				if ($this->opened($userId, $hit, $files) !== null) {
+					return $near;
+				}
+			}
+			// They can open none of these: again, without their files.
+		} while ($near !== []);
+		return [];
+	}
+
+	/**
+	 * The file of $hit, or null when $userId can't open it now or it changed since it was read, as it may no longer say this.
+	 *
+	 * @param Hit $hit
+	 * @param array<int, File|false> $files what this search found of each file so far, false for one it drops
+	 */
+	private function opened(string $userId, #[\SensitiveParameter] array $hit, array &$files): ?File {
+		$file = $files[$hit['file']] ??= $this->access->file($userId, $hit['file']) ?? false;
+		if ($file === false || $file->getEtag() !== $hit['etag']) {
+			$files[$hit['file']] = false;
+			return null;
+		}
+		return $file;
 	}
 
 	/**

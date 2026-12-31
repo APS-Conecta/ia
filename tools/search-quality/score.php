@@ -13,11 +13,15 @@ declare(strict_types=1);
  * (Search::joined), the meaning's ranking weighing `weight` and the words' 1 - `weight`; a sweep of
  * the weight follows the table. Rankings that hold «IA»'s own answers (IaRankingTest.php) get a row
  * for them in place of «both» and the sweep. Only the questions the rankings hold are scored, so a partial
- * run prints a partial table. The tool prints question numbers, never a passage's text.
+ * run prints a partial table. Rankings that hold the questions of unanswered-questions.json, which no made-up document
+ * answers (APS-Conecta/ia#317), get a row for each of their groups: how many find something by meaning when each passage must
+ * reach Search::LIKENESS, and how many in «IA», where only the nearest must, with the passages each way finds in all.
+ * The tool prints question numbers, never a passage's text.
  *
  * Usage: php score.php [--questions questions.json] [--rankings rankings.json] [--weight 0.8] [--passages documents.json]
  *   rankings.json: {"words": {"<question number>": ["<passage id>", …]}, "meaning": {…}, "ia": {…}, "vectors": "<made>/<all>"},
- *   each list best first, the question numbers counting from 0 in questions.json (run.php writes it)
+ *   each list best first, the question numbers counting from 0 in questions.json (run.php writes it), and in
+ *   "unanswered", {"meaning": […], "likeness": [[<cosine of each passage near it>, …], …]} (rank.php writes it)
  */
 
 use OCA\Ia\Search\Search;
@@ -95,6 +99,20 @@ foreach ($rows as $label => $ranking) {
 echo $ia ? '' : "\nThe meaning's weight, 0 = words alone, 1 = meaning alone\n";
 for ($w = 0; !$ia && $w <= 10; $w++) {
 	echo $row('weight ' . $w / 10, $both($w / 10));
+}
+if (isset($rankings['unanswered'])) {
+	$groups = [];
+	foreach (array_column(loadJson(__DIR__ . '/unanswered-questions.json'), 'group') as $number => $group) {
+		$likeness = $rankings['unanswered']['likeness'][$number];
+		$groups[$group]['each'][] = count(array_filter($likeness, fn ($one) => $one >= Search::LIKENESS));
+		$groups[$group]['nearest'][] = count($rankings['unanswered']['meaning'][$number]);
+		$groups[$group]['likeness'][] = max([0, ...$likeness]);
+	}
+	$some = fn ($found) => sprintf('%2d of %2d (%d passages)', count(array_filter($found)), count($found), array_sum($found));
+	echo "\nQuestions that no made-up document answers and find something by meaning, the least likeness being " . Search::LIKENESS . "\n";
+	foreach ($groups as $group => ['each' => $each, 'nearest' => $nearest, 'likeness' => $likeness]) {
+		echo sprintf("%-15s asked of each passage %s   of the nearest alone, as «IA» %s   likeness of the nearest, at most %.3f\n", $group, $some($each), $some($nearest), max($likeness));
+	}
 }
 echo "\nPosition of the right $right, per question (- when not in the ranking)\n";
 $each = array_map($positions, array_values($rows));
