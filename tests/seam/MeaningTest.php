@@ -19,8 +19,9 @@ final class MeaningTest extends IndexTestCase {
 	private const NOBODY = 'xilófono desafinado';
 	/** Seconds in which what the engine or the web server's app config holds up shows: an account may ask 30 questions a minute. */
 	private const SHOWS = 20;
-	/** Seconds that a question may take when the engine never answers: the 2 it waits, and what a search takes on a slow machine. */
-	private const PROMPT = 5;
+	/** Seconds after which a vector still comes in time, and those that a question may take when the engine never answers: the 10 it waits, and what a search takes on a slow machine. */
+	private const LATE = 8;
+	private const PROMPT = 13;
 
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
@@ -117,6 +118,65 @@ final class MeaningTest extends IndexTestCase {
 		}
 		self::embeddingsAt(self::$embeddings);
 		self::until(static fn (): bool => in_array($byMeaning, $found(), true), 'by meaning again', self::SHOWS);
+	}
+
+	public function testAQuestionWaitsForAVectorThatTakesSeconds(): void {
+		self::embeddingsAt(self::standInModel('uno'));
+		$file = self::put('Clínica/horario.txt', 'El vacunatorio abre a las ocho.');
+		self::indexJob();
+		self::until(static fn (): bool => self::found(self::$medico, self::NOBODY) === [$file], 'the search goes by meaning too', self::SHOWS);
+		file_put_contents(self::$dir . '/late', (string)self::LATE);
+		$asked = microtime(true);
+		self::assertSame([$file], self::found(self::$medico, self::NOBODY));
+		self::assertGreaterThanOrEqual(self::LATE, microtime(true) - $asked, 'the vector was late');
+	}
+
+	public function testARenamedFileIsFoundByItsNewNameWhichTheIndexDoesNotHold(): void {
+		self::embeddingsAt(self::standInModel('uno'));
+		$file = self::put('Clínica/pauta.txt', 'El vacunatorio abre a las ocho.');
+		self::folder(self::$directora, 'Clínica/turnos');
+		$other = self::put('Clínica/turnos/casino.txt', 'El casino abre a las doce.');
+		self::indexJob();
+		$byMeaning = static fn (): array => self::found(self::$medico, self::NOBODY);
+		self::until(static fn (): bool => count($byMeaning()) === 2, 'the search goes by meaning too', self::SHOWS);
+		self::assertSame([], self::found(self::$medico, 'VIOLETA'));
+
+		// Of the two, only the file's own name counts. The engine refuses its vector once, which the log tells.
+		$name = 'VIOLETA ' . bin2hex(random_bytes(4));
+		self::transfer(self::$directora, 'MOVE', 'Clínica/pauta.txt', "Clínica/$name.txt");
+		self::transfer(self::$directora, 'MOVE', 'Clínica/turnos', "Clínica/$name");
+		touch(self::$dir . '/once');
+		$asked = self::textsAsked();
+		self::indexJob();
+		// Its own twice, between them the check that the engine takes another text, and the text that keeps the model loaded.
+		self::assertSame($asked + 4, self::textsAsked());
+		self::assertSame([$file], self::found(self::$medico, 'VIOLETA'));
+		self::assertSame([$other], $byMeaning());
+		$held = json_encode(self::elastic('POST', 'ia-passages-*/_search', ['size' => 100]), JSON_UNESCAPED_UNICODE);
+		self::assertStringContainsString('El vacunatorio abre', $held);
+		self::assertStringNotContainsString('VIOLETA', $held);
+		self::assertSame([], self::logsHolding($name));
+
+		// A rename whose note is lost: the night finds it, once.
+		self::transfer(self::$directora, 'MOVE', "Clínica/$name.txt", 'Clínica/pauta.txt');
+		self::sql('DELETE FROM *PREFIX*ia_index_files WHERE state = 0');
+		self::indexJob();
+		self::assertSame([$file], self::found(self::$medico, 'VIOLETA'), 'by day nothing tells of it');
+		self::atNight();
+		self::assertSame([], self::found(self::$medico, 'VIOLETA'));
+		self::assertEqualsCanonicalizing([$file, $other], $byMeaning());
+		$asked = self::textsAsked();
+		self::atNight();
+		self::assertSame($asked + 1, self::textsAsked(), 'the text that keeps the model loaded, and no more');
+	}
+
+	public function testAFileThatIsGoneWithNoEventIsErasedInsteadOfGettingItsVector(): void {
+		self::embeddingsAt(self::standInModel('uno'));
+		self::put('se va.txt', 'Catastro de equipos.');
+		unlink(self::home(self::$directora) . '/se va.txt');
+		self::occ('files:scan', self::$directora);
+		self::indexJob();
+		self::assertSame([], self::stored('Catastro de equipos.'));
 	}
 
 	public function testAPassageFoundByMeaningIsOnlyForWhoeverCanOpenItsFileNow(): void {

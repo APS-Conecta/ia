@@ -14,8 +14,9 @@ declare(strict_types=1);
  * The Model's tag says how it behaves: `lleno:` finds the disk full, `cortado:` stops half-way,
  * `mudo:` downloads and doesn't answer; any other works. One with `fijo` in it can't be deleted.
  *
- * It is an embedding model too (MeaningTest): every text gets the same vector, of 8 numbers, but one with «IMPOSIBLE» in
- * it, which is refused. While the file `hold` is there it holds each text, after as many as the file `limit` says it
+ * It is an embedding model too (MeaningTest): every text gets the same vector, of 8 numbers, but one with «VIOLETA» in it,
+ * whose own is like no other's, and one with «IMPOSIBLE» in it, which is refused. While the file `hold` is there it holds
+ * each text, with the file `late` there it takes the seconds that one says, after as many as the file `limit` says it
  * refuses them all, and with the file `once` there it refuses the next one, whatever it says, and deletes the file.
  *
  * As the Model itself (IndexTestCase) it says what the file `answer` holds, or «OK», and leaves what it was asked in the
@@ -73,13 +74,14 @@ switch ($path) {
 			usleep(100_000);
 			clearstatcache();
 		}
+		sleep((int)@file_get_contents("$dir/late"));
 		$limit = (int)(@file_get_contents("$dir/limit") ?: PHP_INT_MAX);
 		if (str_contains($text, 'IMPOSIBLE') || substr_count((string)file_get_contents("$dir/calls"), $path) > $limit || @unlink("$dir/once")) {
 			http_response_code(500);
 			say(['error' => 'failed to encode response: json: unsupported value: NaN']);
 			break;
 		}
-		say(['model' => $model, 'embeddings' => [[0.5, 0.5, 0.5, 0.5, 0, 0, 0, 0]]]);
+		say(['model' => $model, 'embeddings' => [str_contains($text, 'VIOLETA') ? [0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5] : [0.5, 0.5, 0.5, 0.5, 0, 0, 0, 0]]]);
 		break;
 	case '/api/delete':
 		http_response_code(str_contains($model, 'fijo') ? 500 : 200);
