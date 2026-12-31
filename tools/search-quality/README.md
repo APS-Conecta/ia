@@ -15,7 +15,7 @@ make search-quality
 make instance-clean
 ```
 
-`make search-quality` imprime dos tablas, primero la de las leyes y después la de los documentos. Hace los vectores de todos los pasajes, así que sin tarjeta gráfica tarda. Los resultados quedan en el contenedor de Nextcloud, en `/tmp/ia-search-quality.json` y `/tmp/ia-search-quality-documents.json`.
+`make search-quality` imprime dos tablas, primero la de las leyes y después la de los documentos. Hace los vectores de todos los pasajes, así que sin tarjeta gráfica tarda. Las mediciones quedan en el contenedor de Nextcloud, en `/tmp/ia-search-quality.json` y `/tmp/ia-search-quality-documents.json`.
 
 ## Qué pregunta
 
@@ -33,7 +33,7 @@ Cada fila es una forma de buscar:
 - `words`: solo por palabras.
 - `meaning`: solo por significado, con los vectores.
 - `both`: las dos juntas, unidas por el propio código de «IA» (`Search::joined`) y con su peso. Si ese código cambia, la tabla lo sigue. En la tabla de las leyes esta fila es `«IA»`: lo que la app responde de verdad.
-- `weight 0` a `weight 1`: `both` con otros pesos del significado. 0 es solo palabras; 1, solo significado.
+- `weight 0` a `weight 1`, solo en la tabla de los documentos: `both` con otros pesos del significado. 0 es solo palabras; 1, solo significado.
 
 Cada columna es algo que se busca: el documento correcto (`document`) o el pasaje correcto (`passage`). Así se lee `actas, passage 12 / 30 / 45 of 64`, un ejemplo inventado, de 64 preguntas:
 
@@ -51,4 +51,4 @@ Antes de medir los documentos, y otra vez al imprimir la tabla, cada pregunta ti
 
 ## Los otros archivos
 
-`run.php` mide solo las leyes, sin Nextcloud, con los servidores de `compose.yaml`. `score.php` imprime la tabla de unos resultados ya guardados. `fetch.php`, `models.php` y `capacity.php` dicen en su encabezado qué hacen.
+`run.php` mide solo las leyes, sin Nextcloud, con los servidores de `compose.yaml`. `score.php` imprime la tabla de una medición ya guardada. `fetch.php`, `models.php` y `capacity.php` dicen en su encabezado qué hacen.
