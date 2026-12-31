@@ -52,6 +52,21 @@ final class SearchQualityTest extends ToolTestCase {
 		self::assertStringNotContainsString('weight', $out);
 	}
 
+	public function testTheQuestionsThatNoDocumentAnswersCountThoseThatFindSomethingByMeaningEachWay(): void {
+		$groups = array_column($this->json('unanswered-questions.json'), 'group');
+		self::assertSame(['other matters' => 20, 'health centre' => 20], array_count_values($groups));
+		// One of the first group has two passages over the limit and one under it; the others, one just under.
+		$likeness = [[0.51, 0.47, 0.3], ...array_fill(0, 39, [0.469])];
+		[$code, $out, $err] = $this->score([['a', 'staff', ['A']]], [
+			'words' => [['A']],
+			'meaning' => [['A']],
+			'unanswered' => ['meaning' => [['A', 'B', 'C'], ...array_fill(0, 39, [])], 'likeness' => $likeness],
+		]);
+		self::assertSame(0, $code, $err);
+		self::assertMatchesRegularExpression('/^other matters +asked of each passage +1 of 20 \(2 passages\) +of the nearest alone, as «IA» +1 of 20 \(3 passages\) +likeness of the nearest, at most 0\.510$/m', $out);
+		self::assertMatchesRegularExpression('/^health centre +asked of each passage +0 of 20 \(0 passages\) +of the nearest alone, as «IA» +0 of 20 \(0 passages\) +likeness of the nearest, at most 0\.469$/m', $out);
+	}
+
 	public function testAnyOfSeveralAnswersCountsAndAMissingOneIsADash(): void {
 		[$code, $out] = $this->score(
 			[['a', 'exact', ['A1', 'A2']], ['b', 'exact', ['B']]],

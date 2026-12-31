@@ -141,6 +141,13 @@ abstract class IndexTestCase extends SeamTestCase {
 		}
 	}
 
+	/** Has the médico not open the folder $name of «Clínica», which stays one of his team folders. */
+	protected static function keptFromHim(string $name): void {
+		$clinica = (string)self::$folders['Clínica'];
+		self::occ('groupfolders:permissions', $clinica, '--enable');
+		self::occ('groupfolders:permissions', $clinica, '--user', self::$medico, $name, '--', '-read');
+	}
+
 	/** Uploads $text, with the tag at its end, as the directora's file $name; its id. */
 	protected static function uploadTagged(string $name, string $text): int {
 		return self::upload(self::$directora, $name, "$text " . self::$tag);

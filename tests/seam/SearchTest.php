@@ -77,11 +77,8 @@ final class SearchTest extends IndexTestCase {
 		$file = self::indexed(self::$directora, 'Clínica/Reservado/sumario.txt', 'Sumario administrativo por extravío.');
 		self::assertSame([$file], self::found(self::$medico, 'sumario administrativo'));
 
-		$clinica = (string)self::$folders['Clínica'];
-		$medicos = self::group(self::$medico);
-		self::occ('groupfolders:group', $clinica, $medicos, 'read');
-		self::occ('groupfolders:permissions', $clinica, '--enable');
-		self::occ('groupfolders:permissions', $clinica, '--user', self::$medico, 'Reservado', '--', '-read');
+		self::occ('groupfolders:group', (string)self::$folders['Clínica'], self::group(self::$medico), 'read');
+		self::keptFromHim('Reservado');
 		self::assertSame([], self::found(self::$medico, 'sumario administrativo'));
 		self::index($file);
 		self::assertSame([$file], self::found(self::$directora, 'sumario administrativo'), 'read as someone who can open it');
@@ -352,16 +349,17 @@ final class SearchTest extends IndexTestCase {
 		self::assertSame([503, '«IA» todavía no ha leído los documentos. Prueba de nuevo más tarde.'], [$answer['status'], $answer['data']['message']]);
 		self::index($file);
 		self::assertSame([$file], self::found(self::$directora, 'copia del índice'));
-		self::assertCount(1, self::elastic('GET', 'ia-passages-*'), 'the one of another format is gone');
+		$indexes = array_keys(self::elastic('GET', 'ia-passages-*'));
+		self::assertCount(1, $indexes, 'the one of another format is gone');
 
 		// One that refuses what «IA» stores, as Elasticsearch does with a full disk: said without the passage.
-		self::elastic('DELETE', 'ia-passages-3');
-		self::elastic('PUT', 'ia-passages-3', ['mappings' => ['dynamic' => 'strict', 'properties' => ['file' => ['type' => 'long']]]]);
+		self::elastic('DELETE', $indexes[0]);
+		self::elastic('PUT', $indexes[0], ['mappings' => ['dynamic' => 'strict', 'properties' => ['file' => ['type' => 'long']]]]);
 		try {
 			self::assertSame([1, 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.'], self::failed($file));
 			self::assertNotSame([], self::logsHolding("did not store every passage of the file $file"));
 		} finally {
-			self::elastic('DELETE', 'ia-passages-3');
+			self::elastic('DELETE', $indexes[0]);
 		}
 	}
 

@@ -9,7 +9,8 @@ Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/i
 follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213);
 the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220); the Topic, 2026-12-26 (ticket #215);
 how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 (spec #309, ticket #310);
-the protected folders, 2026-12-31 (ticket #313).
+the protected folders, 2026-12-31 (ticket #313); the document's name in the vectors
+and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -24,12 +25,15 @@ text that not every staff member can open. The IA account can't read it: it open
 - **What is stored.** In an index of «IA»'s own in the suite's Elasticsearch (`PassageIndex`): each passage, its place in
   the file, the file's id, version and date, whether some page of it was read from a scan, and the ids of the folders above
   it. No name and no path. Beside it, once made, its vector: numbers from which a text can be guessed in part, so they are
-  kept as the text is, and go with it.
+  kept as the text is, and go with it. It is made of the document's name and the passage, since the name often says whose
+  meeting a passage is of, or when (`Embeddings::ofPassage`); what is stored of that name is a mark of 8 characters that
+  tells it from another (`Upkeep::mark`).
 - **What finds it.** Its words, as soon as it is read, and its meaning, once it has its vector. «IA» joins the two rankings
   (`Search::joined`), since Elasticsearch's own joining is not in its free licence; meaning weighs 0.8, as measured in
-  APS-Conecta/ia#209, but an article whose number the Question names («artículo 35 bis») comes first, since to a vector «35»
-  and «35 bis» are nearly the same. A passage under a least likeness to the Question doesn't count, or every Question would find something.
-  A Question waits up to 2 seconds for its vector (`Embeddings`); without one the words alone answer, and nobody is told.
+  APS-Conecta/ia#209 and, with the names in the vectors, in APS-Conecta/ia#317, but an article whose number the Question names («artículo 35 bis») comes first, since to a vector «35»
+  and «35 bis» are nearly the same. A Question finds by meaning only when its nearest passage, of those the person can open, has a
+  least likeness to it (`Search::near`), or every Question would find something; the others then come by their rank, however far they are.
+  A Question waits up to 10 seconds for its vector (`Embeddings`); without one the words alone answer, and nobody is told.
 - **Who gets a passage.** The index is asked only for what is under the person's own roots: their home, and each share and
   team folder they have now (`Access::roots`). That narrows; it decides nothing. Then, and for the text
   around a quote too (`Search::around`, whose reply is the same for a file that is not theirs, one that changed and one
@@ -70,7 +74,8 @@ text that not every staff member can open. The IA account can't read it: it open
   night it compares every file's version and place with the index's own, for what no event tells: `occ files:scan` or a restored
   backup. With no file left to read, and only then, it has the vectors made of the Passages that lack theirs, one at a time and
   each kept as it comes; by day only while they are few. Another embedding model has a field of its own, so its vectors are
-  made one after another while the words answer.
+  made one after another while the words answer. A renamed file isn't read again, but its vectors are made again, whether
+  a note or the night's comparison tells of its new name; the old ones answer until then. Another name of a folder changes none.
 - **It is a copy.** Elasticsearch holds what is indexed; the database, only what is left to do and the Unread files
   (`IndexFile`), by id. The index's name carries its format's number: when it is missing or the number changed, it is made
   anew, the old one is deleted, and the night's comparison finds every file to read. `occ ia:index` reads one or all without
