@@ -189,10 +189,14 @@ final class ProtectedFoldersTest extends IndexTestCase {
 		self::index($files[1], false);
 		self::index($beside);
 
+		// Written as a path, it is the same folder.
+		self::protect('/Unidades/Subdirección/');
+		self::index($files[0]);
+		self::index($files[1], false);
+
 		self::protect();
 		// What the app does by itself at an install and at an update.
 		self::occ('maintenance:repair');
-		self::index($files[0]);
 		self::index($files[1]);
 	}
 

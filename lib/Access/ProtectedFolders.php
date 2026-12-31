@@ -24,8 +24,7 @@ class ProtectedFolders {
 
 	/** @return list<string> the mount points, without a slash at either end */
 	public function all(): array {
-		$folders = array_filter($this->appConfig->getValueArray(Application::APP_ID, self::LIST), is_string(...));
-		return array_values(array_map(static fn (string $folder): string => trim($folder, '/'), $folders));
+		return array_values(array_map(static fn (string $folder): string => trim($folder, '/'), $this->appConfig->getValueArray(Application::APP_ID, self::LIST)));
 	}
 
 	/** Has the list read afresh: a job and TaskProcessing's worker keep app config from their start. */
