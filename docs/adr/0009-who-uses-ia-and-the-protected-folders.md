@@ -6,7 +6,7 @@
 # 9. Who uses «IA», and the protected folders
 
 Accepted, 2026-12-31 (spec [APS-Conecta/ia#309](https://github.com/APS-Conecta/ia/issues/309)): who uses «IA» (ticket #310);
-the protected folders (ticket #313).
+the protected folders (ticket #313); who changes them (ticket #314).
 
 The owner wants «IA» limited, for the time being, to those who run the centre, and wants them to open it to others by
 themselves, without a release and without a Nextcloud admin. The owner also wants whoever is responsible for a team folder to
@@ -40,6 +40,14 @@ decide whether «IA» reads it.
 - **One rule.** `Access`, where every reading asks for its file, applies it beside the «Recursos Humanos» folder's
   (`Access::closed`). A caller that serves what a person asks for by hand says so (`$byHand`); one that says nothing is
   refused, so new code can't read a protected folder by leaving something out.
+- **Who changes it.** A team's jefatura, as the contract's `escriba_teams` names it, its team's folder; Dirección and
+  Subdirección (`Settings::isManager`), any, the ones of no team included. A Nextcloud admin sees the folders and changes
+  none. «Carpetas» (`TeamFolders`) lists the team folders the person can open, each with who is responsible by role; one
+  they can't open is answered as one that isn't there, before anything is said of who may change it.
+- **One folder in each request.** The page never sends the list: `ProtectedFolders::change` reads it, changes that one folder
+  and writes it, one change at a time, so two people who change two folders at once both get theirs, and what the person
+  can't open stays on the list untold. With the last folder allowed the list stays, empty: the installer writes
+  one only where there is none.
 - **By its mount point,** whole and exact, as some member's Files have it: «Unidades/Dirección» isn't «Unidades/Dirección
   Técnica», and a file shared out of it is still in it.
 - **At once.** The list is asked at each reading, so the next search, Answer or Edition is already without the folder; its
@@ -60,6 +68,8 @@ decide whether «IA» reads it.
 - A rule for the index and the search alone: rejected. A Bulletin or an Automatic action would still tell what the folder
   says.
 - Protecting what a person asks for by hand too: rejected. Dirección would lose its own Reviews and Actas.
+- Those who administer «IA» changing any folder, as they do the Destinations: rejected. Every jefatura administers «IA», so
+  each could open the others' folders.
 
 ## Consequences
 

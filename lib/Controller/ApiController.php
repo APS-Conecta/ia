@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Ia\Controller;
 
 use OCA\Ia\Access\Access;
+use OCA\Ia\Access\TeamFolders;
 use OCA\Ia\Action\Actions;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Bulletin\Bulletins;
@@ -79,6 +80,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaQuestion from ResponseDefinitions
  * @psalm-import-type IaPassageText from ResponseDefinitions
  * @psalm-import-type IaSearchSettings from ResponseDefinitions
+ * @psalm-import-type IaTeamFolder from ResponseDefinitions
  * @psalm-import-type IaTopic from ResponseDefinitions
  * @psalm-import-type IaUnreadFile from ResponseDefinitions
  */
@@ -105,6 +107,7 @@ class ApiController extends OCSController {
 	private const NO_RUN = 'No encontramos ese trabajo.';
 	private const NO_MEETING = 'No encontramos esa reunión.';
 	private const NO_DESTINATION = 'No encontramos ese destino.';
+	private const NO_TEAM_FOLDER = 'No encontramos esa carpeta, o ya no puedes abrirla.';
 	private const NO_QUESTION = 'Esta pregunta ya no está. Pregunta de nuevo.';
 	private const NO_SEARCH = '«Buscar en documentos» no está disponible para ti. Pide a quien administra «IA» que te lo active.';
 	private const NO_PASSAGE = 'Este texto cambió o ya no puedes abrirlo. Busca de nuevo.';
@@ -131,6 +134,7 @@ class ApiController extends OCSController {
 		private Search $search,
 		private Answers $answers,
 		private Section $section,
+		private TeamFolders $teamFolders,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -436,6 +440,40 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * «Carpetas»: the team folders the caller can open, each with who is responsible for it, by role, and whether «IA» reads it by itself
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{folders: list<IaTeamFolder>}, array{}>
+	 *
+	 * 200: The folders, by path; the «Recursos Humanos» folder is always protected and has nobody responsible
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/admin/folders')]
+	public function teamFolders(): DataResponse {
+		return new DataResponse(['folders' => $this->teamFolders->visible($this->user())]);
+	}
+
+	/**
+	 * Protect a team folder, so that «IA» doesn't read it by itself for anybody, or allow it. For whoever is responsible for it, Dirección and Subdirección, among those who administer «IA»
+	 *
+	 * @param int $id The folder's file id
+	 * @param bool $protected Whether it is protected
+	 * @return DataResponse<Http::STATUS_OK, array{folders: list<IaTeamFolder>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: The folders the caller can open, as they are now
+	 * 403: The caller is neither responsible for it nor of Dirección or Subdirección
+	 * 404: No such team folder, or one the caller can't open
+	 * 422: The «Recursos Humanos» folder, which is always protected
+	 * 503: Somebody else's change is taking too long
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/admin/folders/{id}')]
+	public function protectTeamFolder(int $id, bool $protected): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['folders' => $this->teamFolders->change($this->user(), $id, $protected)]), self::NO_TEAM_FOLDER);
+	}
+
+	/**
 	 * «Estado»: whether the Model and the Speech model answer, the work in line by kind and the Pieces being transcribed, the last Run that ended well, the failed Runs, newest first, with their last error, the space the Recordings take and that is free on their disk, and the Interrumpida Meetings, the one cut longest ago first, without their content
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaEstado, array{}>
@@ -544,7 +582,7 @@ class ApiController extends OCSController {
 	 *
 	 * 201: The Bulletin
 	 * 403: The Editor group isn't one of the caller's
-	 * 422: A field isn't one, a Source is in the «Recursos Humanos» folder, or a member of the Editor group can't open a Source
+	 * 422: A field isn't one, a Source is in the «Recursos Humanos» folder or a protected one, or a member of the Editor group can't open a Source
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
@@ -564,7 +602,7 @@ class ApiController extends OCSController {
 	 *
 	 * 200: How many Readers it reaches, and who is left out because they can't open a Source
 	 * 403: The caller is no Editor
-	 * 422: A field isn't one, or a Source is in the «Recursos Humanos» folder
+	 * 422: A field isn't one, or a Source is in the «Recursos Humanos» folder or a protected one
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
@@ -606,7 +644,7 @@ class ApiController extends OCSController {
 	 * 200: The Bulletin, changed
 	 * 403: The caller isn't in its Editor group
 	 * 404: No such Bulletin
-	 * 422: A field isn't one, a Source is in the «Recursos Humanos» folder, or a member of the Editor group can't open a Source
+	 * 422: A field isn't one, a Source is in the «Recursos Humanos» folder or a protected one, or a member of the Editor group can't open a Source
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
@@ -794,7 +832,7 @@ class ApiController extends OCSController {
 	 *
 	 * 201: The action
 	 * 403: The caller isn't in that Editor group
-	 * 422: A field isn't one, the folder is in the «Recursos Humanos» folder, or a member of the Editor group can't open it
+	 * 422: A field isn't one, the folder is in the «Recursos Humanos» folder or a protected one, or a member of the Editor group can't open it
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
@@ -817,7 +855,7 @@ class ApiController extends OCSController {
 	 * 200: The action, changed
 	 * 403: The caller isn't in its Editor group
 	 * 404: No such action
-	 * 422: A field isn't one, the folder is in the «Recursos Humanos» folder, or a member of the Editor group can't open it
+	 * 422: A field isn't one, the folder is in the «Recursos Humanos» folder or a protected one, or a member of the Editor group can't open it
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]

@@ -99,6 +99,14 @@ namespace OCA\Ia;
  *     documents: ?IaSearchDocuments,
  * }
  *
+ * @psalm-type IaTeamFolder = array{
+ *     id: int,
+ *     path: string,
+ *     responsible: ?string,
+ *     protected: bool,
+ *     manages: bool,
+ * }
+ *
  * @psalm-type IaUnreadFile = array{
  *     fileId: int,
  *     name: string,

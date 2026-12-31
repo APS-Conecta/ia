@@ -35,7 +35,15 @@ A team folder, whole, that «IA» doesn't read by itself, for anybody: none of i
 source in it doesn't show, a Bulletin comes out without it, and it has no Readings and no automatic Reviews. What a person
 asks for by hand of a file or folder they can open works as anywhere: a Review, where Actas are saved, an Acta anterior.
 Which ones they are is the list `protected_folders`, asked at each reading; without a list, or with an empty one, none is.
+Whoever is responsible for a folder protects it or allows it, in «Carpetas» of «Configuración». The «Recursos Humanos»
+folder shows there as «Siempre protegida».
 _Avoid_: carpeta privada, carpeta excluida
+
+**Responsible for a folder** (quien responde por una carpeta):
+A team's jefatura, for that team's folder; Dirección, for any other team folder. Dirección and Subdirección may change any.
+«Carpetas» shows the role («Jefatura de Farmacia», «Dirección»), never a person's name, and lists only the team folders that
+the person can open: of any other it says nothing, and answers as if it weren't there.
+_Avoid_: dueño, propietario
 
 ### Reviews
 
