@@ -9,7 +9,7 @@
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { SPOKEN_WAV, changeAnswer, endsAlone, hold, meetingStarted, piecePut, refused, shownAt } = require('./escriba')
-const { flip, folder, login, ocs, ocsAnswer, occ, offered, open, person, remove, saved, shown, test: shared, tick } = require('./instance')
+const { OUTSIDE, flip, folder, login, ocs, ocsAnswer, occ, offered, open, person, remove, saved, shown, test: shared, tick } = require('./instance')
 
 /** «Configuración»'s tabs for «Escriba Virtual» and «Estado». */
 const ESCRIBA_TAB = '#configuracion/escriba'
@@ -49,11 +49,12 @@ test('an admin turns «Escriba Virtual» off and on and limits it to a group, an
 		await open(page, ESCRIBA_TAB)
 		const enabled = page.getByRole('checkbox', { name: SWITCH })
 
-		await test.step('the section shows it on for all staff, the letterhead from theming and the fixed facts', async () => {
+		await test.step('the section shows it on for everybody who uses «IA», the letterhead from theming and the fixed facts', async () => {
 			await expect(enabled).toBeChecked()
 			await expect(page.getByRole('tab', { name: 'Escriba Virtual', exact: true })).toHaveAttribute('aria-selected', 'true')
 			await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Configuración', 'Quién lo usa', 'Micrófono de este equipo', 'Dónde se guardan las actas', 'Membrete de las actas'])
-			await expect(page.getByText('Lo usa todo el personal.', { exact: true })).toBeVisible()
+			await expect(page.getByText('Todos los que usan «IA».', { exact: true })).toBeVisible()
+			await expect(page.getByText(OUTSIDE, { exact: false })).toBeVisible()
 			const letterhead = page.getByRole('figure', { name: 'Membrete de las actas' })
 			await expect(letterhead.getByText(establishment, { exact: true })).toBeVisible()
 			await expect(letterhead.getByRole('img', { name: 'Logo del establecimiento' })).toBeVisible()

@@ -10,7 +10,8 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * Who uses «IA» (APS-Conecta/ia#310, ADR 0009): the members of the groups of its list and Nextcloud's admins; without a
  * list, everybody. For anyone else every route is closed and nothing in Nextcloud leads to «IA», which still
- * reads the files they change. What the Model says comes from its stand-in (IndexTestCase).
+ * reads the files they change. Dirección, Subdirección and the admins change the list (APS-Conecta/ia#312). What the
+ * Model says comes from its stand-in (IndexTestCase).
  */
 final class WhoUsesTest extends IndexTestCase {
 	private const ME = '/apps/ia/api/v1/me';
@@ -20,9 +21,12 @@ final class WhoUsesTest extends IndexTestCase {
 	private const REFUSED = ['status' => 403, 'data' => ['message' => self::CLOSED . ' ' . self::WHO_OPENS]];
 	/** For Nextcloud's admins alone: Nextcloud itself refuses it to anyone else, with a message of its own. */
 	private const ADMINS_ALONE = '/apps/ia/api/v1/admin/model';
+	private const SETTINGS = '/apps/ia/api/v1/admin/settings';
+	private const LIST = '/apps/ia/api/v1/admin/ia-groups';
 
 	protected function tearDown(): void {
 		self::occ('config:app:delete', 'ia', 'ia_groups');
+		self::contract([]);
 		self::untilUses(self::$medico, true);
 	}
 
@@ -97,6 +101,102 @@ final class WhoUsesTest extends IndexTestCase {
 		self::untilUses(self::$directora, false);
 		self::assertSame(200, self::ocs($admin, 'GET', self::ME)['status']);
 		self::assertSame(['menu' => true, 'Files' => true, 'Dashboard' => true], self::entries($admin));
+	}
+
+	public function testDireccionAndTheAdminsChangeTheListAndAJefaturaOnlySeesIt(): void {
+		$tecnico = self::person();
+		$tecnicos = self::namedGroup($name = 'Técnicos ' . self::$tag, $tecnico);
+		self::contract([], [self::$direccion]);
+		self::list(self::$personal);
+		self::untilUses($tecnico, false);
+		$jefaturas = ['id' => self::$personal, 'name' => self::$personal, 'fixed' => true];
+		$opened = ['id' => $tecnicos, 'name' => $name, 'fixed' => false];
+
+		// The jefaturas, the director among them, administer «IA».
+		self::asDelegatedAdmin(self::$personal, static function () use ($tecnico, $tecnicos, $jefaturas, $opened): void {
+			self::assertSame(['groups' => [$jefaturas], 'allowed' => false], self::shown(self::$medico));
+			self::assertSame(['groups' => [$jefaturas], 'allowed' => true], self::shown(self::$directora));
+			self::assertSame(['status' => 403, 'data' => ['message' => 'Lo cambian Dirección, Subdirección y Administración.']], self::saves(self::$medico, [self::$personal, $tecnicos]));
+			self::assertSame([$jefaturas], self::shown(self::$directora)['groups'], 'a refused save changes nothing');
+
+			$saved = self::saves(self::$directora, [self::$personal, $tecnicos, $tecnicos]);
+			self::assertSame([200, ['groups' => [$jefaturas, $opened], 'allowed' => true]], [$saved['status'], $saved['data']['whoUses']]);
+			self::untilUses($tecnico, true);
+			self::assertSame(403, self::saves($tecnico, [self::$personal])['status'], 'one who uses «IA» without administering it');
+			self::assertSame(200, self::saves(self::$directora, [self::$personal])['status']);
+			self::untilUses($tecnico, false);
+		});
+		$admin = self::admin();
+		self::assertSame(200, self::saves($admin, [self::$personal, $tecnicos])['status']);
+		self::assertSame(['groups' => [$jefaturas, $opened], 'allowed' => true], self::shown($admin));
+	}
+
+	public function testAListThatLeavesDireccionWithoutAccessIsRefused(): void {
+		$admin = self::admin();
+		$tecnicos = self::group($tecnico = self::person());
+		// Their own group: the class's also has the directora of each test before.
+		$direccion = self::group(self::$directora);
+		self::contract([], [$direccion]);
+		self::list(self::$personal);
+		self::untilUses($tecnico, false);
+		foreach ([[$tecnicos], []] as $groups) {
+			$refused = self::saves($admin, $groups);
+			self::assertSame(422, $refused['status'], json_encode($groups));
+			self::assertStringContainsString('«' . $direccion . '»', $refused['data']['message']);
+			self::assertStringNotContainsString(self::$directora, $refused['data']['message'], 'the reason names nobody');
+		}
+		self::assertSame([self::$personal], array_column(self::shown($admin)['groups'], 'id'));
+
+		// Any group of theirs keeps them in; a member who can't sign in, or who is an admin, needs none.
+		$gone = self::person();
+		self::occ('user:disable', $gone);
+		foreach ([$gone, $admin] as $member) {
+			self::occ('group:adduser', $direccion, $member);
+		}
+		$theirs = self::group(self::$directora);
+		self::assertSame(200, self::saves($admin, [$theirs])['status']);
+		self::assertSame([true], array_column(self::shown($admin)['groups'], 'fixed'));
+		self::assertSame(200, self::saves($admin, [$theirs, self::$personal])['status']);
+		self::assertSame([false, false], array_column(self::shown($admin)['groups'], 'fixed'), 'each of the two would do');
+
+		// A server whose contract names nobody may leave «IA» to the admins alone.
+		self::contract([]);
+		self::assertSame(200, self::saves($admin, [])['status']);
+		self::assertSame(['groups' => [], 'allowed' => true], self::shown($admin));
+	}
+
+	public function testAGroupThatDoesNotExistIsRefusedAndOneDeletedSinceIsNot(): void {
+		$admin = self::admin();
+		self::untilUses(self::$medico, true);
+		self::assertSame(['groups' => null, 'allowed' => true], self::shown($admin), 'no list');
+		$unknown = 'no-such-group-' . bin2hex(random_bytes(4));
+		$refused = self::saves($admin, [self::$personal, $unknown]);
+		self::assertSame([422, "No existe el grupo «{$unknown}»."], [$refused['status'], $refused['data']['message']]);
+		self::assertNull(self::shown($admin)['groups'], 'a refused save starts no list');
+
+		$gone = 'group-' . bin2hex(random_bytes(4));
+		self::occ('group:add', $gone);
+		self::assertSame(200, self::saves($admin, [self::$personal, $gone])['status'], 'the first groups start the list');
+		self::occ('group:delete', $gone);
+		self::assertSame(200, self::saves($admin, [self::$personal, $gone, self::$direccion])['status'], 'a save that keeps one deleted since');
+		self::assertSame([self::$personal, $gone, self::$direccion], array_column(self::shown($admin)['groups'], 'name'));
+		self::assertSame(200, self::saves($admin, [self::$personal])['status'], 'and one that removes it');
+		self::assertSame(422, self::saves($admin, [self::$personal, $gone])['status'], 'it can not come back');
+	}
+
+	/** @return array{groups: ?list<array{id: string, name: string, fixed: bool}>, allowed: bool} the list as «Configuración» shows it to $person */
+	private static function shown(string $person): array {
+		$answer = self::ocs($person, 'GET', self::SETTINGS);
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data']['whoUses'];
+	}
+
+	/**
+	 * @param list<string> $groups
+	 * @return array{status: int, data: mixed} the answer to $person saving the list as $groups
+	 */
+	private static function saves(string $person, array $groups): array {
+		return self::ocs($person, 'PUT', self::LIST, ['groups' => $groups]);
 	}
 
 	/** Writes the list, as the installer does. */

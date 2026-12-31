@@ -83,6 +83,7 @@
             "AdminSettings": {
                 "type": "object",
                 "required": [
+                    "whoUses",
                     "administrators",
                     "models",
                     "modelSwitch",
@@ -92,6 +93,9 @@
                     "escriba"
                 ],
                 "properties": {
+                    "whoUses": {
+                        "$ref": "#/components/schemas/WhoUses"
+                    },
                     "administrators": {
                         "type": "array",
                         "items": {
@@ -1152,6 +1156,25 @@
                     }
                 }
             },
+            "ListedGroup": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name",
+                    "fixed"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "fixed": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "Meeting": {
                 "type": "object",
                 "required": [
@@ -1920,6 +1943,25 @@
                     },
                     "reason": {
                         "type": "string"
+                    }
+                }
+            },
+            "WhoUses": {
+                "type": "object",
+                "required": [
+                    "groups",
+                    "allowed"
+                ],
+                "properties": {
+                    "groups": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "$ref": "#/components/schemas/ListedGroup"
+                        }
+                    },
+                    "allowed": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -2842,7 +2884,7 @@
         "/ocs/v2.php/apps/ia/api/v1/admin/settings": {
             "get": {
                 "operationId": "api-admin-settings",
-                "summary": "«Configuración»'s «General» and «Escriba Virtual»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, the Models this server offers and the switch between them, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming",
+                "summary": "«Configuración»'s «General» and «Escriba Virtual»: the groups that use «IA» beside Nextcloud's admins (null while there is no list and everybody does), those that can't be removed, and whether the caller may change them, who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, the Models this server offers and the switch between them, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming",
                 "description": "This endpoint requires admin access",
                 "tags": [
                     "api"
@@ -3109,6 +3151,219 @@
                     },
                     "403": {
                         "description": "Logged in account must be an admin",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/ia/api/v1/admin/ia-groups": {
+            "put": {
+                "operationId": "api-save-ia-groups",
+                "summary": "Change the groups that use «IA» beside Nextcloud's admins; the first save starts the list, and from then on nobody else does. For Dirección, Subdirección and Nextcloud's admins, among those who administer «IA»",
+                "description": "This endpoint requires admin access",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "groups"
+                                ],
+                                "properties": {
+                                    "groups": {
+                                        "type": "array",
+                                        "description": "The groups' ids",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The settings, saved",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/AdminSettings"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The caller is neither of Dirección or Subdirección nor a Nextcloud admin",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "message"
+                                                            ],
+                                                            "properties": {
+                                                                "message": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "ocs"
+                                            ],
+                                            "properties": {
+                                                "ocs": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "meta",
+                                                        "data"
+                                                    ],
+                                                    "properties": {
+                                                        "meta": {
+                                                            "$ref": "#/components/schemas/OCSMeta"
+                                                        },
+                                                        "data": []
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A group it adds doesn't exist, or the list leaves someone of Dirección or Subdirección without access",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
                         "content": {
                             "application/json": {
                                 "schema": {

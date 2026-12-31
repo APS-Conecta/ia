@@ -6,7 +6,7 @@
 	<div>
 		<NcSettingsSection
 			name="Quién la usa"
-			description="Apagada, sale del menú de «IA» y nadie puede preguntar. «IA» sigue leyendo los documentos, para tenerlos listos cuando la actives.">
+			:description="`Apagada, sale del menú de «IA» y nadie puede preguntar. «IA» sigue leyendo los documentos, para tenerlos listos cuando la actives. ${OUTSIDE}`">
 			<NcLoadingIcon v-if="!settings" :size="32" />
 			<template v-else>
 				<NcCheckboxRadioSwitch v-model="settings.enabled" type="switch" @update:modelValue="save(settings.groups)">
@@ -85,9 +85,10 @@ import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import GroupPicker from './GroupPicker.vue'
 import { ocsGet, ocsPost, ocsPut, refusal } from './api.js'
 import { mdiRefresh } from './icons.js'
+import { OUTSIDE } from './page.js'
 
 /** Who may use the section while it is on. */
-const WHO = { all: 'Todo el personal', some: 'Algunos grupos' }
+const WHO = { all: 'Todos los que usan «IA»', some: 'Algunos grupos' }
 
 /**
  * $count with its thousands apart: «4.812», which Spanish by default writes «4812».
@@ -98,12 +99,12 @@ const number = (count) => count.toLocaleString('es-CL', { useGrouping: 'always' 
 
 /**
  * «Configuración»'s «Buscar en documentos», for those who administer «IA»: who uses it, how many of its documents are
- * ready, and those it could not read. «Algunos grupos» with none chosen is not saved: it would be everybody.
+ * ready, and those it could not read. «Algunos grupos» with none chosen is not saved: it would be everybody who uses «IA».
  */
 export default {
 	name: 'SearchSettings',
 	components: { GroupPicker, NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcLoadingIcon, NcSettingsSection },
-	setup: () => ({ WHO, mdiRefresh, number }),
+	setup: () => ({ OUTSIDE, WHO, mdiRefresh, number }),
 	/** settings: as the server keeps them; who, groups: what is chosen, saved or not; asked: the last request about them. */
 	data: () => ({ settings: null, who: 'all', groups: [], unread: null, working: false, asked: 0 }),
 	async mounted() {
