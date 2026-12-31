@@ -51,6 +51,8 @@ class Settings {
 	private const READER_URL = 'reader_url';
 	/** The «IA» contract's embedding model: the Engine's `url` and the `model`'s tag, or nothing where the suite runs none. */
 	private const EMBEDDINGS = 'embeddings';
+	/** The «IA» contract's place for the embedding model: `cpu`, or empty where the Engine decides. */
+	private const EMBEDDINGS_DEVICE = 'embeddings_device';
 	/** The suite's full-text search app, which holds Elasticsearch's address. */
 	private const FULL_TEXT = 'fulltextsearch_elasticsearch';
 	/** The «IA» contract's time of the suite's nightly backup, HH:MM in UTC, written by the installer once the install is done. */
@@ -158,6 +160,11 @@ class Settings {
 	public function embeddings(): ?array {
 		['url' => $url, 'model' => $model] = $this->appConfig->getValueArray(Application::APP_ID, self::EMBEDDINGS) + ['url' => '', 'model' => ''];
 		return $url === '' || $model === '' ? null : ['url' => $url, 'model' => $model];
+	}
+
+	/** Whether the «IA» contract has the embedding model run on the processor, as where the graphics card has no room for it. */
+	public function embedsOnProcessor(): bool {
+		return $this->appConfig->getValueString(Application::APP_ID, self::EMBEDDINGS_DEVICE) === 'cpu';
 	}
 
 	/** Elasticsearch's address as the suite gave it to its full-text search, '' without one. It holds a password: never log, show or copy it. */
