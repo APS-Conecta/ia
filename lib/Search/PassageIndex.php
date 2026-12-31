@@ -72,8 +72,6 @@ class PassageIndex {
 	private const FOUND = 50;
 	/** Candidates each shard compares for a search by meaning, as measured (APS-Conecta/ia#209). */
 	private const CANDIDATES = 100;
-	/** The least likeness, a cosine, of a passage that can answer a question: bge-m3 gives less to one on another matter. */
-	private const LIKENESS = 0.47;
 
 	public function __construct(
 		private IClientService $clients,
@@ -208,7 +206,7 @@ class PassageIndex {
 	 * @param list<float> $vector
 	 * @param list<int> $roots
 	 * @param list<int> $except
-	 * @return array<string, Hit> as byWords
+	 * @return array<string, Hit&array{likeness: float}> as byWords, each with its likeness to the question, a cosine
 	 * @throws Unavailable
 	 */
 	public function byMeaning(#[\SensitiveParameter] array $vector, string $model, array $roots, array $except): array {
@@ -217,7 +215,6 @@ class PassageIndex {
 			'query_vector' => $vector,
 			'k' => self::FOUND,
 			'num_candidates' => self::CANDIDATES,
-			'similarity' => self::LIKENESS,
 			'filter' => ['bool' => self::among($roots, $except)],
 		]]);
 	}
@@ -243,7 +240,12 @@ class PassageIndex {
 	 * @return array<string, Hit>
 	 */
 	private function found(#[\SensitiveParameter] array $query): array {
-		return array_column($this->hits($query + ['size' => self::FOUND, '_source' => ['file', 'position', 'etag', 'text', 'place', 'scanned', 'date']]), '_source', '_id');
+		$found = [];
+		foreach ($this->hits($query + ['size' => self::FOUND, '_source' => ['file', 'position', 'etag', 'text', 'place', 'scanned', 'date']]) as ['_id' => $id, '_score' => $score, '_source' => $passage]) {
+			// Elasticsearch's score of a vector is (1 + its cosine) / 2.
+			$found[$id] = $passage + (isset($query['knn']) ? ['likeness' => 2 * $score - 1] : []);
+		}
+		return $found;
 	}
 
 	/**
@@ -301,7 +303,7 @@ class PassageIndex {
 
 	/**
 	 * @param array<string, mixed> $query
-	 * @return list<array{_id: string, _source: Hit}>
+	 * @return list<array{_id: string, _score: ?float, _source: Hit}>
 	 * @throws Unavailable
 	 */
 	private function hits(#[\SensitiveParameter] array $query): array {

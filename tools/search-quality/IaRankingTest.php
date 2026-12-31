@@ -14,7 +14,7 @@ namespace OCA\Ia\Tests\Seam;
  * by the question's vector alone (meaning). It writes the three rankings and prints score.php's table, which informs
  * and fails nothing. Then the made-up documents (APS-Conecta/ia#316): the index's upkeep stores the passages of
  * documents.json as they are, which a stand-in for the reader gives it, and rank.php asks «IA»'s classes for more
- * passages than «IA» answers with.
+ * passages than «IA» answers with. On both, rank.php also asks the questions that no made-up document answers (APS-Conecta/ia#317).
  */
 final class IaRankingTest extends IndexTestCase {
 	private const RANKINGS = '/tmp/ia-search-quality.json';
@@ -51,7 +51,7 @@ final class IaRankingTest extends IndexTestCase {
 				'knn' => ['field' => self::vectorField($model), 'query_vector' => $vector, 'k' => 50, 'num_candidates' => 100],
 			])['hits']['hits'], '_source'), 'file');
 		}
-		self::table($rankings, self::RANKINGS, 'questions.json');
+		self::table($rankings + ['unanswered' => self::ranked('unanswered-questions.json')], self::RANKINGS, 'questions.json');
 		self::assertCount(count($questions), $rankings['ia']);
 	}
 
@@ -82,10 +82,21 @@ final class IaRankingTest extends IndexTestCase {
 		$vectors = self::vectors();
 		self::assertSame(count($passages) . '/' . count($passages), $vectors, 'the index holds the documents alone');
 
-		exec(PHP_BINARY . ' ' . escapeshellarg(__DIR__ . '/rank.php') . ' ' . escapeshellarg(self::$directora), $said, $code);
+		$found = self::ranked('documents-questions.json');
+		$named = static fn (array $ranking): array => array_map(static fn (array $found): array => array_map(static fn (string $id): string => $ids[$id], $found), $ranking);
+		self::table([
+			'words' => $named($found['words']),
+			'meaning' => $named($found['meaning']),
+			'vectors' => $vectors,
+			'unanswered' => self::ranked('unanswered-questions.json'),
+		], self::DOCUMENTS_RANKINGS, 'documents-questions.json');
+	}
+
+	/** @return array{words: list<list<string>>, meaning: list<list<string>>, likeness: list<list<float>>} what rank.php prints for $questions */
+	private static function ranked(string $questions): array {
+		exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, __DIR__ . '/rank.php', self::$directora, __DIR__ . "/$questions"])), $said, $code);
 		self::assertSame(0, $code, 'rank.php');
-		$rankings = array_map(static fn (array $ranking): array => array_map(static fn (array $found): array => array_map(static fn (string $id): string => $ids[$id], $found), $ranking), json_decode(implode("\n", $said), true));
-		self::table($rankings + ['vectors' => $vectors], self::DOCUMENTS_RANKINGS, 'documents-questions.json');
+		return json_decode(implode("\n", $said), true);
 	}
 
 	/** Turns the embedding model on and has the index's upkeep make every vector; how many of the passages have theirs. */

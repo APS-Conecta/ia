@@ -9,7 +9,8 @@ Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/i
 follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213);
 the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220); the Topic, 2026-12-26 (ticket #215);
 how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 (spec #309, ticket #310);
-the protected folders, 2026-12-31 (ticket #313); the document's name in the vectors, 2026-12-31 (ticket #317).
+the protected folders, 2026-12-31 (ticket #313); the document's name in the vectors
+and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -30,7 +31,8 @@ text that not every staff member can open. The IA account can't read it: it open
 - **What finds it.** Its words, as soon as it is read, and its meaning, once it has its vector. «IA» joins the two rankings
   (`Search::joined`), since Elasticsearch's own joining is not in its free licence; meaning weighs 0.8, as measured in
   APS-Conecta/ia#209, but an article whose number the Question names («artículo 35 bis») comes first, since to a vector «35»
-  and «35 bis» are nearly the same. A passage under a least likeness to the Question doesn't count, or every Question would find something.
+  and «35 bis» are nearly the same. A Question finds by meaning only when its nearest passage, of those the person can open, has a
+  least likeness to it (`Search::near`), or every Question would find something; the others then come by their rank, however far they are.
   A Question waits up to 10 seconds for its vector (`Embeddings`); without one the words alone answer, and nobody is told.
 - **Who gets a passage.** The index is asked only for what is under the person's own roots: their home, and each share and
   team folder they have now (`Access::roots`). That narrows; it decides nothing. Then, and for the text
