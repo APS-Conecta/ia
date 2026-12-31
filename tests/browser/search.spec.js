@@ -509,6 +509,24 @@ test('an answer that is not there says why, and its sources stay', async ({ page
 		await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible({ timeout: LOOKED })
 		await expect(sidebar(page, 'prueba-1.txt')).toHaveCount(0)
 	})
+
+	await test.step('it goes with the panel too when another one takes its place among the six', async () => {
+		const named = (ids) => ids.map((id) => ({ ...SOURCE, fileId: id, name: `prueba-${id}.txt` }))
+		let reply = asked(WAITING, named([1, 2, 3, 4, 5, 6]))
+		for (const path of [SEARCH, QUESTIONS]) {
+			await page.unroute(path)
+			await page.route(path, (route) => route.fulfill(reply))
+		}
+		await startOver(page)
+		await ask(page, QUESTION)
+		await reads(page, 1).click()
+		await expect(sidebar(page, 'prueba-1.txt')).toBeVisible()
+		reply = asked({ state: 'gone' }, named([7, 2, 3, 4, 5, 6]))
+		await expect(answer(page).getByText('Una de sus fuentes cambió o ya no puedes abrirla.', { exact: false })).toBeVisible({ timeout: LOOKED })
+		await expect(sources(page)).toHaveCount(6)
+		await expect(sidebar(page, 'prueba-1.txt')).toHaveCount(0)
+		await expect(page.locator('.ia-sources__selected')).toHaveCount(0)
+	})
 })
 
 test('a follow-up stands under its topic, says what was searched and comes into view, and «Nueva pregunta» starts clean', async ({ page, who }) => {
