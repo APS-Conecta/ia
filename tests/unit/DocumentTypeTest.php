@@ -26,7 +26,7 @@ class DocumentTypeTest extends TestCase {
 				'Manual de inducción', 'Lista de chequeo carro de paro', 'Guía del protocolo de caídas', "Gui\u{0301}a rápida REM"],
 			'informe' => ['Informe quiebre de losartán, julio 2026', 'Resumen inasistencias 2026', 'Resumen acta marzo', 'REPORTE_mensual', 'Informe sobre la resolución 45'],
 			'resolucion' => ['Ord. 123', 'ORD N° 45 dotación', 'Ordinario Nº 12', 'Res. Ex. N° 45', 'Res 1180 comité de calidad', 'REX 45', 'Resolución 1.180, comité de calidad', 'Oficio 214, turnos de verano', 'Of. 33',
-				'Memo turnos', 'Circular N° 7', 'Respuesta a oficio 12'],
+				'Memo turnos', 'Circular N° 7', 'Respuesta a oficio 12', 'Resol. 45', 'Resol. Ex. 12', 'Circ. 4', 'Of. Circ. 3'],
 			'otro' => ['Minuta', 'doc001', 'IMG_20261112', 'Reunión 3 de diciembre', 'Ley 20.584, derechos y deberes', 'Decreto 41 de 2012, fichas clínicas', 'Guía de despacho 8812', 'Taller resolución de conflictos',
 				// What only mentions a document of another type, or is made for one.
 				'Observaciones al acta', 'Libro de actas', 'Carta acta marzo', 'Formato acta reunión', 'Presentación protocolo caídas', 'Listado de protocolos', 'Capacitación en el protocolo de caídas',
@@ -56,6 +56,13 @@ class DocumentTypeTest extends TestCase {
 	#[DataProvider('openings')]
 	public function testTheFirstLinesGiveItWhenTheNameSaysNothing(string $type, string $opening): void {
 		self::assertSame($type, DocumentType::of('doc001', $opening));
+	}
+
+	public function testAWordCutWhereTheFirstLinesEndDoesNotCount(): void {
+		// The first lines are 400 characters. Cut at them: «Prot|ección», «Pro|tocolo».
+		self::assertSame('otro', DocumentType::of('doc001', str_repeat('x', 395) . "\nProtección de datos\n"));
+		self::assertSame('otro', DocumentType::of('doc001', str_repeat('x', 396) . "\nProtocolo\n"));
+		self::assertSame('protocolo', DocumentType::of('doc001', str_repeat('x', 389) . "\nProtocolo\n"));
 	}
 
 	public function testTheNameGoesBeforeTheFirstLines(): void {
