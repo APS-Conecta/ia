@@ -43,6 +43,7 @@
             <file>tests/seam/IntraVoxPageTest.php</file>
             <file>tests/seam/LateEditionTest.php</file>
             <file>tests/seam/MeaningTest.php</file>
+            <file>tests/seam/ProtectedFoldersTest.php</file>
             <file>tests/seam/SearchTest.php</file>
         </testsuite>
         <testsuite name="suite-3">
@@ -75,4 +76,5 @@
             <file>tests/seam/ForgottenMeetingTest.php</file>
         </testsuite>
     </testsuites>
+    <logging><junit outputFile="/tmp/ia-junit.xml"/></logging>
 </phpunit>

@@ -88,6 +88,9 @@ jobs:
         run: make instance-up
       - name: The seam shard, after the Model answers through TaskProcessing
         run: make test-seam-${{ matrix.shard }}
+      - name: Each class's time (left out of the merge)
+        if: always()
+        run: docker compose -f compose.dev.yaml -p ia-dev exec -T nextcloud php -r '$x = simplexml_load_file("/tmp/ia-junit.xml"); foreach ($x->xpath("//testsuite[@file]") as $s) { echo "SEAMTIME ", basename((string)$s["file"]), " ", round((float)$s["time"]), "\n"; }'
       - name: openapi.json regenerates without drift
         if: matrix.shard == 'phases'
         run: make openapi && git diff --exit-code openapi.json
