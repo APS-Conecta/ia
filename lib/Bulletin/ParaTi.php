@@ -11,7 +11,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 
 /**
  * «Para ti» (CONTEXT.md; gestion-aio#162), everyone's start page: the Personal lists of the latest
- * Edition of each Bulletin the person reads (a Reader group's member; editing one isn't reading it),
+ * Edition of each Bulletin the person reads (a Reader; editing one isn't reading it),
  * merged, the protocols about to expire in them, and those Editions. Of the Personal lists it keeps
  * what is ahead: the meetings not yet ended (APS-Conecta/ia#28). All of it comes from data, not
  * from the Model.

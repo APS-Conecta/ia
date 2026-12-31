@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Notification;
 
+use OCA\Ia\Access\Access;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Model\Health;
 use OCP\IURLGenerator;
@@ -22,10 +23,13 @@ use OCP\Notification\UnknownNotificationException;
  * the Model or the Speech model has been down for Health::ALERT or that the Recordings' disk has
  * less than Health::LOW_FREE free, and, with a link to «General», that the Model in use left the
  * suite's Model list.
+ *
+ * None shows, is pushed or is mailed to someone while they don't use «IA» (Access::uses, ADR 0009).
  */
 class Notifier implements INotifier {
 	public function __construct(
 		private IURLGenerator $url,
+		private Access $access,
 	) {
 	}
 
@@ -38,12 +42,16 @@ class Notifier implements INotifier {
 	}
 
 	public function prepare(INotification $notification, string $languageCode): INotification {
+		// Unknown leaves it out and keeps it, for when they use «IA» again; AlreadyProcessedException would erase it.
+		if ($notification->getApp() !== Application::APP_ID || !$this->access->uses($notification->getUser())) {
+			throw new UnknownNotificationException();
+		}
 		$id = $notification->getObjectId();
 		$parameters = $notification->getSubjectParameters();
 		$app = $this->url->linkToRouteAbsolute('ia.page.index');
 		$bulletin = $app . '#boletines/' . (int)($parameters['bulletin'] ?? 0);
 		$admin = "$app#configuracion/estado";
-		[$subject, $link] = match ($notification->getApp() === Application::APP_ID ? $notification->getSubject() : null) {
+		[$subject, $link] = match ($notification->getSubject()) {
 			'review_ready' => ['Revisión lista: {name}', "$app#revisiones/$id"],
 			'edition_published' => ['Nueva edición: {name}', "$bulletin/$id"],
 			'edition_late' => ['Edición atrasada: {name}', $bulletin],
