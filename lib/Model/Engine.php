@@ -102,11 +102,18 @@ class Engine {
 	}
 
 	/**
-	 * Deletes the tag $model; one the Engine doesn't hold is deleted already.
+	 * Has the Engine let go of the tag $model, which deleting alone leaves loaded, and deletes it; one it doesn't hold
+	 * is deleted already.
 	 *
-	 * @throws Unavailable
+	 * @throws Unavailable when it isn't deleted
 	 */
 	public function delete(string $model): void {
+		try {
+			// With no prompt, `keep_alive` 0 unloads the Model and has it write nothing.
+			$this->ask('POST', 'generate', ['model' => $model, 'keep_alive' => 0]);
+		} catch (Unavailable) {
+			// The Engine may still delete it.
+		}
 		if (!in_array($this->ask('DELETE', 'delete', ['model' => $model])->getStatusCode(), [200, 404], true)) {
 			throw new Unavailable('El motor no pudo borrarlo.');
 		}
