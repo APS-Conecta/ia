@@ -8,9 +8,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../lib/Search/Search.php';
 
-/** The embedding model's tag, and the first six passages the Model gets (spec ia#208). */
+/** The embedding model's tag, the first six passages the Model gets (spec ia#208), and the 20 of spec ia#309. */
 const EMBEDDING_MODEL = 'bge-m3';
 const TOP = 6;
+const MOST = 20;
 
 /** Stops with a usage error or a refused call: nothing is printed on stdout. */
 function refuse(string $why): never {
@@ -57,6 +58,27 @@ function answer(string $method, string $url, array|string|null $body = null): ar
 function embed(string $ollama, array $texts): array {
 	$start = microtime(true);
 	return [answer('POST', "$ollama/api/embed", ['model' => EMBEDDING_MODEL, 'input' => $texts])['embeddings'] ?? refuse('Ollama gave no embeddings'), microtime(true) - $start];
+}
+
+/** @return list<string> what $questions, those of documents-questions.json, name or quote that $passages don't hold: the questions' numbers, never a text */
+function wrong(array $questions, array $passages): array {
+	$documents = array_column($passages, 'document', 'document');
+	$texts = array_column($passages, 'text', 'id');
+	$wrong = [];
+	foreach ($questions as $number => $question) {
+		$quotes = $question['quotes'] ?? [];
+		$there = array_intersect_key($quotes, $texts);
+		foreach (array_keys(array_filter([
+			'names no document' => $question['documents'] === [],
+			'names a document that is not there' => array_diff($question['documents'], $documents) !== [],
+			'is on the actas and quotes nothing' => $quotes === [] && str_starts_with($question['group'], 'actas'),
+			'names a passage that is not there' => count($there) < count($quotes),
+			"quotes what its passage doesn't say" => array_filter($there, fn ($quote, $id) => !str_contains($texts[$id], $quote), ARRAY_FILTER_USE_BOTH) !== [],
+		])) as $what) {
+			$wrong[] = 'question ' . ($number + 1) . " $what";
+		}
+	}
+	return $wrong;
 }
 
 /** The machine a measurement ran on, for the comment that reports it: cores, processor, memory. */
