@@ -16,6 +16,9 @@ export function openHere(event, hash) {
 	window.location.hash = hash
 }
 
+/** What «Quién la usa» of each section says of whoever is outside «Quiénes usan «IA»». */
+export const OUTSIDE = 'Quien no está en «Quiénes usan «IA»», en «General», no tiene «IA» aunque elijas aquí uno de sus grupos.'
+
 /** «Configuración»'s settings, for those who administer «IA»; null, with a toast that says so, when they do not load. */
 export async function adminSettings() {
 	try {

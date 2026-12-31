@@ -287,10 +287,15 @@ class Meetings {
 
 	/**
 	 * Makes Interrumpida every Meeting recording or paused whose page has sent no heartbeat for
-	 * SILENT seconds: the run engine's tick. Its Pieces stay.
+	 * SILENT seconds, or whose Secretario no longer uses «IA», which refuses its heartbeats: the run
+	 * engine's tick. Its Pieces stay.
 	 */
 	public function interruptSilent(): void {
-		foreach ($this->meetings->silentSince($this->time->getTime() - self::SILENT) as $meeting) {
+		$now = $this->time->getTime();
+		foreach ($this->meetings->silentSince($now) as $meeting) {
+			if ($meeting->getHeartbeatAt() > $now - self::SILENT && $this->access->uses($meeting->getSecretary())) {
+				continue;
+			}
 			$meeting->setState(Meeting::INTERRUPTED);
 			$this->endStretch($meeting, null, $meeting->getHeartbeatAt());
 			$this->meetings->update($meeting);
