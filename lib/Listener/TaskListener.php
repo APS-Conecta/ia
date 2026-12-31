@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Listener;
 
+use OCA\Ia\Access\ProtectedFolders;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Db\RunMapper;
 use OCA\Ia\Escriba\Meetings;
@@ -33,6 +34,7 @@ class TaskListener implements IEventListener {
 		private Kinds $kinds,
 		private ModelGateway $model,
 		private Meetings $meetings,
+		private ProtectedFolders $protected,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -47,6 +49,8 @@ class TaskListener implements IEventListener {
 		if ($task->getAppId() !== Application::APP_ID || in_array($task->getCustomId(), [ModelGateway::PROBE, ModelGateway::SPEECH_PROBE], true)) {
 			return;
 		}
+		// The worker keeps app config from its start, and a folder may have been protected since.
+		$this->protected->refresh();
 		try {
 			$customId = (string)$task->getCustomId();
 			if (str_starts_with($customId, ModelGateway::PIECE)) {

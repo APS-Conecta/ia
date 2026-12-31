@@ -112,7 +112,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	 */
 	public function create(string $userId, int $fileId, string $instructions = ''): array {
 		$instructions = Actions::instructions($instructions);
-		$file = $this->access->chosen($userId, $fileId, 'file');
+		$file = $this->access->chosen($userId, $fileId, 'file', byHand: true);
 		if (!$file instanceof File) {
 			throw new NotFoundException();
 		}
@@ -238,7 +238,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 	public function all(string $userId): array {
 		$items = [];
 		foreach ([...$this->reports->requestedBy($userId), ...$this->reports->automatic()] as $report) {
-			$file = $this->access->file($userId, $report->getFileId());
+			$file = $this->access->file($userId, $report->getFileId(), !$report->isAutomatic());
 			$run = $this->runs->of(Run::REVIEW, (string)$report->getId());
 			if ($file !== null && $run !== null) {
 				$items[] = $this->view($report, $run, $file, false);
@@ -420,13 +420,14 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 				default => null,
 			});
 		}
-		$file = $report === null || $run->getActor() === null ? null : $this->access->file($run->getActor(), $report->getFileId());
+		$file = $report === null || $run->getActor() === null ? null : $this->access->file($run->getActor(), $report->getFileId(), !$report->isAutomatic());
 		try {
 			if ($report !== null && $file !== null) {
 				return [$report, $file, $this->reader->read($file)];
 			}
 			$run->fail(match (true) {
 				!$report?->isAutomatic() => 'El archivo ya no está disponible.',
+				$this->access->isProtected($report->getFileId()) => Access::NOT_BY_ITSELF,
 				$report->getOrigin() === Report::FLOW && $flow === null => 'Se eliminó la regla de Flujo.',
 				$flow !== null && $report->getRequester() === null => 'La regla de Flujo se activó sin una sesión: no hay a nombre de quién leer el archivo.',
 				$flow !== null => 'Quien activó la regla de Flujo ya no puede abrir el archivo.',
@@ -551,7 +552,7 @@ En CITA copia las palabras exactas del documento, sin cambiarlas.';
 		$run = $this->runs->of(Run::REVIEW, (string)$id);
 		$report = $this->reports->byId($id);
 		$theirs = $report !== null && ($report->isAutomatic() || $report->getRequester() === $userId);
-		$file = $theirs ? $this->access->file($userId, $report->getFileId()) : null;
+		$file = $theirs ? $this->access->file($userId, $report->getFileId(), !$report->isAutomatic()) : null;
 		if ($run === null || $file === null) {
 			throw new NotFoundException();
 		}

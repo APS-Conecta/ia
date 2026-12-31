@@ -8,15 +8,16 @@
 Accepted, 2026-12-25 (spec [APS-Conecta/ia#208](https://github.com/APS-Conecta/ia/issues/208), ticket #210); how the index
 follows the files, 2026-12-26 (ticket #212); the search by meaning, 2026-12-26 (ticket #213);
 the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #220); the Topic, 2026-12-26 (ticket #215);
-how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 (spec #309, ticket #310).
+how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 (spec #309, ticket #310);
+the protected folders, 2026-12-31 (ticket #313).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
 
 - **What enters.** The files in someone's Files, in the formats the suite's reader knows: team folders, shared files and
-  personal files (`Access::everyones`, `DocumentReader::reads`). Never what is in the «Recursos Humanos» folder, by the
-  same rule as everywhere in «IA» (`Access::inRecursosHumanos`), nor the Recordings account's home. A trash bin and old
-  versions are in nobody's Files.
+  personal files (`Access::everyones`, `DocumentReader::reads`). Never what is in the «Recursos Humanos» folder or a
+  protected one (ADR 0009), by the same rule as everywhere in «IA» (`Access::closed`), nor the Recordings account's home.
+  A trash bin and old versions are in nobody's Files.
 - **As whom.** Each file is opened as the first person whose Files hold it and who can open it now
   (`Access::anyones`): the owner of a personal file, a member of a team folder. No account can open everything, and a file
   nobody can open isn't read. While a file is read nobody is kept from changing it: a copy goes to the reader.
@@ -63,7 +64,9 @@ text that not every staff member can open. The IA account can't read it: it open
   to do can at most change the words of the Answer, which stands beside its sources.
 - **It follows the files** (`Upkeep`). Each change in Files leaves a note with the file's or folder's id, and nothing else,
   in the request of whoever made it (`IndexListener`). A job of its own looks at the notes every 5 minutes: it erases, writes
-  a new place or puts a file in line to be read, and reads the line one file at a time, when «IA» has no other work. Once a
+  a new place or puts a file in line to be read, and reads the line one file at a time, when «IA» has no other work. A
+  folder protected or allowed leaves no note, so each turn compares the list with the one the last turn found and notes the
+  folders that differ (`Upkeep::noteProtection`). Once a
   night it compares every file's version and place with the index's own, for what no event tells: `occ files:scan` or a restored
   backup. With no file left to read, and only then, it has the vectors made of the Passages that lack theirs, one at a time and
   each kept as it comes; by day only while they are few. Another embedding model has a field of its own, so its vectors are
@@ -90,7 +93,8 @@ text that not every staff member can open. The IA account can't read it: it open
   internal network, with a password, which «IA» reads where the suite keeps it (`Settings::elasticHost`) and never logs or
   copies. What Elasticsearch says is not logged either: an error can quote a passage.
 - A file changed since it was read is left out of the answers until it is read again, by the job's next turns.
-- What moved into «Recursos Humanos», to the trash or out of a person's reach stops being found at once. The text of what
-  went to «Recursos Humanos» or to the trash leaves the index at the job's next turn, or when Elasticsearch answers again.
+- What moved into «Recursos Humanos» or a protected folder, to the trash or out of a person's reach stops being found at
+  once, and so does what a folder holds when it is protected. The text of what went to those folders or to the trash leaves
+  the index at the job's next turn, or when Elasticsearch answers again.
 - One file can hold the job for as long as the reader takes, up to an hour; the rest wait. Work of «IA» that arrives
   meanwhile doesn't: it is another job's.

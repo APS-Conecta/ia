@@ -41,13 +41,17 @@ use OCP\Settings\IManager as ISettingsManager;
  * included; a calendar only while it is among their calendars; they are an Editor only while one
  * of their groups is an Editor group.
  *
- * The «Recursos Humanos» folder is the one exception: «IA» opens it, or anything in it, for nobody,
- * however they reach it, a share included (recursos-humanos ADR 0004).
+ * Two exceptions, for a folder and anything in it, however a person reaches it, a share included. «IA» opens the
+ * «Recursos Humanos» folder for nobody (recursos-humanos ADR 0004). It opens a protected folder for nobody by itself, and
+ * for who can open it when they ask by hand, of one file or folder: a caller that serves such an ask says $byHand, and
+ * one that says nothing can't read a protected folder (ADR 0009).
  */
 class Access {
-	/** The «Recursos Humanos» folder's mount, as it lands in each member's Files (gestion-aio#174). */
-	private const RECURSOS_HUMANOS_MOUNT = '#^/[^/]+/files/Unidades/Recursos Humanos/$#';
+	/** The «Recursos Humanos» folder's mount point, as it lands in each member's Files (gestion-aio#174). */
+	private const RECURSOS_HUMANOS = 'Unidades/Recursos Humanos';
 	private const RECURSOS_HUMANOS_REFUSED = '«IA» no lee la carpeta Recursos Humanos ni nada de lo que contiene.';
+	/** Of what is in a protected folder; it names none, as whoever a file is shared with may not open its folder. */
+	public const NOT_BY_ITSELF = '«IA» no lee esto por su cuenta.';
 	/** Files taken from the database at a time (everyones). */
 	private const PAGE = 1000;
 
@@ -63,6 +67,7 @@ class Access {
 		private IMountManager $mountPoints,
 		private IFileAccess $files,
 		private ISetupManager $setup,
+		private ProtectedFolders $protected,
 	) {
 	}
 
@@ -91,22 +96,23 @@ class Access {
 
 	/**
 	 * The folder or file $fileId as $userId can open it now, of the $type asked for ('folder' or
-	 * 'file'), or null; a deleted account opens nothing, and nobody the «Recursos Humanos» folder.
+	 * 'file'), or null; a deleted account opens nothing, and nobody the «Recursos Humanos» folder, nor
+	 * a protected one unless they ask $byHand.
 	 */
-	public function node(string $userId, int $fileId, string $type): ?Node {
+	public function node(string $userId, int $fileId, string $type, bool $byHand = false): ?Node {
 		$node = $this->reached($userId, $fileId, $type);
-		return $node === null || $this->inRecursosHumanos($node->getId()) ? null : $node;
+		return $node === null || $this->closed($node->getId(), $byHand) ? null : $node;
 	}
 
 	/**
 	 * The folder or file $fileId that $userId chooses for «IA» to read, as node() opens it.
 	 *
-	 * @throws Refused when it is the «Recursos Humanos» folder or in it, which they can open
+	 * @throws Refused when they can open it and it is, or is in, the «Recursos Humanos» folder or, unless $byHand, a protected one
 	 */
-	public function chosen(string $userId, int $fileId, string $type): ?Node {
+	public function chosen(string $userId, int $fileId, string $type, bool $byHand = false): ?Node {
 		$node = $this->reached($userId, $fileId, $type);
-		if ($node !== null && $this->inRecursosHumanos($node->getId())) {
-			throw new Refused(self::RECURSOS_HUMANOS_REFUSED);
+		if ($node !== null && $this->closed($node->getId(), $byHand)) {
+			throw new Refused($this->closed($node->getId(), true) ? self::RECURSOS_HUMANOS_REFUSED : self::NOT_BY_ITSELF);
 		}
 		return $node;
 	}
@@ -118,17 +124,17 @@ class Access {
 	 * @return list<File>
 	 */
 	public function documents(?Node $node): array {
-		return $node === null || $this->inRecursosHumanos($node->getId()) ? [] : ($node instanceof File ? [$node] : $this->under($node));
+		return $node === null || $this->closed($node->getId()) ? [] : ($node instanceof File ? [$node] : $this->under($node));
 	}
 
 	/**
 	 * The files «IA» reads at $node: the file itself, or those under a folder at any depth; none in
-	 * the «Recursos Humanos» folder, which a folder above it holds as one of its mounts.
+	 * the «Recursos Humanos» folder or a protected one, which a folder above it holds as one of its mounts.
 	 *
 	 * @return list<File>
 	 */
 	public function files(Node $node): array {
-		return $this->inRecursosHumanos($node->getId()) ? [] : $this->under($node);
+		return $this->closed($node->getId()) ? [] : $this->under($node);
 	}
 
 	/** @return list<File> */
@@ -138,19 +144,42 @@ class Access {
 		}
 		$found = [];
 		foreach ($node instanceof Folder ? $node->getDirectoryListing() : [] as $child) {
-			// Only a mount's root can bring the «Recursos Humanos» folder in: a folder or a share.
+			// Only a mount's root can bring a closed folder in: a folder or a share.
 			$mounted = $child->getMountPoint()->getMountPoint() === $child->getPath() . '/';
-			if (!$mounted || !$this->inRecursosHumanos($child->getId())) {
+			if (!$mounted || !$this->closed($child->getId())) {
 				array_push($found, ...$this->under($child));
 			}
 		}
 		return $found;
 	}
 
-	/** Whether the folder or file $id is the «Recursos Humanos» folder or in it: some member's Files mount it there. */
-	private function inRecursosHumanos(int $id): bool {
+	/** Whether the folder or file $id is a protected folder or in one: «IA» doesn't read it by itself. */
+	public function isProtected(int $id): bool {
+		return $this->mountedAt($id, $this->protected->all());
+	}
+
+	/**
+	 * @param list<string> $folders mount points
+	 * @return list<int> the ids of the team folders there, and of what is shared out of them
+	 */
+	public function teamFolders(array $folders): array {
+		$roots = array_column(iterator_to_array($this->files->getDistinctMounts(), false), 'overridden_root');
+		return array_values(array_filter($roots, fn (int $root): bool => $this->mountedAt($root, $folders)));
+	}
+
+	/** Whether «IA» doesn't read the folder or file $id: ever, or by itself unless $byHand. */
+	private function closed(int $id, bool $byHand = false): bool {
+		return $this->mountedAt($id, [self::RECURSOS_HUMANOS, ...($byHand ? [] : $this->protected->all())]);
+	}
+
+	/**
+	 * Whether some member's Files have the folder or file $id at one of the mount points $folders, whole and exact, or in it.
+	 *
+	 * @param list<string> $folders
+	 */
+	private function mountedAt(int $id, array $folders): bool {
 		foreach ($this->mounts->getMountsForFileId($id) as $mount) {
-			if (preg_match(self::RECURSOS_HUMANOS_MOUNT, $mount->getMountPoint()) === 1) {
+			if (preg_match('#^/[^/]+/files/(.+)/$#', $mount->getMountPoint(), $at) === 1 && in_array($at[1], $folders, true)) {
 				return true;
 			}
 		}
@@ -267,21 +296,23 @@ class Access {
 		return $node instanceof Folder ? $node : null;
 	}
 
-	/** The file $fileId as $userId can open it now, or null. */
-	public function file(string $userId, int $fileId): ?File {
-		$node = $this->node($userId, $fileId, 'file');
+	/** The file $fileId as $userId can open it now, as node() opens it, or null. */
+	public function file(string $userId, int $fileId, bool $byHand = false): ?File {
+		$node = $this->node($userId, $fileId, 'file', $byHand);
 		return $node instanceof File ? $node : null;
 	}
 
 	/**
 	 * The file or folder $id as the first person whose Files hold it can open it now, for the index to read (ADR 0008),
-	 * or null: one in a trash bin, an old version, one only the Recordings account has, or one in «Recursos Humanos».
+	 * or null: one in a trash bin, an old version, one only the Recordings account has, or one in «Recursos Humanos» or a
+	 * protected folder.
 	 */
 	public function anyones(int $id): ?Node {
-		// A job asks for minutes, and Nextcloud remembers where each file was and what each person had.
+		// A job asks for minutes, and Nextcloud remembers where each file was, what each person had and what was protected.
 		$this->setup->tearDown();
 		$this->mounts->clear();
-		if ($this->inRecursosHumanos($id)) {
+		$this->protected->refresh();
+		if ($this->closed($id)) {
 			return null;
 		}
 		foreach ($this->holders($id) as $userId) {
@@ -300,8 +331,8 @@ class Access {
 	}
 
 	/**
-	 * The files in someone's Files, some more than once, by their ids. Not those of «Recursos Humanos» nor the Recordings
-	 * account's; whether somebody can open one is anyones() to say.
+	 * The files in someone's Files, some more than once, by their ids. Not those of «Recursos Humanos», of the protected
+	 * folders nor the Recordings account's; whether somebody can open one is anyones() to say.
 	 *
 	 * @return iterable<int, ICacheEntry>
 	 */
@@ -309,7 +340,7 @@ class Access {
 		foreach (iterator_to_array($this->files->getDistinctMounts(), false) as $mount) {
 			$root = $mount['overridden_root'];
 			// A shared file or folder erased since, whose mount Nextcloud has not forgotten yet, has no holder.
-			if ($this->holders($root) !== [] && !$this->inRecursosHumanos($root)) {
+			if ($this->holders($root) !== [] && !$this->closed($root)) {
 				yield from $this->filesAt($root);
 			}
 		}

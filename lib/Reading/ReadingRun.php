@@ -207,13 +207,13 @@ class ReadingRun implements Kind {
 		$this->steps->ask($run, $this->readings->ask($document, $state['progress']));
 	}
 
-	/** The file, as an active member of the action's Editor group opens it; null when the Run can't go on: ended when the file is gone, else failed. */
+	/** The file, as an active member of the action's Editor group opens it; null when the Run can't go on: ended when the file is gone or protected, else failed. */
 	private function source(Run $run): ?File {
 		$fileId = (int)$run->getTarget();
 		$action = $this->actionMapper->byId((int)$run->getRule());
 		$actor = $action === null ? null : $this->actions->actor($action, $fileId);
 		$file = $actor === null ? null : $this->access->file($actor, $fileId);
-		if ($file === null && !$this->access->exists($fileId)) {
+		if ($file === null && (!$this->access->exists($fileId) || $this->access->isProtected($fileId))) {
 			$this->done($run);
 		} elseif ($file === null) {
 			$run->fail($action === null ? 'Se eliminó la acción automática.' : 'Nadie del grupo editor de la acción puede abrir el archivo.');
