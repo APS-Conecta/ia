@@ -51,8 +51,8 @@ use OCP\IUserSession;
 /**
  * «IA» over OCS, the API its own pages read (gestion-aio#162, API contract). Consumers send
  * `OCS-APIRequest: true`, which is also the CSRF protection, and get the OCS envelope back.
- * Every route is attribute-routed and rate-limited, and is either open to any signed-in person,
- * each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\Admin
+ * Every route answers 403 to whoever doesn't use «IA» (AccessMiddleware), is attribute-routed and rate-limited, and is
+ * either open to anyone who does, each action checking who may see what, or for those who administer «IA» alone, admins and the groups Settings\Admin
  * is delegated to, but for the Model switch, for admins alone (MetadataTest holds all of it).
  *
  * @psalm-import-type IaAction from ResponseDefinitions
@@ -331,7 +331,7 @@ class ApiController extends OCSController {
 	 * Turn «Escriba Virtual» on or off and limit it to groups
 	 *
 	 * @param bool $enabled Whether «Escriba Virtual» is on
-	 * @param list<string> $groups The ids of the groups it is limited to; none for all staff
+	 * @param list<string> $groups The ids of the groups it is limited to; none for everyone who uses «IA»
 	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 200: The settings, saved
@@ -367,7 +367,7 @@ class ApiController extends OCSController {
 	 * Turn «Buscar en documentos» on or off and limit it to groups; an answer in line for someone who can no longer use it is not written
 	 *
 	 * @param bool $enabled Whether «Buscar en documentos» is on
-	 * @param list<string> $groups The ids of the groups it is limited to; none for all staff
+	 * @param list<string> $groups The ids of the groups it is limited to; none for everyone who uses «IA»
 	 * @return DataResponse<Http::STATUS_OK, IaSearchSettings, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
 	 *
 	 * 200: The settings, saved

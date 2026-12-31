@@ -55,6 +55,8 @@ class Settings {
 	private const FULL_TEXT = 'fulltextsearch_elasticsearch';
 	/** The «IA» contract's time of the suite's nightly backup, HH:MM in UTC, written by the installer once the install is done. */
 	private const BACKUP_TIME = 'backup_time';
+	/** The ids of the groups that use «IA», written once by the installer (CONTEXT.md); a server may have none yet. */
+	private const IA_GROUPS = 'ia_groups';
 	private const ESCRIBA_ENABLED = 'escriba_enabled';
 	private const ESCRIBA_GROUPS = 'escriba_groups';
 	private const SEARCH_ENABLED = 'search_enabled';
@@ -93,12 +95,17 @@ class Settings {
 		$this->appConfig->setValueInt(Application::APP_ID, self::PRESET, $id);
 	}
 
+	/** @return ?list<string> the ids of the groups that use «IA» beside Nextcloud's admins; null while nobody gave the list, which is not an empty one */
+	public function iaGroups(): ?array {
+		return $this->appConfig->hasKey(Application::APP_ID, self::IA_GROUPS) ? array_values($this->appConfig->getValueArray(Application::APP_ID, self::IA_GROUPS)) : null;
+	}
+
 	/** Whether «Escriba Virtual» is on: it is until an admin turns it off. */
 	public function escribaEnabled(): bool {
 		return $this->appConfig->getValueBool(Application::APP_ID, self::ESCRIBA_ENABLED, true);
 	}
 
-	/** @return list<string> the ids of the groups «Escriba Virtual» is limited to, as the admin saved them; none is all staff */
+	/** @return list<string> the ids of the groups «Escriba Virtual» is limited to, as the admin saved them; none is everyone who uses «IA» */
 	public function escribaGroups(): array {
 		return array_values($this->appConfig->getValueArray(Application::APP_ID, self::ESCRIBA_GROUPS));
 	}
@@ -336,7 +343,7 @@ class Settings {
 	}
 
 	/**
-	 * Saves «Escriba Virtual»'s section: on or off, and the groups it is limited to (none: all staff).
+	 * Saves «Escriba Virtual»'s section: on or off, and the groups it is limited to (none: everyone who uses «IA»).
 	 *
 	 * @param array<mixed> $groups
 	 * @throws Refused when a group doesn't exist

@@ -9,26 +9,36 @@ namespace OCA\Ia\Dashboard;
 use DateTimeImmutable;
 use DateTimeZone;
 use IntlDateFormatter;
+use OCA\Ia\Access\Access;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\Bulletin\Editions;
 use OCP\Dashboard\IAPIWidgetV2;
+use OCP\Dashboard\IConditionalWidget;
 use OCP\Dashboard\IIconWidget;
 use OCP\Dashboard\Model\WidgetItem;
 use OCP\Dashboard\Model\WidgetItems;
 use OCP\IURLGenerator;
+use OCP\IUserSession;
 
 /**
  * The «Boletines» Dashboard widget (gestion-aio#162, Dashboard): the latest Editions the person can
- * see, «Edición atrasada» while a newer one of its Bulletin failed or is late.
+ * see, «Edición atrasada» while a newer one of its Bulletin failed or is late. Only for whoever uses «IA» (ADR 0009).
  */
-class BulletinsWidget implements IAPIWidgetV2, IIconWidget {
+class BulletinsWidget implements IAPIWidgetV2, IConditionalWidget, IIconWidget {
 	/** Where a Resumen with no sentence end inside is cut: its last whole word before this. */
 	private const SENTENCE_LIMIT = 160;
 
 	public function __construct(
 		private Editions $editions,
 		private IURLGenerator $url,
+		private IUserSession $session,
+		private Access $access,
 	) {
+	}
+
+	public function isEnabled(): bool {
+		$user = $this->session->getUser();
+		return $user !== null && $this->access->uses($user->getUID());
 	}
 
 	public function getId(): string {

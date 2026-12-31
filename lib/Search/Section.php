@@ -39,7 +39,7 @@ class Section {
 	/**
 	 * Saves who uses it, and ends without an Answer the Runs of whoever no longer does: the Model writes nothing for them.
 	 *
-	 * @param array<mixed> $groups the ids of the groups it is limited to, none for all staff
+	 * @param array<mixed> $groups the ids of the groups it is limited to, none for everyone who uses «IA»
 	 * @throws Refused when a group doesn't exist
 	 */
 	public function save(bool $enabled, array $groups): void {

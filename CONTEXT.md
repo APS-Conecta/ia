@@ -6,9 +6,24 @@ Reader (lector), the containers that turn a file into Passages, is here «the su
 ## Language
 
 **«IA»**:
-The suite's own app that staff open from the menu to review documents, read Bulletins and turn
+The suite's own app that whoever uses it opens from the menu to review documents, read Bulletins and turn
 Meetings into Actas.
 _Avoid_: copiloto, chat
+
+**«Quiénes usan «IA»»** (who uses «IA»):
+Nextcloud's admins (the members of its group `admin`), always, and the members of the groups of one list, `ia_groups`,
+asked of Nextcloud at each request. With no list, as on a server whose installer gave none, everybody uses it; an empty
+list is another thing: then only the admins do. For anyone else «IA» is closed: its page says so, its routes answer 403,
+and the menu, Files and the Dashboard have nothing of it. What is theirs stays, and «IA» still notes the changes they
+make to files.
+
+**Starting lists** (listas de partida):
+The two keys of the «IA» contract (gestion-aio's `CONTEXT.md` has the others) that the installer writes into «IA»'s app
+config once and never again, since the centre changes them:
+- `ia_groups` (array): the ids of the groups that use «IA» beside the admins:
+  `["cat-jefaturas", "role-secretario-direccion"]`.
+- `protected_folders` (array): the team folders that start protected (APS-Conecta/ia#313), each by its mount point,
+  written as the `folder` of an `escriba_teams` entry: `["Unidades/Dirección", "Unidades/Subdirección"]`.
 
 **«Recursos Humanos» folder** (carpeta Recursos Humanos):
 The suite's team folder Unidades/Recursos Humanos, where the «Recursos Humanos» app keeps personnel records. «IA»
@@ -252,7 +267,7 @@ _Avoid_: maintenance window, night batch
 **«Configuración»**:
 Where those who administer «IA» set it up and see how it is doing, at the foot of its menu: Nextcloud's admins and
 the groups «IA»'s page in Nextcloud's administration is delegated to. Its tabs are «General»,
-«Buscar en documentos», «Escriba Virtual» and «Estado». The rest of the staff see only the microphone of their browser
+«Buscar en documentos», «Escriba Virtual» and «Estado». The rest of those who use «IA» see only the microphone of their browser
 and the Destinations they can open.
 _Avoid_: ajustes, settings page
 

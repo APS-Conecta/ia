@@ -90,8 +90,20 @@ class MetadataTest extends TestCase {
 		self::assertGreaterThan(0, $checked);
 	}
 
-	/** «IA» is in everyone's menu: the page is open to every signed-in person. */
-	public function testThePageIsOpenToEveryone(): void {
+	/**
+	 * «IA» has one door, AccessMiddleware, which Nextcloud puts before every route of every controller here
+	 * (APS-Conecta/ia#310). WhoUsesTest asks each route of ApiController and the page as someone without access: a
+	 * route anywhere else fails here until that test asks it too.
+	 */
+	public function testEveryRouteIsOneThatWhoUsesTestAsks(): void {
+		$controllers = array_map(static fn (string $path): string => basename($path, '.php'), glob(self::APP_DIR . '/lib/Controller/*.php'));
+		self::assertSame(['ApiController', 'PageController'], $controllers);
+		self::assertSame(['index'], array_map(static fn (ReflectionMethod $method): string => $method->getName(), $this->actions(PageController::class)));
+		self::assertStringContainsString('$context->registerMiddleware(AccessMiddleware::class);', (string)file_get_contents(self::APP_DIR . '/lib/AppInfo/Application.php'));
+	}
+
+	/** Nextcloud's own check lets every signed-in person reach the page: AccessMiddleware says who opens it. */
+	public function testThePageIsNotForNextcloudsAdminsAlone(): void {
 		foreach ($this->actions(PageController::class) as $method) {
 			self::assertCount(1, $method->getAttributes(NoAdminRequired::class),
 				PageController::class . '::' . $method->getName() . ' must be #[NoAdminRequired]');
@@ -100,7 +112,7 @@ class MetadataTest extends TestCase {
 
 	/**
 	 * Every OCS route is routed by its attribute and rate-limited, and is either open to every
-	 * signed-in person, each action checking who may see what, or for those who
+	 * person who uses «IA», each action checking who may see what, or for those who
 	 * administer «IA» alone, admins and the groups Settings\Admin is delegated to; never both. The Model switch is
 	 * for Nextcloud's admins alone, so it carries neither (APS-Conecta/ia#134). An attribute deleted
 	 * from one method is a route that is gone, admin-only or unbounded, silently (farmacia's gate).

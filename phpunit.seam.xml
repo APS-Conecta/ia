@@ -30,6 +30,7 @@
             <file>tests/seam/ReadsAsIaAccountTest.php</file>
             <file>tests/seam/TopicsTest.php</file>
             <file>tests/seam/UpkeepTest.php</file>
+            <file>tests/seam/WhoUsesTest.php</file>
         </testsuite>
         <testsuite name="suite-2">
             <file>tests/seam/ActaAnteriorTest.php</file>
