@@ -19,6 +19,7 @@ declare(strict_types=1);
  * one with «IMPOSIBLE», which is refused. While the file `hold` is there it holds
  * each text, with the file `late` there it takes the seconds that one says, after as many as the file `limit` says it
  * refuses them all, and with the file `once` there it refuses the next one, whatever it says, and deletes the file.
+ * The file `options` gets the options each text came with, one JSON object per line.
  *
  * As the Model itself (IndexTestCase) it says what the file `answer` holds, or «OK», and leaves what it was asked in the
  * file `prompt`. While a test locks the file `lock` it keeps the answer back, and with the file `down` there it gives none.
@@ -71,6 +72,7 @@ switch ($path) {
 		say(['model' => $model, 'response' => 'Hola', 'done' => true]);
 		break;
 	case '/api/embed':
+		file_put_contents("$dir/options", json_encode($asked['options'] ?? null) . "\n", FILE_APPEND);
 		while (file_exists("$dir/hold")) {
 			usleep(100_000);
 			clearstatcache();
