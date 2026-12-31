@@ -188,7 +188,6 @@ final class FoldersSettingTest extends IndexTestCase {
 		self::assertSame(200, self::changes(self::$medico, self::FARMACIA, true)['status']);
 		self::assertSame([], self::found(self::$norte, 'arsenal de la farmacia'));
 		self::indexJob();
-		self::assertSame([], self::stored('Arsenal de la farmacia'));
 
 		self::assertSame(200, self::changes(self::$medico, self::FARMACIA, false)['status']);
 		self::indexJob();

@@ -40,9 +40,9 @@ folder shows there as «Siempre protegida».
 _Avoid_: carpeta privada, carpeta excluida
 
 **Responsible for a folder** (quien responde por una carpeta):
-A team's jefatura, for that team's folder; Dirección, for any other team folder. Dirección and Subdirección may change any.
-«Carpetas» shows the role («Jefatura de Farmacia», «Dirección»), never a person's name, and lists only the team folders that
-the person can open: of any other it says nothing, and answers as if it weren't there.
+A team's jefatura, for that team's folder; Dirección, for its own, for Subdirección's and for any of no team. Dirección and
+Subdirección may change any. «Carpetas» shows the role («Jefatura de Farmacia», «Dirección»), never a person's name, and
+lists only the team folders that the person can open: of any other it says nothing, and answers as if it weren't there.
 _Avoid_: dueño, propietario
 
 ### Reviews
