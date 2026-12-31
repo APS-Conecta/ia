@@ -112,7 +112,7 @@ final class DocumentListTest extends IndexTestCase {
 		self::transfer(self::$directora, 'MOVE', 'Clínica/Acta tres.txt', 'Unidades/Recursos Humanos/Acta tres.txt');
 		self::transfer(self::$directora, 'MOVE', 'Clínica/Carpeta', 'Carpeta');
 		array_push(self::$put, 'Dirección/Acta dos.txt', 'Unidades/Recursos Humanos/Acta tres.txt');
-		self::protect(self::FARMACIA);
+		self::protectedFolders(self::FARMACIA);
 		// The web server keeps app config for some seconds.
 		self::until(static fn (): bool => self::documentList(self::$medico)['count'] === 0, 'the folder is protected');
 		$left = static function (string $when): void {
@@ -137,7 +137,7 @@ final class DocumentListTest extends IndexTestCase {
 		self::indexJob();
 		self::assertSame(['Clínica' => 1, 'Vacunatorio' => 1], array_column(self::documentList(self::$medico)['teams'], 'count', 'name'));
 
-		self::protect('Clínica/Vacunatorio');
+		self::protectedFolders('Clínica/Vacunatorio');
 		self::until(static fn (): bool => self::documentList(self::$medico)['count'] === 1, 'the folder inside is protected');
 		self::assertSame(['Acta del comité.txt'], array_keys(self::seen(self::$medico)));
 
@@ -235,11 +235,6 @@ final class DocumentListTest extends IndexTestCase {
 	private static function put(string $path, string $text, ?int $modified = null): int {
 		self::$put[] = $path;
 		return self::upload(self::$directora, $path, "$text\n" . self::$tag, $modified);
-	}
-
-	/** Writes the list of protected folders, as the installer does. */
-	private static function protect(string ...$folders): void {
-		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
 	}
 
 	/** @return array<string, array{string, string, string, string}> the folder, type, team and date of each document $person lists, by its name */

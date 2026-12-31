@@ -7,6 +7,7 @@
 // and what an Answer says is stubbed (APS-Conecta/ia#214).
 
 const { expect } = require('@playwright/test')
+const { randomBytes } = require('node:crypto')
 const { changeAnswer, go, hold, refused, shows } = require('./escriba')
 const { fileId, fits, login, notice, occ, ocsAnswer, open, put, sidebar, test, undo } = require('./instance')
 
@@ -14,6 +15,8 @@ const { fileId, fits, login, notice, occ, ocsAnswer, open, put, sidebar, test, u
 const ME = /\/api\/v1\/me$/
 /** A question, and the text around a quote. */
 const SEARCH = /\/api\/v1\/search$/
+/** The team folders the person can pick. */
+const FOLDERS = /\/api\/v1\/search\/folders$/
 /** A look at a question. */
 const QUESTIONS = /\/api\/v1\/questions\/\d+$/
 /** The person's topics, all of them or one, and what brings back those erased. */
@@ -32,8 +35,8 @@ const SOURCE = { quote: 'Cita de prueba.', fileId: 1, position: 0, etag: 'etag-d
 
 /** A stub's Answer that is still in line, after two others. */
 const WAITING = { state: 'waiting', ahead: 2, statements: [] }
-/** A question with two Answer sources and $answer, as the server gives it, for a stub. */
-const asked = (answer, passages = [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `prueba-${id}.txt` })), id = 7) => ocsAnswer({ id, question: QUESTION, searched: QUESTION, passages, answer: { ahead: null, statements: [], ...answer } })
+/** A question with two Answer sources and $answer, as the server gives it, for a stub; $where says the folders picked and those left out. */
+const asked = (answer, passages = [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `prueba-${id}.txt` })), id = 7, where = {}) => ocsAnswer({ id, question: QUESTION, searched: QUESTION, passages, answer: { ahead: null, statements: [], ...answer }, folders: null, leftOut: [], ...where })
 /** Longer than the page's 5 seconds between two looks. */
 const LOOKED = 15_000
 
@@ -69,6 +72,12 @@ const topics = (page, heading) => page.getByRole('list', { name: heading, exact:
 const erase = (page, question) => page.getByRole('button', { name: `Borrar: ${question}`, exact: true })
 /** Where a person without topics is told so. */
 const noTopics = (page) => page.getByText('Aquí verás tus preguntas', { exact: true })
+
+/** The button that says where a question is searched, and opens the list to pick from. */
+const where = (page, name = /^Buscar en: /) => page.getByRole('button', { name, exact: true })
+/** What is said of the folders left out. */
+const leftOut = (page) => page.getByText(/^No se buscó en /)
+const seeFolders = (page) => page.getByRole('link', { name: 'Ver carpetas', exact: true })
 
 const startOver = (page) => page.getByRole('button', { name: 'Nueva pregunta', exact: true }).click()
 
@@ -839,4 +848,155 @@ test('what the server refuses about the topics is said, and the list shows what 
 	await undo(page).click()
 	await shows(page, 'No se pudo deshacer.')
 	await expect(noTopics(page)).toBeVisible()
+})
+
+test('a person picks a folder for a question, its follow-up keeps it, and the page says which one was left out', async ({ page, who }) => {
+	const suffix = randomBytes(3).toString('hex')
+	const group = `equipo-${suffix}`
+	const [some, farmacia, direccion] = ['SOME', 'Farmacia', 'Dirección'].map((name) => `Unidades/${name} ${suffix}`)
+	const named = (path) => path.replace('/', ' / ')
+	occ(['group:add', group])
+	occ(['group:adduser', group, who.uid])
+	const folders = [some, farmacia, direccion].map((path) => {
+		const id = occ(['groupfolders:create', path]).trim()
+		occ(['groupfolders:group', id, group, 'read', 'write'])
+		return id
+	})
+	occ(['config:app:set', 'ia', 'protected_folders', '--type=array', `--value=${JSON.stringify([direccion])}`])
+	const says = `No se buscó en ${named(direccion)}: está protegida.`
+	try {
+		await indexed(who, `${farmacia}/reglamento de farmacia.txt`, LAW)
+		await indexed(who, `${some}/reglamento de some.txt`, LAW)
+		await indexed(who, 'reglamento propio.txt', LAW)
+		await login(page, who, '#buscar')
+
+		await test.step('it starts with all that is theirs', async () => {
+			await expect(where(page)).toHaveText('Buscar en: todas mis carpetas')
+			await expect(where(page)).toHaveAttribute('aria-expanded', 'false')
+			await expect(page.getByRole('checkbox')).toHaveCount(0)
+			await ask(page, QUESTION)
+			await expect(sources(page)).toHaveCount(3)
+			await expect(leftOut(page)).toHaveText(says)
+			await expect(seeFolders(page), 'only for those who administer «IA»').toHaveCount(0)
+			await expect(where(page), 'a topic keeps its folders').toHaveCount(0)
+			await expect(page.getByText(/^Buscar en: /)).toHaveCount(0)
+		})
+
+		await test.step('with one picked, the others are not searched', async () => {
+			await startOver(page)
+			await where(page).click()
+			await expect(where(page)).toHaveAttribute('aria-expanded', 'true')
+			const list = page.getByRole('group', { name: 'Carpetas en las que buscar', exact: true })
+			await expect(list.getByRole('checkbox')).toHaveCount(2)
+			await list.getByText(named(farmacia), { exact: true }).click()
+			await expect(list.getByRole('checkbox', { name: named(farmacia), exact: true })).toBeChecked()
+			await expect(where(page)).toHaveText('Buscar en: 1 carpeta')
+			await ask(page, QUESTION)
+			await expect(sources(page)).toHaveCount(1)
+			await expect(sources(page).getByText('reglamento de farmacia.txt', { exact: true })).toBeVisible()
+			await expect(leftOut(page)).toHaveText(says)
+		})
+
+		await test.step('a follow-up says its topic\'s folder and searches there', async () => {
+			await expect(page.getByText(`Buscar en: ${named(farmacia)}`, { exact: true })).toBeVisible()
+			await ask(page, FOLLOW_UP, next(page))
+			await expect(turn(page, FOLLOW_UP)).toBeFocused()
+			await expect(sources(turn(page, FOLLOW_UP))).toHaveCount(1)
+		})
+
+		await test.step('«Nueva pregunta» starts with all again, and 0 results say it too', async () => {
+			await startOver(page)
+			await expect(where(page)).toHaveText('Buscar en: todas mis carpetas')
+			await ask(page, 'xilófono')
+			await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible()
+			await expect(leftOut(page)).toHaveText(says)
+		})
+	} finally {
+		occ(['config:app:delete', 'ia', 'protected_folders'])
+		folders.forEach((id) => occ(['groupfolders:delete', '--force', id]))
+		occ(['group:delete', group])
+	}
+})
+
+test('the folders are picked with the keyboard alone at 320 px, where nothing overlaps nor scrolls sideways', async ({ page, admin }) => {
+	const long = `Unidades/${'esterilización_'.repeat(5)}central`
+	const folders = [{ id: 11, path: long }, { id: 12, path: 'Protocolos' }]
+	let reply = asked({ state: 'failed' }, undefined, 7, { folders: [long, 'Protocolos'], leftOut: ['Unidades/Dirección', long] })
+	const sent = []
+	await page.route(FOLDERS, (route) => route.fulfill(ocsAnswer({ folders })))
+	await page.route(SEARCH, (route) => {
+		sent.push(route.request().postDataJSON().folders)
+		return route.fulfill(reply)
+	})
+	await page.setViewportSize({ width: 320, height: 640 })
+	await login(page, admin, '#buscar')
+	const neat = async (what) => {
+		expect(await fits(page), `${what} fits`).toBe(true)
+		expect(await covered(page, 'main'), what).toEqual([])
+	}
+	const box = (path) => page.getByRole('checkbox', { name: path.replace('/', ' / '), exact: true })
+
+	await test.step('they are ticked and unticked with the space bar', async () => {
+		await tabTo(page, where(page))
+		await page.keyboard.press('Enter')
+		await expect(where(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(page.getByText('Si no eliges ninguna, busco en todas, en tus archivos y en lo que comparten contigo.', { exact: true })).toBeVisible()
+		for (const [path, says] of [[long, '1 carpeta'], ['Protocolos', '2 carpetas']]) {
+			await tabTo(page, box(path))
+			await page.keyboard.press('Space')
+			await expect(box(path)).toBeChecked()
+			await expect(where(page)).toHaveText(`Buscar en: ${says}`)
+		}
+		await neat('the list')
+	})
+
+	await test.step('they are sent, and the page says those left out and where they are changed', async () => {
+		await ask(page, QUESTION)
+		await expect(sources(page)).toHaveCount(2)
+		expect(sent).toEqual([[11, 12]])
+		await expect(leftOut(page)).toHaveText(`No se buscó en Unidades / Dirección ni ${long.replace('/', ' / ')}: están protegidas.`)
+		await expect(page.getByText(`Buscar en: ${long.replace('/', ' / ')}, Protocolos`, { exact: true })).toBeVisible()
+		await neat('the sources')
+	})
+
+	await test.step('with none of them left, the topic says so', async () => {
+		reply = asked({ state: 'none' }, [], 8, { folders: [] })
+		await ask(page, FOLLOW_UP, next(page))
+		await expect(page.getByText('Ya no puedo buscar en las carpetas que elegiste.', { exact: true })).toBeVisible()
+		await neat('no result')
+	})
+
+	await test.step('«Ver carpetas» leads whoever administers «IA» to them', async () => {
+		await expect(seeFolders(page)).toHaveCount(1)
+		await seeFolders(page).press('Enter')
+		await expect(page.getByRole('heading', { name: 'Carpetas', exact: true })).toBeVisible()
+	})
+
+	await test.step('unticked, it is all again; and what the server refuses is said', async () => {
+		await go(page, '#buscar')
+		await where(page).click()
+		await box('Protocolos').press('Space')
+		await expect(where(page)).toHaveText('Buscar en: 1 carpeta')
+		await box('Protocolos').press('Space')
+		await expect(where(page)).toHaveText('Buscar en: todas mis carpetas')
+		reply = { status: 404, json: refused('No encontramos esa carpeta, o ya no puedes abrirla.') }
+		await ask(page, QUESTION)
+		await expect(page.getByText('No encontramos esa carpeta, o ya no puedes abrirla.', { exact: true })).toBeVisible()
+		expect(sent.at(-1)).toBeNull()
+	})
+})
+
+test('without a folder to pick, or when they do not load, a question is searched in all, with no button', async ({ page, who }) => {
+	await page.route(SEARCH, (route) => route.fulfill(asked({ state: 'failed' })))
+	for (const reply of [ocsAnswer({ folders: [] }), { status: 500, body: '' }]) {
+		await page.route(FOLDERS, (route) => route.fulfill(reply))
+		const answered = page.waitForResponse(FOLDERS)
+		await (page.url() === 'about:blank' ? login(page, who, '#buscar') : open(page, '#buscar'))
+		await (await answered).finished()
+		await expect(where(page)).toHaveCount(0)
+		await ask(page, QUESTION)
+		await expect(sources(page)).toHaveCount(2)
+		await expect(leftOut(page)).toHaveCount(0)
+		await page.unroute(FOLDERS)
+	}
 })

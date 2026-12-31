@@ -15,6 +15,7 @@ use ZipArchive;
  */
 abstract class IndexTestCase extends SeamTestCase {
 	protected const SEARCH = '/apps/ia/api/v1/search';
+	protected const SEARCH_FOLDERS = self::SEARCH . '/folders';
 	protected const QUESTIONS = '/apps/ia/api/v1/questions/';
 	protected const TOPICS = '/apps/ia/api/v1/topics';
 	protected const DOCUMENT_LIST = '/apps/ia/api/v1/document-list';
@@ -140,6 +141,11 @@ abstract class IndexTestCase extends SeamTestCase {
 		foreach ($groups as $group) {
 			self::occ('groupfolders:group', (string)self::$folders[$name], $group, ...self::PERMISSIONS);
 		}
+	}
+
+	/** Writes the list of protected folders, by their mount points, as the installer does. */
+	protected static function protectedFolders(string ...$folders): void {
+		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
 	}
 
 	/** Has the médico not open the folder $name of «Clínica», which stays one of his team folders. */
