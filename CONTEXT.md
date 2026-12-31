@@ -99,10 +99,10 @@ folders, each with its Reading and latest Review.
 A group whose members jointly own Bulletins and Automatic actions.
 
 **Editor** (editor):
-A member of an Editor group.
+A member of an Editor group who uses «IA».
 
 **Reader** (lector):
-A member of a group that a Bulletin is for.
+A member of a group that a Bulletin is for, who uses «IA».
 
 **IA account** (cuenta «IA»):
 The account «IA» creates, disabled for login, that a Bulletin marked to read as it reads its Sources as: a member of

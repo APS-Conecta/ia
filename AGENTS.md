@@ -33,7 +33,8 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   stand-in `tests/seam/fixtures/engine.php`. The classes of `IndexTestCase` take what the Model writes from it too, but
   for AnswersTest's one test of the real Model. A suite's reader that takes its time on demand comes from
   `tests/seam/fixtures/reader.php`, which can also pass each document on to the harness's own reader and count them.
-  AnswersTest, SearchTest, UpkeepTest and MeaningTest also ask Elasticsearch itself, for what must not be in the index.
+  AnswersTest, SearchTest, UpkeepTest, MeaningTest and ProtectedFoldersTest also ask Elasticsearch itself, for what must
+  not be in the index.
   Seam 2, `tests/browser/`, is headless Chromium (Playwright) on «IA»'s page in the same kind of instance, a synthetic
   meeting WAV as the microphone: it acts as a person does and may assert what the page shows and the requests it sends;
   a server answer or browser API it needs outside the instance's control is stubbed in the test (`page.route`,
