@@ -29,7 +29,7 @@ class Search {
 	private const PASSAGES = 6;
 	/** What meaning weighs against words, from 0 to 1, as measured (APS-Conecta/ia#209). */
 	public const MEANING = 0.8;
-	/** The least likeness, a cosine, of a question's nearest passage for it to find by meaning: bge-m3 gives less to one on another matter. */
+	/** The least likeness, a cosine, of a question's nearest passage for it to find by meaning: it keeps out most questions on another matter, not all (APS-Conecta/ia#317). */
 	public const LIKENESS = 0.47;
 	/** The constant of reciprocal rank fusion: how fast a rank's share falls (Cormack et al., 2009). */
 	private const FUSION = 60;
