@@ -77,11 +77,8 @@ final class SearchTest extends IndexTestCase {
 		$file = self::indexed(self::$directora, 'Clínica/Reservado/sumario.txt', 'Sumario administrativo por extravío.');
 		self::assertSame([$file], self::found(self::$medico, 'sumario administrativo'));
 
-		$clinica = (string)self::$folders['Clínica'];
-		$medicos = self::group(self::$medico);
-		self::occ('groupfolders:group', $clinica, $medicos, 'read');
-		self::occ('groupfolders:permissions', $clinica, '--enable');
-		self::occ('groupfolders:permissions', $clinica, '--user', self::$medico, 'Reservado', '--', '-read');
+		self::occ('groupfolders:group', (string)self::$folders['Clínica'], self::group(self::$medico), 'read');
+		self::keptFromHim('Reservado');
 		self::assertSame([], self::found(self::$medico, 'sumario administrativo'));
 		self::index($file);
 		self::assertSame([$file], self::found(self::$directora, 'sumario administrativo'), 'read as someone who can open it');

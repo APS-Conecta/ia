@@ -47,18 +47,18 @@ final class MeaningTest extends IndexTestCase {
 
 	public function testAQuestionThatSharesNoWordWithAPassageFindsItOnceItHasItsVector(): void {
 		$file = self::put('Clínica/archivo.txt', self::MEANING);
-		self::put('Clínica/casino.txt', 'El casino sirve el almuerzo desde las doce y media.');
+		$other = self::put('Clínica/casino.txt', 'El casino sirve el almuerzo desde las doce y media.');
 		self::assertSame([], self::found(self::$medico, self::QUESTION));
 		self::assertSame([$file], self::found(self::$medico, 'antecedentes médicos'), 'by its words at once');
 		self::indexJob();
-		self::assertFoundByMeaning([$file], self::$medico);
+		self::assertFoundByMeaning([$file, $other], self::$medico);
 		self::assertSame([], self::found(self::$medico, self::NOBODY), 'nothing is near it');
 
 		// A move keeps its vector, and a change of the file makes another.
 		self::folder(self::$directora, 'Clínica/otra');
 		self::transfer(self::$directora, 'MOVE', 'Clínica/archivo.txt', 'Clínica/otra/archivo.txt');
 		self::indexJob();
-		self::assertFoundByMeaning([$file], self::$medico);
+		self::assertFoundByMeaning([$file, $other], self::$medico);
 		self::assertSame('/Clínica/otra', self::ask(self::$medico, self::QUESTION)[0]['folder']);
 		self::put('Clínica/otra/archivo.txt', 'La bicicleta se estaciona junto al portón norte.');
 		self::indexJob();
@@ -133,6 +133,24 @@ final class MeaningTest extends IndexTestCase {
 		self::assertGreaterThanOrEqual(self::LATE, microtime(true) - $asked, 'the vector was late');
 	}
 
+	public function testTheNearestPassageThatItsPersonCanOpenDecidesWhetherAQuestionFindsByMeaning(): void {
+		self::embeddingsAt(self::standInModel('uno'));
+		self::folder(self::$directora, 'Clínica/aparte');
+		// More passages than a search looks at, each as near as can be.
+		$closed = self::put('Clínica/aparte/cerrado.txt', self::articles(51));
+		$under = self::put('Clínica/lejos.txt', 'PARECIDO 44.');
+		self::keptFromHim('aparte');
+		self::indexJob();
+		self::until(static fn (): bool => self::found(self::$directora, self::NOBODY) === array_fill(0, 6, $closed), 'the search goes by meaning too', self::SHOWS);
+		$asked = self::textsAsked();
+		self::assertSame([], self::found(self::$medico, self::NOBODY), 'what he can\'t open brings him nothing');
+		self::assertSame($asked + 1, self::textsAsked(), 'his question had its vector');
+
+		$near = self::put('Clínica/cerca.txt', 'PARECIDO 50.');
+		self::indexJob();
+		self::assertSame([$near, $under], self::found(self::$medico, self::NOBODY));
+	}
+
 	public function testARenamedFileIsFoundByItsNewNameWhichTheIndexDoesNotHold(): void {
 		self::embeddingsAt(self::standInModel('uno'));
 		$file = self::put('Clínica/pauta.txt', 'El vacunatorio abre a las ocho.');
@@ -152,8 +170,8 @@ final class MeaningTest extends IndexTestCase {
 		self::indexJob();
 		// Its own twice, between them the check that the engine takes another text, and the text that keeps the model loaded.
 		self::assertSame($asked + 4, self::textsAsked());
-		self::assertSame([$file], self::found(self::$medico, 'VIOLETA'));
-		self::assertSame([$other], $byMeaning());
+		self::assertSame([$file, $other], self::found(self::$medico, 'VIOLETA'));
+		self::assertSame([$other, $file], $byMeaning());
 		$held = json_encode(self::elastic('POST', 'ia-passages-*/_search', ['size' => 100]), JSON_UNESCAPED_UNICODE);
 		self::assertStringContainsString('El vacunatorio abre', $held);
 		self::assertStringNotContainsString('VIOLETA', $held);
@@ -185,9 +203,7 @@ final class MeaningTest extends IndexTestCase {
 		self::indexJob();
 		// She can open nine and a search gives six: he, whom three are kept from, gets the other six.
 		$his = array_diff_key($files, ['Dirección/acta.txt' => 0, 'propio.txt' => 0, 'Clínica/reservado/cerrado.txt' => 0]);
-		$clinica = (string)self::$folders['Clínica'];
-		self::occ('groupfolders:permissions', $clinica, '--enable');
-		self::occ('groupfolders:permissions', $clinica, '--user', self::$medico, 'reservado', '--', '-read');
+		self::keptFromHim('reservado');
 		self::assertFoundByMeaning(array_values($his), self::$medico);
 		self::assertCount(6, self::found(self::$directora, self::QUESTION));
 
@@ -233,7 +249,7 @@ final class MeaningTest extends IndexTestCase {
 			self::indexJob();
 			return self::withVector('uno', $many) === 101;
 		}, 'every passage has its vector'));
-		self::assertSame([$renamed], self::found(self::$medico, 'VIOLETA'));
+		self::assertSame($renamed, self::found(self::$medico, 'VIOLETA')[0]);
 		$asked = self::textsAsked();
 		self::atNight(static fn () => self::indexJob());
 		self::assertSame($asked + 1, self::textsAsked(), 'the next night, only the text that keeps the model loaded');

@@ -14,8 +14,9 @@ declare(strict_types=1);
  * The Model's tag says how it behaves: `lleno:` finds the disk full, `cortado:` stops half-way,
  * `mudo:` downloads and doesn't answer; any other works. One with `fijo` in it can't be deleted.
  *
- * It is an embedding model too (MeaningTest): every text gets the same vector, of 8 numbers, but one with «VIOLETA» in it,
- * whose own is like no other's, and one with «IMPOSIBLE» in it, which is refused. While the file `hold` is there it holds
+ * It is an embedding model too (MeaningTest): every text gets the same vector, of 8 numbers, but one with «PARECIDO 44» in
+ * it, whose own has a cosine of 0.44 to that one, or of what it says, one with «VIOLETA», whose cosine to that one is 0, and
+ * one with «IMPOSIBLE», which is refused. While the file `hold` is there it holds
  * each text, with the file `late` there it takes the seconds that one says, after as many as the file `limit` says it
  * refuses them all, and with the file `once` there it refuses the next one, whatever it says, and deletes the file.
  *
@@ -81,7 +82,8 @@ switch ($path) {
 			say(['error' => 'failed to encode response: json: unsupported value: NaN']);
 			break;
 		}
-		say(['model' => $model, 'embeddings' => [str_contains($text, 'VIOLETA') ? [0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5] : [0.5, 0.5, 0.5, 0.5, 0, 0, 0, 0]]]);
+		$likeness = preg_match('/PARECIDO (\d+)/', $text, $says) ? (int)$says[1] / 100 : (str_contains($text, 'VIOLETA') ? 0 : 1);
+		say(['model' => $model, 'embeddings' => [[...array_fill(0, 4, $likeness / 2), ...array_fill(0, 4, sqrt(1 - $likeness ** 2) / 2)]]]);
 		break;
 	case '/api/delete':
 		http_response_code(str_contains($model, 'fijo') ? 500 : 200);
