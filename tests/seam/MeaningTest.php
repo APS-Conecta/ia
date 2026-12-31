@@ -40,22 +40,9 @@ final class MeaningTest extends IndexTestCase {
 		self::emptied();
 		// What earlier tests, of other classes too, left in line.
 		self::sql('DELETE FROM *PREFIX*ia_index_files');
+		// A Review that waits for Off hours goes before the index at night.
+		self::sql("DELETE FROM *PREFIX*ia_runs WHERE state = 'waiting'");
 		self::embeddingsAt(self::$embeddings);
-	}
-
-	protected function tearDown(): void {
-		if ($this->status()->isFailure()) {
-			$log = array_filter(file('/var/www/html/data/nextcloud.log') ?: [], static fn (string $line): bool => str_contains($line, '"app":"ia"'));
-			$log = array_map(static fn (string $line): string => substr((string)preg_replace('/^.*?"message":/', '', $line), 0, 200), array_slice($log, -25));
-			fwrite(STDERR, "\nDEBUG " . $this->name() . "\n" . json_encode([
-				'runs' => self::sql("SELECT id, kind, state, off_hours, task_id FROM *PREFIX*ia_runs WHERE state IN ('waiting', 'working')"),
-				'pieces' => self::sql("SELECT id, state FROM *PREFIX*ia_pieces WHERE state = 'transcribing'"),
-				'files' => self::sql('SELECT i.*, f.path FROM *PREFIX*ia_index_files i LEFT JOIN *PREFIX*filecache f ON f.fileid = i.file_id ORDER BY state LIMIT 20'),
-				'config' => self::sql("SELECT configkey, configvalue FROM *PREFIX*appconfig WHERE appid = 'ia' AND configkey IN ('off_hours', 'backup_time', 'index_compared', 'embeddings')"),
-				'log' => $log,
-			], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
-		}
-		parent::tearDown();
 	}
 
 	public function testAQuestionThatSharesNoWordWithAPassageFindsItOnceItHasItsVector(): void {
