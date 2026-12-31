@@ -125,6 +125,7 @@ final class SearchQualityTest extends ToolTestCase {
 		foreach ([
 			'question 2 names no document' => ['documents' => []],
 			'question 2 names a document that is not there' => ['documents' => ['A', 'D']],
+			'question 2 is on the actas and quotes nothing' => ['quotes' => []],
 			'question 2 names a passage that is not there' => ['quotes' => ['A, 7' => 'the words']],
 			"question 2 quotes what its passage doesn't say" => ['quotes' => ['A, 1' => 'other words']],
 		] as $why => $wrong) {
