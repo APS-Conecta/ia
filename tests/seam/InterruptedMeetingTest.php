@@ -9,7 +9,8 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * Interrumpida Meetings (APS-Conecta/ia#62): the recording page sends a heartbeat, a Meeting whose
  * page stays silent for 2 minutes becomes Interrumpida at the run engine's next tick and keeps its
- * Pieces, «Continuar grabación» records on into it, and «Terminar y escribir el acta» ends it. Only
+ * Pieces, «Continuar grabación» records on into it, and «Terminar y escribir el acta» ends it. So does one whose
+ * Secretario no longer uses «IA» (APS-Conecta/ia#312), at the next tick. Only
  * the Acta written from a Piece waits for the Speech model; elsewhere a Piece only has to be there,
  * whatever its state.
  */
@@ -144,6 +145,37 @@ final class InterruptedMeetingTest extends SeamTestCase {
 		self::assertSame(['ready', 'Actas', [0]], [$written['state'], $written['acta']['folder'] ?? null, array_column($written['pieces'], 'sequence')]);
 		self::assertSame('done', $written['pieces'][0]['state']);
 		self::assertNotSame('', trim($written['pieces'][0]['text'] ?? ''), 'the Piece 0 has no text');
+	}
+
+	public function testAMeetingWhoseSecretarioLosesAccessIsInterrumpidaAtTheNextTickAndThereWhenTheyGetItBack(): void {
+		[$secretary, $meeting] = self::freshMeeting();
+		self::assertSame(201, self::putPiece($secretary, $meeting, 0, 0, 1_000, self::noAudio())['status']);
+		[$other, $otherMeeting] = self::freshMeeting();
+		$users = self::group($secretary, $other);
+		self::occ('config:app:set', 'ia', 'ia_groups', '--type=array', '--value=' . json_encode([$users]));
+		try {
+			$from = time();
+			self::assertSame([200, 200], [self::heartbeat($secretary, $meeting)['status'], self::heartbeat($other, $otherMeeting)['status']]);
+			self::occ('group:removeuser', $users, $secretary);
+			// The web server keeps app config in APCu for 3 s: until then the list is not there for it.
+			self::until(static fn (): bool => self::heartbeat($secretary, $meeting)['status'] === 403, '«IA» is closed to them');
+			$to = time();
+			self::tickIn(1);
+			self::assertSame('recording', self::meeting($other, $otherMeeting)['state'], 'a Meeting of someone who still uses «IA», as silent as theirs');
+
+			self::occ('group:adduser', $users, $secretary);
+			$kept = self::meeting($secretary, $meeting);
+			self::assertSame(['interrupted', [0], null], [$kept['state'], array_column($kept['pieces'], 'sequence'), $kept['endedAt']]);
+			self::assertFileExists(self::recordings() . "/$meeting/0.wav");
+			// It was cut when its page last answered, and ends by itself 7 days later, as any Interrumpida one.
+			self::assertGreaterThanOrEqual($from + self::FORGOTTEN, $kept['endsBy']);
+			self::assertLessThanOrEqual($to + self::FORGOTTEN, $kept['endsBy']);
+			self::assertSame([200, 'recording'], self::stateAfter(self::continueMeeting($secretary, $meeting)));
+		} finally {
+			self::occ('config:app:delete', 'ia', 'ia_groups');
+			$outside = self::person();
+			self::until(static fn (): bool => self::ocs($outside, 'GET', '/apps/ia/api/v1/me')['status'] === 200, '«IA» is open to everybody');
+		}
 	}
 
 	/**
