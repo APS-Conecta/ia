@@ -339,14 +339,14 @@ class EditionRun implements Kind {
 		];
 	}
 
-	/** @return list<string> the Bulletin's Editors: its Editor group's active members */
+	/** @return list<string> the Bulletin's Editors: its Editor group's active members who use «IA» */
 	private function editorsOf(Bulletin $bulletin): array {
 		return $this->uidsOf($bulletin->getEditorGroup());
 	}
 
-	/** @return list<string> the group's active members */
+	/** @return list<string> the group's active members who use «IA» */
 	private function uidsOf(string $group): array {
-		return array_map(static fn (IUser $user): string => $user->getUID(), $this->access->members($group));
+		return array_map(static fn (IUser $user): string => $user->getUID(), $this->setUp->membersOf([$group]));
 	}
 
 	/**
