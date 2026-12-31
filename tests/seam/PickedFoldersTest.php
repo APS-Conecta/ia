@@ -121,8 +121,8 @@ final class PickedFoldersTest extends IndexTestCase {
 	public function testAQuestionTellsTheProtectedFoldersThatItsPersonCanOpenWhateverItAsks(): void {
 		self::indexed(self::$directora, self::SOME . '/clave.txt', 'La clave del carro de paro está en admisión.');
 		self::indexed(self::$directora, self::FARMACIA . '/arsenal.txt', 'Arsenal de la farmacia.');
-		self::folder(self::$directora, self::DIRECCION . '/Comité');
-		self::shareWithPerson(self::$directora, '/' . self::DIRECCION . '/Comité', self::$medico);
+		self::folder(self::$directora, self::DIRECCION . '/Consejo');
+		self::shareWithPerson(self::$directora, '/' . self::DIRECCION . '/Consejo', self::$medico);
 		self::protectedFolders('/' . self::SOME . '/', self::DIRECCION, 'Unidades/Otra');
 		$asked = [
 			'one whose answer is in it' => self::searched(self::$medico, '¿Dónde está la clave del carro de paro?'),
