@@ -24,7 +24,7 @@ final class SearchTest extends IndexTestCase {
 		$mine = self::ask(self::$directora, '¿Cuántas enfermeras acordó contratar el comité directivo?');
 		self::assertSame([
 			'quote' => 'El comité directivo acuerda contratar dos enfermeras. ' . self::$tag, 'fileId' => $acta, 'position' => 0, 'etag' => $mine[0]['etag'],
-			'name' => 'acta secreta.txt', 'folder' => '/Dirección', 'place' => 'Párrafo 1', 'scanned' => false, 'date' => '2026-03-12',
+			'name' => 'acta secreta.txt', 'folder' => '/Dirección', 'place' => 'Párrafo 1', 'scanned' => false, 'date' => '2026-03-12', 'age' => null,
 		], $mine[0], 'the best first, and all that is told of it');
 		self::assertSame([$acta, $clinica], array_column($mine, 'fileId'));
 
@@ -34,8 +34,25 @@ final class SearchTest extends IndexTestCase {
 		foreach (['¿Qué acuerda el comité directivo?', 'xilófono'] as $question) {
 			$answer = self::answer(self::$medico, $question);
 			unset($answer['data']['id']);
-			self::assertSame(['status' => 200, 'data' => ['question' => $question, 'searched' => $question, 'passages' => [], 'answer' => ['state' => 'none', 'ahead' => null, 'statements' => []]]], $answer);
+			self::assertSame(['status' => 200, 'data' => ['question' => $question, 'searched' => $question, 'passages' => [], 'answer' => ['state' => 'none', 'ahead' => null, 'statements' => [], 'note' => null]]], $answer);
 		}
+	}
+
+	/** The Document date (APS-Conecta/ia#217); its rules are DocumentDateTest's. */
+	public function testADocumentShowsTheDateItSaysAndOneThatSaysNoneItsFiles(): void {
+		$next = (int)gmdate('Y') + 1;
+		$dates = [
+			// The newest was uploaded first: its file is the oldest.
+			self::indexed(self::$directora, 'pedido nuevo.txt', "Pedido de insumos a bodega.\nFecha: 09-02-2026\nHasta el día 20.", self::MARCH - 3 * 365 * 86400) => '2026-02-09',
+			self::indexed(self::$directora, 'pedido viejo.txt', "Valdivia, 14 de junio de 2023\nPedido de insumos a bodega hasta el día 25.", self::MARCH) => '2023-06-14',
+			self::indexed(self::$directora, 'pedido firmado.txt', "Pedido de insumos a bodega.\n" . str_repeat("La unidad revisa su estante y anota lo que falta para el mes.\n", 60) . 'Valdivia, 3 de marzo de 2025', self::MARCH) => '2025-03-03',
+			self::indexed(self::$directora, 'pedido sin fecha.txt', 'Pedido de insumos a bodega, según la Ley Nº 21.180, de 11 de noviembre de 2019.', self::MARCH) => '2026-03-12',
+			self::indexed(self::$directora, 'pedido futuro.txt', "Pedido de insumos a bodega.\nFecha: 03-03-$next", self::MARCH) => '2026-03-12',
+		];
+		$shown = array_column(self::ask(self::$directora, 'pedido de insumos a bodega'), 'date', 'fileId');
+		ksort($shown);
+		ksort($dates);
+		self::assertSame($dates, $shown);
 	}
 
 	public function testASharedFileAndAPersonalOneAreFoundByWhoeverCanOpenThem(): void {

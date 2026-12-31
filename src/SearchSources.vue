@@ -18,6 +18,16 @@
 				<div class="ia-chips">
 					<NcChip :text="`Fuente ${source.number}`" variant="primary" noClose />
 					<strong>{{ source.name }}</strong>
+					<NcChip
+						v-if="source.age === 'newest'"
+						text="Más reciente"
+						variant="success"
+						noClose />
+					<NcChip
+						v-else-if="source.age === 'older'"
+						text="Anterior"
+						variant="warning"
+						noClose />
 					<NcChip v-if="source.scanned" text="Escaneado" noClose />
 				</div>
 				<blockquote>{{ source.quote }}</blockquote>
@@ -56,7 +66,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import { mdiOpenInNew, mdiTextBoxOutline } from './icons.js'
 import { whereText } from './search.js'
 
-/** A Question's Answer sources, best first, each with «Leer aquí» and «Abrir archivo». */
+/** A Question's Answer sources, best first, each with «Leer aquí» and «Abrir archivo»; when its Answer has a note, which is the newest and which is older. */
 export default {
 	name: 'SearchSources',
 	components: { NcButton, NcChip, NcIconSvgWrapper },

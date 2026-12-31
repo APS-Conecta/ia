@@ -7,11 +7,9 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Search;
 
-use DateTimeZone;
 use OCA\Ia\Access\Access;
 use OCA\Ia\Db\IndexFileMapper;
 use OCA\Ia\Refused;
-use OCA\Ia\Settings\Settings;
 use OCA\Ia\Unavailable;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\File;
@@ -26,7 +24,7 @@ class Indexer {
 		private DocumentReader $reader,
 		private PassageIndex $index,
 		private IndexFileMapper $files,
-		private Settings $settings,
+		private DocumentDate $dates,
 		private ITimeFactory $time,
 	) {
 	}
@@ -68,7 +66,7 @@ class Indexer {
 			$this->index->remove($fileId);
 			throw new Refused('cambió mientras se leía');
 		}
-		$date = $this->time->getDateTime('@' . $file->getMTime())->setTimezone(new DateTimeZone($this->settings->timezone()))->format('Y-m-d');
+		$date = $this->dates->of(implode("\n", array_column($passages, 'text')), $file->getMTime());
 		$this->index->put($fileId, $etag, $this->access->above($fileId), $date, $this->time->getTime(), $passages);
 		$this->files->done($row);
 		return count($passages);

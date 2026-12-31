@@ -84,7 +84,7 @@ class PassageIndex {
 	 * Stores the passages of a file, in place of those it had.
 	 *
 	 * @param list<int> $above the file's id and those of every folder above it
-	 * @param string $date Y-m-d
+	 * @param string $date the document's (DocumentDate), Y-m-d
 	 * @param int $stored when, as a Unix time
 	 * @param list<array{text: string, place: string, scanned: bool}> $passages
 	 * @throws Unavailable
