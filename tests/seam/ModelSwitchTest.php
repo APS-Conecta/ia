@@ -180,18 +180,49 @@ final class ModelSwitchTest extends SeamTestCase {
 		self::assertSame(self::OLD . '-aps', self::pointed(), 'the request itself moves nothing');
 
 		self::switchJob();
-		self::assertSame(['/api/show ' . self::NEW, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], self::calls());
+		$asked = self::calls();
+		self::assertSame(['/api/show ' . self::NEW, '/api/pull ' . self::NEW, '/api/generate ' . self::NEW], $asked);
 		self::assertSame([self::NEW, ''], [self::pointed(), self::extra()], 'the new Model, with none of the old one\'s settings');
 		self::assertSame(['switch' => null, 'replaced' => [self::OLD]], array_intersect_key(self::view(), ['switch' => 0, 'replaced' => 0]));
 
 		// A worker that started before the switch may still ask the old one.
 		self::drained(self::DRAINING);
-		self::assertSame([], self::deleted());
+		self::assertSame($asked, self::calls());
 		self::assertSame([self::OLD], self::view()['replaced']);
 
 		self::drained();
-		self::assertSame([self::OLD, self::OLD . '-aps'], self::deleted());
+		$built = self::OLD . '-aps';
+		self::assertSame(['/api/generate ' . self::OLD, '/api/delete ' . self::OLD, "/api/generate $built", "/api/delete $built"], array_slice(self::calls(), count($asked)), 'the engine lets go of each tag before it deletes it');
 		self::assertSame([], self::view()['replaced']);
+	}
+
+	public function testAReplacedModelTheEngineDoesNotSayItLetGoOfIsDeletedAllTheSame(): void {
+		self::standIn(self::NEW);
+		self::switchTo(self::NEW);
+		self::switchJob();
+		$address = '127.0.0.1:' . (self::PORT + 2);
+		// An engine that hangs up on every call but a delete.
+		$engine = proc_open([PHP_BINARY, '-r', <<<'PHP'
+			$server = stream_socket_server('tcp://' . $argv[1]);
+			while ($call = stream_socket_accept($server, -1)) {
+				if (str_starts_with((string)fgets($call), 'DELETE ')) {
+					fwrite($call, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+					// Closed with the rest of the call unread, the answer could be lost.
+					stream_socket_shutdown($call, STREAM_SHUT_WR);
+					stream_get_contents($call);
+				}
+				fclose($call);
+			}
+			PHP, $address], [], $pipes);
+		try {
+			self::until(static fn (): bool => @stream_socket_client("tcp://$address") !== false, 'the engine that hangs up listens');
+			self::contractOf([self::model(self::OLD), self::model(self::NEW)], "http://$address/");
+			self::drained();
+			self::assertSame([], self::view()['replaced']);
+		} finally {
+			proc_terminate($engine);
+			proc_close($engine);
+		}
 	}
 
 	public function testAReplacedModelSomebodyPutBackIsNotDeleted(): void {
@@ -423,7 +454,12 @@ final class ModelSwitchTest extends SeamTestCase {
 			exec('php scripts/model-check.php ' . self::SMALL . ' sha256:' . self::held()[self::SMALL] . ' 2>&1', $said, $status);
 			self::assertSame(0, $status, 'the new Model answers through TaskProcessing and the connector: ' . implode("\n", $said));
 
+			// Loaded until the engine is told otherwise (APS-Conecta/gestion-aio#774); a copy has the digest of the pinned Model.
+			self::ollama('POST', 'generate', ['model' => "$old-aps", 'keep_alive' => -1]);
+			$loaded = static fn (): bool => in_array(self::held()[self::PINNED], array_column(self::ollama('GET', 'ps')['models'], 'digest'), true);
+			self::assertTrue($loaded(), 'the replaced Model is still in the engine\'s memory');
 			self::drained();
+			self::until(static fn (): bool => !$loaded(), 'the replaced Model leaves the engine\'s memory');
 			self::assertSame([self::PINNED, self::SMALL], array_values(array_intersect([$old, "$old-aps", self::PINNED, self::SMALL], array_keys(self::held()))), 'the replaced Model goes, both its tags, and no other');
 		} finally {
 			self::drop(self::SMALL, $old, "$old-aps");
