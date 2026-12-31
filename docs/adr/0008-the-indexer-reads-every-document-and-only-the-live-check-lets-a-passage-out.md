@@ -73,7 +73,7 @@ text that not every staff member can open. The IA account can't read it: it open
   to do can at most change the words of the Answer, which stands beside its sources.
 - **Which document wins** (`Answers::noted`). The newest, by its Document date: the Model is told to follow it and to end
   with what the older one said. «IA» shows that as a note, and marks the documents of the two, only when the dates bear it
-  out: a source it names is on the person's list and older than the newest one cited, and the years it says are theirs.
+  out: a source it names is on the person's list and older than the one that wins, and the years it says are theirs.
   Otherwise the Answer shows without it. It is worked out each time the Question is opened, so nothing more is kept, and it
   goes with the Answer.
 - **It follows the files** (`Upkeep`). Each change in Files leaves a note with the file's or folder's id, and nothing else,

@@ -48,7 +48,7 @@ class DocumentDate {
 	/** «Fecha», but not the «de fecha» or «con fecha» of what a document quotes. */
 	private const HEADING = '(?<!\b[Dd][Ee]\h|\b[Cc][Oo][Nn]\h)F(?:echa|ECHA)(?i:\s+y\s+hora)?';
 	private const COLON = '\h*:?';
-	private const MEETING = self::HEADING . '(?i:\s+de(?:\s+la)?\s+(?:reuni[óo]n|sesi[óo]n))' . self::COLON . self::DATE;
+	private const MEETING = self::HEADING . '(?i:\s+(?:de\s+)?(?:la\s+)?(?:reuni[óo]n|sesi[óo]n))' . self::COLON . self::DATE;
 	private const MADE = '(?:' . self::HEADING . '(?i:\s+(?:de\s+)?(?:la\s+)?(?:[úu]ltima\s+)?(?:elaboraci|emisi|aprobaci|actualizaci|modificaci|publicaci|creaci)[óo]n)|[ÚU](?i:ltima\s+actualizaci[óo]n))' . self::COLON . self::DATE;
 	/** An acta that names itself: not the one that a letter sends or a text mentions. */
 	private const ACTA = '(?<!\pL\h)A(?:cta|CTA)\b';
@@ -56,26 +56,26 @@ class DocumentDate {
 	private const OTHER_MEETING = '/(?:pr[óo]xima\s+(?:reuni[óo]n|sesi[óo]n)|acta\s+anterior)[^\n.;]{0,60}?' . self::DATE . '/iu';
 	/** The comunas, whose names open a letter; without Nacimiento, which also names a birth. */
 	private const PLACES = 'Iquique|Alto Hospicio|Pozo Almonte|Camiña|Colchane|Huara|Pica|Antofagasta|Mejillones|Sierra Gorda|Taltal|Calama|Ollagüe|San Pedro de Atacama|Tocopilla|María Elena|'
-		. 'Copiapó|Caldera|Tierra Amarilla|Chañaral|Diego de Almagro|Vallenar|Alto del Carmen|Freirina|Huasco|La Serena|Coquimbo|Andacollo|La Higuera|Paiguano|Vicuña|Illapel|'
+		. 'Copiapó|Caldera|Tierra Amarilla|Chañaral|Diego de Almagro|Vallenar|Alto del Carmen|Freirina|Huasco|La Serena|Coquimbo|Andacollo|La Higuera|Paiguano|Paihuano|Vicuña|Illapel|'
 		. 'Canela|Los Vilos|Salamanca|Ovalle|Combarbalá|Monte Patria|Punitaqui|Río Hurtado|Valparaíso|Casablanca|Concón|Juan Fernández|Puchuncaví|Quintero|Viña del Mar|'
-		. 'Hanga Roa|Los Andes|Calle Larga|Rinconada|San Esteban|La Ligua|Cabildo|Papudo|Petorca|Zapallar|Quillota|La Calera|Hijuelas|La Cruz|Nogales|San Antonio|Algarrobo|'
-		. 'Cartagena|El Quisco|El Tabo|Santo Domingo|San Felipe|Catemu|Llay Llay|Panquehue|Putaendo|Santa María|Quilpué|Limache|Olmué|Villa Alemana|Rancagua|Codegua|Coinco|'
+		. 'Hanga Roa|Isla de Pascua|Los Andes|Calle Larga|Rinconada|San Esteban|La Ligua|Cabildo|Papudo|Petorca|Zapallar|Quillota|La Calera|Hijuelas|La Cruz|Nogales|San Antonio|Algarrobo|'
+		. 'Cartagena|El Quisco|El Tabo|Santo Domingo|San Felipe|Catemu|Llay Llay|Llaillay|Panquehue|Putaendo|Santa María|Quilpué|Limache|Olmué|Villa Alemana|Rancagua|Codegua|Coinco|'
 		. 'Coltauco|Doñihue|Graneros|Las Cabras|Machalí|Malloa|Mostazal|Olivar|Peumo|Pichidegua|Quinta de Tilcoco|Rengo|Requínoa|San Vicente|Pichilemu|La Estrella|Litueche|'
-		. 'Marchihue|Navidad|Paredones|San Fernando|Chépica|Chimbarongo|Lolol|Nancagua|Palmilla|Peralillo|Placilla|Pumanque|Santa Cruz|Talca|Constitución|Curepto|Empedrado|'
+		. 'Marchihue|Marchigüe|Navidad|Paredones|San Fernando|Chépica|Chimbarongo|Lolol|Nancagua|Palmilla|Peralillo|Placilla|Pumanque|Santa Cruz|Talca|Constitución|Curepto|Empedrado|'
 		. 'Maule|Pelarco|Pencahue|Río Claro|San Clemente|San Rafael|Cauquenes|Chanco|Pelluhue|Curicó|Hualañé|Licantén|Molina|Rauco|Romeral|Sagrada Familia|Teno|Vichuquén|'
 		. 'Linares|Colbún|Longaví|Parral|Retiro|San Javier|Villa Alegre|Yerbas Buenas|Concepción|Coronel|Chiguayante|Florida|Hualqui|Lota|Penco|San Pedro de la Paz|Santa Juana|'
 		. 'Talcahuano|Tomé|Hualpén|Lebu|Arauco|Cañete|Contulmo|Curanilahue|Los Álamos|Tirúa|Los Ángeles|Antuco|Cabrero|Laja|Mulchén|Negrete|Quilaco|Quilleco|San Rosendo|'
 		. 'Santa Bárbara|Tucapel|Yumbel|Alto Biobío|Temuco|Carahue|Cunco|Curarrehue|Freire|Galvarino|Gorbea|Lautaro|Loncoche|Melipeuco|Nueva Imperial|Padre Las Casas|Perquenco|'
 		. 'Pitrufquén|Pucón|Saavedra|Teodoro Schmidt|Toltén|Vilcún|Villarrica|Cholchol|Angol|Collipulli|Curacautín|Ercilla|Lonquimay|Los Sauces|Lumaco|Purén|Renaico|Traiguén|'
 		. 'Victoria|Puerto Montt|Calbuco|Cochamó|Fresia|Frutillar|Los Muermos|Llanquihue|Maullín|Puerto Varas|Castro|Ancud|Chonchi|Curaco de Vélez|Dalcahue|Puqueldón|Queilén|'
-		. 'Quellón|Quemchi|Quinchao|Osorno|Puerto Octay|Purranque|Puyehue|Río Negro|San Juan de la Costa|San Pablo|Chaitén|Futaleufú|Hualaihué|Palena|Coyhaique|Lago Verde|Aysén|'
+		. 'Quellón|Quemchi|Quinchao|Osorno|Puerto Octay|Purranque|Puyehue|Río Negro|San Juan de la Costa|San Pablo|Chaitén|Futaleufú|Hualaihué|Palena|Coyhaique|Coihaique|Lago Verde|Aysén|Aisén|'
 		. 'Cisnes|Guaitecas|Cochrane|O\'Higgins|Tortel|Chile Chico|Río Ibáñez|Punta Arenas|Laguna Blanca|Río Verde|San Gregorio|Cabo de Hornos|Porvenir|Primavera|Timaukel|'
 		. 'Natales|Torres del Paine|Santiago|Cerrillos|Cerro Navia|Conchalí|El Bosque|Estación Central|Huechuraba|Independencia|La Cisterna|La Florida|La Granja|La Pintana|'
 		. 'La Reina|Las Condes|Lo Barnechea|Lo Espejo|Lo Prado|Macul|Maipú|Ñuñoa|Pedro Aguirre Cerda|Peñalolén|Providencia|Pudahuel|Quilicura|Quinta Normal|Recoleta|Renca|'
-		. 'San Joaquín|San Miguel|San Ramón|Vitacura|Puente Alto|Pirque|San José de Maipo|Colina|Lampa|Til Til|San Bernardo|Buin|Calera de Tango|Paine|Melipilla|Alhué|Curacaví|'
-		. 'María Pinto|San Pedro|Talagante|El Monte|Isla de Maipo|Padre Hurtado|Peñaflor|Valdivia|Corral|Lanco|Los Lagos|Máfil|San José de la Mariquina|Paillaco|Panguipulli|'
+		. 'San Joaquín|San Miguel|San Ramón|Vitacura|Puente Alto|Pirque|San José de Maipo|Colina|Lampa|Til Til|Tiltil|San Bernardo|Buin|Calera de Tango|Paine|Melipilla|Alhué|Curacaví|'
+		. 'María Pinto|San Pedro|Talagante|El Monte|Isla de Maipo|Padre Hurtado|Peñaflor|Valdivia|Corral|Lanco|Los Lagos|Máfil|San José de la Mariquina|Mariquina|Paillaco|Panguipulli|'
 		. 'La Unión|Futrono|Lago Ranco|Río Bueno|Arica|Camarones|Putre|General Lagos|Chillán|Bulnes|Chillán Viejo|El Carmen|Pemuco|Pinto|Quillón|San Ignacio|Yungay|Quirihue|'
-		. 'Cobquecura|Coelemu|Ninhue|Portezuelo|Ranquil|Treguaco|San Carlos|Coihueco|Ñiquén|San Fabián|San Nicolás';
+		. 'Cobquecura|Coelemu|Ninhue|Portezuelo|Ránquil|Treguaco|Trehuaco|San Carlos|Coihueco|Ñiquén|San Fabián|San Nicolás';
 
 	public function __construct(
 		private Settings $settings,
