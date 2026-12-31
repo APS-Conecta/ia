@@ -35,11 +35,12 @@ use Throwable;
  *    (Meetings::interruptSilent); an Interrumpida Meeting cut 7 days ago ends and has its Acta
  *    written (Meetings::endForgotten); the Secretario de actas of one cut before the last Off
  *    hours ended is reminded of it, once per cut (Meetings::remind).
- * 2. **Schedule.** Every waiting short Run is asked at once; an Edition past its date is marked
- *    late (EditionRun::overdue). In Off hours, the Editions due open their Runs; when no Off-hours
- *    Run is working, the next waiting one is asked: by turn (Steps::turn), the oldest first; at most
- *    one Off-hours task in flight. Whatever asks a Run, the Model takes them by turn (Steps::ask).
- *    None is asked during the nightly backup's pause (Steps::hand).
+ * 2. **Schedule.** Every waiting short Run is asked in the same tick; an Edition past its date is
+ *    marked late (EditionRun::overdue). In Off hours, the Editions due open their Runs; when no
+ *    Off-hours Run is working, the next waiting one is asked; at most one Off-hours task in flight.
+ *    Short or Off-hours, they are asked by turn (Steps::turn), the oldest first, and whatever asks a
+ *    Run, the Model takes them by turn (Steps::ask). None is asked during the nightly backup's pause
+ *    (Steps::hand).
  * 3. **Fail.** The third failed attempt in a row fails a Run with its last error (Run::retry); one
  *    the nightly backup cut is not counted (Steps::failed). The next tick tells of a failed
  *    Edition (EditionRun::failed).
@@ -106,7 +107,7 @@ class Runs {
 		} catch (Throwable $e) {
 			$this->logger->error('The run engine could not mark the late Editions: {error}', ['error' => $e::class]);
 		}
-		foreach ($this->runs->inState(Run::WAITING) as $run) {
+		foreach ($this->waiting() as $run) {
 			if (!$run->getOffHours()) {
 				$this->move($run, $this->resume(...));
 			}
@@ -122,9 +123,7 @@ class Runs {
 		if ($this->offHoursWorking()) {
 			return;
 		}
-		$waiting = $this->runs->inState(Run::WAITING);
-		usort($waiting, static fn (Run $a, Run $b): int => [Steps::turn($a), $a->getId()] <=> [Steps::turn($b), $b->getId()]);
-		foreach ($waiting as $run) {
+		foreach ($this->waiting() as $run) {
 			// One that ended (failed, or published without the Model) leaves the turn to the next; one
 			// put back in line keeps it, so the oldest still starts first.
 			if ($run->getOffHours() && $this->move($run, $this->resume(...)) && !in_array($run->getState(), [Run::DONE, Run::FAILED], true)) {
@@ -153,6 +152,13 @@ class Runs {
 			...array_map(static fn (Piece $piece): ?int => $piece->getTaskId(), $this->pieces->transcribing()),
 			...$this->health->awaited(),
 		]));
+	}
+
+	/** @return list<Run> the waiting Runs, by turn, the oldest first */
+	private function waiting(): array {
+		$waiting = $this->runs->inState(Run::WAITING);
+		usort($waiting, static fn (Run $a, Run $b): int => [Steps::turn($a), $a->getId()] <=> [Steps::turn($b), $b->getId()]);
+		return $waiting;
 	}
 
 	private function resume(Run $run): void {
