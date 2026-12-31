@@ -295,6 +295,31 @@ final class MeaningTest extends IndexTestCase {
 		self::assertSame(1, self::withVector('uno', $file));
 	}
 
+	public function testEveryVectorIsMadeOnTheProcessorWhileTheContractSaysSo(): void {
+		$usual = ['num_thread' => 2];
+		$processor = ['num_thread' => 2, 'num_gpu' => 0];
+		self::embeddingsAt(self::standInModel('uno'));
+		self::put('Clínica/turnos.txt', self::articles(2));
+		// The suite says it while a job makes vectors.
+		touch(self::$dir . '/hold');
+		$job = proc_open([PHP_BINARY, self::OCC, 'background-job:execute', '--force-execute', self::jobId('OCA\\Ia\\BackgroundJob\\IndexJob')], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+		self::until(static fn (): bool => self::textsAsked() === 1, 'the first passage is asked for');
+		self::occ('config:app:set', 'ia', 'embeddings_device', '--value=cpu');
+		unlink(self::$dir . '/hold');
+		self::assertSame(0, proc_close($job));
+		self::assertSame([$usual, $processor, $processor], self::optionsAsked(), 'two passages, and the text that keeps the model loaded');
+		self::assertQuestionAskedWith($processor);
+
+		foreach (['cuda', '', null] as $device) {
+			self::occ(...['config:app:' . ($device === null ? 'delete' : 'set'), 'ia', 'embeddings_device', ...($device === null ? [] : ["--value=$device"])]);
+			$why = json_encode($device);
+			self::put('Clínica/turnos.txt', "El turno $why empieza a las ocho.");
+			self::indexJob();
+			self::assertSame([$usual, $usual], self::optionsAsked(), $why);
+			self::assertQuestionAskedWith($usual);
+		}
+	}
+
 	/** Last: every document of this class held the tag, and its questions these words. */
 	public function testNoTextAndNoQuestionIsInTheLog(): void {
 		self::assertNotSame([], self::logsHolding('The embedding model did not answer'), 'the failures are');
@@ -331,6 +356,21 @@ final class MeaningTest extends IndexTestCase {
 	/** How many texts the stand-in was asked for so far. */
 	private static function textsAsked(): int {
 		return count(@file(self::$dir . '/calls') ?: []);
+	}
+
+	/** @return list<array<string, int>> the options of each text the stand-in was asked for since the last call */
+	private static function optionsAsked(): array {
+		$lines = @file(self::$dir . '/options') ?: [];
+		@unlink(self::$dir . '/options');
+		return array_map(static fn (string $line): array => json_decode($line, true), $lines);
+	}
+
+	/** A question's vector is asked for with $options, once the web server reads the contract again. */
+	private static function assertQuestionAskedWith(array $options): void {
+		self::until(static function () use ($options): bool {
+			self::found(self::$medico, self::NOBODY);
+			return self::optionsAsked() === [$options];
+		}, 'a question asks with ' . json_encode($options), self::SHOWS);
 	}
 
 	/** A text of $count passages. */

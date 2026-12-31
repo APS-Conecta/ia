@@ -27,6 +27,7 @@ use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Review\Reviews;
 use OCA\Ia\Run\Estado;
 use OCA\Ia\Search\Answers;
+use OCA\Ia\Search\DocumentList;
 use OCA\Ia\Search\Search;
 use OCA\Ia\Search\Section;
 use OCA\Ia\Settings\Admin;
@@ -59,6 +60,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaAction from ResponseDefinitions
  * @psalm-import-type IaDocument from ResponseDefinitions
  * @psalm-import-type IaDocuments from ResponseDefinitions
+ * @psalm-import-type IaDocumentList from ResponseDefinitions
  * @psalm-import-type IaFlowRule from ResponseDefinitions
  * @psalm-import-type IaAdminSettings from ResponseDefinitions
  * @psalm-import-type IaBulletin from ResponseDefinitions
@@ -135,6 +137,7 @@ class ApiController extends OCSController {
 		private Answers $answers,
 		private Section $section,
 		private TeamFolders $teamFolders,
+		private DocumentList $documentList,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -803,6 +806,27 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/documents/{fileId}')]
 	public function document(int $fileId): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse(['document' => $this->documents->one($this->user(), $fileId)]), self::NO_DOCUMENT);
+	}
+
+	/**
+	 * The documents of the team folders that the caller can open, each with its type, its team and its date, and how many
+	 * there are: those that the filters leave, in parts of 50, the newest first
+	 *
+	 * @param 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro'|null $type The type; without it, any
+	 * @param ?int $team The id of the team's folder; without it, any
+	 * @param ?int $year The year of the date; without it, any
+	 * @param int $offset How many documents to leave out before the first one given
+	 * @return DataResponse<Http::STATUS_OK, IaDocumentList, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: A part of the documents, how many there are in all, and how many of each type, team and year the other two filters leave
+	 * 422: No such type
+	 * 503: The suite's search doesn't answer, or no document was read yet
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/document-list')]
+	public function documentList(?string $type = null, ?int $team = null, ?int $year = null, int $offset = 0): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->documentList->part($this->user(), $type, $team, $year, $offset)));
 	}
 
 	/**

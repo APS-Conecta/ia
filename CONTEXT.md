@@ -274,6 +274,20 @@ The day a document says it is of («Santiago, 12 de noviembre de 2026», «Fecha
 Model; an acta's is its meeting's. When its text says none, or it isn't sure, it is its file's.
 _Avoid_: fecha de modificación
 
+**Document type** (tipo de documento):
+What a document is, the same six in every centre: Actas (`acta`), Protocolos (`protocolo`), Instructivos y guías
+(`instructivo`), Informes (`informe`), Resoluciones y oficios (`resolucion`) and Otros (`otro`). Rules find it by its name, and
+by its first lines when the name says nothing; never the Model. What no rule knows is `otro`, and so is a document that only
+mentions one of another type. Here an acta is any document that calls itself one, not only an Acta of «Escriba Virtual».
+_Avoid_: categoría, clase
+
+**Document list** (lista de documentos):
+The documents of the team folders that a person can open now, each with its Document type, its team (its folder's) and its
+Document date, and how many there are of each type, team and year; a count is always the length of its list. Unread files are
+on it. Personal files, what is only shared with the person, Protected folders, the «Recursos Humanos» folder, the formats that «IA»
+doesn't read and what still waits to be read are not. Not «Documentos», which is an Editor's.
+_Avoid_: inventario, catálogo
+
 **Answer** (respuesta):
 What the Model writes to a Question from its Answer sources alone, each statement with the number of its source. It shows
 only while the person can open every one of them. When two disagree it follows the one with the newest Document date, and

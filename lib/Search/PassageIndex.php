@@ -34,7 +34,7 @@ class PassageIndex {
 	private const TIMEOUT = 30;
 	/** Seconds a call that changes every passage of a folder may take. */
 	private const LONG_TIMEOUT = 600;
-	/** Files held() asks for at a time. */
+	/** Files asked for at a time by held() and documents(). */
 	private const PAGE = 1000;
 	/** Puts params.above in place of what a passage has from params.id on. */
 	private const RELOCATE = 'List above = ctx._source.above; int at = 0; while (((Number) above.get(at)).longValue() != ((Number) params.id).longValue()) { at++; } '
@@ -62,10 +62,11 @@ class PassageIndex {
 		'place' => ['type' => 'keyword', 'index' => false, 'doc_values' => false],
 		'scanned' => ['type' => 'boolean', 'index' => false, 'doc_values' => false],
 		'date' => ['type' => 'date'],
+		'type' => ['type' => 'keyword', 'index' => false, 'doc_values' => false],
 		'stored' => ['type' => 'long'],
 		// The embedding model that was asked for its vector, which is in that model's own field (vectorField): not every model gives as many numbers.
 		'embedded' => ['type' => 'keyword'],
-		// The mark of its document's name when that model was asked, for held() to tell a rename: never the name (ADR 0008).
+		// The mark of the name its document's type was found by, for held() to tell a rename: never the name (ADR 0008).
 		'named' => ['type' => 'keyword', 'index' => false, 'doc_values' => false],
 	];
 	/** Passages a search gives at most. */
@@ -85,18 +86,20 @@ class PassageIndex {
 	 *
 	 * @param list<int> $above the file's id and those of every folder above it
 	 * @param string $date the document's (DocumentDate), Y-m-d
+	 * @param string $type the document's (DocumentType)
+	 * @param string $named the mark of its name (Indexer::mark)
 	 * @param int $stored when, as a Unix time
 	 * @param list<array{text: string, place: string, scanned: bool}> $passages
 	 * @throws Unavailable
 	 */
-	public function put(int $file, string $etag, array $above, string $date, int $stored, #[\SensitiveParameter] array $passages): void {
+	public function put(int $file, string $etag, array $above, string $date, string $type, string $named, int $stored, #[\SensitiveParameter] array $passages): void {
 		$this->ready();
 		$this->remove($file);
 		// The first passage goes last: held() tells by it that the file has them all.
 		foreach (array_reverse(array_chunk($passages, self::BATCH, true)) as $batch) {
 			$lines = '';
 			foreach ($batch as $position => ['text' => $text, 'place' => $place, 'scanned' => $scanned]) {
-				$passage = compact('file', 'position', 'etag', 'above', 'text', 'place', 'scanned', 'date', 'stored');
+				$passage = compact('file', 'position', 'etag', 'above', 'text', 'place', 'scanned', 'date', 'type', 'named', 'stored');
 				$lines .= json_encode(['index' => ['_id' => "$file-$position"]]) . "\n" . json_encode($passage, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) . "\n";
 			}
 			if (($this->ask('POST', self::name() . '/_bulk?refresh=true', $lines)['errors'] ?? true) !== false) {
@@ -107,29 +110,60 @@ class PassageIndex {
 	}
 
 	/**
-	 * What the index holds, by the file's id: its version when it was read, the ids above it (put), and the mark of the name
-	 * its vectors were made with (embed), null while they are to be made. Nothing when it is missing.
+	 * What the index holds, by the file's id: its version when it was read, the ids above it and the mark of its name (put).
+	 * Nothing when it is missing.
 	 *
 	 * @param ?int $at the file, or the folder it is under; null for all
-	 * @return array<int, array{string, list<int>, ?string}>
+	 * @return array<int, array{string, list<int>, string}>
 	 * @throws Unavailable
 	 */
 	public function held(?int $at = null): array {
+		return array_map(static fn (array $passage): array => [$passage['etag'], $passage['above'], $passage['named']],
+			$this->each($at === null ? [] : [['term' => ['above' => $at]]], ['etag', 'above', 'named']) ?? []);
+	}
+
+	/**
+	 * The type and the date of each file of $ids that it holds, by the file's id.
+	 *
+	 * @param list<int> $ids
+	 * @return array<int, array{file: int, type: string, date: string}>
+	 * @throws Unavailable also when it is missing: no document was read yet
+	 */
+	public function documents(array $ids): array {
+		$documents = [];
+		foreach (array_chunk($ids, self::IDS) as $some) {
+			$documents += $this->each([['terms' => ['file' => $some]]], ['type', 'date']) ?? throw new Unavailable(self::EMPTY);
+		}
+		return $documents;
+	}
+
+	/**
+	 * The $fields of each file that $among tells, by the file's id, or null when the index is missing.
+	 *
+	 * @param list<array<string, mixed>> $among clauses of a query
+	 * @param list<string> $fields
+	 * @return ?array<int, array<string, mixed>>
+	 * @throws Unavailable
+	 */
+	private function each(array $among, array $fields): ?array {
 		$query = [
 			'size' => self::PAGE,
-			'query' => ['bool' => ['filter' => [['term' => ['position' => 0]], ...($at === null ? [] : [['term' => ['above' => $at]]])]]],
+			'query' => ['bool' => ['filter' => [['term' => ['position' => 0]], ...$among]]],
 			'sort' => [['file' => 'asc']],
-			'_source' => ['file', 'etag', 'above', 'named'],
+			'_source' => ['file', ...$fields],
 		];
-		$held = [];
+		$files = [];
 		do {
-			$hits = $this->ask('POST', self::name() . '/_search', json_encode($query, JSON_THROW_ON_ERROR))['hits']['hits'] ?? [];
-			foreach ($hits as ['_source' => $passage, 'sort' => $last]) {
-				$held[$passage['file']] = [$passage['etag'], $passage['above'], $passage['named'] ?? null];
+			$answer = $this->ask('POST', self::name() . '/_search', json_encode($query, JSON_THROW_ON_ERROR));
+			if ($answer === null) {
+				return null;
+			}
+			foreach ($answer['hits']['hits'] as ['_source' => $passage, 'sort' => $last]) {
+				$files[$passage['file']] = $passage;
 				$query['search_after'] = $last;
 			}
-		} while (count($hits) === self::PAGE);
-		return $held;
+		} while (count($answer['hits']['hits']) === self::PAGE);
+		return $files;
 	}
 
 	/**
@@ -154,12 +188,13 @@ class PassageIndex {
 	}
 
 	/**
-	 * Has the vectors of the file $file made again. Those it has find it until then.
+	 * Writes the type $type of the file $file, found by another name, whose mark is $named, and has its vectors made again.
+	 * Those it has find it until then.
 	 *
 	 * @throws Unavailable
 	 */
-	public function embedAgain(int $file): void {
-		$this->change($file, ['source' => "ctx._source.remove('embedded'); ctx._source.remove('named')"]);
+	public function rename(int $file, string $type, string $named): void {
+		$this->change($file, ['source' => "ctx._source.type = params.type; ctx._source.named = params.named; ctx._source.remove('embedded')", 'params' => compact('type', 'named')]);
 	}
 
 	/** @param array<string, mixed> $script what to do to each passage of the file or folder $id */
@@ -266,20 +301,20 @@ class PassageIndex {
 	}
 
 	/**
-	 * Keeps that $model was asked for the vector of $passage, as unembedded() gave it, with a name whose mark is $named, and
-	 * $vector, null when it makes none. The vectors of another model or name go.
+	 * Keeps that $model was asked for the vector of $passage, as unembedded() gave it, and $vector, null when it makes none.
+	 * The vectors of another model or name go.
 	 *
 	 * @param ?list<float> $vector
 	 * @throws Unavailable also when the passage was erased or stored again meanwhile
 	 */
-	public function embed(#[\SensitiveParameter] array $passage, string $model, string $named, #[\SensitiveParameter] ?array $vector): void {
+	public function embed(#[\SensitiveParameter] array $passage, string $model, #[\SensitiveParameter] ?array $vector): void {
 		$field = self::vectorField($model);
 		if ($vector !== null) {
 			// Nothing to do when the index has the field already.
 			$this->ask('PUT', self::name() . '/_mapping', json_encode(['properties' => [$field => ['type' => 'dense_vector', 'dims' => count($vector), 'similarity' => 'cosine']]], JSON_THROW_ON_ERROR));
 		}
 		$this->ask('PUT', self::name() . "/_doc/{$passage['_id']}?refresh=true&if_seq_no={$passage['_seq_no']}&if_primary_term={$passage['_primary_term']}",
-			json_encode(['embedded' => $model, 'named' => $named] + ($vector === null ? [] : [$field => $vector]) + $passage['_source'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+			json_encode(['embedded' => $model] + ($vector === null ? [] : [$field => $vector]) + $passage['_source'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
 	}
 
 	private static function vectorField(string $model): string {

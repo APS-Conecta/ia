@@ -18,6 +18,9 @@ use OCP\IDBConnection;
  * @template-extends QBMapper<IndexFile>
  */
 class IndexFileMapper extends QBMapper {
+	/** Ids a query names at most. */
+	private const IDS = 1000;
+
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'ia_index_files', IndexFile::class);
 	}
@@ -72,6 +75,24 @@ class IndexFileMapper extends QBMapper {
 		}
 		$rows->closeCursor();
 		return $files;
+	}
+
+	/**
+	 * @param list<int> $fileIds
+	 * @return list<int> the Unread files among them, one that something happened to since included: a turn has yet to say what
+	 */
+	public function unread(array $fileIds): array {
+		$unread = [];
+		foreach (array_chunk($fileIds, self::IDS) as $some) {
+			$query = $this->db->getQueryBuilder();
+			$rows = $query->select('file_id')->from($this->getTableName())
+				->where($query->expr()->in('file_id', $query->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($query->expr()->isNotNull('reason'))
+				->executeQuery();
+			array_push($unread, ...array_map(intval(...), $rows->fetchAll(\PDO::FETCH_COLUMN)));
+			$rows->closeCursor();
+		}
+		return $unread;
 	}
 
 	/** Puts every Unread file back in line, to be read by day too, as if the reader had never been asked for it. */

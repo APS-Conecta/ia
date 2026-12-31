@@ -11,7 +11,8 @@ the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #
 how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 (spec #309, ticket #310);
 the protected folders, 2026-12-31 (ticket #313); the document's name in the vectors
 and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317); the Document date and the newest document,
-2026-12-31 (ticket #217); the best 20 passages, whole, 2026-12-31 (ticket #318).
+2026-12-31 (ticket #217); the best 20 passages, whole, 2026-12-31 (ticket #318); the Document type and the Document
+list, 2026-12-31 (ticket #321).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -24,12 +25,13 @@ text that not every staff member can open. The IA account can't read it: it open
   (`Access::anyones`): the owner of a personal file, a member of a team folder. No account can open everything, and a file
   nobody can open isn't read. While a file is read nobody is kept from changing it: a copy goes to the reader.
 - **What is stored.** In an index of «IA»'s own in the suite's Elasticsearch (`PassageIndex`): each passage, its place in
-  the file, the file's id and version, its Document date, whether some page of it was read from a scan, and the ids of the
-  folders above it. No name and no path. The date is found when the file is read, by rules over how the text opens and ends
-  (`DocumentDate`), never by the Model; without one there it is the file's. Beside it, once made,
-  its vector: numbers from which a text can be guessed in part, so they are kept as the text is, and go with it. It is made of the document's name and the passage, since the name often says whose
+  the file, the file's id and version, its Document date and Document type, whether some page of it was read from a scan, and
+  the ids of the folders above it. No name and no path. The date is found when the file is read, by rules over how the text opens and ends
+  (`DocumentDate`), never by the Model; without one there it is the file's. The type is found then too, by rules over the
+  document's name and its first lines (`DocumentType`). Its team isn't stored: the id of its team's folder is among those
+  above it. Beside each passage, once made, its vector: numbers from which a text can be guessed in part, so they are kept as the text is, and go with it. It is made of the document's name and the passage, since the name often says whose
   meeting a passage is of, or when (`Embeddings::ofPassage`); what is stored of that name is a mark of 8 characters that
-  tells it from another (`Upkeep::mark`).
+  tells it from another (`Indexer::mark`).
 - **What finds it.** Its words, as soon as it is read, and its meaning, once it has its vector. «IA» joins the two rankings
   (`Search::joined`), since Elasticsearch's own joining is not in its free licence; meaning weighs 0.8, as measured in
   APS-Conecta/ia#209 and, with the names in the vectors, in APS-Conecta/ia#317, but an article whose number the Question names («artículo 35 bis») comes first, since to a vector «35»
@@ -48,7 +50,13 @@ text that not every staff member can open. The IA account can't read it: it open
   without an Answer the Runs in line of whoever is left out (`Section::save`): their tasks, which carry the text, are deleted.
   The index goes on being built, so that everything is ready when the section is on again.
 - **Who sees the name of an Unread file.** Whoever administers «IA» and can open it now, by the same `Access::file`; the others
-  are a count (`Section::unread`).
+  are a count (`Section::unread`). The Document list has it for whoever can open it, without saying that it is Unread.
+- **What the Document list gives** (`DocumentList`). It starts from the files that the person can open now in the team
+  folders they have, as their own Files list them (`Access::filesOfTeam`): what `Access::file` would open, with one question
+  for each folder instead of several for each file. The index is asked only for the types and dates of those, so no count, no
+  team and no time tells of another. A file's team is the folder it was found in, called as it is now. A count is the length of
+  its list. An Unread file has the type of its name and its file's date; one changed since it was read keeps those it had, as
+  the list shows nothing of its text. Whoever uses «IA» has the list, with «Buscar en documentos» on or off.
 - **What a Question keeps** (`Question`). In the database: what was asked, the words searched, the file id, version
   and position of each passage the Model reads and of each other one the page shows, the Answer, and the id of the first
   Question of its Topic, unless it is that one. Never a passage's text: opening the Question reads it from the index again.
@@ -84,8 +92,9 @@ text that not every staff member can open. The IA account can't read it: it open
   night it compares every file's version and place with the index's own, for what no event tells: `occ files:scan` or a restored
   backup. With no file left to read, and only then, it has the vectors made of the Passages that lack theirs, one at a time and
   each kept as it comes; by day only while they are few. Another embedding model has a field of its own, so its vectors are
-  made one after another while the words answer. A renamed file isn't read again, but its vectors are made again, whether
-  a note or the night's comparison tells of its new name; the old ones answer until then. Another name of a folder changes none.
+  made one after another while the words answer. A renamed file isn't read again, but its type is found again, with the first
+  lines that the index holds, and its vectors are made again (`Indexer::renamed`), whether a note or the night's comparison
+  tells of its new name; the old ones answer until then. Another name of a folder changes none.
 - **It is a copy.** Elasticsearch holds what is indexed; the database, only what is left to do and the Unread files
   (`IndexFile`), by id. The index's name carries its format's number: when it is missing or the number changed, it is made
   anew, the old one is deleted, and the night's comparison finds every file to read. `occ ia:index` reads one or all without

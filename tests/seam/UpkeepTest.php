@@ -124,6 +124,28 @@ final class UpkeepTest extends IndexTestCase {
 		self::assertSame([$inside], self::found(self::$medico, 'instructivo de triage'));
 	}
 
+	public function testARenamedDocumentHasTheTypeOfItsNewNameAndTheReaderIsNotAskedAgain(): void {
+		$file = self::uploadTagged('Clínica/Acta del vivero.txt', "Protocolo de riego\nSe riega al alba.");
+		self::indexJob();
+		$type = static fn (): ?string => array_column(self::documentList(self::$medico)['documents'], 'type', 'fileId')[$file] ?? null;
+		self::assertSame('acta', $type());
+		$asks = self::asks();
+
+		// A name that says nothing leaves it to the first lines, which the index holds.
+		self::transfer(self::$directora, 'MOVE', 'Clínica/Acta del vivero.txt', 'Clínica/doc001.txt');
+		self::indexJob();
+		self::assertSame('protocolo', $type());
+		self::assertSame($asks, self::asks());
+
+		// A rename whose note is lost: the night finds it.
+		self::transfer(self::$directora, 'MOVE', 'Clínica/doc001.txt', 'Clínica/Resumen del riego.txt');
+		self::sql('DELETE FROM *PREFIX*ia_index_files WHERE state = 0');
+		self::indexJob();
+		self::assertSame('protocolo', $type(), 'by day nothing tells of it');
+		self::atNight();
+		self::assertSame('informe', $type());
+	}
+
 	public function testWhatIsDeletedOrGoesToRecursosHumanosIsNotFoundAtOnceAndThenErased(): void {
 		self::folder(self::$directora, 'Clínica/carpeta');
 		self::folder(self::$directora, 'Clínica/reservada');
