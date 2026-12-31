@@ -37,6 +37,7 @@
         <testsuite name="suite-3">
             <file>tests/seam/BackupPauseTest.php</file>
             <file>tests/seam/DocumentsTest.php</file>
+            <file>tests/seam/FoldersSettingTest.php</file>
             <file>tests/seam/MeetingPiecesTest.php</file>
             <file>tests/seam/RecordingsDiskTest.php</file>
             <file>tests/seam/RefusalTest.php</file>

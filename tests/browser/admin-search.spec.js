@@ -4,13 +4,15 @@
 // «Buscar en documentos»'s tab of «Configuración» (APS-Conecta/ia#220): an admin turns the section off and on and limits
 // it to a group, and «IA»'s navigation follows; its documents are counted, and those that could not be read are listed
 // with their reason and put back in line. The counts of a whole centre, and what the server refuses, are stubbed.
+// «Carpetas» (APS-Conecta/ia#314): a jefatura protects its team's folder and allows it, with «Deshacer», and has nothing
+// to change the others with.
 
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { changeAnswer, hold, refused } = require('./escriba')
-const { OUTSIDE, fileId, fits, flip, login, occ, ocsAnswer, offered, open, put, saved, test: shared } = require('./instance')
+const { OUTSIDE, fileId, fits, flip, login, notice, occ, ocs, ocsAnswer, offered, open, put, saved, test: shared, undo } = require('./instance')
 
 const TAB = '#configuracion/buscar'
 const SECTION = 'Buscar en documentos'
@@ -19,6 +21,9 @@ const SWITCH = 'Activada'
 const SETTINGS = /\/api\/v1\/admin\/search$/
 const UNREAD = /\/api\/v1\/admin\/search\/unread$/
 const AGAIN = /\/api\/v1\/admin\/search\/unread\/again$/
+/** The read of «Carpetas», and the change of one of them. */
+const FOLDERS = /\/api\/v1\/admin\/folders$/
+const FOLDER = /\/api\/v1\/admin\/folders\/\d+$/
 /** Who uses it with no group chosen. */
 const EVERYBODY = 'Todos los que usan «IA»'
 const EVERYONE = { body: { enabled: true, groups: [] }, status: 200 }
@@ -37,6 +42,9 @@ const who = (page, name) => page.getByRole('radio', { name, exact: true })
 const lacking = (page, text) => page.getByRole('list', { name: 'Documentos que faltan' }).getByText(text, { exact: true })
 const listed = (page) => page.getByRole('list', { name: 'Por revisar', exact: true }).getByRole('listitem')
 const button = (page, name) => page.getByRole('button', { name, exact: true })
+/** The folders of «Carpetas» that «IA» uses, and the protected ones. */
+const used = (page) => page.getByRole('list', { name: '«IA» las usa', exact: true }).getByRole('listitem')
+const closed = (page) => page.getByRole('list', { name: 'Protegidas', exact: true }).getByRole('listitem')
 
 test('an admin turns «Buscar en documentos» off and on and limits it to a group, and «IA»\'s navigation follows', async ({ page, admin }) => {
 	const suffix = randomBytes(3).toString('hex')
@@ -235,5 +243,138 @@ test('the documents of a whole centre fit 390 px, and what fails says so', async
 		await page.route(SETTINGS, (route) => route.fulfill({ status: 500, body: '' }))
 		await open(page, TAB)
 		await expect(page.getByText('No se pudo cargar «Configuración». Recarga la página.', { exact: true })).toBeVisible()
+	})
+})
+
+test('a jefatura protects its team\'s folder, takes it back with «Deshacer», and allows it; the others say who is responsible', async ({ page, who }) => {
+	const suffix = randomBytes(3).toString('hex')
+	const group = `jefaturas-${suffix}`
+	const [own, other, rrhh] = [`Unidades/Farmacia ${suffix}`, `Unidades/SOME ${suffix}`, 'Unidades/Recursos Humanos']
+	const [ownName, otherName] = [own, other].map((path) => path.replace('/', ' / '))
+	occ(['group:add', group])
+	occ(['group:adduser', group, who.uid])
+	const folders = [own, other, rrhh].map((path) => {
+		const id = occ(['groupfolders:create', path]).trim()
+		occ(['groupfolders:group', id, group, 'read', 'write'])
+		return id
+	})
+	const team = (folder, jefatura) => ({ id: folder, kind: 'unidad', name: folder, folder, jefatura })
+	occ(['config:app:set', 'ia', 'escriba_teams', '--type=array', `--value=${JSON.stringify([team(own, who.uid), team(other, 'otra')])}`])
+	occ(['admin-delegation:add', 'OCA\\Ia\\Settings\\Admin', group])
+	const row = (name, says, change = '') => new RegExp(`^\\s*${name}\\s*${says}\\s*${change}\\s*$`)
+	const [ownRow, otherRow] = [row(ownName, `Responde Jefatura de Farmacia ${suffix}`, 'Proteger'), row(otherName, `Responde Jefatura de SOME ${suffix}`)]
+	const ownProtected = row(ownName, `Responde Jefatura de Farmacia ${suffix}`, 'Permitir')
+	const always = row('Unidades / Recursos Humanos', 'Siempre protegida')
+	try {
+		await login(page, who, TAB)
+		await expect(used(page)).toHaveText([ownRow, otherRow])
+		await expect(closed(page)).toHaveText([always])
+
+		await test.step('protected, with no question before', async () => {
+			const save = saved(page, FOLDER)
+			await button(page, `Proteger ${ownName}`).click()
+			expect(await save).toEqual({ body: { protected: true }, status: 200 })
+			await expect(notice(page, `«IA» ya no lee ${ownName}.`)).toBeVisible()
+			await expect(used(page)).toHaveText([otherRow])
+			await expect(closed(page)).toHaveText([ownProtected, always])
+		})
+
+		await test.step('«Deshacer» puts it back', async () => {
+			const save = saved(page, FOLDER)
+			await undo(page).click()
+			expect(await save).toEqual({ body: { protected: false }, status: 200 })
+			await expect(used(page)).toHaveText([ownRow, otherRow])
+			await expect(closed(page)).toHaveText([always])
+		})
+
+		await test.step('protected and left so, it is still protected when the page opens again', async () => {
+			const save = saved(page, FOLDER)
+			await button(page, `Proteger ${ownName}`).click()
+			expect((await save).status).toBe(200)
+			await open(page, TAB)
+			await expect(closed(page)).toHaveText([ownProtected, always])
+		})
+
+		await test.step('allowed, the page says when its files are read', async () => {
+			const save = saved(page, FOLDER)
+			await button(page, `Permitir ${ownName}`).click()
+			expect(await save).toEqual({ body: { protected: false }, status: 200 })
+			await expect(notice(page, `«IA» ya puede leer ${ownName}. Sus archivos entran en la fila; los que tienen escaneos o muchas páginas esperan la noche.`)).toBeVisible()
+			await expect(used(page)).toHaveText([ownRow, otherRow])
+			expect((await ocs(who, 'GET', 'admin/folders')).data.folders.map((folder) => folder.protected)).toEqual([false, true, false])
+		})
+	} finally {
+		occ(['admin-delegation:remove', 'OCA\\Ia\\Settings\\Admin', group])
+		occ(['config:app:delete', 'ia', 'escriba_teams'])
+		occ(['config:app:delete', 'ia', 'protected_folders'])
+		folders.forEach((id) => occ(['groupfolders:delete', '--force', id]))
+		occ(['group:delete', group])
+	}
+})
+
+test('«Carpetas» works with the keyboard alone, fits 390 px, and says what the server refuses', async ({ page, admin }) => {
+	await page.setViewportSize({ width: 390, height: 844 })
+	const long = `Unidades/${'esterilización_'.repeat(5)}central`
+	const longName = long.replace('/', ' / ')
+	const isProtected = { 1: false, 2: false }
+	const answer = () => ocsAnswer({
+		folders: [{ id: 1, path: long }, { id: 2, path: 'Protocolos' }].map((folder) => ({ ...folder, responsible: 'Dirección', protected: isProtected[folder.id], manages: true })),
+	})
+	await page.route(FOLDERS, (route) => route.fulfill(answer()))
+	await login(page, admin, TAB)
+	await expect(used(page)).toHaveCount(2)
+	await expect(closed(page)).toHaveText(['Ninguna de las que puedes abrir.'])
+	expect(await fits(page)).toBe(true)
+
+	for (const [refusal, reason] of [
+		[{ status: 403, json: refused('Motivo de prueba del rechazo.') }, 'Motivo de prueba del rechazo.'],
+		[{ status: 500, body: '' }, 'No se pudo guardar. Inténtalo de nuevo.'],
+	]) {
+		await page.route(FOLDER, (route) => route.fulfill(refusal))
+		await button(page, 'Proteger Protocolos').click()
+		await expect(page.getByText(reason, { exact: true })).toBeVisible()
+		await expect(used(page)).toHaveCount(2)
+		await expect(undo(page)).toHaveCount(0)
+		await page.unroute(FOLDER)
+	}
+
+	await test.step('two in a row are sent one after the other, and the focus goes with the folder unless it is elsewhere', async () => {
+		const held = { 1: hold(), 2: hold() }
+		const sent = []
+		await page.route(FOLDER, async (route) => {
+			const id = Number(route.request().url().split('/').pop())
+			sent.push(id)
+			await held[id].until
+			isProtected[id] = route.request().postDataJSON().protected
+			await route.fulfill(answer())
+		})
+		await button(page, `Proteger ${longName}`).focus()
+		await page.keyboard.press('Enter')
+		await expect.poll(() => sent).toEqual([1])
+		await page.keyboard.press('Tab')
+		await expect(button(page, 'Proteger Protocolos')).toBeFocused()
+		await page.keyboard.press('Enter')
+		held[1].release()
+		await expect.poll(() => sent).toEqual([1, 2])
+		await expect(button(page, `Permitir ${longName}`)).toBeVisible()
+		await expect(button(page, 'Proteger Protocolos')).toBeFocused()
+		held[2].release()
+		await expect(button(page, 'Permitir Protocolos')).toBeFocused()
+		await expect(used(page)).toHaveText(['Ninguna de las que puedes abrir.'])
+		expect(await fits(page)).toBe(true)
+	})
+
+	await test.step('«Deshacer» goes with the page it belongs to', async () => {
+		await expect(undo(page)).toBeVisible()
+		await page.getByRole('tab', { name: 'Escriba Virtual', exact: true }).click()
+		await expect(page.getByRole('heading', { name: 'Quién lo usa', exact: true })).toBeVisible()
+		await expect(undo(page)).toHaveCount(0)
+	})
+
+	await test.step('and when the folders do not load, it says so', async () => {
+		await page.route(FOLDERS, (route) => route.fulfill({ status: 500, body: '' }))
+		await open(page, TAB)
+		await expect(page.getByText('No se pudieron cargar las carpetas. Recarga la página.', { exact: true })).toBeVisible()
+		await expect(enabled(page)).toBeVisible()
 	})
 })
