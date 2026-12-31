@@ -17,7 +17,7 @@ final class BulletinPresetTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1/bulletins';
 	private const NAME = 'Resumen del establecimiento';
 	private const SOURCES = ['Protocolos y normativa', 'Intranet/Avisos'];
-	/** Seconds an Edition of empty folders may take, behind other Runs. */
+	/** Seconds an Edition of empty folders or a short Review may take, behind other Runs. */
 	private const WRITING = 900;
 
 	private static string $editor;
@@ -189,7 +189,12 @@ final class BulletinPresetTest extends SeamTestCase {
 
 		self::usedBy();
 		self::untilUses($person, false);
-		self::settle();
+		// The worker deletes the Review's task before its Run ends, so settle() could come back too early.
+		$admin = self::admin();
+		self::until(static function () use ($admin): bool {
+			self::tick();
+			return self::estado($admin)['waiting']['manual'] === 0;
+		}, 'the Review ended', self::WRITING);
 		self::assertSame([], self::notified($person, ''), 'neither the one sent before nor the one sent since shows');
 		self::assertSame(404, self::ocs($person, 'GET', '/apps/notifications/api/v2/notifications/' . $acta[0]['notification_id'])['status']);
 
