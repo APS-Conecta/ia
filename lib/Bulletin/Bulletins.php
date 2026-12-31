@@ -349,7 +349,7 @@ class Bulletins {
 	 * The Source as $userId sees it, with its name, or null when they can't open it.
 	 *
 	 * @return IaSource|null
-	 * @throws Refused when it is the «Recursos Humanos» folder or in it
+	 * @throws Refused when it is, or is in, the «Recursos Humanos» folder or a protected one
 	 */
 	private function named(string $userId, mixed $type, mixed $id): ?array {
 		if (!in_array($type, self::TYPES, true) || (!is_string($id) && !is_int($id)) || (string)$id === ''

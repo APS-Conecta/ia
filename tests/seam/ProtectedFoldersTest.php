@@ -48,8 +48,8 @@ final class ProtectedFoldersTest extends IndexTestCase {
 	}
 
 	public function testItsPassagesLeaveTheSearchAtOnceAndAreErasedAndAllowedAgainTheyAreBack(): void {
-		$inside = self::put(self::FOLDER . '/plan.txt', 'Plan de traslado del vacunatorio.');
-		$beside = self::put(self::NEIGHBOUR . '/plan.txt', 'Plan de traslado de la bodega.');
+		$inside = self::uploadTagged(self::FOLDER . '/plan.txt', 'Plan de traslado del vacunatorio.');
+		$beside = self::uploadTagged(self::NEIGHBOUR . '/plan.txt', 'Plan de traslado de la bodega.');
 		self::shareWithPerson(self::$directora, '/' . self::FOLDER . '/plan.txt', self::$medico);
 		self::indexJob();
 		self::assertEqualsCanonicalizing([$inside, $beside], self::found(self::$directora, 'plan de traslado'));
@@ -63,7 +63,7 @@ final class ProtectedFoldersTest extends IndexTestCase {
 		self::assertSame([$beside], self::found(self::$directora, 'plan de traslado'));
 		self::assertSame([], self::found(self::$medico, 'plan de traslado'), 'nor through a share');
 		self::assertSame(404, self::ocs(self::$directora, 'GET', $around)['status']);
-		$late = self::put(self::FOLDER . '/anexo.txt', 'Plan de traslado, anexo.');
+		$late = self::uploadTagged(self::FOLDER . '/anexo.txt', 'Plan de traslado, anexo.');
 		self::indexJob();
 		self::assertSame(['Plan de traslado de la bodega. ' . self::$tag], self::stored('Plan de traslado'));
 
@@ -89,7 +89,7 @@ final class ProtectedFoldersTest extends IndexTestCase {
 
 	public function testAFileMovedIntoItIsNotFoundAtTheNextSearch(): void {
 		self::protect(self::FOLDER);
-		$file = self::put('Clínica/mudanza.txt', 'Inventario de la mudanza.');
+		$file = self::uploadTagged('Clínica/mudanza.txt', 'Inventario de la mudanza.');
 		self::indexJob();
 		self::assertSame([$file], self::found(self::$directora, 'inventario de la mudanza'));
 		self::transfer(self::$directora, 'MOVE', 'Clínica/mudanza.txt', self::FOLDER . '/mudanza.txt');
@@ -102,18 +102,18 @@ final class ProtectedFoldersTest extends IndexTestCase {
 		$admin = self::admin();
 		$inside = self::FOLDER . '/Turnos';
 		$action = ['name' => 'Revisar turnos', 'editorGroup' => self::$direccion, 'folder' => (string)self::folder(self::$directora, $inside), 'instructions' => ''];
-		self::put("$inside/lista.txt", 'Lista de turnos.');
+		self::uploadTagged("$inside/lista.txt", 'Lista de turnos.');
 		$created = self::ocs(self::$directora, 'POST', self::API . '/actions', $action);
 		self::assertSame(201, $created['status'], json_encode($created['data']));
 		$path = self::API . '/actions/' . $created['data']['action']['id'];
 		self::offHoursNow();
-		self::put("$inside/en fila.txt", 'Norma de turnos.');
+		self::uploadTagged("$inside/en fila.txt", 'Norma de turnos.');
 		self::sweep();
 		self::assertSame(['action' => 1, 'reading' => 2], self::waiting($admin));
 		self::assertSame(['en fila.txt' => 'waiting'], self::automatic());
 
 		self::protect(self::FOLDER);
-		self::put("$inside/mientras.txt", 'Norma de reemplazos.');
+		self::uploadTagged("$inside/mientras.txt", 'Norma de reemplazos.');
 		self::sweep();
 		self::assertSame(['action' => 1, 'reading' => 2], self::waiting($admin), 'nothing new in line');
 		self::assertSame([[], []], [self::automatic(), self::watchedDocuments(self::$directora)['documents']]);
@@ -129,7 +129,7 @@ final class ProtectedFoldersTest extends IndexTestCase {
 		self::protect();
 		self::assertSame(['en fila.txt' => 'failed'], self::automatic());
 		self::assertSame(['en fila.txt' => 'unread', 'lista.txt' => 'unread', 'mientras.txt' => 'unread'], array_column(self::watchedDocuments(self::$directora)['documents'], 'status', 'name'));
-		self::put("$inside/lista.txt", 'Lista de turnos, corregida.');
+		self::uploadTagged("$inside/lista.txt", 'Lista de turnos, corregida.');
 		self::sweep();
 		self::assertSame(['action' => 1, 'reading' => 3], self::waiting($admin));
 		self::assertSame(200, self::ocs(self::$directora, 'DELETE', $path)['status']);
@@ -138,33 +138,33 @@ final class ProtectedFoldersTest extends IndexTestCase {
 	public function testABulletinComesOutWithoutItAndAnEditionThatNamesItIsNotShown(): void {
 		self::says("RESUMEN: Los turnos del mes.\nVENCE: -\nFIN");
 		$sources = [
-			'reservado' => self::put(self::FOLDER . '/reservado.txt', 'Turnos de la dirección.'),
-			'abierto' => self::put('Clínica/abierto.txt', 'Turnos de la clínica.'),
+			'reservado' => self::uploadTagged(self::FOLDER . '/reservado.txt', 'Turnos de la dirección.'),
+			'abierto' => self::uploadTagged('Clínica/abierto.txt', 'Turnos de la clínica.'),
 		];
 		$bulletin = static fn (string $name): int => self::bulletin(self::$directora, $name, self::$direccion, self::$direccion, $sources);
 		self::offHoursNow();
 		$first = $bulletin('Boletín de turnos');
 		$past = self::published(self::$directora, $first, 1, self::WRITTEN)[0]['id'];
-		self::assertSame(['abierto.txt', 'reservado.txt'], self::names(self::edition(self::$directora, $past)));
+		self::assertEqualsCanonicalizing(['abierto.txt', 'reservado.txt'], array_column(self::edition(self::$directora, $past)['changed'], 'name'));
 		$next = $bulletin('Boletín siguiente');
 
 		self::protect(self::FOLDER);
 		self::assertSame([], self::editions(self::$directora, $first));
 		self::assertSame(404, self::ocs(self::$directora, 'GET', self::API . "/editions/$past")['status']);
 		$edition = self::published(self::$directora, $next, 1, self::WRITTEN)[0]['id'];
-		self::assertSame(['abierto.txt'], self::names(self::edition(self::$directora, $edition)));
+		self::assertEqualsCanonicalizing(['abierto.txt'], array_column(self::edition(self::$directora, $edition)['changed'], 'name'));
 		self::assertSame([], self::notified(self::$directora, 'Una fuente de Boletín siguiente'), 'it is not gone');
 		$set = self::ocs(self::$directora, 'GET', self::API . "/bulletins/$next")['data']['bulletin']['sources'];
 		self::assertSame([(string)$sources['reservado'] => self::NOT_BY_ITSELF, (string)$sources['abierto'] => 'abierto.txt'], array_column($set, 'name', 'id'), 'it stays in the set-up');
 		self::assertSame(self::REFUSED, self::preview('file', $sources['reservado']));
 
 		self::protect();
-		self::assertSame(['abierto.txt', 'reservado.txt'], self::names(self::edition(self::$directora, $past)));
+		self::assertEqualsCanonicalizing(['abierto.txt', 'reservado.txt'], array_column(self::edition(self::$directora, $past)['changed'], 'name'));
 	}
 
 	public function testWhatAPersonAsksForByHandWorksInIt(): void {
 		self::protect(self::FOLDER);
-		$file = self::put(self::FOLDER . '/a mano.txt', 'Norma de reemplazos.');
+		$file = self::uploadTagged(self::FOLDER . '/a mano.txt', 'Norma de reemplazos.');
 		$asked = self::ocs(self::$directora, 'POST', self::API . '/reviews', ['fileId' => $file]);
 		self::assertSame(201, $asked['status'], json_encode($asked['data']));
 		self::waitFor(self::$directora, $asked['data']['review']['id'], ['done'], self::WRITTEN);
@@ -182,8 +182,8 @@ final class ProtectedFoldersTest extends IndexTestCase {
 
 	public function testTheFoldersOfTheContractStartProtectedAndAnUpdateDoesNotProtectThemAgain(): void {
 		self::teamFolder('Unidades/Subdirección', self::$direccion);
-		$files = array_map(static fn (string $folder): int => self::put("$folder/inicio.txt", 'Pauta de inicio.'), [self::FOLDER, 'Unidades/Subdirección']);
-		$beside = self::put(self::NEIGHBOUR . '/inicio.txt', 'Pauta de inicio.');
+		$files = array_map(static fn (string $folder): int => self::uploadTagged("$folder/inicio.txt", 'Pauta de inicio.'), [self::FOLDER, 'Unidades/Subdirección']);
+		$beside = self::uploadTagged(self::NEIGHBOUR . '/inicio.txt', 'Pauta de inicio.');
 		self::protect(self::FOLDER, 'Unidades/Subdirección');
 		self::index($files[0], false);
 		self::index($files[1], false);
@@ -221,11 +221,6 @@ final class ProtectedFoldersTest extends IndexTestCase {
 		return self::ocs(self::$directora, 'POST', self::API . '/bulletins/preview', ['sources' => [['type' => $type, 'id' => (string)$id]], 'readers' => [self::$direccion]]);
 	}
 
-	/** Uploads $text, with the tag at its end, as the directora's file $name; its id. */
-	private static function put(string $name, string $text): int {
-		return self::upload(self::$directora, $name, "$text " . self::$tag);
-	}
-
 	/** @return array{action: int, reading: int} the automatic Reviews and the Readings in line, as «Estado» counts them */
 	private static function waiting(string $admin): array {
 		return array_intersect_key(self::estado($admin)['waiting'], ['action' => 0, 'reading' => 0]);
@@ -235,15 +230,5 @@ final class ProtectedFoldersTest extends IndexTestCase {
 	private static function automatic(): array {
 		$reviews = array_filter(self::ocs(self::$directora, 'GET', self::API . '/reviews')['data']['reviews'], static fn (array $review): bool => $review['origin'] === 'action');
 		return array_column($reviews, 'state', 'name');
-	}
-
-	/**
-	 * @param array<string, mixed> $edition
-	 * @return list<string> the names of the documents $edition lists as new or changed
-	 */
-	private static function names(array $edition): array {
-		$names = array_column($edition['changed'], 'name');
-		sort($names);
-		return $names;
 	}
 }

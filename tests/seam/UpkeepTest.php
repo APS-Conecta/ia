@@ -35,7 +35,7 @@ final class UpkeepTest extends IndexTestCase {
 	}
 
 	public function testAFileUploadedByDayIsFoundAfterTheNextTurns(): void {
-		$file = self::put('Clínica/pauta.txt', 'Pauta de vacunación contra la hepatitis.');
+		$file = self::uploadTagged('Clínica/pauta.txt', 'Pauta de vacunación contra la hepatitis.');
 		self::assertSame([], self::stored('hepatitis'));
 		// A restart cut the job: Nextcloud keeps it from running for 12 hours, and the next tick puts it in line again.
 		self::sql('UPDATE *PREFIX*jobs SET reserved_at = ' . time() . " WHERE class = '" . self::INDEX_JOB . "'");
@@ -46,7 +46,7 @@ final class UpkeepTest extends IndexTestCase {
 		self::assertSame([$file], self::found(self::$medico, 'hepatitis'));
 
 		// Where the suite has no Elasticsearch the job does nothing, a warning in the log every 5 minutes included.
-		$late = self::put('Clínica/tarde.txt', 'Pauta de vacunación contra la influenza.');
+		$late = self::uploadTagged('Clínica/tarde.txt', 'Pauta de vacunación contra la influenza.');
 		$logs = self::logsHolding('Elasticsearch did not answer');
 		self::occ('config:app:set', 'fulltextsearch_elasticsearch', 'enabled', '--value=no');
 		self::elasticAt('http://' . self::NOWHERE);
@@ -58,7 +58,7 @@ final class UpkeepTest extends IndexTestCase {
 		self::assertContains($late, self::found(self::$medico, 'influenza'));
 
 		// While another process has the upkeep (Lock), a turn does nothing.
-		$locked = self::put('Clínica/ocupado.txt', 'Pauta de vacunación contra la varicela.');
+		$locked = self::uploadTagged('Clínica/ocupado.txt', 'Pauta de vacunación contra la varicela.');
 		$asks = self::asks();
 		$lock = fopen(sys_get_temp_dir() . '/ia-index', 'r');
 		self::assertTrue(flock($lock, LOCK_EX));
@@ -74,8 +74,8 @@ final class UpkeepTest extends IndexTestCase {
 
 		// A folder copied with all it holds, and a file of a format the reader doesn't know.
 		self::folder(self::$directora, 'originales');
-		$original = self::put('originales/receta.txt', 'Receta magistral de crema.');
-		self::put('originales/receta.json', 'Receta magistral ajena al lector.');
+		$original = self::uploadTagged('originales/receta.txt', 'Receta magistral de crema.');
+		self::uploadTagged('originales/receta.json', 'Receta magistral ajena al lector.');
 		self::transfer(self::$directora, 'COPY', 'originales', 'copias');
 		$copy = self::file(self::$directora, 'copias/receta.txt')['fileId'];
 		self::indexJob();
@@ -83,10 +83,10 @@ final class UpkeepTest extends IndexTestCase {
 	}
 
 	public function testAfterAnEditOnlyTheNewTextIsFound(): void {
-		$file = self::put('Clínica/clave.txt', 'La clave antigua es zafiro.');
+		$file = self::uploadTagged('Clínica/clave.txt', 'La clave antigua es zafiro.');
 		self::indexJob();
 		self::assertSame([$file], self::found(self::$medico, 'zafiro'));
-		self::put('Clínica/clave.txt', 'La clave nueva es topacio.');
+		self::uploadTagged('Clínica/clave.txt', 'La clave nueva es topacio.');
 		self::indexJob();
 		self::assertSame([], self::found(self::$medico, 'zafiro'));
 		self::assertSame([$file], self::found(self::$medico, 'topacio'));
@@ -104,8 +104,8 @@ final class UpkeepTest extends IndexTestCase {
 	public function testAfterAMoveTheSourceShowsTheNewPlaceAndTheReaderIsNotAskedAgain(): void {
 		self::folder(self::$directora, 'traslado');
 		self::folder(self::$directora, 'traslado/interior');
-		$alone = self::put('suelto.txt', 'Instructivo de triage telefónico.');
-		$inside = self::put('traslado/interior/dentro.txt', 'Instructivo de triage presencial.');
+		$alone = self::uploadTagged('suelto.txt', 'Instructivo de triage telefónico.');
+		$inside = self::uploadTagged('traslado/interior/dentro.txt', 'Instructivo de triage presencial.');
 		self::indexJob();
 		self::assertSame([], self::found(self::$medico, 'instructivo de triage'));
 		$asks = self::asks();
@@ -127,11 +127,11 @@ final class UpkeepTest extends IndexTestCase {
 	public function testWhatIsDeletedOrGoesToRecursosHumanosIsNotFoundAtOnceAndThenErased(): void {
 		self::folder(self::$directora, 'Clínica/carpeta');
 		self::folder(self::$directora, 'Clínica/reservada');
-		$trashed = self::put('Clínica/botado.txt', 'Informe de brote, botado.');
-		$under = self::put('Clínica/carpeta/dentro.txt', 'Informe de brote, en una carpeta.');
-		self::put('Clínica/ficha.txt', 'Informe de brote, a personal.');
-		self::put('Clínica/reservada/dentro.txt', 'Informe de brote, en una carpeta a personal.');
-		$stays = self::put('Clínica/queda.txt', 'Informe de brote, queda.');
+		$trashed = self::uploadTagged('Clínica/botado.txt', 'Informe de brote, botado.');
+		$under = self::uploadTagged('Clínica/carpeta/dentro.txt', 'Informe de brote, en una carpeta.');
+		self::uploadTagged('Clínica/ficha.txt', 'Informe de brote, a personal.');
+		self::uploadTagged('Clínica/reservada/dentro.txt', 'Informe de brote, en una carpeta a personal.');
+		$stays = self::uploadTagged('Clínica/queda.txt', 'Informe de brote, queda.');
 		self::indexJob();
 		self::assertCount(5, self::found(self::$directora, 'informe de brote'));
 
@@ -200,7 +200,7 @@ final class UpkeepTest extends IndexTestCase {
 		self::assertSame($files, $listed());
 
 		// Changed, it is read; asked for by hand, it is read again; in the trash, it is on no list.
-		self::put('con clave.pdf', self::fixture('protocolo.pdf'));
+		self::uploadTagged('con clave.pdf', self::fixture('protocolo.pdf'));
 		self::indexJob();
 		self::assertContains($files['pide contraseña'], self::found(self::$directora, 'curaciones'));
 		self::occExit([], 'ia:index', (string)$files['archivo dañado']);
@@ -219,7 +219,7 @@ final class UpkeepTest extends IndexTestCase {
 		$name = 'protocolo-12-paginas.pdf';
 		$review = self::ocs(self::$directora, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload(self::$directora, $name, self::fixture($name))])['data'];
 		self::assertSame('offHours', $review['start']);
-		$file = self::put('Clínica/espera.txt', 'Circular sobre estacionamientos.');
+		$file = self::uploadTagged('Clínica/espera.txt', 'Circular sobre estacionamientos.');
 		$notRead = static function (string $why): void {
 			self::indexJob();
 			self::assertSame([], self::found(self::$medico, 'estacionamientos'), $why);
@@ -252,8 +252,8 @@ final class UpkeepTest extends IndexTestCase {
 	}
 
 	public function testTheNightFindsWhatNoEventToldAndReadsNothingTwice(): void {
-		$kept = self::put('Clínica/sigue.txt', 'Catastro de equipos, sigue igual.');
-		$gone = self::put('se va.txt', 'Catastro de equipos, se va.');
+		$kept = self::uploadTagged('Clínica/sigue.txt', 'Catastro de equipos, sigue igual.');
+		$gone = self::uploadTagged('se va.txt', 'Catastro de equipos, se va.');
 		self::folder(self::$directora, 'carpeta.txt');
 		// What it finds changed on disk in the team folders, of the tests before this one, is read first.
 		self::occ('files:scan', self::$directora);
@@ -294,11 +294,6 @@ final class UpkeepTest extends IndexTestCase {
 	/** Last: every document of this class held the tag. */
 	public function testNoTextIsInTheLog(): void {
 		self::assertSame([], self::logsHolding(self::$tag));
-	}
-
-	/** Uploads $text, with the tag at its end, as the directora's file $name; its id. */
-	private static function put(string $name, string $text): int {
-		return self::upload(self::$directora, $name, "$text " . self::$tag);
 	}
 
 	/** @return list<string> what the reader was asked with so far, a document each */
