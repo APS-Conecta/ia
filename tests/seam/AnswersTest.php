@@ -332,14 +332,7 @@ final class AnswersTest extends IndexTestCase {
 		self::until(static fn (): bool => self::line() === [["review $under"], []], 'the Model has the first Review');
 		$taken = self::reviewAsked('segunda.txt');
 		$tasks = array_column(self::tasks(), 'id');
-		// No task can be claimed any more, as when the worker's own claim came first.
-		self::sql("CREATE FUNCTION ia_claimed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'");
-		self::sql('CREATE TRIGGER ia_claimed BEFORE UPDATE ON *PREFIX*taskprocessing_tasks FOR EACH ROW WHEN (OLD.status = 1 AND NEW.status = 2) EXECUTE FUNCTION ia_claimed()');
-		try {
-			$asked = self::asked(self::$medico, self::QUESTION);
-		} finally {
-			self::sql('DROP FUNCTION ia_claimed CASCADE');
-		}
+		$asked = self::withEveryTaskClaimed(static fn (): array => self::asked(self::$medico, self::QUESTION));
 		self::assertSame([["review $under"], ["review $taken", "answer {$asked['id']}"]], self::line());
 		self::assertSame([], array_diff($tasks, array_column(self::tasks(), 'id')), 'its task is the one it had: it is not asked twice');
 		self::assertSame(2, $asked['answer']['ahead'], 'the Reviews that do go before it');
@@ -359,7 +352,8 @@ final class AnswersTest extends IndexTestCase {
 		$question = self::asked(self::$medico, self::QUESTION)['id'];
 		self::assertSame([["review $under"], []], self::line(), 'nothing is asked around the nightly backup');
 		self::occ('config:app:delete', 'ia', 'backup_time');
-		self::tick();
+		// Nothing the tick hands over can be taken back, so the order is the one it hands them over in.
+		self::withEveryTaskClaimed(self::tick(...));
 		self::assertSame([["review $under"], ["answer $question", "review $reviews[0]", "review $reviews[1]"]], self::line());
 		fclose($held);
 		self::assertSame('done', self::answered(self::$medico, $question)['answer']['state']);
@@ -455,6 +449,23 @@ final class AnswersTest extends IndexTestCase {
 		$created = self::ocs(self::$medico, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload(self::$medico, $name, 'Protocolo de prueba.')]);
 		self::assertSame(201, $created['status'], json_encode($created['data']));
 		return $created['data']['review']['id'];
+	}
+
+	/**
+	 * What $do answers, run while no task in line can be claimed, as when the worker's own claim came first.
+	 *
+	 * @template T
+	 * @param callable(): T $do
+	 * @return T
+	 */
+	private static function withEveryTaskClaimed(callable $do): mixed {
+		self::sql("CREATE FUNCTION ia_claimed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'");
+		self::sql('CREATE TRIGGER ia_claimed BEFORE UPDATE ON *PREFIX*taskprocessing_tasks FOR EACH ROW WHEN (OLD.status = 1 AND NEW.status = 2) EXECUTE FUNCTION ia_claimed()');
+		try {
+			return $do();
+		} finally {
+			self::sql('DROP FUNCTION ia_claimed CASCADE');
+		}
 	}
 
 	/**
