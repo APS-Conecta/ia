@@ -411,6 +411,53 @@ test('the sources show first, the place in line changes, and the answer is writt
 	await shows(page, 'Selecciona el texto y cópialo.')
 })
 
+test('an older source that says otherwise is told in a note, and the two are marked', async ({ page, who, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+	const passages = ['newest', 'older', null].map((age, index) => ({ ...SOURCE, fileId: index + 1, name: `prueba-${index + 1}.txt`, age }))
+	const statements = [{ text: 'Hasta el día 20.', sources: [1] }]
+	const note = { text: 'Vale el documento de 2026. El de 2023 decía «día 25».', sources: [2] }
+	let now = asked({ state: 'done', statements, note }, passages)
+	await page.route(SEARCH, (route) => route.fulfill(now))
+	await page.route(TEXT, (route) => route.fulfill(ocsAnswer({ before: '', quote: 'Texto de la fuente.', after: '' })))
+	await page.setViewportSize({ width: 390, height: 844 })
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(3)
+	const marks = (number) => sources(page).filter({ hasText: `Fuente ${number}` }).getByText(/^(Más reciente|Anterior)$/)
+	await expect(marks(1)).toHaveText(['Más reciente'])
+	await expect(marks(2)).toHaveText(['Anterior'])
+	await expect(marks(3)).toHaveCount(0)
+	const shown = answer(page).getByText(note.text, { exact: false })
+	await expect(shown).toBeVisible()
+	await expect(answer(page).getByRole('button')).toHaveText(['Fuente 1', 'Fuente 2', 'Copiar'])
+	expect(await fits(page)).toBe(true)
+	expect(await covered(page, 'main')).toEqual([])
+	await answer(page).getByRole('button', { name: 'Fuente 2', exact: true }).click()
+	await expect(sidebar(page, 'prueba-2.txt').getByRole('mark')).toHaveText('Texto de la fuente.')
+	await page.keyboard.press('Escape')
+	await answer(page).getByRole('button', { name: 'Copiar', exact: true }).click()
+	await shows(page, 'Respuesta copiada.')
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`Hasta el día 20.\n${note.text}`)
+
+	await test.step('a note is an answer by itself', async () => {
+		now = asked({ state: 'done', note }, passages)
+		await startOver(page)
+		await ask(page, QUESTION)
+		await expect(shown).toBeVisible()
+		await expect(answer(page).getByText('Revisa las fuentes', { exact: true })).toHaveCount(0)
+	})
+
+	await test.step('without one there is no mark', async () => {
+		now = asked({ state: 'done', statements, note: null })
+		await startOver(page)
+		await ask(page, QUESTION)
+		await expect(answer(page).getByText('Hasta el día 20.', { exact: false })).toBeVisible()
+		await expect(sources(page)).toHaveCount(2)
+		await expect(sources(page).getByText(/^(Más reciente|Anterior)$/)).toHaveCount(0)
+		await expect(shown).toHaveCount(0)
+	})
+})
+
 test('an answer that is not there says why, and its sources stay', async ({ page, who }) => {
 	let now = { state: 'done' }
 	await page.route(SEARCH, (route) => route.fulfill(asked(now)))
