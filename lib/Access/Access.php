@@ -48,8 +48,8 @@ use OCP\Settings\IManager as ISettingsManager;
  */
 class Access {
 	/** The «Recursos Humanos» folder's mount point, as it lands in each member's Files (gestion-aio#174). */
-	private const RECURSOS_HUMANOS = 'Unidades/Recursos Humanos';
-	private const RECURSOS_HUMANOS_REFUSED = '«IA» no lee la carpeta Recursos Humanos ni nada de lo que contiene.';
+	public const RECURSOS_HUMANOS = 'Unidades/Recursos Humanos';
+	public const RECURSOS_HUMANOS_REFUSED = '«IA» no lee la carpeta Recursos Humanos ni nada de lo que contiene.';
 	/** Of what is in a protected folder; it names none, as whoever a file is shared with may not open its folder. */
 	public const NOT_BY_ITSELF = '«IA» no lee esto por su cuenta.';
 	/** Files taken from the database at a time (everyones). */
@@ -165,6 +165,20 @@ class Access {
 	public function teamFolders(array $folders): array {
 		$roots = array_column(iterator_to_array($this->files->getDistinctMounts(), false), 'overridden_root');
 		return array_values(array_filter($roots, fn (int $root): bool => $this->mountedAt($root, $folders)));
+	}
+
+	/** @return array<int, string> the mount point of each team folder that $userId can open now, «Recursos Humanos» and the protected ones too, by its id */
+	public function teamFoldersOf(string $userId): array {
+		$files = $this->root->getUserFolder($userId)->getPath() . '/';
+		$folders = [];
+		foreach ($this->mountPoints->findIn($files) as $mount) {
+			$path = trim(substr($mount->getMountPoint(), strlen($files)), '/');
+			// «group» is the type of Nextcloud's Team folders; a share of one is of another.
+			if ($mount->getMountType() === 'group' && $this->mounted($userId, $path)?->isReadable()) {
+				$folders[$mount->getStorageRootId()] = $path;
+			}
+		}
+		return $folders;
 	}
 
 	/** Whether «IA» doesn't read the folder or file $id: ever, or by itself unless $byHand. */

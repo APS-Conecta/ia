@@ -4,6 +4,7 @@
 -->
 <template>
 	<div>
+		<SearchFolders />
 		<NcSettingsSection
 			name="Quién la usa"
 			:description="`Apagada, sale del menú de «IA» y nadie puede preguntar. «IA» sigue leyendo los documentos, para tenerlos listos cuando la actives. ${OUTSIDE}`">
@@ -83,6 +84,7 @@ import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import GroupPicker from './GroupPicker.vue'
+import SearchFolders from './SearchFolders.vue'
 import { ocsGet, ocsPost, ocsPut, refusal } from './api.js'
 import { mdiRefresh } from './icons.js'
 import { OUTSIDE } from './page.js'
@@ -98,12 +100,12 @@ const WHO = { all: 'Todos los que usan «IA»', some: 'Algunos grupos' }
 const number = (count) => count.toLocaleString('es-CL', { useGrouping: 'always' })
 
 /**
- * «Configuración»'s «Buscar en documentos», for those who administer «IA»: who uses it, how many of its documents are
+ * «Configuración»'s «Buscar en documentos», for those who administer «IA»: «Carpetas», who uses it, how many of its documents are
  * ready, and those it could not read. «Algunos grupos» with none chosen is not saved: it would be everybody who uses «IA».
  */
 export default {
 	name: 'SearchSettings',
-	components: { GroupPicker, NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcLoadingIcon, NcSettingsSection },
+	components: { GroupPicker, NcButton, NcCheckboxRadioSwitch, NcIconSvgWrapper, NcLoadingIcon, NcSettingsSection, SearchFolders },
 	setup: () => ({ OUTSIDE, WHO, mdiRefresh, number }),
 	/** settings: as the server keeps them; who, groups: what is chosen, saved or not; asked: the last request about them. */
 	data: () => ({ settings: null, who: 'all', groups: [], unread: null, working: false, asked: 0 }),
