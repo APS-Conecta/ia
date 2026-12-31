@@ -411,6 +411,19 @@ test('the sources show first, the place in line changes, and the answer is writt
 	await shows(page, 'Selecciona el texto y cópialo.')
 })
 
+test('a source that only the answer names joins the first six when it is written', async ({ page, who }) => {
+	const passages = Array.from({ length: 7 }, (_, index) => ({ ...SOURCE, fileId: index + 1, name: `prueba-${index + 1}.txt` }))
+	await page.route(SEARCH, (route) => route.fulfill(asked(WAITING, passages.slice(0, 6))))
+	await page.route(QUESTIONS, (route) => route.fulfill(asked({ state: 'done', statements: [{ text: 'Se conserva quince años.', sources: [7] }] }, passages)))
+	await page.route(TEXT, (route) => route.fulfill(ocsAnswer({ before: '', quote: 'Texto de la fuente.', after: '' })))
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	await expect(sources(page)).toHaveCount(6)
+	await answer(page).getByRole('button', { name: 'Fuente 7', exact: true }).click({ timeout: LOOKED })
+	await expect(sidebar(page, 'prueba-7.txt').getByRole('mark')).toHaveText('Texto de la fuente.')
+	await expect(sources(page)).toHaveCount(7)
+})
+
 test('an older source that says otherwise is told in a note, and the two are marked', async ({ page, who, context }) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write'])
 	const passages = ['newest', 'older', null].map((age, index) => ({ ...SOURCE, fileId: index + 1, name: `prueba-${index + 1}.txt`, age }))
