@@ -262,8 +262,6 @@ final class AnswersTest extends IndexTestCase {
 		$ids = [];
 		foreach ([self::$medico, self::$directora, self::$medico] as $person) {
 			$ids[] = [$person, self::asked($person, self::QUESTION)['id']];
-			// Before the next is asked: TaskProcessing takes any of the tasks of the same second first.
-			self::until(static fn (): bool => self::opened(...$ids[0])['answer']['state'] === 'working', 'the Model has the first');
 		}
 		$line = static fn (): array => array_map(static fn (array $one): array => array_slice(self::opened(...$one)['answer'], 0, 2), $ids);
 		self::until(static fn (): bool => $line() === [['state' => 'working', 'ahead' => null], ['state' => 'waiting', 'ahead' => 1], ['state' => 'waiting', 'ahead' => 2]], 'one is written and two wait');
@@ -277,6 +275,91 @@ final class AnswersTest extends IndexTestCase {
 		fclose($held);
 		self::until(static fn (): bool => array_column($line(), 'state') === ['done', 'done', 'done'], 'all are written');
 		self::assertSame(0, self::estado($admin)['waiting']['answer']);
+	}
+
+	/** A person's Question, then a Review asked for by hand, then a Bulletin, and none is asked twice (APS-Conecta/ia#326). */
+	public function testAQuestionIsAskedBeforeTheReviewsAndTheBulletinInLine(): void {
+		[$law] = self::twoSources();
+		self::says("RESUMEN: Norma de prueba.\nVENCE: -\nCARGOS: -\nFIN");
+		$held = self::modelHeld();
+		$under = self::reviewAsked('primera.txt');
+		self::until(static fn (): bool => self::line() === [["review $under"], []], 'the Model has the first Review');
+		$task = self::tasks()[0]['id'];
+
+		$editors = self::group(self::$directora);
+		self::editorGroups($editors);
+		self::offHoursNow();
+		$bulletin = self::bulletin(self::$directora, 'Boletín en fila', $editors, $editors, ['file' => $law]);
+		self::tick();
+		self::assertSame([["review $under"], ['edition']], self::line());
+		$reviews = [self::reviewAsked('segunda.txt'), self::reviewAsked('tercera.txt')];
+		$behind = ["review $reviews[0]", "review $reviews[1]", 'edition'];
+		self::assertSame([["review $under"], $behind], self::line(), 'a Review goes before the Bulletin, behind the older one');
+
+		$asked = self::asked(self::$medico, self::QUESTION);
+		self::assertSame([["review $under"], ["answer {$asked['id']}", ...$behind]], self::line(), 'a Question goes before them all');
+		self::assertSame(['waiting', 1], [$asked['answer']['state'], $asked['answer']['ahead']], 'only the Review the Model has goes before it');
+		$next = self::asked(self::$directora, self::QUESTION);
+		self::assertSame([["review $under"], ["answer {$asked['id']}", "answer {$next['id']}", ...$behind]], self::line(), 'and behind the older Question');
+		self::assertSame(2, $next['answer']['ahead']);
+		self::assertContains($task, array_column(self::tasks(), 'id'), 'what the Model has is not cut');
+
+		// The Model answers one task: its answer is let through until the first Review's is taken.
+		self::until(static function () use ($held, $under): bool {
+			flock($held, LOCK_UN);
+			usleep(1000);
+			flock($held, LOCK_EX);
+			return !in_array("review $under", self::line()[0], true);
+		}, 'the first Review is done');
+		self::until(static fn (): bool => self::opened(self::$medico, $asked['id'])['answer']['state'] !== 'waiting', 'the Question is asked');
+		self::assertSame([], array_diff($behind, array_merge(...self::line())), 'before any of the others is done');
+
+		fclose($held);
+		foreach ([$under, ...$reviews] as $review) {
+			self::assertSame('done', self::waitFor(self::$medico, $review, ['done', 'failed'], self::SOON)['state']);
+		}
+		self::assertSame('done', self::answered(self::$medico, $asked['id'])['answer']['state']);
+		self::published(self::$directora, $bulletin, 1, self::SOON);
+		self::assertSame(200, self::ocs(self::$directora, 'DELETE', "/apps/ia/api/v1/bulletins/$bulletin")['status']);
+	}
+
+	/** The worker's claim of a task and the Question's come at once: the database lets one through. */
+	public function testAReviewTheModelTakesAtThatMomentKeepsItsPlace(): void {
+		self::twoSources();
+		self::says("Quince años [1].\nFIN");
+		$held = self::modelHeld();
+		$under = self::reviewAsked('primera.txt');
+		self::until(static fn (): bool => self::line() === [["review $under"], []], 'the Model has the first Review');
+		$taken = self::reviewAsked('segunda.txt');
+		$tasks = array_column(self::tasks(), 'id');
+		$asked = self::withEveryTaskClaimed(static fn (): array => self::asked(self::$medico, self::QUESTION));
+		self::assertSame([["review $under"], ["review $taken", "answer {$asked['id']}"]], self::line());
+		self::assertSame([], array_diff($tasks, array_column(self::tasks(), 'id')), 'its task is the one it had: it is not asked twice');
+		self::assertSame(2, $asked['answer']['ahead'], 'the Reviews that do go before it');
+		fclose($held);
+		self::assertSame('done', self::answered(self::$medico, $asked['id'])['answer']['state']);
+		self::assertSame('done', self::waitFor(self::$medico, $taken, ['done', 'failed'], self::SOON)['state']);
+	}
+
+	public function testWhatWaitedForTheNightlyBackupIsAskedInTheSameOrder(): void {
+		self::twoSources();
+		self::says("Quince años [1].\nFIN");
+		$held = self::modelHeld();
+		$under = self::reviewAsked('primera.txt');
+		self::until(static fn (): bool => self::line() === [["review $under"], []], 'the Model has the first Review');
+		self::backupTime(gmdate('H:i'));
+		$reviews = [self::reviewAsked('segunda.txt'), self::reviewAsked('tercera.txt')];
+		$question = self::asked(self::$medico, self::QUESTION)['id'];
+		self::assertSame([["review $under"], []], self::line(), 'nothing is asked around the nightly backup');
+		self::occ('config:app:delete', 'ia', 'backup_time');
+		// Nothing the tick hands over can be taken back, so the order is the one it hands them over in.
+		self::withEveryTaskClaimed(self::tick(...));
+		self::assertSame([["review $under"], ["answer $question", "review $reviews[0]", "review $reviews[1]"]], self::line());
+		fclose($held);
+		self::assertSame('done', self::answered(self::$medico, $question)['answer']['state']);
+		foreach ($reviews as $review) {
+			self::assertSame('done', self::waitFor(self::$medico, $review, ['done', 'failed'], self::SOON)['state']);
+		}
 	}
 
 	public function testWithTheModelDownTheSourcesAreThereAndTheAnswerComesWhenItReturns(): void {
@@ -359,6 +442,46 @@ final class AnswersTest extends IndexTestCase {
 		foreach ([self::$tag, 'se conserva la ficha', 'pedir una copia', 'uince años', 'desfibrilación', 'ZAFIRO'] as $text) {
 			self::assertSame([], self::logsHolding($text));
 		}
+	}
+
+	/** Asks for a Review of a short document of $medico's, $name; its id. */
+	private static function reviewAsked(string $name): int {
+		$created = self::ocs(self::$medico, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => self::upload(self::$medico, $name, 'Protocolo de prueba.')]);
+		self::assertSame(201, $created['status'], json_encode($created['data']));
+		return $created['data']['review']['id'];
+	}
+
+	/**
+	 * What $do answers, run while no task in line can be claimed, as when the worker's own claim came first.
+	 *
+	 * @template T
+	 * @param callable(): T $do
+	 * @return T
+	 */
+	private static function withEveryTaskClaimed(callable $do): mixed {
+		self::sql("CREATE FUNCTION ia_claimed() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'");
+		self::sql('CREATE TRIGGER ia_claimed BEFORE UPDATE ON *PREFIX*taskprocessing_tasks FOR EACH ROW WHEN (OLD.status = 1 AND NEW.status = 2) EXECUTE FUNCTION ia_claimed()');
+		try {
+			return $do();
+		} finally {
+			self::sql('DROP FUNCTION ia_claimed CASCADE');
+		}
+	}
+
+	/**
+	 * What TaskProcessing holds of «IA»'s Runs, each as its kind and target (an Edition, as its kind): those the Model has,
+	 * and those in line in the order it takes them, each of a second of its own.
+	 *
+	 * @return array{0: list<string>, 1: list<string>}
+	 */
+	private static function line(): array {
+		$runs = array_column(self::rows('ia_runs'), null, 'id');
+		$tasks = self::tasks();
+		$waiting = array_column(array_filter($tasks, static fn (array $task): bool => $task['status'] === 'STATUS_SCHEDULED'), 'customId', 'lastUpdated');
+		ksort($waiting);
+		$running = array_column(array_filter($tasks, static fn (array $task): bool => $task['status'] === 'STATUS_RUNNING'), 'customId');
+		$named = static fn (string $id): string => $runs[$id]['kind'] === 'edition' ? 'edition' : "{$runs[$id]['kind']} {$runs[$id]['target']}";
+		return [array_map($named, $running), array_map($named, array_values($waiting))];
 	}
 
 	/** Two documents of everybody's that QUESTION finds; their ids. @return array{int, int} */

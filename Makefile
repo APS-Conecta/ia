@@ -13,7 +13,8 @@
 #   `make acta-quality` the five synthetic meetings through seam 2, before a release (#67).
 #   `make acta-kit`   the quality check with staff's kit, and `make acta-check ACTAS=<dir>` its
 #                     pass mark on a folder of Actas from the suite (#69).
-#   `make search-quality` how often «IA» finds the right article for a set of questions, by hand (#213).
+#   `make search-quality` how often «IA» finds the right article, document and passage for two sets of
+#                     questions, by hand (#213, #316).
 
 IMG := ia-test
 DOCKER := docker run --rm -v "$(CURDIR)":/app -w /app $(IMG)
@@ -264,8 +265,8 @@ acta-quality: speech-check build-test-image acta-kit
 	-ACTA_OUT=$(ACTA)/out npx playwright test -c tests/browser/acta-quality.config.js
 	$(DOCKER) php $(ACTA)/compare.php $(ACTA)/out/key.json $(ACTA)/out/actas
 
-# The search quality test on «IA»'s own ranking (tools/search-quality/IaRankingTest.php), on the instance: a
-# report, never a gate.
+# The search quality test on «IA»'s own ranking (tools/search-quality/IaRankingTest.php), the laws and then the
+# made-up documents, on the instance: a report, never a gate. tools/search-quality/README.md says what it prints.
 search-quality:
 	$(PHPUNIT) tools/search-quality/IaRankingTest.php
 
