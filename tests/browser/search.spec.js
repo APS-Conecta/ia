@@ -8,7 +8,7 @@
 
 const { expect } = require('@playwright/test')
 const { changeAnswer, go, hold, refused, shows } = require('./escriba')
-const { fileId, fits, login, occ, ocsAnswer, open, put, sidebar, test } = require('./instance')
+const { fileId, fits, login, notice, occ, ocsAnswer, open, put, sidebar, test, undo } = require('./instance')
 
 /** The answer about who the person is. */
 const ME = /\/api\/v1\/me$/
@@ -67,9 +67,6 @@ const turn = (page, question) => page.getByRole('region', { name: question, exac
 /** The person's topics under $heading: a day of «Tus preguntas», or the start's «Retoma una pregunta». */
 const topics = (page, heading) => page.getByRole('list', { name: heading, exact: true }).getByRole('listitem')
 const erase = (page, question) => page.getByRole('button', { name: `Borrar: ${question}`, exact: true })
-/** The notice that says $text and offers «Deshacer»; a screen reader's own line says it too. */
-const notice = (page, text) => page.getByRole('alert').filter({ hasText: text })
-const undo = (page) => page.getByRole('button', { name: 'Deshacer', exact: true })
 /** Where a person without topics is told so. */
 const noTopics = (page) => page.getByText('Aquí verás tus preguntas', { exact: true })
 

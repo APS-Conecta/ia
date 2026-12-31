@@ -8,7 +8,7 @@
 		:inputLabel="label"
 		placeholder="Agregar un grupo…"
 		label="name"
-		:options="found"
+		:options="found.filter((group) => !without.includes(group.id))"
 		:loading="searching"
 		:filterable="false"
 		multiple
@@ -28,6 +28,8 @@ export default {
 		/** The groups chosen, each { id, name }. */
 		modelValue: { type: Array, required: true },
 		label: { type: String, required: true },
+		/** The ids of the groups not to offer. */
+		without: { type: Array, default: () => [] },
 	},
 
 	emits: ['update:modelValue'],

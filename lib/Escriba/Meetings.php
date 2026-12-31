@@ -32,7 +32,8 @@ use Throwable;
  * «Escriba Virtual»'s Meetings and their Pieces (spec ia#53): a Secretario de actas starts a
  * Meeting, one at a time, may pause and resume it, and uploads its Pieces, each transcribed by the Speech model through ModelGateway; the
  * Piece's text comes back through TaskListener. The recording page sends a heartbeat; a Meeting
- * whose page falls silent becomes Interrumpida at the run engine's tick, and its Secretario may
+ * whose page falls silent, or whose Secretario no longer uses «IA» while it is recording or paused,
+ * becomes Interrumpida at the run engine's tick, and its Secretario may
  * continue it («Continuar grabación») or end it; they are reminded of it once Off hours have ended
  * since the cut, an admin may end it or delete it from «Estado», and FORGOTTEN after the cut it
  * ends by itself. Once the Meeting has ended and every Piece is
@@ -287,10 +288,15 @@ class Meetings {
 
 	/**
 	 * Makes Interrumpida every Meeting recording or paused whose page has sent no heartbeat for
-	 * SILENT seconds: the run engine's tick. Its Pieces stay.
+	 * SILENT seconds, or whose Secretario no longer uses «IA», which refuses its heartbeats: the run
+	 * engine's tick. Its Pieces stay.
 	 */
 	public function interruptSilent(): void {
-		foreach ($this->meetings->silentSince($this->time->getTime() - self::SILENT) as $meeting) {
+		$now = $this->time->getTime();
+		foreach ($this->meetings->allRunning() as $meeting) {
+			if ($meeting->getHeartbeatAt() > $now - self::SILENT && $this->access->uses($meeting->getSecretary())) {
+				continue;
+			}
 			$meeting->setState(Meeting::INTERRUPTED);
 			$this->endStretch($meeting, null, $meeting->getHeartbeatAt());
 			$this->meetings->update($meeting);

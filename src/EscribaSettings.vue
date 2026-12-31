@@ -7,7 +7,7 @@
 		<NcSettingsSection
 			v-if="admin"
 			name="Quién lo usa"
-			description="Graba las reuniones en la sala y escribe su acta con el modelo del servidor. Si eliges grupos, solo sus miembros lo ven en «IA».">
+			:description="`Graba las reuniones en la sala y escribe su acta con el modelo del servidor. Si eliges grupos, solo sus miembros lo ven en «IA». ${OUTSIDE}`">
 			<NcLoadingIcon v-if="!settings" :size="32" />
 			<template v-else>
 				<NcCheckboxRadioSwitch v-model="settings.escriba.enabled" type="switch" @update:modelValue="save">
@@ -15,7 +15,7 @@
 				</NcCheckboxRadioSwitch>
 				<GroupPicker v-model="settings.escriba.groups" label="Grupos que lo usan" @update:modelValue="save" />
 				<p class="ia-hint">
-					{{ settings.escriba.groups.length === 0 ? 'Lo usa todo el personal.' : 'Lo usan solo los miembros de estos grupos.' }}
+					{{ settings.escriba.groups.length === 0 ? 'Todos los que usan «IA».' : 'Lo usan solo los miembros de estos grupos.' }}
 				</p>
 				<p>La grabación y la transcripción se borran al finalizar el acta, o un día después de escrita.</p>
 				<p>Idioma: español.</p>
@@ -53,7 +53,7 @@ import EscribaDestinations from './EscribaDestinations.vue'
 import EscribaMicrophone from './EscribaMicrophone.vue'
 import GroupPicker from './GroupPicker.vue'
 import { ocsGet, ocsPut, refusal } from './api.js'
-import { adminSettings } from './page.js'
+import { adminSettings, OUTSIDE } from './page.js'
 
 /** «Diseño»: the establishment's name and logo, which the Actas' Letterhead takes. */
 const theming = generateUrl('/settings/admin/theming')
@@ -66,7 +66,7 @@ export default {
 	name: 'EscribaSettings',
 	components: { EscribaDestinations, EscribaMicrophone, GroupPicker, NcButton, NcCheckboxRadioSwitch, NcLoadingIcon, NcSettingsSection },
 	props: { admin: { type: Boolean, required: true } },
-	setup: () => ({ theming }),
+	setup: () => ({ OUTSIDE, theming }),
 	data: () => ({ settings: null }),
 	async mounted() {
 		if (this.admin) {

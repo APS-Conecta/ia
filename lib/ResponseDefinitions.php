@@ -258,7 +258,19 @@ namespace OCA\Ia;
  *     replaced: list<string>,
  * }
  *
+ * @psalm-type IaListedGroup = array{
+ *     id: string,
+ *     name: string,
+ *     fixed: bool,
+ * }
+ *
+ * @psalm-type IaWhoUses = array{
+ *     groups: ?list<IaListedGroup>,
+ *     allowed: bool,
+ * }
+ *
  * @psalm-type IaAdminSettings = array{
+ *     whoUses: IaWhoUses,
  *     administrators: list<IaGroup>,
  *     models: array{model: string, speech: string},
  *     modelSwitch: IaModelSwitch,
