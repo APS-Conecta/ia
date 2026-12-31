@@ -128,8 +128,36 @@ final class AnswersTest extends IndexTestCase {
 			"Hasta el día 20 [$new]. Vale el documento de 2026. El de 2023 decía «día 25» [$old]. Pide con tiempo [$new].\nFIN" => [[...$day, ['text' => ' Pide con tiempo.', 'sources' => [$new]]], $note],
 			"Hasta el día 20 [$new].\nVale el documento más reciente, del 9 de febrero de 2026 [$new]. El del 14 de junio de 2023 decía «día 25» [$old].\nFIN" => [$day, ['text' => 'Vale el documento más reciente, del 9 de febrero de 2026. El del 14 de junio de 2023 decía «día 25».', 'sources' => [$old]]],
 			"Vale el documento de 2026. El de 2023 decía «día 25» [$old, $new].\nFIN" => [[], $note],
+			"Hasta el día 20 [$new]. Vale el documento de 2026 [$new, $old]. El de 2023 decía «día 25».\nFIN" => [$day, $note],
 			"Hasta el día 20 [$new]. Vale el documento de 2026. El anterior decía «hasta 1999» [$old].\nFIN" => [$day, ['text' => 'Vale el documento de 2026. El anterior decía «hasta 1999».', 'sources' => [$old]]],
 		]);
+	}
+
+	/** With a third document, newer than the one that wins: that one is neither the newest nor an older one. */
+	public function testTheSourceThatWinsIsNeverAnOlderOne(): void {
+		self::twoDates();
+		self::indexed(self::$directora, 'Clínica/pedido a bodega.txt', "Pedido de insumos\nFecha: 01-11-2026\nEl pedido de insumos se envía a bodega.");
+		$names = array_column(self::asked(self::$medico, self::ORDERS)['passages'], 'name');
+		self::assertEqualsCanonicalizing(['pedido nuevo.txt', 'pedido viejo.txt', 'pedido a bodega.txt'], $names);
+		[$wins, $old, $newest] = array_map(static fn (string $name): int => 1 + (int)array_search($name, $names, true), ['pedido nuevo.txt', 'pedido viejo.txt', 'pedido a bodega.txt']);
+		$answer = "Hasta el día 20 [$wins]. Pide a bodega [$newest]. Vale el documento de 2026";
+		$statements = [['text' => 'Hasta el día 20.', 'sources' => [$wins]], ['text' => ' Pide a bodega.', 'sources' => [$newest]]];
+		$note = ['text' => 'Vale el documento de 2026. El de 2023 decía «día 25».', 'sources' => [$old]];
+		foreach ([
+			"$answer [$wins]. El de 2023 decía «día 25» [$old].\nFIN" => [$note, [null, 'older', 'newest']],
+			"$answer. El de 2023 decía «día 25» [$wins, $old].\nFIN" => [$note, [null, 'older', 'newest']],
+			"$answer [9]. El de 2023 decía «día 25» [$wins, $old].\nFIN" => [$note, [null, 'older', 'newest']],
+			// It names the one that wins alone: there is no older one.
+			"$answer [$wins]. El anterior decía «día 25».\nFIN" => [null, [null, null, null]],
+			"$answer [$wins].\nFIN" => [null, [null, null, null]],
+			// Of the same year, the older one of two.
+			"$answer. El anterior no lo decía [$wins].\nFIN" => [['text' => 'Vale el documento de 2026. El anterior no lo decía.', 'sources' => [$wins]], ['older', null, 'newest']],
+		] as $says => [$expected, $ages]) {
+			self::says($says);
+			$opened = self::answered(self::$medico, self::asked(self::$medico, self::ORDERS)['id']);
+			self::assertSame([$statements, $expected], [$opened['answer']['statements'], $opened['answer']['note']], $says);
+			self::assertSame($ages, array_map(static fn (int $source): ?string => $opened['passages'][$source - 1]['age'], [$wins, $old, $newest]), $says);
+		}
 	}
 
 	/** One that isn't older, or isn't there, or of other years: the answer goes without it. */
@@ -144,6 +172,8 @@ final class AnswersTest extends IndexTestCase {
 			"Hasta el día 20 [$new]. Vale el documento de 2026. El de 2019 decía «día 25» [$old].\nFIN" => [$day, null],
 			"Hasta el día 20 [$new]. Vale el documento de 2025. El de 2023 decía «día 25» [$old].\nFIN" => [$day, null],
 			"Hasta el día 20 [$new]. Vale el documento de 2026. El de 20" => [$day, null],
+			// Its source is not the sentence's before it.
+			"Hasta el día 20. Vale el documento de 2026. El de 2023 decía «día 25» [$old].\nFIN" => [[['text' => 'Hasta el día 20.', 'sources' => []]], null],
 			// An answer that is all in those words, and one that only starts like them.
 			"Vale el documento de 2026: hasta el día 20 [$new].\nFIN" => [[['text' => 'Vale el documento de 2026: hasta el día 20.', 'sources' => [$new]]], null],
 			"Vale el documento de identidad [$new].\nFIN" => [[['text' => 'Vale el documento de identidad.', 'sources' => [$new]]], null],
