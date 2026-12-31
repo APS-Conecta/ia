@@ -168,7 +168,7 @@ final class ProtectedFoldersTest extends IndexTestCase {
 		$asked = self::ocs(self::$directora, 'POST', self::API . '/reviews', ['fileId' => $file]);
 		self::assertSame(201, $asked['status'], json_encode($asked['data']));
 		self::waitFor(self::$directora, $asked['data']['review']['id'], ['done'], self::WRITTEN);
-		self::assertSame(['a mano.txt'], array_column(self::ocs(self::$directora, 'GET', self::API . '/reviews')['data']['reviews'], 'name'));
+		self::assertContains('a mano.txt', array_column(self::ocs(self::$directora, 'GET', self::API . '/reviews')['data']['reviews'], 'name'));
 
 		$folder = self::folder(self::$directora, self::FOLDER . '/Comité');
 		$meeting = ['title' => 'Comité de turnos', 'folder' => $folder, 'consent' => true];

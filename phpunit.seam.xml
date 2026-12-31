@@ -18,50 +18,56 @@
          cacheDirectory="/tmp/ia-phpunit-seam">
     <testsuites>
         <testsuite name="suite-1">
-            <file>tests/seam/ActaTest.php</file>
-            <file>tests/seam/ActionsTest.php</file>
             <file>tests/seam/AdminSettingsTest.php</file>
-            <file>tests/seam/BackupPauseTest.php</file>
-            <file>tests/seam/BulletinPresetTest.php</file>
             <file>tests/seam/BulletinsTest.php</file>
             <file>tests/seam/DestinationsTest.php</file>
-            <file>tests/seam/DocumentsTest.php</file>
-            <file>tests/seam/EditionCorrectOrWithdrawTest.php</file>
+            <file>tests/seam/MenuTest.php</file>
             <file>tests/seam/ReadsAsIaAccountTest.php</file>
-            <file>tests/seam/TopicsTest.php</file>
+            <file>tests/seam/ReadyActaTest.php</file>
             <file>tests/seam/UpkeepTest.php</file>
-            <file>tests/seam/WhoUsesTest.php</file>
         </testsuite>
         <testsuite name="suite-2">
-            <file>tests/seam/ActaAnteriorTest.php</file>
-            <file>tests/seam/EditionsTest.php</file>
+            <file>tests/seam/ActaTest.php</file>
+            <file>tests/seam/ActionsTest.php</file>
             <file>tests/seam/EstadoTest.php</file>
             <file>tests/seam/FlowRuleTest.php</file>
             <file>tests/seam/FormatsTest.php</file>
-            <file>tests/seam/IaAccountTest.php</file>
-            <file>tests/seam/InterruptedMeetingTest.php</file>
-            <file>tests/seam/IntraVoxPageTest.php</file>
-            <file>tests/seam/LateEditionTest.php</file>
-            <file>tests/seam/MeaningTest.php</file>
-            <file>tests/seam/ProtectedFoldersTest.php</file>
-            <file>tests/seam/SearchTest.php</file>
+            <file>tests/seam/RetentionTest.php</file>
         </testsuite>
         <testsuite name="suite-3">
-            <file>tests/seam/AnswersTest.php</file>
-            <file>tests/seam/LongReviewTest.php</file>
+            <file>tests/seam/BackupPauseTest.php</file>
+            <file>tests/seam/DocumentsTest.php</file>
+            <file>tests/seam/LateEditionTest.php</file>
             <file>tests/seam/MeetingPiecesTest.php</file>
-            <file>tests/seam/MenuTest.php</file>
+            <file>tests/seam/RecordingsDiskTest.php</file>
+            <file>tests/seam/RefusalTest.php</file>
+            <file>tests/seam/SearchSettingsTest.php</file>
+        </testsuite>
+        <testsuite name="suite-4">
+            <file>tests/seam/ActaAnteriorTest.php</file>
+            <file>tests/seam/AnswersTest.php</file>
+            <file>tests/seam/EditionCorrectOrWithdrawTest.php</file>
+            <file>tests/seam/InterruptedMeetingTest.php</file>
+            <file>tests/seam/ReadingRunTest.php</file>
+            <file>tests/seam/ShortReviewTest.php</file>
+        </testsuite>
+        <testsuite name="suite-5">
+            <file>tests/seam/IaAccountTest.php</file>
+            <file>tests/seam/LongReviewTest.php</file>
+            <file>tests/seam/ProtectedFoldersTest.php</file>
+            <file>tests/seam/RecursosHumanosTest.php</file>
+            <file>tests/seam/SearchTest.php</file>
+            <file>tests/seam/SourcesChangeTest.php</file>
+            <file>tests/seam/TopicsTest.php</file>
+        </testsuite>
+        <testsuite name="suite-6">
+            <file>tests/seam/BulletinPresetTest.php</file>
+            <file>tests/seam/EditionsTest.php</file>
+            <file>tests/seam/IntraVoxPageTest.php</file>
+            <file>tests/seam/MeaningTest.php</file>
             <file>tests/seam/ModelSwitchTest.php</file>
             <file>tests/seam/ParaTiTest.php</file>
-            <file>tests/seam/ReadingRunTest.php</file>
-            <file>tests/seam/ReadyActaTest.php</file>
-            <file>tests/seam/RecordingsDiskTest.php</file>
-            <file>tests/seam/RecursosHumanosTest.php</file>
-            <file>tests/seam/RefusalTest.php</file>
-            <file>tests/seam/RetentionTest.php</file>
-            <file>tests/seam/SearchSettingsTest.php</file>
-            <file>tests/seam/ShortReviewTest.php</file>
-            <file>tests/seam/SourcesChangeTest.php</file>
+            <file>tests/seam/WhoUsesTest.php</file>
         </testsuite>
         <testsuite name="phases">
             <file>tests/seam/SpeechStuckTest.php</file>
@@ -76,5 +82,4 @@
             <file>tests/seam/ForgottenMeetingTest.php</file>
         </testsuite>
     </testsuites>
-    <logging><junit outputFile="/tmp/ia-junit.xml"/></logging>
 </phpunit>
