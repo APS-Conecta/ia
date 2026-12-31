@@ -62,6 +62,11 @@ async function ask(page, question, input = field(page)) {
 	await page.getByRole('button', { name: 'Buscar', exact: true }).click()
 }
 
+/** Asks as ask() does, and waits for the server's own answer: the first question also waits while the Engine loads the embedding model, longer than an expect does. */
+async function askServer(page, question, input = field(page)) {
+	await Promise.all([page.waitForResponse(SEARCH), ask(page, question, input)])
+}
+
 /** The part of the page that holds a question of a topic with its answer. */
 const turn = (page, question) => page.getByRole('region', { name: question, exact: true })
 /** The person's topics under $heading: a day of «Tus preguntas», or the start's «Retoma una pregunta». */
@@ -115,7 +120,7 @@ test('a question shows its sources, «Leer aquí» marks the quote in its text a
 	})
 
 	await test.step('each source says where it is said', async () => {
-		await ask(page, QUESTION)
+		await askServer(page, QUESTION)
 		await expect(sources(page)).toHaveCount(1)
 		await expect(page.getByText('Pulsa Abrir archivo para ver el documento completo.', { exact: true })).toBeVisible()
 		const source = sources(page).first()
@@ -170,7 +175,7 @@ test('the whole path works with the keyboard alone at 390 px, where nothing over
 
 	await tabTo(page, field(page))
 	await page.keyboard.type(QUESTION)
-	await page.keyboard.press('Enter')
+	await Promise.all([page.waitForResponse(SEARCH), page.keyboard.press('Enter')])
 	await expect(sources(page)).toHaveCount(2)
 	await neat('the sources')
 
@@ -194,7 +199,7 @@ test('at 1280 px the panel stands beside the sources, and moves from one to anot
 	await indexed(who, 'reglamento.txt', LAW)
 	await indexed(who, 'otra pauta.txt', 'La ficha se guarda.')
 	await login(page, who, '#buscar')
-	await ask(page, QUESTION)
+	await askServer(page, QUESTION)
 	await expect(sources(page)).toHaveCount(2)
 	await reads(page, 1).press('Enter')
 	await expect(sidebar(page, 'reglamento.txt').getByRole('mark')).toBeVisible()
@@ -212,7 +217,7 @@ test('at 1280 px the panel stands beside the sources, and moves from one to anot
 	// Another question closes it.
 	await reads(page, 1).click()
 	await expect(sidebar(page, 'reglamento.txt')).toBeVisible()
-	await ask(page, 'norma', next(page))
+	await askServer(page, 'norma', next(page))
 	await expect(sidebar(page, 'reglamento.txt')).toHaveCount(0)
 })
 
@@ -220,7 +225,7 @@ test('what a document says is shown as text, never as markup', async ({ page, wh
 	const html = '<b>Pauta</b> de <img src="x" onerror="window.escaped = true"> vacunación {{ 7 * 7 }}'
 	await indexed(who, 'pagina.txt', html)
 	await login(page, who, '#buscar')
-	await ask(page, 'vacunación')
+	await askServer(page, 'vacunación')
 	await expect(sources(page).getByText(html, { exact: true })).toBeVisible()
 	await reads(page, 1).click()
 	await expect(sidebar(page, 'pagina.txt').getByRole('mark')).toHaveText(html)
@@ -232,7 +237,7 @@ test('a source read from a scan is marked «Escaneado»', async ({ page, who }) 
 	await page.setContent('<p style="font: 48px sans-serif">El comité aprueba la compra de un ecógrafo portátil.</p>')
 	await indexed(who, 'acta.png', await page.screenshot())
 	await login(page, who, '#buscar')
-	await ask(page, '¿Aprueba el comité la compra?')
+	await askServer(page, '¿Aprueba el comité la compra?')
 	await expect(sources(page).getByText('Escaneado', { exact: true })).toBeVisible()
 })
 
@@ -240,7 +245,7 @@ test('a question with no match, or that the server refuses, says so', async ({ p
 	await indexed(who, 'reglamento.txt', LAW)
 	await login(page, who, '#buscar')
 
-	await ask(page, 'xilófono')
+	await askServer(page, 'xilófono')
 	await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible()
 	for (const [width, height] of [[390, 844], [1366, 768]]) {
 		await page.setViewportSize({ width, height })
@@ -250,21 +255,21 @@ test('a question with no match, or that the server refuses, says so', async ({ p
 	await expect(sources(page)).toHaveCount(0)
 
 	await startOver(page)
-	await ask(page, ' ')
+	await askServer(page, ' ')
 	await expect(page.getByText('Escribe tu pregunta.', { exact: true })).toBeVisible()
 
 	await page.route(SEARCH, (route) => route.fulfill({ status: 500, body: '' }))
 	await ask(page, QUESTION)
 	await expect(failure(page)).toBeVisible()
 	await page.unroute(SEARCH)
-	await ask(page, QUESTION)
+	await askServer(page, QUESTION)
 	await expect(sources(page)).toHaveCount(1)
 })
 
 test('«Leer aquí» says when the file changed, and when its text does not load', async ({ page, who }) => {
 	await indexed(who, 'reglamento.txt', LAW)
 	await login(page, who, '#buscar')
-	await ask(page, QUESTION)
+	await askServer(page, QUESTION)
 	await expect(sources(page)).toHaveCount(1)
 	await page.route(TEXT, (route) => route.fulfill({ status: 500, body: '' }))
 	await reads(page, 1).click()
@@ -534,13 +539,13 @@ test('a follow-up stands under its topic, says what was searched and comes into 
 	await indexed(who, 'reglamento.txt', Array.from({ length: 6 }, (_, i) => `Artículo ${i + 1}.- La ficha se conserva. ${'Norma general. '.repeat(40)}`).join('\n'))
 	const searched = page.getByText(/Busqué: /)
 	await login(page, who, '#buscar')
-	await ask(page, QUESTION)
+	await askServer(page, QUESTION)
 	await expect(sources(page)).toHaveCount(6)
 	await expect(turn(page, QUESTION)).toBeFocused()
 	await expect(page.getByRole('heading', { name: 'Buscar en documentos', level: 2 })).toBeInViewport()
 	await expect(searched).toHaveCount(0)
 
-	await ask(page, FOLLOW_UP, next(page))
+	await askServer(page, FOLLOW_UP, next(page))
 	await expect(turn(page, FOLLOW_UP)).toBeFocused()
 	await expect(turn(page, FOLLOW_UP).getByText(`Busqué: ${FOLLOW_UP} ${QUESTION}`, { exact: true })).toBeInViewport()
 	await expect(turn(page, FOLLOW_UP).getByText('Fuente 1', { exact: true })).toBeInViewport()
@@ -560,7 +565,7 @@ test('a follow-up stands under its topic, says what was searched and comes into 
 	await expect(sidebar(page, 'reglamento.txt')).toHaveCount(0)
 	await expect(turn(page, QUESTION)).toHaveCount(0)
 	await expect(page.getByText('1. Pregunta.', { exact: true })).toBeVisible()
-	await ask(page, FOLLOW_UP)
+	await askServer(page, FOLLOW_UP)
 	await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible()
 	await expect(searched, 'it has nothing of the topic before').toHaveCount(0)
 })
@@ -673,13 +678,13 @@ test('the menu has no «Buscar en documentos» where the suite lacks its reader 
 test('«Tus preguntas» opens each topic whole and erases it, and «Deshacer» brings back one or all of them', async ({ page, who }) => {
 	await indexed(who, 'reglamento.txt', LAW)
 	await login(page, who, '#buscar')
-	await ask(page, QUESTION)
+	await askServer(page, QUESTION)
 	await expect(sources(page)).toHaveCount(1)
-	await ask(page, FOLLOW_UP, next(page))
+	await askServer(page, FOLLOW_UP, next(page))
 	await expect(turn(page, FOLLOW_UP)).toBeFocused()
 	for (const question of ['xilófono', 'marimba', 'celesta']) {
 		await startOver(page)
-		await ask(page, question)
+		await askServer(page, question)
 		await expect(turn(page, question)).toBeVisible()
 	}
 
@@ -731,7 +736,7 @@ test('«Tus preguntas» opens each topic whole and erases it, and «Deshacer» b
 		await expect(turn(page, QUESTION)).toBeFocused()
 		await expect(page.getByRole('heading', { level: 3 })).toHaveText([QUESTION, FOLLOW_UP])
 		await expect(turn(page, QUESTION).getByText(QUOTE, { exact: true })).toBeVisible()
-		await ask(page, '¿Y desde cuándo?', next(page))
+		await askServer(page, '¿Y desde cuándo?', next(page))
 		await expect(turn(page, '¿Y desde cuándo?').getByText(`Busqué: ¿Y desde cuándo? ${QUESTION}`, { exact: true })).toBeVisible()
 		await startOver(page)
 		await expect(page).toHaveURL(/#buscar$/)
@@ -790,7 +795,7 @@ test('what the server refuses about the topics is said, and the list shows what 
 	await open(page, '#buscar/preguntas')
 	await expect(noTopics(page)).toBeVisible()
 	await page.getByRole('link', { name: 'Hacer una pregunta', exact: true }).click()
-	await ask(page, 'xilófono')
+	await askServer(page, 'xilófono')
 	await expect(turn(page, 'xilófono')).toBeVisible()
 	await go(page, '#buscar/preguntas')
 	await expect(topics(page, 'Hoy')).toHaveCount(1)
