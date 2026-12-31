@@ -16,8 +16,9 @@ use OCP\AppFramework\Db\DoesNotExistException;
 
 /**
  * «Carpetas» of «Configuración» (ADR 0009): the team folders a person can open, and who protects or allows each. A
- * team's folder is its jefatura's, as the contract names it (Settings::escribaTeams); Dirección and Subdirección change
- * any, and are responsible for the rest. To someone who can't open a folder, there is none.
+ * team's folder is its jefatura's, as the contract names it (Settings::escribaTeams); Dirección is responsible for its own
+ * and Subdirección's (kind `equipo` there) and for those of no team, and both change any. To someone who can't open a
+ * folder, there is none.
  *
  * @psalm-import-type IaTeamFolder from ResponseDefinitions
  */
