@@ -156,18 +156,6 @@ final class MeaningTest extends IndexTestCase {
 		self::assertStringContainsString('El vacunatorio abre', $held);
 		self::assertStringNotContainsString('VIOLETA', $held);
 		self::assertSame([], self::logsHolding($name));
-
-		// A rename whose note is lost: the night finds it, once.
-		self::transfer(self::$directora, 'MOVE', "Clínica/$name.txt", 'Clínica/pauta.txt');
-		self::sql('DELETE FROM *PREFIX*ia_index_files WHERE state = 0');
-		self::indexJob();
-		self::assertSame([$file], self::found(self::$medico, 'VIOLETA'), 'by day nothing tells of it');
-		self::atNight();
-		self::assertSame([], self::found(self::$medico, 'VIOLETA'));
-		self::assertEqualsCanonicalizing([$file, $other], $byMeaning());
-		$asked = self::textsAsked();
-		self::atNight();
-		self::assertSame($asked + 1, self::textsAsked(), 'the text that keeps the model loaded, and no more');
 	}
 
 	public function testAFileThatIsGoneWithNoEventIsErasedInsteadOfGettingItsVector(): void {
@@ -175,6 +163,8 @@ final class MeaningTest extends IndexTestCase {
 		self::put('se va.txt', 'Catastro de equipos.');
 		unlink(self::home(self::$directora) . '/se va.txt');
 		self::occ('files:scan', self::$directora);
+		// Her first upload leaves a note of her whole home.
+		self::sql('DELETE FROM *PREFIX*ia_index_files');
 		self::indexJob();
 		self::assertSame([], self::stored('Catastro de equipos.'));
 	}
@@ -227,6 +217,12 @@ final class MeaningTest extends IndexTestCase {
 		self::indexJob();
 		self::assertSame(100, self::withVector('uno', $few));
 
+		// A rename whose note is lost: the night finds it.
+		$renamed = self::put('Clínica/pauta.txt', 'El vacunatorio abre a las ocho.');
+		self::indexJob();
+		self::assertSame(1, self::withVector('uno', $renamed));
+		self::transfer(self::$directora, 'MOVE', 'Clínica/pauta.txt', 'Clínica/VIOLETA.txt');
+		self::sql('DELETE FROM *PREFIX*ia_index_files WHERE state = 0');
 		// One more than those of a day's documents.
 		$many = self::put('Clínica/muchos.txt', self::articles(101));
 		self::indexJob();
@@ -235,6 +231,10 @@ final class MeaningTest extends IndexTestCase {
 			self::indexJob();
 			return self::withVector('uno', $many) === 101;
 		}, 'every passage has its vector'));
+		self::assertSame([$renamed], self::found(self::$medico, 'VIOLETA'));
+		$asked = self::textsAsked();
+		self::atNight(static fn () => self::indexJob());
+		self::assertSame($asked + 1, self::textsAsked(), 'the next night, only the text that keeps the model loaded');
 	}
 
 	public function testAnotherModelMakesAllVectorsAgainWithWordsAnsweringMeanwhile(): void {
