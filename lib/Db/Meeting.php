@@ -57,7 +57,7 @@ class Meeting extends Entity {
 	public const RECORDING = 'recording';
 	/** Its Secretario paused it: nothing is captured until they resume it. */
 	public const PAUSED = 'paused';
-	/** Interrumpida (CONTEXT.md): its recording page fell silent while it was recording or paused; its Pieces stay. */
+	/** Interrumpida (CONTEXT.md): while it was recording or paused, its recording page fell silent or its Secretario de actas stopped using «IA»; its Pieces stay. */
 	public const INTERRUPTED = 'interrupted';
 	public const TRANSCRIBING = 'transcribing';
 	/** Every Piece is settled: the Model writes its Acta (ActaRun). */

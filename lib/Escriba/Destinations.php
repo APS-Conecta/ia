@@ -17,7 +17,6 @@ use OCA\Ia\Settings\Settings;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception;
 use OCP\Files\Node;
-use OCP\IGroupManager;
 
 /**
  * The Destinations (spec ia#160): the folders the Actas go to, shared by everyone who can open
@@ -38,7 +37,6 @@ class Destinations {
 		private DestinationMapper $destinations,
 		private Access $access,
 		private Settings $settings,
-		private IGroupManager $groups,
 	) {
 	}
 
@@ -235,15 +233,7 @@ class Destinations {
 
 	/** Whether $userId manages every Destination: an admin of «IA», or a member of a manager group of the contract. */
 	private function managesAll(string $userId): bool {
-		if ($this->access->admin($userId)) {
-			return true;
-		}
-		foreach ($this->settings->escribaManagers() as $group) {
-			if ($this->groups->isInGroup($userId, $group)) {
-				return true;
-			}
-		}
-		return false;
+		return $this->access->admin($userId) || $this->settings->isManager($userId);
 	}
 
 	/**

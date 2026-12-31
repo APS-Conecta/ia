@@ -16,6 +16,8 @@ const COMPOSE = ['compose', '-f', path.join(__dirname, '..', '..', 'compose.dev.
 const IA = '/index.php/apps/ia/'
 /** «Documentos»' listing, whatever its filter. */
 const DOCUMENTS = /\/api\/v1\/documents\?filter=/
+/** What «Quién la usa» of each section says of a group outside «Quiénes usan «IA»». */
+const OUTSIDE = 'Quien no está en «Quiénes usan «IA»», en «General», no tiene «IA» aunque elijas aquí uno de sus grupos.'
 /** What runs occ with its clock moved on, in the instance's Nextcloud container (Makefile, instance-up). */
 const FAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1'
 
@@ -173,6 +175,10 @@ const shown = (page, term) => page.locator('dt', { hasText: new RegExp(`^${term}
 /** The sidebar titled $title. */
 const sidebar = (page, title) => page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: title }) })
 
+/** The notice that says $text and offers «Deshacer»; a screen reader's own line says it too. */
+const notice = (page, text) => page.getByRole('alert').filter({ hasText: text })
+const undo = (page) => page.getByRole('button', { name: 'Deshacer', exact: true })
+
 /** Logs $who in through the login form and opens «IA» at $hash. */
 async function login(page, who, hash = '') {
 	await page.goto('/login')
@@ -206,4 +212,4 @@ async function flip(page, label, address) {
 	return save
 }
 
-module.exports = { BASE, DOCUMENTS, IA, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, login, occ, ocs, ocsAnswer, offered, open, person, put, remove, saved, shown, sidebar, test, tick }
+module.exports = { BASE, DOCUMENTS, IA, OUTSIDE, closeAndRemove, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, login, notice, occ, ocs, ocsAnswer, offered, open, person, put, remove, saved, shown, sidebar, test, tick, undo }

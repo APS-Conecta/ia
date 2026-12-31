@@ -10,7 +10,7 @@ const { randomBytes } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { changeAnswer, hold, refused } = require('./escriba')
-const { fileId, fits, flip, login, occ, ocsAnswer, offered, open, put, saved, test: shared } = require('./instance')
+const { OUTSIDE, fileId, fits, flip, login, occ, ocsAnswer, offered, open, put, saved, test: shared } = require('./instance')
 
 const TAB = '#configuracion/buscar'
 const SECTION = 'Buscar en documentos'
@@ -19,6 +19,8 @@ const SWITCH = 'Activada'
 const SETTINGS = /\/api\/v1\/admin\/search$/
 const UNREAD = /\/api\/v1\/admin\/search\/unread$/
 const AGAIN = /\/api\/v1\/admin\/search\/unread\/again$/
+/** Who uses it with no group chosen. */
+const EVERYBODY = 'Todos los que usan «IA»'
 const EVERYONE = { body: { enabled: true, groups: [] }, status: 200 }
 
 /** The shared `admin`, with the settings a test changes reset after it. */
@@ -44,10 +46,11 @@ test('an admin turns «Buscar en documentos» off and on and limits it to a grou
 	try {
 		await login(page, admin, TAB)
 
-		await test.step('it is on, for all staff', async () => {
+		await test.step('it is on, for everybody who uses «IA»', async () => {
 			await expect(page.getByRole('tab', { name: SECTION, exact: true })).toHaveAttribute('aria-selected', 'true')
 			await expect(enabled(page)).toBeChecked()
-			await expect(who(page, 'Todo el personal')).toBeChecked()
+			await expect(who(page, EVERYBODY)).toBeChecked()
+			await expect(page.getByText(OUTSIDE, { exact: false })).toBeVisible()
 			await expect(page.getByLabel('Grupos que la usan')).toHaveCount(0)
 		})
 
@@ -87,12 +90,12 @@ test('an admin turns «Buscar en documentos» off and on and limits it to a grou
 			expect(await offered(page, SECTION)).toBe(false)
 		})
 
-		await test.step('and «Todo el personal» brings it back', async () => {
+		await test.step('and «Todos los que usan «IA»» brings it back', async () => {
 			await open(page, TAB)
 			await expect(who(page, 'Algunos grupos')).toBeChecked()
 			await expect(page.locator('.vs__selected').filter({ hasText: groupName })).toBeVisible()
 			const save = saved(page, SETTINGS)
-			await page.getByText('Todo el personal', { exact: true }).click()
+			await page.getByText(EVERYBODY, { exact: true }).click()
 			expect(await save).toEqual(EVERYONE)
 			expect(await offered(page, SECTION)).toBe(true)
 		})
@@ -145,14 +148,14 @@ test('the last of two saves is the one that stays, whatever answers first', asyn
 		await expect(who(page, 'Algunos grupos')).toBeChecked()
 		await page.getByText(SWITCH, { exact: true }).click()
 		await expect.poll(() => asked).toEqual([{ enabled: false, groups: ['clinica'] }])
-		await page.getByText('Todo el personal', { exact: true }).click()
+		await page.getByText(EVERYBODY, { exact: true }).click()
 		await expect.poll(() => asked.slice(1)).toEqual([{ enabled: false, groups: [] }])
 		answers[0].release()
 		await expect(page.getByText('El primer guardado no vale.', { exact: true })).toBeVisible()
 		answers[1].release()
 		await expect(page.getByText('Guardado', { exact: true })).toBeVisible()
 		await expect(enabled(page)).not.toBeChecked()
-		await expect(who(page, 'Todo el personal')).toBeChecked()
+		await expect(who(page, EVERYBODY)).toBeChecked()
 	})
 })
 

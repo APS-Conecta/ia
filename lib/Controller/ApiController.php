@@ -260,7 +260,7 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Configuración»'s «General» and «Escriba Virtual»: who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, the Models this server offers and the switch between them, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming
+	 * «Configuración»'s «General» and «Escriba Virtual»: the groups that use «IA» beside Nextcloud's admins (null while there is no list and everybody does), those that can't be removed, and whether the caller may change them, who administers «IA», the Editor groups, Off hours and the timezone they are read in, the names of the Model and the Speech model, the Models this server offers and the switch between them, and who uses «Escriba Virtual», with the Letterhead from theming and whether the caller can open theming
 	 *
 	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>
 	 *
@@ -293,6 +293,29 @@ class ApiController extends OCSController {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
 		return new DataResponse($this->adminView());
+	}
+
+	/**
+	 * Change the groups that use «IA» beside Nextcloud's admins; the first save starts the list, and from then on nobody else does. For Dirección, Subdirección and Nextcloud's admins, among those who administer «IA»
+	 *
+	 * @param list<string> $groups The groups' ids
+	 * @return DataResponse<Http::STATUS_OK, IaAdminSettings, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
+	 *
+	 * 200: The settings, saved
+	 * 403: The caller is neither of Dirección or Subdirección nor a Nextcloud admin
+	 * 422: A group it adds doesn't exist, or the list leaves someone of Dirección or Subdirección without access
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/admin/ia-groups')]
+	public function saveIaGroups(array $groups): DataResponse {
+		return $this->refusable(function () use ($groups): DataResponse {
+			if (!$this->changesWhoUses()) {
+				throw new Forbidden('Lo cambian Dirección, Subdirección y Administración.');
+			}
+			$this->settings->saveIaGroups($groups);
+			return new DataResponse($this->adminView());
+		});
 	}
 
 	/**
@@ -1430,9 +1453,19 @@ class ApiController extends OCSController {
 		}
 	}
 
+	/** Whether the caller changes who uses «IA»: Dirección, Subdirección and Nextcloud's admins do. */
+	private function changesWhoUses(): bool {
+		return $this->groups->isAdmin($this->user()) || $this->settings->isManager($this->user());
+	}
+
 	/** @return IaAdminSettings */
 	private function adminView(): array {
+		$users = $this->settings->iaGroups();
 		return [
+			'whoUses' => [
+				'groups' => $users === null ? null : array_map(fn (array $group): array => $group + ['fixed' => $this->settings->isFixed($group['id'])], $this->named($users)),
+				'allowed' => $this->changesWhoUses(),
+			],
 			'administrators' => $this->named($this->access->administrators()),
 			'models' => $this->settings->models(),
 			'modelSwitch' => $this->modelSwitch->view($this->groups->isAdmin($this->user())),

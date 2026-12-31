@@ -1,5 +1,10 @@
 <template>
 	<div>
+		<NcSettingsSection name="Quiénes usan «IA»">
+			<NcLoadingIcon v-if="!settings" :size="32" />
+			<WhoUses v-else :whoUses="settings.whoUses" />
+		</NcSettingsSection>
+
 		<NcSettingsSection name="Quién administra «IA»">
 			<NcLoadingIcon v-if="!settings" :size="32" />
 			<ul v-else aria-label="Quién administra «IA»">
@@ -59,6 +64,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import AdminModel from './AdminModel.vue'
 import GroupPicker from './GroupPicker.vue'
+import WhoUses from './WhoUses.vue'
 import { ocsPut, refusal } from './api.js'
 import { adminSettings } from './page.js'
 
@@ -75,10 +81,10 @@ const CHILE = ['America/Santiago', 'America/Punta_Arenas', 'Pacific/Easter']
 const asDate = (time) => (time ? new Date(`1970-01-01T${time}`) : null)
 const asTime = (date) => date?.toTimeString().slice(0, 5) ?? ''
 
-/** «Configuración»'s «General»: who administers «IA», the Editor groups, Off hours and the Model. */
+/** «Configuración»'s «General»: who uses «IA», who administers «IA», the Editor groups, Off hours and the Model. */
 export default {
 	name: 'AdminSettings',
-	components: { AdminModel, GroupPicker, NcDateTimePickerNative, NcLoadingIcon, NcSettingsSection },
+	components: { AdminModel, GroupPicker, NcDateTimePickerNative, NcLoadingIcon, NcSettingsSection, WhoUses },
 	setup: () => ({ asDate, asTime }),
 	data: () => ({ settings: null }),
 	computed: {

@@ -121,7 +121,7 @@ test('«Configuración»\'s tabs work with the arrow keys and at 390 px', async 
 
 	const voice = shown(page, 'Modelo de voz')
 	const documents = page.getByRole('list', { name: 'Documentos que faltan' })
-	const users = page.getByText('Lo usa todo el personal.', { exact: true })
+	const users = page.getByText('Todos los que usan «IA».', { exact: true })
 	const last = shown(page, 'Último trabajo terminado')
 	for (const [key, tab, hash, data] of [
 		['ArrowRight', search, /#configuracion\/buscar$/, documents],

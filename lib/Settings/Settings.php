@@ -37,7 +37,7 @@ class Settings {
 	private const TEAM_FIELDS = ['id', 'kind', 'name', 'folder', 'jefatura'];
 	/** What a team's `kind` is. */
 	private const TEAM_KINDS = ['sector', 'programa', 'unidad', 'equipo'];
-	/** The ids of the groups whose members manage every Destination, written by the installer. */
+	/** The ids of the groups whose members manage every Destination and change who uses «IA», written by the installer. */
 	private const ESCRIBA_MANAGERS = 'escriba_managers';
 	/** The ids of the teams whose Destination «IA» has created once, so a removed one stays removed. */
 	private const TEAMS_SEEN = 'escriba_teams_seen';
@@ -55,7 +55,7 @@ class Settings {
 	private const FULL_TEXT = 'fulltextsearch_elasticsearch';
 	/** The «IA» contract's time of the suite's nightly backup, HH:MM in UTC, written by the installer once the install is done. */
 	private const BACKUP_TIME = 'backup_time';
-	/** The ids of the groups that use «IA», written once by the installer (CONTEXT.md); a server may have none yet. */
+	/** The ids of the groups that use «IA», which the installer writes once (CONTEXT.md) and saveIaGroups changes; a server may have none yet. */
 	private const IA_GROUPS = 'ia_groups';
 	private const ESCRIBA_ENABLED = 'escriba_enabled';
 	private const ESCRIBA_GROUPS = 'escriba_groups';
@@ -300,10 +300,15 @@ class Settings {
 		return $teams;
 	}
 
-	/** @return list<string> the ids of the groups whose members manage every Destination, read afresh */
+	/** @return list<string> the ids of the groups of Dirección and Subdirección, whose members manage every Destination and change who uses «IA», read afresh */
 	public function escribaManagers(): array {
 		$this->appConfig->clearCache();
 		return array_values(array_filter($this->appConfig->getValueArray(Application::APP_ID, self::ESCRIBA_MANAGERS), is_string(...)));
+	}
+
+	/** Whether $userId is in one of those groups: Dirección or Subdirección. */
+	public function isManager(string $userId): bool {
+		return array_filter($this->escribaManagers(), fn (string $group): bool => $this->groups->isInGroup($userId, $group)) !== [];
 	}
 
 	/** @return list<string> the ids of the teams whose Destination «IA» has created */
@@ -340,6 +345,46 @@ class Settings {
 		}
 		$this->appConfig->setValueArray(Application::APP_ID, self::GROUPS, array_values(array_unique($editorGroups)));
 		$this->appConfig->setValueArray(Application::APP_ID, self::HOURS, ['start' => $start, 'end' => $end]);
+	}
+
+	/**
+	 * Saves the groups that use «IA» beside Nextcloud's admins, the first time too. One that was on the list and was deleted
+	 * since may stay.
+	 *
+	 * @param array<mixed> $groups
+	 * @throws Refused when a group it adds doesn't exist, or when it leaves someone of Dirección or Subdirección without access
+	 */
+	public function saveIaGroups(array $groups): void {
+		$had = $this->iaGroups() ?? [];
+		$this->existing(array_filter($groups, static fn (mixed $group): bool => !in_array($group, $had, true)));
+		$out = $this->leftOut($groups);
+		if ($out !== null) {
+			throw new Refused("Con esta lista, alguien de «{$out}» se queda sin «IA». Incluye uno de sus grupos.");
+		}
+		$this->appConfig->setValueArray(Application::APP_ID, self::IA_GROUPS, array_values(array_unique($groups)));
+	}
+
+	/** Whether $group can't leave the list of the groups that use «IA»: without it, someone of Dirección or Subdirección would have no access. */
+	public function isFixed(string $group): bool {
+		return $this->leftOut(array_diff($this->iaGroups() ?? [], [$group])) !== null;
+	}
+
+	/**
+	 * The name of the first group of managers with someone who can sign in and whom «IA» is closed to with the list $groups
+	 * (Access::uses), or null.
+	 *
+	 * @param array<string> $groups
+	 */
+	private function leftOut(array $groups): ?string {
+		foreach ($this->escribaManagers() as $id) {
+			$managers = $this->groups->get($id);
+			foreach ($managers?->getUsers() ?? [] as $user) {
+				if ($user->isEnabled() && array_intersect(['admin', ...$groups], $this->groups->getUserGroupIds($user)) === []) {
+					return $managers->getDisplayName();
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
