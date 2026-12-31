@@ -45,6 +45,8 @@ class DocumentDateTest extends TestCase {
 			'acta with a subtitle of parts' => ['2026-06-17', "Acta consejo técnico\n\nActa de reunión · 17 de junio de 2026 · Levanta acta: la Directora"],
 			'acta written after its meeting' => ['2026-03-03', "ACTA DE REUNIÓN\nFecha de elaboración: 10-03-2026\nFecha de la reunión: 03-03-2026"],
 			'acta written after its meeting, whose heading is short' => ['2026-03-03', "Acta Nº 5\nFecha de aprobación: 10/03/2026\nFecha: martes 3 de marzo de 2026"],
+			'acta written after its meeting, whose heading has no «de»' => ['2026-03-03', "ACTA\nFecha de elaboración: 10-03-2026\nFecha reunión: 03-03-2026"],
+			'acta written after its session, whose heading has no «de»' => ['2026-03-03', "ACTA\nFecha de elaboración: 10-03-2026\nFecha sesión: 03-03-2026"],
 			'acta that names a later day' => ['2026-03-03', "Acta Nº 5\nFecha: 03-03-2026\nCompromiso de la jefatura\tFecha: 20-03-2026"],
 			'ordinario' => ['2026-11-12', "ORD.: Nº 123\nANT.: Ord. Nº 45, de 3 de enero de 2026, del Servicio de Salud.\nMAT.: Informa dotación.\nVALDIVIA, 12 de noviembre de 2026\nDE: DIRECTORA CESFAM\nA: DIRECTOR DEL SERVICIO"],
 			'ordinario in one line, as the reader gives a PDF' => ['2026-11-12', 'ORD.: Nº 123 ANT.: Ord. Nº 45, de 3 de enero de 2026. MAT.: Informa dotación VALDIVIA, 12 NOV. 2026 DE: DIRECTORA'],
@@ -84,6 +86,12 @@ class DocumentDateTest extends TestCase {
 	#[DataProvider('openings')]
 	public function testTheDateIsWhatTheDocumentSaysOfItselfOrTheFiles(string $date, string $text): void {
 		self::assertSame($date, $this->of($text));
+	}
+
+	public function testAComunaIsReadInEachOfItsSpellings(): void {
+		foreach (['Mariquina', 'San José de la Mariquina', 'Tiltil', 'Til Til', 'Llaillay', 'Llay Llay', 'Paihuano', 'Paiguano', 'Trehuaco', 'Treguaco', 'Aisén', 'Aysén', 'Coihaique', 'Coyhaique', 'Ránquil', 'Ranquil', 'Marchigüe', 'Marchihue', 'Isla de Pascua', 'Hanga Roa'] as $comuna) {
+			self::assertSame('2025-11-12', $this->of("Informe\n$comuna, 12 de noviembre de 2025"), $comuna);
+		}
 	}
 
 	/** Far from its opening and its end a date is of what it tells. */

@@ -72,8 +72,12 @@ class Answers implements Kind {
 	private const DOCUMENT = '(?:documento\h+|fuente\h+(?:\d+,?\h+)?)?(?:más\h+\pL+,?\h+)?';
 	/** What it says of an older source after its answer: «Vale el documento de 2026. El de 2023 decía «día 25».» */
 	private const NOTE = '/^(?<said>(?:.*[.!?…»”")\]]\s|.*\n)?\s*)(?:Nota:\s*)?(?<note>Vale\h+(?:el|la)\h+' . self::DOCUMENT . self::DATED . '.*)$/isuD';
+	/** A document that a note names: the one that wins, then the older one. */
+	private const NAMED = '\b(?:El|La)\h+(?:' . self::DOCUMENT . self::DATED . '|anterior\b)';
 	/** The second sentence of a note, when the first one has sources of its own. */
-	private const NOTE_GOES_ON = '/^\s*(?:El|La)\h+(?:' . self::DOCUMENT . self::DATED . '|anterior\b)/iu';
+	private const NOTE_GOES_ON = '/^\s*' . self::NAMED . '/iu';
+	/** What a note quotes: the years there are not its own. */
+	private const QUOTED = '/[«“"][^»”"]*[»”"]/u';
 	/** The start of a sentence that an answer without its END line leaves half-way. */
 	private const HALF = '/(?<=[.!?…\]])\s+[\p{Lu}¿¡"][^.!?…\]]*$/u';
 	/** The same in an answer that starts with a mark, where that sentence's own mark goes with it. */
@@ -332,8 +336,8 @@ class Answers implements Kind {
 
 	/**
 	 * $statements without what the Model says there of an older source, and that as the note, with $passages marked by their
-	 * age, when it is so: a source it names is older than the newest one cited, and the years it says are theirs. When it
-	 * isn't, no note and no mark; what it says stays only if it is the whole Answer.
+	 * age, when it is so: a source it names is older than the one that wins, and the years it says are theirs. When it isn't,
+	 * no note, no mark and none of its sources; what it says stays only if it is the whole Answer.
 	 *
 	 * @param list<IaStatement> $statements
 	 * @param list<IaPassage> $passages all the sources, when there are statements
@@ -355,15 +359,21 @@ class Answers implements Kind {
 			$date = static fn (int $source): string => $passages[$source - 1]['date'];
 			$cited = array_merge(...array_column($statements, 'sources'));
 			$newest = max(['', ...array_map($date, $cited)]);
-			$older = array_values(array_unique(array_filter($named, static fn (int $source): bool => $date($source) < $newest)));
-			// The years it says, but for those of what it quotes: the newest one's first, then the older ones'.
-			preg_match_all('/\b(?:19|20)\d\d\b/', (string)preg_replace('/[«“"][^»”"]*[»”"]/u', '', $note), $years);
+			// The years it says: the newest one's first, then the older ones'.
+			preg_match_all('/\b(?:19|20)\d\d\b/', (string)preg_replace(self::QUOTED, '', $note), $years);
+			// The one that wins can be older than another one cited. It has the year said first, and it is among the sources of
+			// the sentence that names it alone, or else of a note on more than one date.
+			$alone = $sources !== [] && preg_match_all('/' . self::NAMED . '/iu', (string)preg_replace(self::QUOTED, '', $part['note'])) === 1;
+			$days = array_map($date, $alone ? $sources : $named);
+			$winning = $alone || count(array_unique($days)) > 1 ? array_filter($days, static fn (string $day): bool => substr($day, 0, 4) === ($years[0][0] ?? '')) : [];
+			$wins = $winning === [] ? $newest : max($winning);
+			$older = array_values(array_unique(array_filter($named, static fn (int $source): bool => $date($source) < $wins)));
 			$so = $older !== [] && ($years[0][0] ?? '') === substr($newest, 0, 4)
 				&& array_diff(array_slice($years[0], 1), array_map(static fn (int $source): string => substr($date($source), 0, 4), $older)) === [];
 			$said = rtrim($part['said']);
 			$left = [
 				...array_slice($statements, 0, $at),
-				...($said === '' ? [] : [['text' => $said, 'sources' => $so ? array_values(array_diff($sources, $older)) : $sources]]),
+				...($said === '' ? [] : [['text' => $said, 'sources' => $so ? array_values(array_diff($sources, $older)) : []]]),
 				...$rest,
 			];
 			if (!$so) {
