@@ -194,11 +194,6 @@ final class FoldersSettingTest extends IndexTestCase {
 		self::assertSame([$file], self::found(self::$norte, 'arsenal de la farmacia'));
 	}
 
-	/** Writes the list, as the installer does. */
-	private static function protectedFolders(string ...$folders): void {
-		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
-	}
-
 	/** @return ?list<string> the list as «IA»'s app config has it; null without one */
 	private static function listed(): ?array {
 		[$code, $list] = self::occExit([], 'config:app:get', 'ia', 'protected_folders');

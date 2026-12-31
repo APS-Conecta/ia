@@ -36,7 +36,7 @@ class DocumentType {
 		'protocolo' => 'protocolos?|prot',
 		'instructivo' => 'instructivos?|instruccion(?:es)?|guias?(?! de despacho)|pautas?|procedimientos?|manual(?:es)?|orientaciones|listas? de (?:cotejo|chequeo)',
 		'informe' => 'informes?|resumen(?:es)?|reportes?',
-		'resolucion' => 'resolucion(?:es)?(?! de (?:conflicto|problema)s?)|ord|oficios?|circular(?:es)?|memos?|memorandum|(?:res|rex|of|ordinario)' . self::NUMBERED,
+		'resolucion' => 'resolucion(?:es)?(?! de (?:conflicto|problema)s?)|ord|oficios?|circular(?:es)?|memos?|memorandum|(?:res|resol|rex|of|circ|ordinario)' . self::NUMBERED,
 		self::OTHER => 'ley(?:es)?|decretos?|reglamentos?|convenios?|contratos?|cartas?|correos?|citacion(?:es)?|invitacion(?:es)?|presentacion(?:es)?'
 			. '|formatos?|formularios?|plantillas?|modelos?|list(?:a|ado)s?|nominas?|cotizacion(?:es)?|facturas?|guias? de despacho',
 	];
@@ -50,9 +50,11 @@ class DocumentType {
 	 * @return value-of<self::ALL>
 	 */
 	public static function of(#[\SensitiveParameter] string $title, #[\SensitiveParameter] string $opening = ''): string {
+		// Cut between words: «Protección» cut short is «Prot».
+		$lines = mb_strlen($opening) > self::OPENING ? (string)preg_replace('/\S*$/Du', '', mb_substr($opening, 0, self::OPENING)) : $opening;
 		// Words written together: «ActaReunion12».
 		return self::first('', (string)preg_replace('/(?<=\p{Ll})(?=\p{Lu})|(?<=\pL)(?=\d)/u', ' ', $title))
-			?? self::first(self::HEADING, mb_substr($opening, 0, self::OPENING))
+			?? self::first(self::HEADING, $lines)
 			?? self::OTHER;
 	}
 

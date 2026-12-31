@@ -365,6 +365,11 @@ abstract class IndexTestCase extends SeamTestCase {
 		self::workerRenewed();
 	}
 
+	/** Writes the contract's `protected_folders`, as the installer does. The web server keeps app config for 3 seconds more. */
+	protected static function protectedFolders(string ...$folders): void {
+		self::occ('config:app:set', 'ia', 'protected_folders', '--type=array', '--value=' . json_encode($folders));
+	}
+
 	/** Writes the contract's `embeddings`, $json, as the installer does. */
 	protected static function embeddingsAt(string $json): void {
 		self::occ('config:app:set', 'ia', 'embeddings', '--type=array', '--value=' . $json);

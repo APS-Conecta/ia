@@ -18,7 +18,9 @@ use OCP\Files\File;
  * The Document list (CONTEXT.md): the documents of the team folders a person can open now, each with its type, team and
  * date, and how many there are. It starts from what Access lets them open and asks the index only for those, so nothing in
  * it, its time included, tells of any other (ADR 0008). A document that changed since it was read keeps the type and the date
- * it had until it is read again; one that waits to be read for the first time isn't there.
+ * it had until a turn of the index takes it. A scan with more pages than are read by day (Upkeep::SCANNED_BY_DAY) is then off
+ * the list until it is read in Off hours: Indexer::index removes its passages and keeps no reason. One that waits to be read
+ * for the first time isn't there.
  *
  * @psalm-import-type IaDocumentList from ResponseDefinitions
  * @psalm-type Listed = array{file: File, type: value-of<DocumentType::ALL>, team: int, year: int, date: string}

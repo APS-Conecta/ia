@@ -52,10 +52,13 @@ text that not every staff member can open. The IA account can't read it: it open
   are a count (`Section::unread`). The Document list has it for whoever can open it, without saying that it is Unread.
 - **What the Document list gives** (`DocumentList`). It starts from the files that the person can open now in the team
   folders they have, as their own Files list them (`Access::filesOfTeam`): what `Access::file` would open, with one question
-  for each folder instead of several for each file. The index is asked only for the types and dates of those, so no count, no
+  for each folder instead of several for each file. One exception: a file that can be read inside a subfolder that can't be
+  isn't given, though `Access::file` opens it. The index is asked only for the types and dates of those, so no count, no
   team and no time tells of another. A file's team is the folder it was found in, called as it is now. A count is the length of
-  its list. An Unread file has the type of its name and its file's date; one changed since it was read keeps those it had, as
-  the list shows nothing of its text. Whoever uses «IA» has the list, with «Buscar en documentos» on or off.
+  its list. An Unread file has the type of its name and its file's date; one changed since it was read keeps those it had
+  until a turn takes it, as the list shows nothing of its text. A scan with more pages than are read by day
+  (`Upkeep::SCANNED_BY_DAY`) is then off the list until it is read in Off hours: `Indexer::index` removes its passages and
+  keeps no reason. Whoever uses «IA» has the list, with «Buscar en documentos» on or off.
 - **What a Question keeps** (`Question`). In the database: what was asked, the words searched, each source's file id, version
   and position, the Answer, and the id of the first Question of its Topic, unless it is that one. Never a passage's text:
   opening the Question reads it from the index again. The task that asks the Model carries the text until it ends, as

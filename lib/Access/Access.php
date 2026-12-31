@@ -187,7 +187,8 @@ class Access {
 
 	/**
 	 * The files in the team folder $team that $userId can open now: those that file() would open, but each folder is asked
-	 * for once and not each file. Another team folder inside it has its own.
+	 * for once and not each file. One that can be read inside a subfolder that can't be isn't given, though file() opens it.
+	 * Another team folder inside it has its own.
 	 *
 	 * @return iterable<File>
 	 */
