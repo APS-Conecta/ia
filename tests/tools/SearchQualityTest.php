@@ -9,7 +9,7 @@ namespace OCA\Ia\Tests\Tools;
 /**
  * The search quality test's scoring (APS-Conecta/ia#209), through its command line, over a few
  * made-up passages and no Model: the table of words, meaning and both, the weight, the positions,
- * a run on part of the set, and the question set's own consistency with the corpus; and
+ * a run on part of the set, and each question set's own consistency with its corpus; and
  * capacity.php against a stand-in Elasticsearch, for the heap it reads and a search
  * answered with an error.
  */
@@ -97,6 +97,57 @@ final class SearchQualityTest extends ToolTestCase {
 		self::assertSame(count($ids), count(array_unique($ids)));
 	}
 
+	public function testTheActasCountTheRightDocumentAndTheRightPassageFirstAmongTheSixAndAmongTheTwenty(): void {
+		$filler = static fn (int $count): array => array_map(static fn (int $n): string => "X, $n", range(1, $count));
+		[$code, $out, $err] = $this->documents(
+			[
+				['question' => 'a', 'group' => 'actas clear', 'documents' => ['A'], 'quotes' => ['A, 1' => 'the words']],
+				['question' => 'b', 'group' => 'rest by name', 'documents' => ['B', 'C']],
+			],
+			[
+				'words' => [['A, 0', ...$filler(18), 'A, 1'], [...$filler(6), 'C, 0', 'B, 0']],
+				'meaning' => [[...$filler(5), 'A, 0', ...$filler(14), 'A, 1'], $filler(3)],
+			],
+		);
+		self::assertSame(0, $code, $err);
+		self::assertStringContainsString('Right document/passage first / among the first 6 / among the first 20', $out);
+		$words = 'actas, document  1 /  1 /  1 of  1   actas, passage  0 /  0 /  1 of  1   rest, document  0 /  0 /  1 of  1';
+		$meaning = 'actas, document  0 /  1 /  1 of  1   actas, passage  0 /  0 /  0 of  1   rest, document  0 /  0 /  0 of  1';
+		self::assertMatchesRegularExpression("#^words\\s+$words$#m", $out);
+		self::assertMatchesRegularExpression("#^meaning\\s+$meaning$#m", $out);
+		self::assertMatchesRegularExpression("#^weight 0\\s+$words$#m", $out);
+		self::assertMatchesRegularExpression('#^ 1  actas clear +words 1/20 +meaning 6/21 +both #m', $out);
+		self::assertMatchesRegularExpression('#^ 2  rest by name +words 7 +meaning - +both #m', $out);
+	}
+
+	public function testItRefusesADocumentAPassageOrAQuoteThatIsNotThereAndPrintsNoText(): void {
+		$right = ['question' => 'a', 'group' => 'actas clear', 'documents' => ['A'], 'quotes' => ['A, 1' => 'the words']];
+		foreach ([
+			'question 2 names no document' => ['documents' => []],
+			'question 2 names a document that is not there' => ['documents' => ['A', 'D']],
+			'question 2 names a passage that is not there' => ['quotes' => ['A, 7' => 'the words']],
+			"question 2 quotes what its passage doesn't say" => ['quotes' => ['A, 1' => 'other words']],
+		] as $why => $wrong) {
+			[$code, $out, $err] = $this->documents([$right, $wrong + $right], ['words' => [['A, 1']], 'meaning' => [['A, 1']]]);
+			self::assertSame(2, $code, $out);
+			self::assertSame('', $out);
+			self::assertSame("score.php: $why\n", $err);
+		}
+	}
+
+	public function testEveryQuestionOnTheDocumentsNamesOneThatIsThereAndQuotesItsPassage(): void {
+		$passages = $this->json('documents.json');
+		self::assertCount(100, array_unique(array_column($passages, 'document')));
+		self::assertCount(count($passages), array_unique(array_column($passages, 'id')));
+		// Each question's right passages, or the first one of a right document: score.php refuses a set that doesn't hold.
+		$first = array_column(array_reverse($passages), 'id', 'document');
+		$right = array_map(static fn (array $q): array => array_keys($q['quotes'] ?? [$first[$q['documents'][0]] => '']), $this->json('documents-questions.json'));
+		file_put_contents($this->dir . '/rankings.json', json_encode(['words' => $right, 'meaning' => $right]));
+		[$code, $out, $err] = self::script('score.php', '--questions', self::TOOL . '/documents-questions.json', '--rankings', $this->dir . '/rankings.json');
+		self::assertSame(0, $code, $err);
+		self::assertMatchesRegularExpression('#^words +actas, document 64 / 64 / 64 of 64   actas, passage 64 / 64 / 64 of 64   rest, document 48 / 48 / 48 of 48$#m', $out);
+	}
+
 	public function testCapacityPrintsTheHeapAndRefusesAnAnswerWithoutIt(): void {
 		[$code, $out, $err] = $this->capacity(self::JVM_STATS);
 		self::assertSame(0, $code, $err);
@@ -136,6 +187,20 @@ final class SearchQualityTest extends ToolTestCase {
 			proc_terminate($server);
 			proc_close($server);
 		}
+	}
+
+	/**
+	 * @param list<array<string, mixed>> $questions as documents-questions.json holds them, on the documents A (two passages), B and C
+	 * @param array<string, array<int, list<string>>> $rankings as score()
+	 * @return array{int, string, string} as score()
+	 */
+	private function documents(array $questions, array $rankings): array {
+		$passages = [['A, 0', 'A', 'an opening'], ['A, 1', 'A', 'here are the words'], ['B, 0', 'B', 'b'], ['C, 0', 'C', 'c']];
+		foreach (['questions' => $questions, 'rankings' => $rankings, 'passages' => array_map(static fn (array $p): array => array_combine(['id', 'document', 'text'], $p), $passages)] as $name => $value) {
+			file_put_contents("$this->dir/$name.json", json_encode($value));
+			$args = [...$args ?? [], "--$name", "$this->dir/$name.json"];
+		}
+		return self::script('score.php', ...$args);
 	}
 
 	/** @return array<mixed> a JSON file of the tool, decoded */
