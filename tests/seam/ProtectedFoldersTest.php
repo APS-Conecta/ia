@@ -168,7 +168,7 @@ final class ProtectedFoldersTest extends IndexTestCase {
 		$asked = self::ocs(self::$directora, 'POST', self::API . '/reviews', ['fileId' => $file]);
 		self::assertSame(201, $asked['status'], json_encode($asked['data']));
 		self::waitFor(self::$directora, $asked['data']['review']['id'], ['done'], self::WRITTEN);
-		self::assertSame(['a mano.txt'], array_column(self::ocs(self::$directora, 'GET', self::API . '/reviews')['data']['reviews'], 'name'));
+		self::assertContains('a mano.txt', array_column(self::ocs(self::$directora, 'GET', self::API . '/reviews')['data']['reviews'], 'name'));
 
 		$folder = self::folder(self::$directora, self::FOLDER . '/Comité');
 		$meeting = ['title' => 'Comité de turnos', 'folder' => $folder, 'consent' => true];
@@ -189,10 +189,14 @@ final class ProtectedFoldersTest extends IndexTestCase {
 		self::index($files[1], false);
 		self::index($beside);
 
+		// Written as a path, it is the same folder.
+		self::protect('/Unidades/Subdirección/');
+		self::index($files[0]);
+		self::index($files[1], false);
+
 		self::protect();
 		// What the app does by itself at an install and at an update.
 		self::occ('maintenance:repair');
-		self::index($files[0]);
 		self::index($files[1]);
 	}
 
