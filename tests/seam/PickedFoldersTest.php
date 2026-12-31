@@ -94,10 +94,10 @@ final class PickedFoldersTest extends IndexTestCase {
 			$in[$folder] = self::indexed(self::$directora, "$folder/ficha.txt", self::LAW);
 		}
 		$own = self::indexed(self::$medico, 'ficha.txt', self::LAW);
-		$picked = self::searched(self::$medico, self::QUESTION, [self::id(self::BODEGA), self::id(self::FARMACIA)]);
-		$all = self::searched(self::$medico, self::QUESTION);
+		$picked = self::asked(self::$medico, self::QUESTION, folders: [self::id(self::BODEGA), self::id(self::FARMACIA)]);
+		$all = self::asked(self::$medico, self::QUESTION);
 		$follow = static function (array $topic, ?array $folders = null): array {
-			$question = self::searched(self::$medico, self::FOLLOW_UP, $folders, $topic['id']);
+			$question = self::asked(self::$medico, self::FOLLOW_UP, $topic['id'], $folders);
 			self::assertSame($question['folders'], self::opened(self::$medico, $topic['id'])['folders'], 'its topic says the same');
 			$files = array_column($question['passages'], 'fileId');
 			sort($files);
@@ -125,10 +125,10 @@ final class PickedFoldersTest extends IndexTestCase {
 		self::shareWithPerson(self::$directora, '/' . self::DIRECCION . '/Consejo', self::$medico);
 		self::protectedFolders('/' . self::SOME . '/', self::DIRECCION, 'Unidades/Otra');
 		$asked = [
-			'one whose answer is in it' => self::searched(self::$medico, '¿Dónde está la clave del carro de paro?'),
-			'one whose answer is nowhere' => self::searched(self::$medico, 'xilófono'),
-			'one that finds something' => self::searched(self::$medico, 'arsenal'),
-			'one with a folder picked' => self::searched(self::$medico, 'arsenal', [self::id(self::FARMACIA)]),
+			'one whose answer is in it' => self::asked(self::$medico, '¿Dónde está la clave del carro de paro?'),
+			'one whose answer is nowhere' => self::asked(self::$medico, 'xilófono'),
+			'one that finds something' => self::asked(self::$medico, 'arsenal'),
+			'one with a folder picked' => self::asked(self::$medico, 'arsenal', folders: [self::id(self::FARMACIA)]),
 		];
 		self::assertSame([0, 0, 1, 1], array_map(static fn (array $question): int => count($question['passages']), array_values($asked)));
 		foreach ($asked as $what => $question) {
@@ -137,7 +137,7 @@ final class PickedFoldersTest extends IndexTestCase {
 			self::assertSame([self::SOME], $opened['leftOut'], "$what, opened again");
 			self::assertStringNotContainsString(self::DIRECCION, json_encode([$question, $opened], JSON_UNESCAPED_UNICODE), 'nothing of what he can\'t open');
 		}
-		self::assertSame([self::DIRECCION, self::RECURSOS_HUMANOS, self::SOME], self::searched(self::$directora, 'xilófono')['leftOut']);
+		self::assertSame([self::DIRECCION, self::RECURSOS_HUMANOS, self::SOME], self::asked(self::$directora, 'xilófono')['leftOut']);
 
 		self::protectedFolders();
 		self::assertSame([], self::opened(self::$medico, $asked['one whose answer is nowhere']['id'])['leftOut'], 'it is as things are when it is opened');
@@ -156,23 +156,16 @@ final class PickedFoldersTest extends IndexTestCase {
 	}
 
 	/**
-	 * @param ?list<int> $folders the ids of those picked, or null for all that is $person's
+	 * @param list<int> $folders the ids of those picked
 	 * @return array{status: int, data: mixed} what asking $question answers $person
 	 */
-	private static function search(string $person, string $question, ?array $folders = null, ?int $topic = null): array {
-		return self::ocs($person, 'POST', self::SEARCH, compact('question', 'folders', 'topic'));
-	}
-
-	/** @return array<string, mixed> the same, when it is answered */
-	private static function searched(string $person, string $question, ?array $folders = null, ?int $topic = null): array {
-		$answer = self::search($person, $question, $folders, $topic);
-		self::assertSame(200, $answer['status'], json_encode($answer['data']));
-		return $answer['data'];
+	private static function search(string $person, string $question, array $folders): array {
+		return self::ocs($person, 'POST', self::SEARCH, compact('question', 'folders'));
 	}
 
 	/** @return array{list<int>, ?list<string>} the files that «pauta de lavado de manos» finds $person with the team folders $paths picked, in the order made, and those that the question says */
 	private static function foundIn(string $person, string ...$paths): array {
-		$question = self::searched($person, 'pauta de lavado de manos', $paths === [] ? null : array_map(self::id(...), $paths));
+		$question = self::asked($person, 'pauta de lavado de manos', folders: $paths === [] ? null : array_map(self::id(...), $paths));
 		$files = array_column($question['passages'], 'fileId');
 		sort($files);
 		return [$files, $question['folders']];

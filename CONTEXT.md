@@ -234,7 +234,8 @@ _Avoid_: buscador, chat
 What a person asks «Buscar en documentos», in their own words. It is kept with its Answer and with the files and places
 of its Answer sources, never their text, for that person alone. «Buscar en» says where it is searched: in all that the person
 can open («todas mis carpetas», their own files and what is shared with them too), or in the team folders they pick, of those
-that «IA» uses. The page says which Protected folders that they can open were left out, the same ones for every Question.
+that «IA» uses. The page says which Protected folders, and the «Recursos Humanos» folder, that they can open were left out, the
+same ones for every Question.
 _Avoid_: consulta
 
 **Topic** (tema):

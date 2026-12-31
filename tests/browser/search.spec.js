@@ -9,7 +9,7 @@
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { changeAnswer, go, hold, refused, shows } = require('./escriba')
-const { fileId, fits, login, notice, occ, ocsAnswer, open, put, sidebar, test, undo } = require('./instance')
+const { fileId, fits, login, notice, occ, ocsAnswer, open, put, removeTeamFolders, sidebar, teamFolders, test, undo } = require('./instance')
 
 /** The answer about who the person is. */
 const ME = /\/api\/v1\/me$/
@@ -73,6 +73,8 @@ const erase = (page, question) => page.getByRole('button', { name: `Borrar: ${qu
 /** Where a person without topics is told so. */
 const noTopics = (page) => page.getByText('Aquí verás tus preguntas', { exact: true })
 
+/** The team folder at $path as the page names it. */
+const named = (path) => path.replace('/', ' / ')
 /** The button that says where a question is searched, and opens the list to pick from. */
 const where = (page, name = /^Buscar en: /) => page.getByRole('button', { name, exact: true })
 /** What is said of the folders left out. */
@@ -854,14 +856,7 @@ test('a person picks a folder for a question, its follow-up keeps it, and the pa
 	const suffix = randomBytes(3).toString('hex')
 	const group = `equipo-${suffix}`
 	const [some, farmacia, direccion] = ['SOME', 'Farmacia', 'Dirección'].map((name) => `Unidades/${name} ${suffix}`)
-	const named = (path) => path.replace('/', ' / ')
-	occ(['group:add', group])
-	occ(['group:adduser', group, who.uid])
-	const folders = [some, farmacia, direccion].map((path) => {
-		const id = occ(['groupfolders:create', path]).trim()
-		occ(['groupfolders:group', id, group, 'read', 'write'])
-		return id
-	})
+	const folders = teamFolders(who, group, [some, farmacia, direccion])
 	occ(['config:app:set', 'ia', 'protected_folders', '--type=array', `--value=${JSON.stringify([direccion])}`])
 	const says = `No se buscó en ${named(direccion)}: está protegida.`
 	try {
@@ -913,8 +908,7 @@ test('a person picks a folder for a question, its follow-up keeps it, and the pa
 		})
 	} finally {
 		occ(['config:app:delete', 'ia', 'protected_folders'])
-		folders.forEach((id) => occ(['groupfolders:delete', '--force', id]))
-		occ(['group:delete', group])
+		removeTeamFolders(group, folders)
 	}
 })
 
@@ -934,7 +928,7 @@ test('the folders are picked with the keyboard alone at 320 px, where nothing ov
 		expect(await fits(page), `${what} fits`).toBe(true)
 		expect(await covered(page, 'main'), what).toEqual([])
 	}
-	const box = (path) => page.getByRole('checkbox', { name: path.replace('/', ' / '), exact: true })
+	const box = (path) => page.getByRole('checkbox', { name: named(path), exact: true })
 
 	await test.step('they are ticked and unticked with the space bar', async () => {
 		await tabTo(page, where(page))
@@ -954,8 +948,8 @@ test('the folders are picked with the keyboard alone at 320 px, where nothing ov
 		await ask(page, QUESTION)
 		await expect(sources(page)).toHaveCount(2)
 		expect(sent).toEqual([[11, 12]])
-		await expect(leftOut(page)).toHaveText(`No se buscó en Unidades / Dirección ni ${long.replace('/', ' / ')}: están protegidas.`)
-		await expect(page.getByText(`Buscar en: ${long.replace('/', ' / ')}, Protocolos`, { exact: true })).toBeVisible()
+		await expect(leftOut(page)).toHaveText(`No se buscó en Unidades / Dirección ni ${named(long)}: están protegidas.`)
+		await expect(page.getByText(`Buscar en: ${named(long)}, Protocolos`, { exact: true })).toBeVisible()
 		await neat('the sources')
 	})
 
