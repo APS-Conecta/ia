@@ -10,35 +10,49 @@ namespace OCA\Ia\Tests\Seam;
 /**
  * `occ ia:bulletin:preset` (APS-Conecta/ia#152) creates «Resumen del establecimiento» once: weekly on
  * Monday, for «Todo el personal», read as the IA account. Whatever it lacks it names, making nothing.
+ *
+ * Of «Todo el personal» it reaches whoever uses «IA» (APS-Conecta/ia#311, ADR 0009), and no notice of «IA» reaches anyone else.
  */
 final class BulletinPresetTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1/bulletins';
 	private const NAME = 'Resumen del establecimiento';
 	private const SOURCES = ['Protocolos y normativa', 'Intranet/Avisos'];
+	/** Seconds an Edition of empty folders may take, behind other Runs. */
+	private const WRITING = 900;
 
 	private static string $editor;
+	/** An Editor of the same group as $editor. */
+	private static string $colleague;
 	private static string $reader;
 	private static string $editors;
 	/** An Editor group the class declares itself, to see it stay one. */
 	private static string $others;
+	private static string $owner;
+	/** The share of the first Source with «Todo el personal». */
+	private static int $share;
 
 	public static function setUpBeforeClass(): void {
 		self::$editor = self::person();
 		self::$reader = self::person();
-		self::$editors = self::group(self::$editor);
+		self::$colleague = self::person();
+		self::$editors = self::group(self::$editor, self::$colleague);
 		self::$others = self::group(self::$reader);
 		self::editorGroups(self::$others);
 		self::occ('group:add', self::STAFF);
-		foreach ([self::IA_ACCOUNT, self::$editor, self::$reader] as $member) {
+		foreach ([self::IA_ACCOUNT, self::$editor, self::$colleague, self::$reader] as $member) {
 			self::occ('group:adduser', self::STAFF, $member);
 		}
-		$owner = self::person();
-		self::folder($owner, self::SOURCES[0]);
-		self::folder($owner, 'Intranet');
-		self::folder($owner, self::SOURCES[1]);
-		foreach (['/' . self::SOURCES[0], '/Intranet'] as $path) {
-			self::shareWithGroup($owner, $path, self::STAFF);
+		self::$owner = self::person();
+		foreach ([self::SOURCES[0], 'Intranet', self::SOURCES[1]] as $folder) {
+			self::folder(self::$owner, $folder);
 		}
+		self::$share = self::shareWithGroup(self::$owner, '/' . self::SOURCES[0], self::STAFF);
+		self::shareWithGroup(self::$owner, '/Intranet', self::STAFF);
+	}
+
+	protected function tearDown(): void {
+		self::occ('config:app:delete', 'ia', 'ia_groups');
+		self::untilUses(self::$reader, true);
 	}
 
 	public static function tearDownAfterClass(): void {
@@ -108,6 +122,93 @@ final class BulletinPresetTest extends SeamTestCase {
 		$again = self::bulletins(self::$editor);
 		self::assertSame([self::NAME], array_column($again, 'name'));
 		self::assertSame(200, self::ocs(self::$editor, 'DELETE', self::API . '/' . $again[0]['id'])['status']);
+	}
+
+	public function testItReachesOnlyWhoeverUsesIaAndAllTheStaffOnceTheyDo(): void {
+		self::timezone('Pacific/Pago_Pago');
+		self::offHoursNow();
+		$open = self::group(self::$editor);
+		self::usedBy($open);
+		self::untilUses(self::$reader, false);
+		[$code, $out] = self::preset(self::$editors, ...self::SOURCES);
+		self::assertSame(0, $code, $out);
+		self::until(static fn (): bool => self::bulletins(self::$editor) !== [], 'its Editor sees it');
+		$made = self::one(self::bulletins(self::$editor)[0]['id']);
+		$url = self::API . '/' . $made['id'];
+		// Its Editor has it written each day, so that two Editions come in one test.
+		$daily = ['name' => self::NAME, 'sources' => $made['sources'], 'readers' => [self::STAFF], 'schedule' => ['kind' => 'daily']];
+		self::assertSame(200, self::ocs(self::$editor, 'PUT', $url, $daily)['status']);
+		$preview = static fn (): array => self::ocs(self::$editor, 'POST', self::API . '/preview', $daily)['data'];
+		self::assertSame(['readers' => 1, 'leftOut' => []], $preview(), 'of the staff, only its Editor uses «IA»');
+
+		// Its first Run fails, over a folder that the IA account can't open, and is asked for again.
+		self::assertSame(200, self::ocs(self::$owner, 'DELETE', '/apps/files_sharing/api/v1/shares/' . self::$share)['status']);
+		$failed = 'No se pudo escribir la edición de ' . self::NAME;
+		self::until(static function () use ($failed): bool {
+			self::tick();
+			return self::notified(self::$editor, $failed) !== [];
+		}, 'its Editor is told that it failed', self::WRITING);
+		self::$share = self::shareWithGroup(self::$owner, '/' . self::SOURCES[0], self::STAFF);
+		$admin = self::admin();
+		$run = array_column(self::estado($admin)['failed'], 'id', 'name')[self::NAME];
+		self::assertSame(200, self::ocs($admin, 'POST', "/apps/ia/api/v1/admin/runs/$run/retry")['status']);
+
+		$first = self::published(self::$editor, $made['id'], 1, self::WRITING)[0]['id'];
+		self::assertCount(1, self::notifiedOf(self::$editor, 'Nueva edición: ' . self::NAME, $first));
+		self::assertSame(403, self::ocs(self::$reader, 'GET', "/apps/ia/api/v1/editions/$first")['status']);
+		self::assertSame(403, self::ocs(self::$reader, 'GET', '/apps/ia/api/v1/para-ti')['status']);
+
+		self::usedBy($open, self::STAFF);
+		self::untilUses(self::$reader, true);
+		self::assertSame(['readers' => 3, 'leftOut' => []], $preview());
+		self::assertSame([$first], array_column(self::ocs(self::$reader, 'GET', '/apps/ia/api/v1/para-ti')['data']['editions'], 'id'));
+		foreach ([self::$reader, self::$colleague] as $person) {
+			self::assertSame([], self::notified($person, ''), 'told of what came while they did not use «IA»');
+		}
+
+		self::timezone('Pacific/Kiritimati');
+		self::offHoursNow();
+		$second = self::published(self::$reader, $made['id'], 2, self::WRITING)[0]['id'];
+		foreach ([self::$editor, self::$reader, self::$colleague] as $person) {
+			self::assertCount(1, self::notifiedOf($person, 'Nueva edición: ' . self::NAME, $second));
+		}
+		self::assertSame(200, self::ocs(self::$editor, 'DELETE', $url)['status']);
+	}
+
+	public function testNoNoticeOfAnActaNorOfAReviewShowsWhileTheyDoNotUseIa(): void {
+		// The Review is the one thing the Model is asked for: other classes' night work waits.
+		self::offHoursLater();
+		self::settle();
+		$person = self::person();
+		[$meeting] = self::actaOf($person, ['title' => 'Reunión de sector', 'folder' => self::folder($person, 'Actas'), 'consent' => true]);
+		$acta = self::notifiedOf($person, 'El acta está lista: Reunión de sector', $meeting);
+		self::assertCount(1, $acta);
+		$document = self::upload($person, 'norma.txt', "Norma de higiene de manos: el lavado clínico dura 40 a 60 segundos.\n");
+		$asked = self::ocs($person, 'POST', '/apps/ia/api/v1/reviews', ['fileId' => $document]);
+		self::assertSame([201, 'now'], [$asked['status'], $asked['data']['start'] ?? null], json_encode($asked['data']));
+
+		self::usedBy();
+		self::untilUses($person, false);
+		self::settle();
+		self::assertSame([], self::notified($person, ''), 'neither the one sent before nor the one sent since shows');
+		self::assertSame(404, self::ocs($person, 'GET', '/apps/notifications/api/v2/notifications/' . $acta[0]['notification_id'])['status']);
+
+		self::usedBy(self::group($person));
+		self::untilUses($person, true);
+		$review = $asked['data']['review']['id'];
+		self::assertSame('done', self::state($person, $review));
+		self::assertCount(1, self::notifiedOf($person, 'Revisión lista: norma.txt', $review), 'the one sent meanwhile');
+		self::assertSame($acta, self::notifiedOf($person, 'El acta está lista', $meeting), 'the one sent before');
+	}
+
+	/** Leaves «IA» to Nextcloud's admins and the members of $groups, as the installer does. */
+	private static function usedBy(string ...$groups): void {
+		self::occ('config:app:set', 'ia', 'ia_groups', '--type=array', '--value=' . json_encode($groups));
+	}
+
+	/** Waits until the web server, which keeps app config in APCu, lets $person in or not. */
+	private static function untilUses(string $person, bool $uses): void {
+		self::until(static fn (): bool => self::ocs($person, 'GET', '/apps/ia/api/v1/me')['status'] === ($uses ? 200 : 403), $uses ? '«IA» is open to them' : '«IA» is closed to them');
 	}
 
 	/** The command run with these arguments fails saying $says, and leaves neither a Bulletin nor an Editor group. */
