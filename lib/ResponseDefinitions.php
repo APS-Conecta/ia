@@ -358,6 +358,23 @@ namespace OCA\Ia;
  *     name: string,
  * }
  *
+ * @psalm-type IaListedDocument = array{
+ *     fileId: int,
+ *     name: string,
+ *     folder: string,
+ *     type: 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro',
+ *     team: IaFolder,
+ *     date: string,
+ * }
+ *
+ * @psalm-type IaDocumentList = array{
+ *     count: int,
+ *     types: array{acta: int, protocolo: int, instructivo: int, informe: int, resolucion: int, otro: int},
+ *     teams: list<array{id: int, name: string, count: int}>,
+ *     years: list<array{year: int, count: int}>,
+ *     documents: list<IaListedDocument>,
+ * }
+ *
  * @psalm-type IaCarryOver = array{
  *     title: string,
  *     place: string,

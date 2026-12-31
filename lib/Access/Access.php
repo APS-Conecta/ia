@@ -181,6 +181,16 @@ class Access {
 		return $folders;
 	}
 
+	/** @return iterable<File> the files in the team folder $team that $userId can open now, each as file() opens it */
+	public function filesOfTeam(string $userId, int $team): iterable {
+		foreach ($this->filesAt($team) as $fileId => $entry) {
+			$file = $this->file($userId, $fileId);
+			if ($file !== null) {
+				yield $file;
+			}
+		}
+	}
+
 	/** Whether «IA» doesn't read the folder or file $id: ever, or by itself unless $byHand. */
 	private function closed(int $id, bool $byHand = false): bool {
 		return $this->mountedAt($id, [self::RECURSOS_HUMANOS, ...($byHand ? [] : $this->protected->all())]);
