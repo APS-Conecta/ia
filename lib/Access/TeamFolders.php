@@ -18,7 +18,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * «Carpetas» of «Configuración» (ADR 0009): the team folders a person can open, and who protects or allows each. A
  * team's folder is its jefatura's, as the contract names it (Settings::escribaTeams); Dirección is responsible for its own
  * and Subdirección's (kind `equipo` there) and for those of no team, and both change any. To someone who can't open a
- * folder, there is none.
+ * folder, there is none. A Question's person picks from the same ones, and is told which were left out (split, ADR 0008).
  *
  * @psalm-import-type IaTeamFolder from ResponseDefinitions
  */
@@ -54,6 +54,20 @@ class TeamFolders {
 		}
 		usort($folders, static fn (array $a, array $b): int => mb_strtolower($a['path']) <=> mb_strtolower($b['path']));
 		return $folders;
+	}
+
+	/**
+	 * The same folders, by path: those that «IA» uses, by their ids, and those left out of all that it does by itself, the
+	 * protected ones and «Recursos Humanos».
+	 *
+	 * @return array{used: array<int, string>, leftOut: list<string>}
+	 */
+	public function split(string $userId): array {
+		$folders = $this->visible($userId);
+		return [
+			'used' => array_column(array_filter($folders, static fn (array $folder): bool => !$folder['protected']), 'path', 'id'),
+			'leftOut' => array_column(array_filter($folders, static fn (array $folder): bool => $folder['protected']), 'path'),
+		];
 	}
 
 	/**

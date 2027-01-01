@@ -16,28 +16,35 @@
 			<template #icon>
 				<NcIconSvgWrapper :path="mdiMagnify" />
 			</template>
+			<template #action>
+				<LeftOutFolders v-bind="leftOut" />
+			</template>
 		</NcEmptyContent>
-		<!-- The answer goes beside the sources, or under them where there is no room. -->
-		<div v-else class="ia-answer">
-			<div>
-				<SearchSources
-					:sources="sources"
-					:selected="selected"
-					@answer="goTo($refs.answer.$el)"
-					@read="$emit('read', $event)" />
-				<SearchAnswer
-					ref="answer"
-					:answer="question.answer"
-					:lost="lost"
-					@read="$emit('read', sources[$event - 1])" />
+		<template v-else>
+			<LeftOutFolders v-bind="leftOut" />
+			<!-- The answer goes beside the sources, or under them where there is no room. -->
+			<div class="ia-answer">
+				<div>
+					<SearchSources
+						:sources="sources"
+						:selected="selected"
+						@answer="goTo($refs.answer.$el)"
+						@read="$emit('read', $event)" />
+					<SearchAnswer
+						ref="answer"
+						:answer="question.answer"
+						:lost="lost"
+						@read="$emit('read', sources[$event - 1])" />
+				</div>
 			</div>
-		</div>
+		</template>
 	</section>
 </template>
 
 <script>
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import LeftOutFolders from './LeftOutFolders.vue'
 import SearchAnswer from './SearchAnswer.vue'
 import SearchSources from './SearchSources.vue'
 import { ocsGet } from './api.js'
@@ -45,15 +52,17 @@ import { mdiMagnify } from './icons.js'
 import { POLL, underWay } from './reviews.js'
 import { goTo } from './search.js'
 
-/** A Question of a Topic: the words searched when they are not its own, its Answer sources, and its Answer, looked at until it is written. */
+/** A Question of a Topic: the words searched when they are not its own, its Answer sources, the folders left out, and its Answer, looked at until it is written. */
 export default {
 	name: 'SearchTurn',
-	components: { NcEmptyContent, NcIconSvgWrapper, SearchAnswer, SearchSources },
+	components: { LeftOutFolders, NcEmptyContent, NcIconSvgWrapper, SearchAnswer, SearchSources },
 	props: {
 		/** The Question, as asking it answered. */
 		asked: { type: Object, required: true },
 		/** The Answer source whose text the panel shows, or null. */
 		selected: { type: Object, default: null },
+		/** Whether the person administers «IA». */
+		admin: { type: Boolean, default: false },
 	},
 
 	emits: ['read'],
@@ -65,6 +74,10 @@ export default {
 	computed: {
 		sources() {
 			return this.question.passages.map((source, index) => ({ ...source, question: this.question.id, number: index + 1 }))
+		},
+
+		leftOut() {
+			return { start: 'No se buscó en', folders: this.question.leftOut, admin: this.admin }
 		},
 	},
 

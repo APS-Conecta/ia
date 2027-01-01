@@ -160,6 +160,23 @@ async function destination(who, id) {
 	expect([200, 201], 'adding a Destination').toContain(added.status)
 }
 
+/** Makes the group $group with $who in it, and a team folder at each of $paths that it reads and writes in; their ids. */
+function teamFolders(who, group, paths) {
+	occ(['group:add', group])
+	occ(['group:adduser', group, who.uid])
+	return paths.map((path) => {
+		const id = occ(['groupfolders:create', path]).trim()
+		occ(['groupfolders:group', id, group, 'read', 'write'])
+		return id
+	})
+}
+
+/** Deletes what teamFolders() made: the team folders $ids, with all that is in them, and the group $group. */
+function removeTeamFolders(group, ids) {
+	ids.forEach((id) => occ(['groupfolders:delete', '--force', id]))
+	occ(['group:delete', group])
+}
+
 /** Opens «IA» at $hash afresh: a goto that only changes the hash keeps the page and asks nothing again. */
 async function open(page, hash = '') {
 	await page.goto('about:blank')
@@ -212,4 +229,4 @@ async function flip(page, label, address) {
 	return save
 }
 
-module.exports = { BASE, DOCUMENTS, IA, OUTSIDE, closeAndRemove, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, login, notice, occ, ocs, ocsAnswer, offered, open, person, put, remove, saved, shown, sidebar, test, tick, undo }
+module.exports = { BASE, DOCUMENTS, IA, OUTSIDE, closeAndRemove, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, login, notice, occ, ocs, ocsAnswer, offered, open, person, put, remove, removeTeamFolders, saved, shown, sidebar, teamFolders, test, tick, undo }

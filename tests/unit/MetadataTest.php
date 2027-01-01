@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Ia\Tests\Unit;
 
 use DOMDocument;
+use OCA\Ia\Access\TeamFolders;
 use OCA\Ia\Controller\ApiController;
 use OCA\Ia\Controller\PageController;
 use OCA\Ia\Search\DocumentList;
@@ -140,15 +141,15 @@ class MetadataTest extends TestCase {
 	}
 
 	/**
-	 * «Buscar en documentos» has one door: each route for the staff that uses anything of OCA\Ia\Search goes through
-	 * ApiController::searching, which asks Access::search. A new one without it fails here (APS-Conecta/ia#220).
+	 * «Buscar en documentos» has one door: each route for the staff that uses anything of OCA\Ia\Search, or TeamFolders,
+	 * goes through ApiController::searching, which asks Access::search. A new one without it fails here (APS-Conecta/ia#220).
 	 * The Document list is not of that section: it is for whoever uses «IA» (APS-Conecta/ia#321).
 	 */
 	public function testEveryRouteOfBuscarEnDocumentosGoesThroughItsDoor(): void {
 		$services = [];
 		foreach ((new ReflectionClass(ApiController::class))->getConstructor()->getParameters() as $parameter) {
 			$type = (string)$parameter->getType();
-			if (str_starts_with($type, 'OCA\\Ia\\Search\\') && $type !== DocumentList::class) {
+			if ((str_starts_with($type, 'OCA\\Ia\\Search\\') && $type !== DocumentList::class) || $type === TeamFolders::class) {
 				$services[] = $parameter->getName();
 			}
 		}
@@ -162,7 +163,7 @@ class MetadataTest extends TestCase {
 			}
 		}
 		// The routes whose refusal SearchSettingsTest reads: a new one goes there too.
-		self::assertSame(['search', 'question', 'passageText', 'topics', 'topic', 'eraseTopic', 'eraseTopics', 'restoreTopics'], $routes);
+		self::assertSame(['search', 'searchFolders', 'question', 'passageText', 'topics', 'topic', 'eraseTopic', 'eraseTopics', 'restoreTopics'], $routes);
 	}
 
 	/**

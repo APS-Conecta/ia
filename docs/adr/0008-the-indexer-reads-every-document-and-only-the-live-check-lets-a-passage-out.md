@@ -12,7 +12,7 @@ how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 
 the protected folders, 2026-12-31 (ticket #313); the document's name in the vectors
 and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317); the Document date and the newest document,
 2026-12-31 (ticket #217); the best 20 passages, whole, 2026-12-31 (ticket #318); the Document type and the Document
-list, 2026-12-31 (ticket #321).
+list, 2026-12-31 (ticket #321); the folders a person picks and those left out, 2026-12-31 (ticket #315).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -44,6 +44,16 @@ text that not every staff member can open. The IA account can't read it: it open
   that doesn't exist), `Access::file` opens each file as
   that person, before any of its text leaves the server, and the version read must be the one the file has now
   (`Search::ask`). What is dropped gives its place to the next best, and the answer never says so.
+- **In which folders** (`Answers::ask`). In all that the person can open or, when they pick some («Buscar en»), in those team
+  folders alone: the index is asked with their ids in place of the person's roots, and the live check stays. They pick from the
+  team folders that they can open and «IA» uses, those that «Carpetas» shows them as in use (`TeamFolders::split`). Any
+  other id gets the reply of one that doesn't exist, whatever the reason. A follow-up has its Topic's: those of them that are
+  still on that list, nothing when none is, and never more. Every one of them picked is not all: that has what is personal
+  or shared with the person too.
+- **What is told of the folders left out** (`TeamFolders::split`, `Answers::view`). Each Question names the protected folders
+  and the «Recursos Humanos» folder that its person can open now, by their paths. They are the same whatever it asks, finds or
+  has picked, so they say nothing of where an answer is, and one that the person can't open is never named. They are
+  found each time the Question is opened, and not kept.
 - **Who may ask.** Whoever uses «IA» (ADR 0009), until whoever administers «IA» turns the section off or limits it to some of
   their groups. Every route of it, after «IA»'s own check, goes through one more (`ApiController::searching`,
   `Access::search`), asked each time. Turning it off or limiting it ends
@@ -62,14 +72,15 @@ text that not every staff member can open. The IA account can't read it: it open
   keeps no reason. Whoever uses «IA» has the list, with «Buscar en documentos» on or off.
 - **What a Question keeps** (`Question`). In the database: what was asked, the words searched, the file id, version
   and position of each passage the Model reads and of each other one the page shows, the Answer, and the id of the first
-  Question of its Topic, unless it is that one. Never a passage's text: opening the Question reads it from the index again.
+  Question of its Topic, unless it is that one, which has the ids of the team folders picked for the Topic, never their names, or
+  none when it is searched in all. Never a passage's text: opening the Question reads it from the index again.
   The task that asks the Model carries the text until it ends, as every Run's does.
 - **Who sees a Question.** The person who asked, and nobody else: to any other, an administrator included, the reply is that
   of one that doesn't exist (`Answers::one`). Each time it is opened every source goes through the live check again
   (`Search::again`); the Answer shows only if all that the Model read pass, those that the page doesn't show too, since it may
   repeat what any of them says. When one doesn't, the reply never says which, nor whether it was shown.
 - **A Topic** (`Answers::ask`). A Question can follow the first one of a Topic, of the same person. It is searched with its own
-  words and that one's (`Search::words`), never through the Model, so its sources come as fast. It has its own sources, and
+  words and that one's (`Search::words`), in the folders picked for that one, never through the Model, so its sources come as fast. It has its own sources, and
   the live check and the Answer are each Question's own: what one loses takes nothing from another.
 - **How long a Topic is kept** (`Answers::forget`). Whole, 90 days from its last Question, each new one starting them again
   (`RetentionJob`); less when its person erases it or their account is deleted (`AccountListener`). An erased Topic is

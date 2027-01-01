@@ -20,11 +20,15 @@
 					:key="turn.id"
 					:asked="turn"
 					:selected="selected"
+					:admin="admin"
 					@read="$emit('read', $event)" />
 			</div>
 		</template>
 		<form v-if="state !== 'opening'" class="ia-ask" @submit.prevent="ask">
 			<label for="ia-question">{{ turns.length === 0 ? '¿Qué necesitas saber?' : 'Sigue preguntando sobre este tema' }}</label>
+			<p v-if="kept !== null" class="ia-hint">
+				{{ kept.length === 0 ? 'Ya no puedo buscar en las carpetas que elegiste.' : `Buscar en: ${kept.map(folderName).join(', ')}` }}
+			</p>
 			<div class="ia-ask__row">
 				<NcTextField
 					id="ia-question"
@@ -39,6 +43,8 @@
 				</NcButton>
 			</div>
 		</form>
+		<!-- Outside the form: there, Enter on a folder would ask. -->
+		<SearchFoldersPicker v-if="state !== 'opening' && turns.length === 0" v-model="picked" />
 
 		<section v-if="state === 'start' && saved.topics?.length > 0">
 			<h3>Retoma una pregunta</h3>
@@ -79,11 +85,12 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import SearchFoldersPicker from './SearchFoldersPicker.vue'
 import SearchTurn from './SearchTurn.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
 import { mdiMagnify, mdiOpenInNew, mdiPlus, mdiTextBoxOutline } from './icons.js'
 import { openHere } from './page.js'
-import { dayText, goTo, loadTopics, saved } from './search.js'
+import { dayText, folderName, goTo, loadTopics, saved } from './search.js'
 
 /** What a person does here, before their first Question. */
 const STEPS = [
@@ -95,21 +102,29 @@ const STEPS = [
 /** «Buscar en documentos»: the Questions of a Topic, one under the other, and where to ask the next one. */
 export default {
 	name: 'SearchHome',
-	components: { NcButton, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcTextField, SearchTurn },
+	components: { NcButton, NcIconSvgWrapper, NcListItem, NcLoadingIcon, NcNoteCard, NcTextField, SearchFoldersPicker, SearchTurn },
 	props: {
 		/** The Answer source whose text the panel shows, or null. */
 		selected: { type: Object, default: null },
 		/** The Topic to open, by its first Question's id, or null for the start. */
 		topic: { type: Number, default: null },
+		/** Whether the person administers «IA»; null until it is known. */
+		admin: { type: Boolean, default: false },
 	},
 
 	emits: ['read'],
-	setup: () => ({ STEPS, dayText, mdiMagnify, mdiPlus, openHere, saved }),
-	data: () => ({ question: '', state: 'start', turns: [], failure: null, asked: 0 }),
+	setup: () => ({ STEPS, dayText, folderName, mdiMagnify, mdiPlus, openHere, saved }),
+	/** picked: the ids of the team folders to search the next Topic in, none for all that is theirs. */
+	data: () => ({ question: '', picked: [], state: 'start', turns: [], failure: null, asked: 0 }),
 	computed: {
 		/** How many Answer sources the last Question found. */
 		found() {
 			return this.turns.at(-1).passages.length
+		},
+
+		/** The paths of the Topic's folders that are left, or null when it is searched in all that is theirs. */
+		kept() {
+			return this.turns.at(-1)?.folders ?? null
 		},
 	},
 
@@ -132,6 +147,7 @@ export default {
 			const asked = ++this.asked
 			this.turns = []
 			this.question = ''
+			this.picked = []
 			if (this.topic === null) {
 				this.state = 'start'
 				loadTopics()
@@ -169,7 +185,7 @@ export default {
 			let question = null
 			let failure = null
 			try {
-				question = await ocsPost('search', { question: text, topic: this.turns[0]?.id })
+				question = await ocsPost('search', { question: text, topic: this.turns[0]?.id, folders: this.picked.length === 0 ? null : this.picked })
 			} catch (error) {
 				// The status alone: the error holds the question.
 				console.error('ia: a search failed', error.response?.status)
@@ -215,6 +231,11 @@ export default {
 	display: block;
 	margin-block-end: calc(var(--default-grid-baseline) * 2);
 	font-weight: bold;
+}
+
+.ia-ask p {
+	margin-block-end: calc(var(--default-grid-baseline) * 2);
+	overflow-wrap: anywhere;
 }
 
 .ia-ask__row {

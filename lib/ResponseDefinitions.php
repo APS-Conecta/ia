@@ -77,6 +77,8 @@ namespace OCA\Ia;
  *     searched: string,
  *     passages: list<IaPassage>,
  *     answer: array{state: 'none'|'waiting'|'working'|'done'|'failed'|'gone', ahead: ?int, statements: list<IaStatement>, note: ?IaStatement},
+ *     folders: ?list<string>,
+ *     leftOut: list<string>,
  * }
  *
  * @psalm-type IaTopic = array{

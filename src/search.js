@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 APS Conecta
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// What an Answer source of «Buscar en documentos» and an Answer in line read as, how the page goes to a part of it, and
+// What an Answer source of «Buscar en documentos», an Answer in line and a team folder read as, how the page goes to a part of it, and
 // the person's Topics.
 
 import { showError, showUndo } from '@nextcloud/dialogs'
@@ -15,6 +15,13 @@ import { fullDate } from './bulletins.js'
  * @param source
  */
 export const whereText = (source) => `${source.place} · ${fullDate(source.date)}`
+
+/**
+ * A team folder as a person reads it: «Unidades / Farmacia».
+ *
+ * @param path
+ */
+export const folderName = (path) => path.split('/').join(' / ')
 
 /**
  * Where an Answer under way stands: in line, after how many when that is known, or being written.

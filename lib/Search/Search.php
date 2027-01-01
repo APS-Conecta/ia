@@ -68,11 +68,12 @@ class Search {
 
 	/**
 	 * @param string $question as words() gives it
+	 * @param ?list<int> $within the ids of the team folders to look in alone, or null for all that is theirs
 	 * @return list<IaPassage> the best first
 	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
 	 */
-	public function ask(string $userId, #[\SensitiveParameter] string $question): array {
-		$roots = $this->access->roots($userId);
+	public function ask(string $userId, #[\SensitiveParameter] string $question, ?array $within): array {
+		$roots = $within ?? $this->access->roots($userId);
 		$vector = $this->embeddings->ofQuestion($question);
 		$files = [];
 		do {

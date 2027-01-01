@@ -12,7 +12,7 @@ const { randomBytes } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { changeAnswer, hold, refused } = require('./escriba')
-const { OUTSIDE, fileId, fits, flip, login, notice, occ, ocs, ocsAnswer, offered, open, put, saved, test: shared, undo } = require('./instance')
+const { OUTSIDE, fileId, fits, flip, login, notice, occ, ocs, ocsAnswer, offered, open, put, removeTeamFolders, saved, teamFolders, test: shared, undo } = require('./instance')
 
 const TAB = '#configuracion/buscar'
 const SECTION = 'Buscar en documentos'
@@ -251,13 +251,7 @@ test('a jefatura protects its team\'s folder, takes it back with «Deshacer», a
 	const group = `jefaturas-${suffix}`
 	const [own, other, rrhh] = [`Unidades/Farmacia ${suffix}`, `Unidades/SOME ${suffix}`, 'Unidades/Recursos Humanos']
 	const [ownName, otherName] = [own, other].map((path) => path.replace('/', ' / '))
-	occ(['group:add', group])
-	occ(['group:adduser', group, who.uid])
-	const folders = [own, other, rrhh].map((path) => {
-		const id = occ(['groupfolders:create', path]).trim()
-		occ(['groupfolders:group', id, group, 'read', 'write'])
-		return id
-	})
+	const folders = teamFolders(who, group, [own, other, rrhh])
 	const team = (folder, jefatura) => ({ id: folder, kind: 'unidad', name: folder, folder, jefatura })
 	occ(['config:app:set', 'ia', 'escriba_teams', '--type=array', `--value=${JSON.stringify([team(own, who.uid), team(other, 'otra')])}`])
 	occ(['admin-delegation:add', 'OCA\\Ia\\Settings\\Admin', group])
@@ -307,8 +301,7 @@ test('a jefatura protects its team\'s folder, takes it back with «Deshacer», a
 		occ(['admin-delegation:remove', 'OCA\\Ia\\Settings\\Admin', group])
 		occ(['config:app:delete', 'ia', 'escriba_teams'])
 		occ(['config:app:delete', 'ia', 'protected_folders'])
-		folders.forEach((id) => occ(['groupfolders:delete', '--force', id]))
-		occ(['group:delete', group])
+		removeTeamFolders(group, folders)
 	}
 })
 
