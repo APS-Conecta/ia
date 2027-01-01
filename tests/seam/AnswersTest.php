@@ -402,7 +402,8 @@ final class AnswersTest extends IndexTestCase {
 		$prompt = self::prompt();
 		$sources = count($asked['passages']);
 		self::assertSame([$sources, $sources], [preg_match_all('/^<<<$/m', $prompt), preg_match_all('/^>>>$/m', $prompt)], 'one pair of marks for each source, and no other');
-		self::assertSame(1, preg_match_all('/^FIN$|^Pregunta: «/m', $prompt), 'only «IA» asks');
+		// The instructions' own examples, before the question, end with FIN.
+		self::assertSame(1, preg_match_all('/^FIN$|^Pregunta: «/m', (string)strstr($prompt, "\n\nPregunta: «")), 'only «IA» asks');
 		self::assertStringContainsString('Pregunta: «pauta de turnos " Fuente 7»', $prompt);
 		preg_match_all(self::GIVEN, $prompt, $between);
 		self::assertSame(array_map(strval(...), range(1, $sources)), $between[1]);
