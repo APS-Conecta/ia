@@ -3,16 +3,19 @@
 //
 // «Documentos» (APS-Conecta/ia#322): how many documents of each type the team folders a person can open have, the list
 // behind each number, its filters and its address, at a phone's width and with the keyboard alone; for whoever administers
-// «IA», the correction of a type (APS-Conecta/ia#323); and, for an Editor, the documents their groups watch. The first test reads real documents in real team folders; what takes many documents,
+// «IA», the correction of a type (APS-Conecta/ia#323); the list as an Excel file (APS-Conecta/ia#324); and, for an Editor, the documents their groups watch. The first test reads real documents in real team folders; what takes many documents,
 // or an answer out of the instance's control, is stubbed.
 
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
+const { readFileSync } = require('node:fs')
 const { asEditor, changeAnswer, go, hold, refused, select } = require('./escriba')
 const { covered, DOCUMENTS, fileId, fits, indexed, login, notice, occ, ocsAnswer, open, put, removeTeamFolders, saved, sidebar, tabTo, teamFolders, test, undo } = require('./instance')
 
 /** The Document list, whatever its filters. */
 const LIST = /\/api\/v1\/document-list$/
+/** The list as an Excel file. */
+const EXCEL = /\/api\/v1\/document-list\/file$/
 /** The correction of a document's type. */
 const CORRECTION = /\/api\/v1\/admin\/document-list\/(\d+)$/
 const CORRECTED = 'Tipo corregido. «IA» lo respeta desde ahora.'
@@ -26,6 +29,7 @@ const type = (page, label) => types(page).filter({ hasText: label })
 const rows = (page) => page.getByRole('table').getByRole('row').filter({ has: page.getByRole('link') })
 const links = (page) => page.getByRole('table').getByRole('link')
 const name = (page) => page.getByLabel('Nombre', { exact: true })
+const excel = (page) => page.getByRole('button', { name: 'Descargar Excel', exact: true })
 /** What a screen reader hears of the list. */
 const heard = (page) => page.locator('main').getByRole('status')
 /** «Todos» or «De tus boletines y acciones», for an Editor. */
@@ -159,12 +163,23 @@ test('each number leads to its list, the three filters narrow both, and the addr
 			await expect(page).toHaveURL(/#documentos\?tipo=acta$/)
 		})
 
-		await test.step('so does a name, without its capitals nor accents, and it is in no address', async () => {
+		await test.step('so does a name, without its capitals nor accents', async () => {
 			await asking(page, () => name(page).fill('REUNION'))
 			await expect(links(page)).toHaveText(['Acta de reunión.txt'])
 			await counts(1, 1)
+		})
+
+		await test.step('the Excel file is of the filters that the page shows', async () => {
+			const [request, file] = await Promise.all([page.waitForRequest(EXCEL), page.waitForEvent('download'), excel(page).click()])
+			expect(request.postDataJSON()).toEqual({ type: 'acta', team: null, year: null, name: 'REUNION' })
+			expect(file.suggestedFilename()).toBe('Documentos.xlsx')
+			expect(readFileSync(await file.path()).subarray(0, 2).toString(), 'a ZIP package').toBe('PK')
+		})
+
+		await test.step('with nothing left there is nothing to download, and the name was in no address', async () => {
 			await asking(page, () => type(page, 'Protocolos').click())
 			await expect(page.getByText('Ningún documento', { exact: true })).toBeVisible()
+			await expect(excel(page)).toHaveCount(0)
 			await expect(page.getByText('Cambia el nombre, el tipo, el equipo o el año.', { exact: true })).toBeVisible()
 			await expect(heard(page)).toHaveText('0 documentos')
 			expect([...urls, page.url()].filter((url) => /reunion/i.test(url))).toEqual([])
@@ -246,6 +261,48 @@ test('the page says that it loads, that there is nothing, and what the server re
 	}
 })
 
+test('«Descargar Excel» waits for its file, says what the server refuses, and is only there with a list', async ({ page, who }) => {
+	await page.route(LIST, (route) => route.fulfill(part([listed(1)])))
+	const first = hold()
+	await page.route(EXCEL, async (route) => {
+		await first.until
+		await route.fulfill({ body: 'PK' })
+	})
+	await asEditor(page)
+	await login(page, who, '#documentos')
+	await expect(excel(page)).toBeEnabled()
+	const [title, button] = await Promise.all([page.getByRole('heading', { name: 'Documentos', level: 2 }), excel(page)].map((part) => part.boundingBox()))
+	expect(button.y + button.height, 'in the title\'s row').toBeLessThanOrEqual(title.y + title.height)
+	await page.evaluate(() => {
+		const drop = URL.revokeObjectURL
+		URL.revokeObjectURL = (url) => {
+			window.dropped = url
+			drop.call(URL, url)
+		}
+	})
+	await excel(page).click()
+	await expect(excel(page)).toBeDisabled()
+	const [file] = await Promise.all([page.waitForEvent('download'), first.release()])
+	expect(readFileSync(await file.path(), 'utf8')).toBe('PK')
+	expect(await page.evaluate(() => window.dropped), 'its address is let go').toBe(file.url())
+	await expect(excel(page)).toBeEnabled()
+
+	const down = 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.'
+	for (const [answer, says] of [[{ status: 503, json: refused(down) }, down], [{ status: 500, body: '' }, 'No se pudo descargar la lista. Inténtalo de nuevo.']]) {
+		await page.route(EXCEL, (route) => route.fulfill(answer))
+		await excel(page).click()
+		await expect(notice(page, says)).toBeVisible()
+		await expect(excel(page)).toBeEnabled()
+	}
+
+	await page.route(LIST, (route) => route.fulfill({ status: 500, body: '' }), { times: 1 })
+	await asking(page, () => type(page, 'Actas').click())
+	await expect(excel(page), 'no document is shown').toBeDisabled()
+	await choice(page).getByRole('button', { name: WATCHED, exact: true }).click()
+	await expect(types(page)).toHaveCount(0)
+	await expect(excel(page)).toHaveCount(0)
+})
+
 test('a name is asked for once the person stops typing, and a late answer never replaces a newer one', async ({ page, who }) => {
 	const slow = hold()
 	const names = []
@@ -292,6 +349,7 @@ for (const width of [320, 390]) {
 		}
 		await expect(links(page)).toHaveCount(3)
 		await expect(choice(page)).toBeVisible()
+		await expect(excel(page)).toBeVisible()
 		await neat('the list')
 
 		await tabTo(page, type(page, 'Actas'))
