@@ -4,7 +4,19 @@
 -->
 <template>
 	<div class="ia-page">
-		<h2>Documentos</h2>
+		<div class="heading">
+			<h2>Documentos</h2>
+			<NcButton
+				v-if="!watched && list !== null && list.count > 0"
+				variant="secondary"
+				:disabled="documents.length === 0 || downloading"
+				@click="download">
+				<template #icon>
+					<NcIconSvgWrapper :path="mdiDownload" />
+				</template>
+				Descargar Excel
+			</NcButton>
+		</div>
 		<div
 			v-if="editor"
 			class="ia-chips choice"
@@ -138,10 +150,10 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import LeftOutFolders from './LeftOutFolders.vue'
 import WatchedDocuments from './WatchedDocuments.vue'
-import { ocsPost, ocsPut, refusal } from './api.js'
+import { ocsPost, ocsPostBlob, ocsPut, refusal } from './api.js'
 import { fullDate } from './bulletins.js'
 import { listAddress, TYPES, WATCHED } from './documents.js'
-import { mdiFileDocumentOutline } from './icons.js'
+import { mdiDownload, mdiFileDocumentOutline } from './icons.js'
 import { number } from './page.js'
 import { folderName } from './search.js'
 
@@ -171,12 +183,12 @@ export default {
 	},
 
 	emits: ['open'],
-	setup: () => ({ CHOICES, TYPES, WATCHED, folderName, fullDate, generateUrl, listAddress, mdiFileDocumentOutline }),
+	setup: () => ({ CHOICES, TYPES, WATCHED, folderName, fullDate, generateUrl, listAddress, mdiDownload, mdiFileDocumentOutline }),
 	/**
 	 * list: the server's last answer; documents: those shown, of all the parts asked for; turn: once the last correction, or
-	 * «Ver más», is over; toast: the last «Deshacer»; gone: whether the page is closed.
+	 * «Ver más», is over; toast: the last «Deshacer»; downloading: whether an Excel file is on its way; gone: whether the page is closed.
 	 */
-	data: () => ({ name: '', state: 'loading', list: null, documents: [], failure: null, asked: 0, timer: null, turn: Promise.resolve(), toast: null, gone: false }),
+	data: () => ({ name: '', state: 'loading', list: null, documents: [], failure: null, asked: 0, timer: null, turn: Promise.resolve(), toast: null, downloading: false, gone: false }),
 	computed: {
 		/** What the page's address says. */
 		place() {
@@ -254,6 +266,19 @@ export default {
 				return
 			}
 			this.ask()
+		},
+
+		/** Downloads as an Excel file all the documents that the filters leave, not only those shown. */
+		async download() {
+			this.downloading = true
+			try {
+				const url = URL.createObjectURL(await ocsPostBlob('document-list/file', { type: this.type, team: this.team, year: this.year, name: this.name }))
+				Object.assign(document.createElement('a'), { href: url, download: 'Documentos.xlsx' }).click()
+				URL.revokeObjectURL(url)
+			} catch (error) {
+				showError(refusal(error) ?? 'No se pudo descargar la lista. Inténtalo de nuevo.')
+			}
+			this.downloading = false
 		},
 
 		/**
@@ -358,6 +383,25 @@ export default {
 </script>
 
 <style scoped>
+/* «Descargar Excel» at the end of the title's row, or under it where it doesn't fit. */
+.heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	margin-inline: 0 calc(var(--default-grid-baseline) * 3);
+}
+
+.heading h2 {
+	flex: 1;
+	padding-inline-end: calc(var(--default-grid-baseline) * 2);
+}
+
+.heading .button-vue {
+	/* The title's own. */
+	margin-block-start: var(--app-navigation-padding);
+}
+
 .choice {
 	margin-block: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 4);
 }

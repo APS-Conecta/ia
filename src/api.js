@@ -33,6 +33,24 @@ export async function ocsPost(path, body = {}) {
 }
 
 /**
+ * The file that a POST answers, as a Blob. What it is refused with comes as a Blob too: it is read, for refusal().
+ *
+ * @param path
+ * @param body
+ */
+export async function ocsPostBlob(path, body) {
+	try {
+		const { data } = await axios.post(generateOcsUrl(`/apps/ia/api/v1/${path}`), body, { responseType: 'blob' })
+		return data
+	} catch (error) {
+		if (error.response) {
+			error.response.data = await new Response(error.response.data).json().catch(() => null)
+		}
+		throw error
+	}
+}
+
+/**
  *
  * @param path
  * @param body
