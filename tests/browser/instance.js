@@ -16,6 +16,12 @@ const COMPOSE = ['compose', '-f', path.join(__dirname, '..', '..', 'compose.dev.
 const IA = '/index.php/apps/ia/'
 /** The documents that an Editor's groups watch, whatever the filter. */
 const DOCUMENTS = /\/api\/v1\/documents\?filter=/
+/** The Document list, whatever its filters, and the list as an Excel file. */
+const LIST = /\/api\/v1\/document-list$/
+const EXCEL = /\/api\/v1\/document-list\/file$/
+/** A question, and one of the person's topics. */
+const SEARCH = /\/api\/v1\/search$/
+const TOPIC = /\/api\/v1\/topics\/\d+$/
 /** What «Quién la usa» of each section says of a group outside «Quiénes usan «IA»». */
 const OUTSIDE = 'Quien no está en «Quiénes usan «IA»», en «General», no tiene «IA» aunque elijas aquí uno de sus grupos.'
 /** What runs occ with its clock moved on, in the instance's Nextcloud container (Makefile, instance-up). */
@@ -248,6 +254,13 @@ async function offered(page, name) {
 	return page.getByRole('link', { name, exact: true }).isVisible()
 }
 
+/** What $page asks for at $address while it does $act, once it is answered. */
+async function asking(page, address, act) {
+	const [response] = await Promise.all([page.waitForResponse(address), act()])
+	await response.finished()
+	return response.request().postDataJSON()
+}
+
 /** Waits for the next save at $address and answers its request's body and its response's status. */
 async function saved(page, address) {
 	const response = await page.waitForResponse((response) => address.test(response.url()) && response.request().method() === 'PUT')
@@ -261,4 +274,4 @@ async function flip(page, label, address) {
 	return save
 }
 
-module.exports = { BASE, DOCUMENTS, IA, OUTSIDE, closeAndRemove, covered, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, indexed, login, notice, occ, ocs, ocsAnswer, offered, open, person, put, remove, removeTeamFolders, saved, shown, sidebar, tabTo, teamFolders, test, tick, undo }
+module.exports = { BASE, DOCUMENTS, EXCEL, IA, LIST, OUTSIDE, SEARCH, TOPIC, asking, closeAndRemove, covered, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, indexed, login, notice, occ, ocs, ocsAnswer, offered, open, person, put, remove, removeTeamFolders, saved, shown, sidebar, tabTo, teamFolders, test, tick, undo }

@@ -8,12 +8,8 @@
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { go, refused } = require('./escriba')
-const { covered, fileId, fits, indexed, login, occ, ocsAnswer, put, removeTeamFolders, teamFolders, test } = require('./instance')
+const { asking, covered, EXCEL, fileId, fits, indexed, LIST, login, occ, ocsAnswer, put, removeTeamFolders, SEARCH, teamFolders, test, TOPIC } = require('./instance')
 
-const SEARCH = /\/api\/v1\/search$/
-const LIST = /\/api\/v1\/document-list$/
-const EXCEL = /\/api\/v1\/document-list\/file$/
-const TOPIC = /\/api\/v1\/topics\/\d+$/
 const QUESTION = '¿Cuántas actas hay de 2026?'
 const FOLLOW_UP = '¿Cuántas actas hay?'
 
@@ -31,13 +27,6 @@ async function ask(page, question, field = '¿Qué necesitas saber?') {
 	await page.getByLabel(field).fill(question)
 	await page.getByRole('button', { name: 'Buscar', exact: true }).click()
 	await expect(turn(page, question)).toBeFocused()
-}
-
-/** What the page asks for at $address while it does $act, once it is answered. */
-async function asking(page, address, act) {
-	const [response] = await Promise.all([page.waitForResponse(address), act()])
-	await response.finished()
-	return response.request().postDataJSON()
 }
 
 /** QUESTION as the server answers it, for a stub, with $count over 3 actas of 2026 in two teams. */

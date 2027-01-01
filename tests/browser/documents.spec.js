@@ -10,12 +10,8 @@ const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { readFileSync } = require('node:fs')
 const { asEditor, changeAnswer, go, hold, refused, select } = require('./escriba')
-const { covered, DOCUMENTS, fileId, fits, indexed, login, notice, occ, ocsAnswer, open, put, removeTeamFolders, saved, sidebar, tabTo, teamFolders, test, undo } = require('./instance')
+const { asking, covered, DOCUMENTS, EXCEL, fileId, fits, indexed, LIST, login, notice, occ, ocsAnswer, open, put, removeTeamFolders, saved, sidebar, tabTo, teamFolders, test, undo } = require('./instance')
 
-/** The Document list, whatever its filters. */
-const LIST = /\/api\/v1\/document-list$/
-/** The list as an Excel file. */
-const EXCEL = /\/api\/v1\/document-list\/file$/
 /** The correction of a document's type. */
 const CORRECTION = /\/api\/v1\/admin\/document-list\/(\d+)$/
 const CORRECTED = 'Tipo corregido. «IA» lo respeta desde ahora.'
@@ -39,13 +35,6 @@ const WATCHED = 'De tus boletines y acciones'
 const typeOf = (page, name) => page.getByRole('combobox', { name: `Tipo de ${name}`, exact: true })
 const typesOf = (page) => page.getByRole('combobox', { name: /^Tipo de / })
 
-/** Does $act and waits for the list that the server answers it with; the filters it was asked for. */
-async function asking(page, act) {
-	const [response] = await Promise.all([page.waitForResponse(LIST), act()])
-	await response.finished()
-	return response.request().postDataJSON()
-}
-
 /** Picks $option in the filter $label. */
 async function choose(page, label, option) {
 	await page.getByLabel(label, { exact: true }).click()
@@ -56,7 +45,7 @@ async function choose(page, label, option) {
 async function correct(page, name, label) {
 	await typeOf(page, name).click()
 	const save = saved(page, CORRECTION)
-	await asking(page, () => page.getByRole('option').filter({ hasText: label }).click())
+	await asking(page, LIST, () => page.getByRole('option').filter({ hasText: label }).click())
 	return save
 }
 
@@ -113,7 +102,7 @@ test('each number leads to its list, the three filters narrow both, and the addr
 			// «Buscar en documentos» comes with the answer about who the person is.
 			await expect(page.locator('a[href="#buscar"]')).toBeVisible()
 			expect(await page.getByRole('navigation', { name: 'IA' }).getByRole('link').evaluateAll((links) => links.slice(1, 5).map((link) => link.getAttribute('href')))).toEqual(['#buscar', '#buscar/preguntas', '#documentos', '#boletines'])
-			await asking(page, () => page.getByRole('link', { name: 'Documentos', exact: true }).click())
+			await asking(page, LIST, () => page.getByRole('link', { name: 'Documentos', exact: true }).click())
 			await expect(page.getByRole('heading', { name: 'Documentos', level: 2 })).toBeVisible()
 			await expect(choice(page), 'only for Editors').toHaveCount(0)
 		})
@@ -134,7 +123,7 @@ test('each number leads to its list, the three filters narrow both, and the addr
 		})
 
 		await test.step('a number shows its list', async () => {
-			await asking(page, () => type(page, 'Actas').click())
+			await asking(page, LIST, () => type(page, 'Actas').click())
 			await expect(links(page)).toHaveText(['Acta de reunión.txt', 'Acta de bodega.txt'])
 			await expect(type(page, 'Actas')).toHaveAttribute('aria-pressed', 'true')
 			await expect(type(page, 'Todos')).toHaveAttribute('aria-pressed', 'false')
@@ -144,27 +133,27 @@ test('each number leads to its list, the three filters narrow both, and the addr
 		})
 
 		await test.step('a team narrows the list and the numbers, and going back widens them', async () => {
-			await asking(page, () => choose(page, 'Equipo', farmacia))
+			await asking(page, LIST, () => choose(page, 'Equipo', farmacia))
 			await expect(links(page)).toHaveText(['Acta de bodega.txt'])
 			await counts(1, 1)
 			await expect(heard(page)).toHaveText('1 documento')
 			await expect(page).toHaveURL(/#documentos\?tipo=acta&equipo=\d+$/)
-			await asking(page, () => page.goBack())
+			await asking(page, LIST, () => page.goBack())
 			await expect(links(page)).toHaveCount(2)
 			await expect(select(page, 'Equipo')).toContainText('Todos')
 		})
 
 		await test.step('so does a year', async () => {
-			await asking(page, () => choose(page, 'Año', '2025'))
+			await asking(page, LIST, () => choose(page, 'Año', '2025'))
 			await expect(links(page)).toHaveText(['Acta de reunión.txt'])
 			await counts(1, 1)
 			await expect(page).toHaveURL(/#documentos\?tipo=acta&anio=2025$/)
-			await asking(page, () => choose(page, 'Año', 'Todos'))
+			await asking(page, LIST, () => choose(page, 'Año', 'Todos'))
 			await expect(page).toHaveURL(/#documentos\?tipo=acta$/)
 		})
 
 		await test.step('so does a name, without its capitals nor accents', async () => {
-			await asking(page, () => name(page).fill('REUNION'))
+			await asking(page, LIST, () => name(page).fill('REUNION'))
 			await expect(links(page)).toHaveText(['Acta de reunión.txt'])
 			await counts(1, 1)
 		})
@@ -177,7 +166,7 @@ test('each number leads to its list, the three filters narrow both, and the addr
 		})
 
 		await test.step('with nothing left there is nothing to download, and the name was in no address', async () => {
-			await asking(page, () => type(page, 'Protocolos').click())
+			await asking(page, LIST, () => type(page, 'Protocolos').click())
 			await expect(page.getByText('Ningún documento', { exact: true })).toBeVisible()
 			await expect(excel(page)).toHaveCount(0)
 			await expect(page.getByText('Cambia el nombre, el tipo, el equipo o el año.', { exact: true })).toBeVisible()
@@ -186,7 +175,7 @@ test('each number leads to its list, the three filters narrow both, and the addr
 		})
 
 		await test.step('a link to a list opens it', async () => {
-			await asking(page, () => open(page, '#documentos?tipo=acta&anio=2024'))
+			await asking(page, LIST, () => open(page, '#documentos?tipo=acta&anio=2024'))
 			await expect(links(page)).toHaveText(['Acta de bodega.txt'])
 			await expect(select(page, 'Año')).toContainText('2024')
 			await expect(name(page)).toHaveValue('')
@@ -223,7 +212,7 @@ test('the list comes in parts of 50, and «Ver más» goes on from the last one'
 	await more.press('Enter')
 	await expect(links(page)).toHaveCount(99)
 	await expect(page.getByRole('link', { name: 'Acta 51.txt', exact: true })).toBeFocused()
-	await asking(page, () => type(page, 'Actas').click())
+	await asking(page, LIST, () => type(page, 'Actas').click())
 	await expect(links(page)).toHaveCount(50)
 	expect(offsets).toEqual([0, 50, 0])
 
@@ -248,9 +237,9 @@ test('the page says that it loads, that there is nothing, and what the server re
 	await expect(page.getByText(/^Sin contar /)).toHaveCount(0)
 
 	// A team that has no document they can open, and a type that there isn't.
-	expect(await asking(page, () => go(page, '#documentos?tipo=minuta&equipo=99&anio=x'))).toEqual({ type: null, team: 99, year: null, folders: null, name: '', offset: 0 })
+	expect(await asking(page, LIST, () => go(page, '#documentos?tipo=minuta&equipo=99&anio=x'))).toEqual({ type: null, team: 99, year: null, folders: null, name: '', offset: 0 })
 	await expect(select(page, 'Equipo')).toContainText('Equipo sin documentos')
-	await asking(page, () => choose(page, 'Equipo', 'Todos'))
+	await asking(page, LIST, () => choose(page, 'Equipo', 'Todos'))
 	await expect(page).toHaveURL(/#documentos$/)
 
 	for (const says of ['«IA» todavía no ha leído los documentos. Prueba de nuevo más tarde.', 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.']) {
@@ -300,7 +289,7 @@ test('«Descargar Excel» waits for its file, says what the server refuses, and 
 	}
 
 	await page.route(LIST, (route) => route.fulfill({ status: 500, body: '' }), { times: 1 })
-	await asking(page, () => type(page, 'Actas').click())
+	await asking(page, LIST, () => type(page, 'Actas').click())
 	await expect(excel(page), 'no document is shown').toBeDisabled()
 	await choice(page).getByRole('button', { name: WATCHED, exact: true }).click()
 	await expect(types(page)).toHaveCount(0)
@@ -328,7 +317,7 @@ test('a name is asked for once the person stops typing, and a late answer never 
 	await expect.poll(() => names).toEqual(['', 'primera'])
 
 	await name(page).fill('segunda')
-	await asking(page, () => page.clock.runFor(1_000))
+	await asking(page, LIST, () => page.clock.runFor(1_000))
 	await expect(links(page)).toHaveText(['segunda.txt'])
 	const late = page.waitForResponse(LIST)
 	slow.release()
@@ -357,19 +346,19 @@ for (const width of [320, 390]) {
 		await neat('the list')
 
 		await tabTo(page, type(page, 'Actas'))
-		await asking(page, () => page.keyboard.press('Enter'))
+		await asking(page, LIST, () => page.keyboard.press('Enter'))
 		await expect(type(page, 'Actas')).toBeFocused()
 		await expect(heard(page)).toHaveText('3 documentos')
 
 		await tabTo(page, name(page))
-		await asking(page, () => page.keyboard.type('urgencia'))
+		await asking(page, LIST, () => page.keyboard.type('urgencia'))
 		await expect(name(page)).toBeFocused()
 		await expect(heard(page)).toHaveText('1 documento')
 		await neat('a long name')
 
 		await tabTo(page, page.getByRole('combobox', { name: 'Equipo' }))
 		await page.keyboard.type('SOME')
-		expect((await asking(page, () => page.keyboard.press('Enter'))).team).toBe(11)
+		expect((await asking(page, LIST, () => page.keyboard.press('Enter'))).team).toBe(11)
 		await expect(select(page, 'Equipo')).toContainText('SOME')
 		await tabTo(page, links(page))
 		await neat('the filters')
@@ -399,7 +388,7 @@ test('an Editor finds the documents their groups watch in one step, with their f
 	await expect(document.getByRole('tab')).toHaveText([/Lectura/, /Revisión/, /Aparece en/])
 	await expect(document.getByText('Resumen de prueba.', { exact: true })).toBeVisible()
 
-	await asking(page, () => page.goBack())
+	await asking(page, LIST, () => page.goBack())
 	await expect(links(page)).toHaveCount(1)
 	await expect(document).toHaveCount(0)
 })
@@ -441,7 +430,7 @@ test('whoever administers «IA» corrects a type and undoes it, and the others r
 		await test.step('«Deshacer» puts back what there was: another correction, and then none', async () => {
 			expect((await correct(page, meeting, 'Informes')).body).toEqual({ type: 'informe' })
 			await counts(1, 0)
-			await asking(page, () => undo(page).click())
+			await asking(page, LIST, () => undo(page).click())
 			await counts(2, 0)
 			await expect(corrected).toBeVisible()
 			await expect(undo(page)).toHaveCount(0)
@@ -452,12 +441,12 @@ test('whoever administers «IA» corrects a type and undoes it, and the others r
 		})
 
 		await test.step('with the filter by type, it leaves the list and «Deshacer» brings it back', async () => {
-			await asking(page, () => type(page, 'Otros').click())
+			await asking(page, LIST, () => type(page, 'Otros').click())
 			await correct(page, meeting, 'Protocolos')
 			await expect(page.getByText('Ningún documento', { exact: true })).toBeVisible()
 			await counts(1, 0)
 			await expect(notice(page, CORRECTED)).toBeVisible()
-			await asking(page, () => undo(page).click())
+			await asking(page, LIST, () => undo(page).click())
 			await expect(row).toHaveCount(1)
 			await expect(typeOf(page, meeting)).toBeFocused()
 			await counts(1, 1)
@@ -466,7 +455,7 @@ test('whoever administers «IA» corrects a type and undoes it, and the others r
 		await test.step('who doesn\'t administer «IA» reads the type, and that it was corrected', async () => {
 			await correct(page, meeting, 'Actas')
 			occ(['group:removeuser', 'admin', admin.uid])
-			await asking(page, () => open(page, '#documentos'))
+			await asking(page, LIST, () => open(page, '#documentos'))
 			await expect(row).toHaveText(new RegExp(`^${meeting}\\s*Unidades / SOME ${group}\\s*Actas\\s*Corregido\\s*SOME ${group}`))
 			// «Buscar en documentos» comes with the answer about who the person is, as the choices would.
 			await expect(page.locator('a[href="#buscar"]')).toBeVisible()
@@ -491,7 +480,7 @@ test('with the keyboard alone at 390 px a type is corrected and undone, with the
 		await page.keyboard.press('Enter')
 		await expect(page.getByRole('option')).toHaveCount(6)
 		await page.keyboard.press(key)
-		return asking(page, () => page.keyboard.press('Enter'))
+		return asking(page, LIST, () => page.keyboard.press('Enter'))
 	}
 
 	await tabTo(page, typeOf(page, 'Acta 2.txt'))
@@ -499,11 +488,11 @@ test('with the keyboard alone at 390 px a type is corrected and undone, with the
 	await expect(links(page)).toHaveText([LONG, 'Acta 3.txt'])
 	await expect(typeOf(page, 'Acta 3.txt'), 'the one in its place').toBeFocused()
 	await tabTo(page, undo(page))
-	await asking(page, () => page.keyboard.press('Enter'))
+	await asking(page, LIST, () => page.keyboard.press('Enter'))
 	await expect(links(page)).toHaveCount(3)
 	await expect(typeOf(page, 'Acta 2.txt')).toBeFocused()
 
-	await asking(page, () => go(page, '#documentos'))
+	await asking(page, LIST, () => go(page, '#documentos'))
 	await tabTo(page, typeOf(page, LONG))
 	await choose('ArrowDown')
 	await expect(rows(page).first().getByText('Corregido', { exact: true })).toBeVisible()
@@ -563,7 +552,7 @@ test('a correction that fails says so, and the page shows nothing that isn\'t tr
 	await correct(page, 'Acta 1.txt', 'Otros')
 	await expect(page.getByText('No se pudieron cargar los documentos. Recarga la página.', { exact: true })).toBeVisible()
 	await expect(links(page), 'their types may not be true any more').toHaveCount(0)
-	await asking(page, () => undo(page).click())
+	await asking(page, LIST, () => undo(page).click())
 	await expect(links(page)).toHaveCount(2)
 	await expect(page.getByText('Corregido', { exact: true })).toHaveCount(0)
 

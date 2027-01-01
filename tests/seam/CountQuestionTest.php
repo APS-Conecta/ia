@@ -27,8 +27,6 @@ final class CountQuestionTest extends IndexTestCase {
 	];
 	/** One that a test adds. */
 	private const ANOTHER = self::FARMACIA . '/Acta de julio.txt';
-	/** Seconds in which the web server's app config shows a change. */
-	private const SHOWS = 20;
 
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();

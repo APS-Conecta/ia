@@ -9,20 +9,18 @@
 const { expect } = require('@playwright/test')
 const { randomBytes } = require('node:crypto')
 const { changeAnswer, go, hold, refused, shows } = require('./escriba')
-const { fileId, fits, login, notice, occ, ocsAnswer, open, put, removeTeamFolders, sidebar, teamFolders, test, undo } = require('./instance')
+const { fileId, fits, login, notice, occ, ocsAnswer, open, put, removeTeamFolders, SEARCH, sidebar, teamFolders, test, TOPIC, undo } = require('./instance')
 
 /** The answer about who the person is. */
 const ME = /\/api\/v1\/me$/
-/** A question, and the text around a quote. */
-const SEARCH = /\/api\/v1\/search$/
 /** The team folders the person can pick. */
 const FOLDERS = /\/api\/v1\/search\/folders$/
 /** A look at a question. */
 const QUESTIONS = /\/api\/v1\/questions\/\d+$/
-/** The person's topics, all of them or one, and what brings back those erased. */
+/** All of the person's topics, and what brings back those erased. */
 const TOPICS = /\/api\/v1\/topics$/
-const TOPIC = /\/api\/v1\/topics\/\d+$/
 const RESTORE = /\/api\/v1\/topics\/restore$/
+/** The text around a quote. */
 const TEXT = /\/api\/v1\/passages\/\d+\/\d+\?etag=/
 /** Nine short articles: the fifth is the one asked for. */
 const LAW = Array.from({ length: 9 }, (_, i) => `Artículo ${i + 1}.- ${i === 4 ? 'La ficha clínica se conserva quince años.' : `Norma general ${i + 1}.`}`).join('\n')
