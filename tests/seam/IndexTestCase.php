@@ -144,6 +144,11 @@ abstract class IndexTestCase extends SeamTestCase {
 		}
 	}
 
+	/** The id of the team folder $path, as the directora, who opens them all, finds it. */
+	protected static function id(string $path): int {
+		return self::file(self::$directora, $path)['fileId'];
+	}
+
 	/** Where $person's trash bin has the one file or folder that was called $name. */
 	private static function trashed(string $person, string $name): string {
 		$trash = "/remote.php/dav/trashbin/$person/trash";
@@ -210,7 +215,7 @@ abstract class IndexTestCase extends SeamTestCase {
 	}
 
 	/**
-	 * @param array<string, int|string> $filters
+	 * @param array<string, int|string|list<int>> $filters
 	 * @return array<string, mixed> the Document list that $filters leave $person
 	 */
 	protected static function documentList(string $person, array $filters = []): array {

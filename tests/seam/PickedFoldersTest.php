@@ -150,11 +150,6 @@ final class PickedFoldersTest extends IndexTestCase {
 		return $answer['data']['folders'];
 	}
 
-	/** The id of the team folder $path, as the directora, who opens them all, finds it. */
-	private static function id(string $path): int {
-		return self::file(self::$directora, $path)['fileId'];
-	}
-
 	/**
 	 * @param list<int> $folders the ids of those picked
 	 * @return array{status: int, data: mixed} what asking $question answers $person

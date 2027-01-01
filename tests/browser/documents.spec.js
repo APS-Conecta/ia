@@ -171,7 +171,7 @@ test('each number leads to its list, the three filters narrow both, and the addr
 
 		await test.step('the Excel file is of the filters that the page shows', async () => {
 			const [request, file] = await Promise.all([page.waitForRequest(EXCEL), page.waitForEvent('download'), excel(page).click()])
-			expect(request.postDataJSON()).toEqual({ type: 'acta', team: null, year: null, name: 'REUNION' })
+			expect(request.postDataJSON()).toEqual({ type: 'acta', team: null, year: null, folders: null, name: 'REUNION' })
 			expect(file.suggestedFilename()).toBe('Documentos.xlsx')
 			expect(readFileSync(await file.path()).subarray(0, 2).toString(), 'a ZIP package').toBe('PK')
 		})
@@ -248,7 +248,7 @@ test('the page says that it loads, that there is nothing, and what the server re
 	await expect(page.getByText(/^Sin contar /)).toHaveCount(0)
 
 	// A team that has no document they can open, and a type that there isn't.
-	expect(await asking(page, () => go(page, '#documentos?tipo=minuta&equipo=99&anio=x'))).toEqual({ type: null, team: 99, year: null, name: '', offset: 0 })
+	expect(await asking(page, () => go(page, '#documentos?tipo=minuta&equipo=99&anio=x'))).toEqual({ type: null, team: 99, year: null, folders: null, name: '', offset: 0 })
 	await expect(select(page, 'Equipo')).toContainText('Equipo sin documentos')
 	await asking(page, () => choose(page, 'Equipo', 'Todos'))
 	await expect(page).toHaveURL(/#documentos$/)
