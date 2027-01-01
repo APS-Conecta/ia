@@ -60,6 +60,7 @@ final class SearchSettingsTest extends IndexTestCase {
 				foreach ([
 					'search' => self::answer($person, 'conserva'),
 					'searchFolders' => self::ocs($person, 'GET', self::SEARCH_FOLDERS),
+					'searchWaiting' => self::ocs($person, 'GET', self::SEARCH . '/waiting'),
 					'question' => self::ocs($person, 'GET', self::QUESTIONS . $id),
 					'passageText' => self::ocs($person, 'GET', "/apps/ia/api/v1/passages/{$source['fileId']}/{$source['position']}?etag={$source['etag']}"),
 					'topics' => self::ocs($person, 'GET', self::TOPICS),

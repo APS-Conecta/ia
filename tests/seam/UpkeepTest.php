@@ -313,6 +313,87 @@ final class UpkeepTest extends IndexTestCase {
 		self::migrate('000300Date20261226000000');
 	}
 
+	public function testEachPersonIsToldHowManyOfTheDocumentsTheyCanOpenAreReadAtNight(): void {
+		self::teamFolder('Reservada', self::$personal);
+		self::folder(self::$directora, 'Clínica/reunión');
+		// A scan too long for the day in each place: hers, both's, one that he can't open, one that nobody reads and one she shares.
+		$copies = ['Clínica/largo.zip', 'Clínica/reunión/largo.zip', 'Dirección/largo.zip', 'Reservada/largo.zip', 'Unidades/Recursos Humanos/largo.zip', 'prestado.zip'];
+		self::scans(self::$directora, 'largo.zip', 6);
+		foreach ($copies as $copy) {
+			self::transfer(self::$directora, 'COPY', 'largo.zip', $copy);
+		}
+		self::shareWithPerson(self::$directora, '/prestado.zip', self::$medico);
+		self::scans(self::$medico, 'propio.zip', 6);
+		self::keptFromHim('reunión');
+		self::indexJob();
+		self::assertSame(self::waits(toRead: 6), self::waiting(self::$directora));
+		self::assertSame(self::waits(toRead: 4), self::waiting(self::$medico));
+
+		// Protected, its files are nobody's at once: they are still in line.
+		self::whileReservadaIsProtected(static function (): void {
+			self::until(static fn (): bool => self::waiting(self::$directora) === self::waits(toRead: 5), 'the protected one is not counted');
+			self::assertSame(self::waits(toRead: 3), self::waiting(self::$medico));
+		});
+		// The next tests' nights don't read them.
+		foreach (['largo.zip', ...$copies] as $file) {
+			self::remove(self::$directora, $file);
+		}
+		self::remove(self::$medico, 'propio.zip');
+	}
+
+	public function testAHundredDocumentsThatWaitAreCountedAndOfMoreItIsOnlySaidThatTheyAreMore(): void {
+		$person = self::person();
+		self::upload($person, 'documento 1.txt', "Artículo 1.- Uno.\nArtículo 2.- Dos.");
+		foreach (range(2, 101) as $number) {
+			file_put_contents(self::home($person) . "/documento $number.txt", "Documento $number.");
+		}
+		self::occ('files:scan', $person);
+		// The first upload leaves a note of the whole home, which would be read by day.
+		self::sql('DELETE FROM *PREFIX*ia_index_files WHERE state = 0');
+		// A night in which «IA» has other work: it finds them all and reads none.
+		self::atNight(static fn () => self::whileAPieceIsTranscribed(self::indexJob(...)));
+		self::assertSame(self::waits(toRead: 100, more: true), self::waiting($person));
+		self::remove($person, 'documento 2.txt');
+		self::assertSame(self::waits(toRead: 100), self::waiting($person));
+
+		self::atNight();
+		self::assertSame(self::waits(), self::waiting($person), 'on a server without an embedding model nothing is prepared');
+		self::withEmbeddingModel(static function () use ($person): void {
+			self::until(static fn (): bool => self::waiting($person) === self::waits(toPrepare: 100), 'they lack their vectors');
+			self::indexed($person, 'uno más.txt', 'Otro documento.');
+			self::assertSame(self::waits(toPrepare: 100, more: true), self::waiting($person));
+		});
+		self::deleteAccount($person);
+	}
+
+	public function testEachPersonIsToldHowManyOfTheDocumentsTheyCanOpenGetTheirVectorsAtNight(): void {
+		self::emptied();
+		self::teamFolder('Reservada', self::$personal);
+		self::folder(self::$directora, 'Clínica/comité');
+		// More passages than get their vectors by day.
+		self::indexed(self::$directora, 'Dirección/largo.txt', implode("\n", preg_filter('/.+/', 'Artículo $0.- Norma $0.', range(1, 101))));
+		foreach (['Clínica/equipo.txt', 'Clínica/ficha.txt', 'Clínica/comité/acta.txt', 'Reservada/plan.txt', 'propio.txt', 'prestado.txt'] as $name) {
+			self::indexed(self::$directora, $name, 'Un documento.');
+		}
+		self::shareWithPerson(self::$directora, '/prestado.txt', self::$medico);
+		self::indexed(self::$medico, 'propio.txt', 'Un documento.');
+		self::keptFromHim('comité');
+		self::withEmbeddingModel(static function (): void {
+			self::until(static fn (): bool => self::waiting(self::$directora) === self::waits(toPrepare: 7), 'they lack their vectors');
+			self::assertSame(self::waits(toPrepare: 5), self::waiting(self::$medico));
+
+			// With nothing of it told to the index yet, what nobody may be given and what changed since it was read count no more.
+			self::transfer(self::$directora, 'MOVE', 'Clínica/ficha.txt', 'Unidades/Recursos Humanos/ficha.txt');
+			self::uploadTagged('Clínica/equipo.txt', 'Otra cosa.');
+			self::assertSame(self::waits(toPrepare: 5), self::waiting(self::$directora));
+			self::assertSame(self::waits(toPrepare: 3), self::waiting(self::$medico));
+			self::whileReservadaIsProtected(static function (): void {
+				self::until(static fn (): bool => self::waiting(self::$directora) === self::waits(toPrepare: 4), 'the protected one is not counted');
+				self::assertSame(self::waits(toPrepare: 2), self::waiting(self::$medico));
+			});
+		});
+	}
+
 	/** Last: every document of this class held the tag. */
 	public function testNoTextIsInTheLog(): void {
 		self::assertSame([], self::logsHolding(self::$tag));
@@ -321,6 +402,37 @@ final class UpkeepTest extends IndexTestCase {
 	/** @return list<string> what the reader was asked with so far, a document each */
 	private static function asks(): array {
 		return @file(self::$dir . '/asks', FILE_IGNORE_NEW_LINES) ?: [];
+	}
+
+	/** What $person is told of the documents that wait for the night. */
+	private static function waiting(string $person): array {
+		$answer = self::ocs($person, 'GET', self::SEARCH . '/waiting');
+		self::assertSame(200, $answer['status'], json_encode($answer['data']));
+		return $answer['data'];
+	}
+
+	/** The same, when so many wait for their vectors or to be read, $more of those that there are. */
+	private static function waits(int $toPrepare = 0, int $toRead = 0, bool $more = false): array {
+		return ['toPrepare' => ['count' => $toPrepare, 'more' => $more && $toPrepare > 0], 'toRead' => ['count' => $toRead, 'more' => $more && $toRead > 0]];
+	}
+
+	private static function whileReservadaIsProtected(callable $run): void {
+		self::protectedFolders('Reservada');
+		try {
+			$run();
+		} finally {
+			self::occ('config:app:delete', 'ia', 'protected_folders');
+		}
+	}
+
+	/** Runs $run on a server with an embedding model, whose Engine is stopped. */
+	private static function withEmbeddingModel(callable $run): void {
+		self::embeddingsAt(json_encode(['url' => 'http://' . self::NOWHERE . '/', 'model' => 'uno']));
+		try {
+			$run();
+		} finally {
+			self::embeddingsAt('[]');
+		}
 	}
 
 	/** The scheduler's own run of the index's job, if Nextcloud lets it have it. */

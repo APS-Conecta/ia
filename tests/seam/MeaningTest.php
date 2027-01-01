@@ -102,7 +102,12 @@ final class MeaningTest extends IndexTestCase {
 		self::indexJob();
 		// Hers, as his 30 questions a minute go to the tests beside this one.
 		$found = static fn (): array => self::found(self::$directora, self::QUESTION);
-		self::until(static fn (): bool => in_array($byMeaning, $found(), true), 'the search goes by meaning too', self::SHOWS);
+		self::until(static function () use ($byMeaning): bool {
+			['passages' => $passages, 'wordsOnly' => $wordsOnly] = self::answer(self::$directora, self::QUESTION)['data'];
+			$meant = in_array($byMeaning, array_column($passages, 'fileId'), true);
+			self::assertSame(!$meant, $wordsOnly);
+			return $meant;
+		}, 'the search goes by meaning too', self::SHOWS);
 		$off = [
 			'the engine is stopped' => json_encode(['url' => 'http://' . self::NOWHERE . '/', 'model' => 'bge-m3:latest']),
 			'the engine never answers' => self::standInModel('cualquiera'),
@@ -115,9 +120,13 @@ final class MeaningTest extends IndexTestCase {
 			// The web server keeps app config for some seconds.
 			self::until(static fn (): bool => $found() === [$byWords], "by words alone: $why", self::SHOWS);
 			$asked = microtime(true);
-			self::assertSame([$byWords], $found());
+			['id' => $id, 'passages' => $passages, 'wordsOnly' => $wordsOnly] = self::answer(self::$directora, self::QUESTION)['data'];
 			self::assertLessThan(self::PROMPT, microtime(true) - $asked, $why);
+			self::assertSame([[$byWords], true], [array_column($passages, 'fileId'), $wordsOnly], $why);
 		}
+		// It is not kept: the Question looked at again doesn't say it, nor does its Topic.
+		self::assertArrayNotHasKey('wordsOnly', self::opened(self::$directora, $id));
+		self::assertArrayNotHasKey('wordsOnly', self::ocs(self::$directora, 'GET', self::TOPICS . "/$id")['data']['questions'][0]);
 		self::embeddingsAt(self::$embeddings);
 		self::until(static fn (): bool => in_array($byMeaning, $found(), true), 'by meaning again', self::SHOWS);
 	}
@@ -228,7 +237,10 @@ final class MeaningTest extends IndexTestCase {
 
 	public function testVectorsGoBehindTheOtherWorkAndWaitForOffHoursWhenTheyAreMany(): void {
 		self::embeddingsAt(self::standInModel('uno'));
+		$waiting = static fn (): array => self::ocs(self::$medico, 'GET', self::SEARCH . '/waiting')['data']['toPrepare'];
+		$none = ['count' => 0, 'more' => false];
 		$few = self::put('Clínica/pocos.txt', self::articles(100));
+		self::assertSame($none, $waiting(), 'a turn does these by day');
 		self::whileAPieceIsTranscribed(static fn () => self::indexJob());
 		self::backupTime(gmdate('H:i', time() + 10 * 60));
 		self::indexJob();
@@ -247,10 +259,12 @@ final class MeaningTest extends IndexTestCase {
 		$many = self::put('Clínica/muchos.txt', self::articles(101));
 		self::indexJob();
 		self::assertSame(0, self::withVector('uno', $many));
+		self::until(static fn (): bool => $waiting() === ['count' => 1, 'more' => false], 'he is told of the one that waits for the night', self::SHOWS);
 		self::atNight(static fn () => self::until(static function () use ($many): bool {
 			self::indexJob();
 			return self::withVector('uno', $many) === 101;
 		}, 'every passage has its vector'));
+		self::assertSame($none, $waiting());
 		self::assertSame($renamed, self::found(self::$medico, 'VIOLETA')[0]);
 		$asked = self::textsAsked();
 		self::atNight(static fn () => self::indexJob());
