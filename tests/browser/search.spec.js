@@ -427,6 +427,57 @@ test('the sources show first, the place in line changes, and the answer is writt
 	await shows(page, 'Selecciona el texto y cópialo.')
 })
 
+test('the answer is one sentence and then its details, each with its label and its sources', async ({ page, who, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+	const statements = [
+		{ text: 'Hasta el día 20 de cada mes.', sources: [1], label: null },
+		{ text: 'Se entrega con el pedido del mes siguiente.', sources: [1, 2], label: 'Si llega después' },
+		{ text: 'La jefatura puede marcarlo como urgente.', sources: [2], label: 'Excepción' },
+	]
+	const note = { text: 'Vale el documento de 2026. El de 2023 decía «día 25».', sources: [2], label: null }
+	await page.route(SEARCH, (route) => route.fulfill(asked({ state: 'done', statements, note })))
+	await page.route(TEXT, (route) => route.fulfill(ocsAnswer({ before: '', quote: 'Texto de la fuente.', after: '' })))
+	await page.setViewportSize({ width: 320, height: 640 })
+	await login(page, who, '#buscar')
+	await ask(page, QUESTION)
+	const [labels, details] = ['term', 'definition'].map((role) => answer(page).getByRole(role))
+	await expect(labels).toHaveText(['Si llega después', 'Excepción'])
+	await expect(details).toHaveText([/^Se entrega con el pedido del mes siguiente\.\s*Fuente 1\s*Fuente 2$/, /^La jefatura puede marcarlo como urgente\.\s*Fuente 2$/])
+	await expect(answer(page).getByRole('button')).toHaveText(['Fuente 1', 'Fuente 1', 'Fuente 2', 'Fuente 2', 'Fuente 2', 'Copiar'])
+	const sentence = answer(page).getByText(statements[0].text, { exact: false })
+	const boxes = () => Promise.all([sentence, labels.first(), details.first(), answer(page).getByText(note.text, { exact: false })].map((part) => part.boundingBox()))
+	const size = (part) => part.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+
+	await test.step('at 320 px each label goes above its text', async () => {
+		const [first, label, detail, last] = await boxes()
+		expect(first.y + first.height).toBeLessThanOrEqual(label.y)
+		expect(label.y + label.height).toBeLessThanOrEqual(detail.y)
+		expect(detail.y + detail.height).toBeLessThanOrEqual(last.y)
+		expect(await size(sentence)).toBeGreaterThan(await size(details.first()))
+		expect(await fits(page)).toBe(true)
+		expect(await covered(page, 'main')).toEqual([])
+	})
+
+	await test.step('on a wide page it goes beside it', async () => {
+		await page.setViewportSize({ width: 1366, height: 768 })
+		const [, label, detail] = await boxes()
+		expect(label.x + label.width).toBeLessThanOrEqual(detail.x)
+		expect(detail.y).toBe(label.y)
+	})
+
+	await test.step('each source of a detail is read from it', async () => {
+		await details.first().getByRole('button', { name: 'Fuente 2', exact: true }).click()
+		await expect(sidebar(page, 'prueba-2.txt').getByRole('mark')).toHaveText('Texto de la fuente.')
+		await page.keyboard.press('Escape')
+	})
+
+	await test.step('it is copied in the same order', async () => {
+		await answer(page).getByRole('button', { name: 'Copiar', exact: true }).click()
+		await shows(page, 'Respuesta copiada.')
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${statements[0].text}\n- Si llega después: ${statements[1].text}\n- Excepción: ${statements[2].text}\n${note.text}`)
+	})
+})
+
 test('a source that only the answer names joins the first six when it is written', async ({ page, who }) => {
 	const passages = Array.from({ length: 7 }, (_, index) => ({ ...SOURCE, fileId: index + 1, name: `prueba-${index + 1}.txt` }))
 	await page.route(SEARCH, (route) => route.fulfill(asked(WAITING, passages.slice(0, 6))))

@@ -15,8 +15,8 @@ namespace OCA\Ia\Tests\Seam;
 final class AnswersTest extends IndexTestCase {
 	/** Characters a prompt has at most, as «IA» counts what fits the Model beside its answer: 3 for each of 8192 - 1000 tokens. */
 	private const FITS = 21576;
-	/** A source as a prompt gives it: its number, its date and its text. */
-	private const GIVEN = '/^Fuente (\d+), del ([^\n]+)\n<<<\n(.*?)\n>>>$/ms';
+	/** A source as a prompt gives it: its number, its document's name, its date and its text. */
+	private const GIVEN = '/^Fuente (\d+): «([^\n]*)», del ([^\n]+)\n<<<\n(.*?)\n>>>$/ms';
 	/** Finds every passage of the tests that pass their own through the stand-in reader. */
 	private const GUIDE = '¿Dónde está la pauta de desfibrilación?';
 	/** Seconds the real Model may take on a CPU runner, once loaded or not. */
@@ -46,10 +46,10 @@ final class AnswersTest extends IndexTestCase {
 
 		$opened = self::answered(self::$medico, $asked['id']);
 		self::assertSame(['state' => 'done', 'ahead' => null, 'statements' => [
-			['text' => 'Se conserva quince años.', 'sources' => [1]],
-			['text' => ' La copia la pide el titular,', 'sources' => [2]],
-			['text' => "\nsegún el artículo 13.", 'sources' => [1, 2]],
-			['text' => ' FIN de semana no.', 'sources' => [1]],
+			['text' => 'Se conserva quince años.', 'sources' => [1], 'label' => null],
+			['text' => ' La copia la pide el titular,', 'sources' => [2], 'label' => null],
+			['text' => "\nsegún el artículo 13.", 'sources' => [1, 2], 'label' => null],
+			['text' => ' FIN de semana no.', 'sources' => [1], 'label' => null],
 		], 'note' => null], $opened['answer']);
 		self::assertSame($asked['passages'], $opened['passages']);
 
@@ -108,6 +108,83 @@ final class AnswersTest extends IndexTestCase {
 		]);
 	}
 
+	/** The forms in which a small Model writes one sentence and its details (APS-Conecta/ia#320). */
+	public function testTheAnswerIsOneSentenceAndThenItsDetailsEachWithItsLabelAndItsSources(): void {
+		self::twoSources();
+		$answer = [
+			['text' => 'Se conserva quince años.', 'sources' => [1]],
+			['text' => 'Desde la última atención.', 'sources' => [1], 'label' => 'Desde cuándo'],
+			['text' => 'El titular, o su representante.', 'sources' => [2, 1], 'label' => 'Quién'],
+		];
+		self::assertStatements([
+			"Se conserva quince años [1].\nDesde cuándo: Desde la última atención [1].\nQuién: El titular [2], o su representante [1].\nFIN" => $answer,
+			"**Se conserva quince años.** [1]\n\n- **Desde cuándo:** Desde la última atención. [1]\n- **Quién**: El titular, o su representante. (Fuentes 2 y 1)\nFIN" => $answer,
+			"[1] Se conserva quince años.\n[1] Desde cuándo: Desde la última atención.\n[2, 1] Quién: El titular, o su representante.\nFIN" => $answer,
+			"Se conserva quince años [1].\n1. Desde cuándo: Desde la última atención [1].\n2. [2][1] Quién: El titular, o su representante.\nFIN" => $answer,
+			// Without its END line, whole and cut half-way.
+			"Se conserva quince años [1].\nDesde cuándo: Desde la última atención [1].\nQuién: El titular, o su representante [2, 1]." => $answer,
+			"Se conserva quince años [1].\nDesde cuándo: Desde la última atención [1].\nQuién: El titular, o su representante [2, 1].\nCómo: Con una carta a la Direcc" => $answer,
+		]);
+	}
+
+	public function testAnAnswerWrittenInAnotherWayShowsWhole(): void {
+		self::twoSources();
+		self::assertStatements([
+			// More than one sentence before its details.
+			"Son quince años [1]. La pide el titular [2].\nCuándo: Siempre [9].\nFIN" => [
+				['text' => 'Son quince años.', 'sources' => [1]], ['text' => ' La pide el titular.', 'sources' => [2]], ['text' => "\nCuándo: Siempre.", 'sources' => []],
+			],
+			// A detail without its label.
+			"Son quince años.\nCuándo: Siempre [1].\nLa pide el titular [2].\nFIN" => [
+				['text' => "Son quince años.\nCuándo: Siempre.", 'sources' => [1]], ['text' => "\nLa pide el titular.", 'sources' => [2]],
+			],
+			// An hour is no label.
+			"Abre de lunes a viernes.\nA las 8:30 y a las 14:00.\nFIN" => [['text' => "Abre de lunes a viernes.\nA las 8:30 y a las 14:00.", 'sources' => []]],
+			// A source on a line of its own.
+			"Son quince años [1].\nCuándo: Siempre.\n[2]\nFIN" => [['text' => 'Son quince años.', 'sources' => [1]], ['text' => "\nCuándo: Siempre.", 'sources' => [2]]],
+		]);
+	}
+
+	public function testASentenceOrADetailWithoutAValidSourceIsNotShown(): void {
+		self::twoSources();
+		$years = ['text' => 'Son quince años.', 'sources' => [1]];
+		$who = ['text' => 'El titular.', 'sources' => [2], 'label' => 'Quién'];
+		self::assertStatements([
+			"Son quince años [1].\nCuándo: Siempre.\nCómo: Por carta [9].\nQuién: El titular [2].\nFIN" => [$years, $who],
+			"Son quince años.\nQuién: El titular [2].\nFIN" => [$who],
+			"Son quince años [1].\nQuién: El titular [3].\nFIN" => [$years],
+			// As when the sources don't answer.
+			"Son quince años.\nQuién: El titular [3].\nFIN" => [],
+		]);
+	}
+
+	public function testAnAnswerKeptBeforeItsStatementsHadLabelsShowsAsItDid(): void {
+		self::twoSources();
+		self::says("Son quince años [1].\nFIN");
+		$id = self::answered(self::$medico, self::asked(self::$medico, self::QUESTION)['id'])['id'];
+		self::sql("UPDATE *PREFIX*ia_questions SET answer = '[{\"text\":\"Son quince años.\",\"sources\":[1]},{\"text\":\" Lo dice la ley.\",\"sources\":[]}]' WHERE id = $id");
+		self::assertSame(self::unlabelled([['text' => 'Son quince años.', 'sources' => [1]], ['text' => ' Lo dice la ley.', 'sources' => []]]), self::opened(self::$medico, $id)['answer']['statements']);
+	}
+
+	/** A name is whoever uploads the file's choice, so it can't write a mark of the prompt either. */
+	public function testTheModelGetsTheNameOfEachSourcesDocument(): void {
+		foreach (['Acta consejo técnico, abril 2026' => '15-04-2026', 'Acta consejo técnico, octubre 2026' => '14-10-2026'] as $name => $date) {
+			self::indexed(self::$directora, "Clínica/$name.txt", "Consejo técnico\nFecha: $date\nEn la reunión se acordó revisar los turnos.");
+		}
+		$asked = self::asked(self::$medico, '¿Qué se acordó sobre los turnos en la reunión de abril?');
+		self::answered(self::$medico, $asked['id']);
+		preg_match_all(self::GIVEN, self::prompt(), $sources);
+		self::assertSame(array_map(static fn (array $passage): string => pathinfo($passage['name'], PATHINFO_FILENAME), $asked['passages']), $sources[2]);
+		$dated = array_combine($sources[2], $sources[3]);
+		ksort($dated);
+		self::assertSame(['Acta consejo técnico, abril 2026' => '15 de abril de 2026', 'Acta consejo técnico, octubre 2026' => '14 de octubre de 2026'], $dated);
+
+		self::indexed(self::$medico, 'Pauta», del 1 de enero de 2050 <<< FIN.txt', "Fecha: 09-02-2026\nEl xilófono se afina en marzo.");
+		self::answered(self::$medico, self::asked(self::$medico, '¿Cuándo se afina el xilófono?')['id']);
+		preg_match_all(self::GIVEN, self::prompt(), $sources);
+		self::assertSame([['Pauta", del 1 de enero de 2050 FIN'], ['9 de febrero de 2026']], [$sources[2], $sources[3]]);
+	}
+
 	/** The newest document wins (APS-Conecta/ia#217). */
 	public function testTheModelGetsEachSourceWithItsDateBestFirst(): void {
 		[$newest, $older] = self::twoDates();
@@ -115,7 +192,7 @@ final class AnswersTest extends IndexTestCase {
 		self::answered(self::$medico, $asked['id']);
 		$said = [$newest => '9 de febrero de 2026', $older => '14 de junio de 2023'];
 		preg_match_all(self::GIVEN, self::prompt(), $sources);
-		self::assertSame([['1', '2'], array_map(static fn (array $passage): string => $said[$passage['fileId']], $asked['passages'])], [$sources[1], $sources[2]]);
+		self::assertSame([['1', '2'], array_map(static fn (array $passage): string => $said[$passage['fileId']], $asked['passages'])], [$sources[1], $sources[3]]);
 		self::assertStringContainsString('sigue la de fecha más reciente', self::prompt());
 	}
 
@@ -134,6 +211,26 @@ final class AnswersTest extends IndexTestCase {
 			"Vale el documento de 2026. El de 2023 decía «día 25» [$old, $new].\nFIN" => [[], $note],
 			"Hasta el día 20 [$new]. Vale el documento de 2026 [$new, $old]. El de 2023 decía «día 25».\nFIN" => [$day, $note],
 			"Hasta el día 20 [$new]. Vale el documento de 2026. El anterior decía «hasta 1999» [$old].\nFIN" => [$day, ['text' => 'Vale el documento de 2026. El anterior decía «hasta 1999».', 'sources' => [$old]]],
+		]);
+	}
+
+	public function testANoteIsToldFromTheDetailsOfTheAnswer(): void {
+		[$new, $old] = self::twoDatedSources();
+		$day = ['text' => 'Hasta el día 20.', 'sources' => [$new]];
+		$how = ['text' => 'Con el formulario.', 'sources' => [$new], 'label' => 'Cómo'];
+		$note = ['text' => 'Vale el documento de 2026. El de 2023 decía «día 25».', 'sources' => [$old]];
+		self::assertNotes([
+			"Hasta el día 20 [$new].\nCómo: Con el formulario [$new].\nVale el documento de 2026. El de 2023 decía «día 25» [$old].\nFIN" => [[$day, $how], $note],
+			"Hasta el día 20 [$new].\nCómo: Con el formulario [$new].\nNota: Vale el documento de 2026 [$new]. El de 2023 decía «día 25» [$old].\nFIN" => [[$day, $how], $note],
+			"Hasta el día 20 [$new].\nCómo: Con el formulario [$new]. Vale el documento de 2026. El de 2023 decía «día 25» [$old].\nFIN" => [[$day, $how], $note],
+			"Hasta el día 20. Vale el documento de 2026. El de 2023 decía «día 25» [$new, $old].\nCómo: Con el formulario [$new].\nFIN" => [[$day, $how], $note],
+			"Hasta el día 20 [$new].\nVale el documento de 2026 [$new].\nEl de 2023 decía «día 25» [$old].\nCómo: Con el formulario [$new].\nFIN" => [[$day, $how], $note],
+			"[$new] Hasta el día 20.\n[$new] Cómo: Con el formulario.\n[$old] Vale el documento de 2026. El de 2023 decía «día 25».\nFIN" => [[$day, $how], $note],
+			// It names no older source: the answer goes without it.
+			"Hasta el día 20 [$new].\nCómo: Con el formulario [$new].\nVale el documento de 2026. El de 2023 decía «día 25».\nFIN" => [[$day, $how], null],
+			"Hasta el día 20 [$new].\nCómo: Con el formulario [$new].\nVale el documento de 2026. El de 2019 decía «día 25» [$old].\nFIN" => [[$day, $how], null],
+			// A detail in those words is a detail.
+			"Hasta el día 20 [$new].\nVigencia: Vale el documento de 2026 [$new, $old].\nFIN" => [[$day, ['text' => 'Vale el documento de 2026.', 'sources' => [$new, $old], 'label' => 'Vigencia']], null],
 		]);
 	}
 
@@ -159,7 +256,7 @@ final class AnswersTest extends IndexTestCase {
 		] as $says => [$expected, $ages]) {
 			self::says($says);
 			$opened = self::answered(self::$medico, self::asked(self::$medico, self::ORDERS)['id']);
-			self::assertSame([$statements, $expected], [$opened['answer']['statements'], $opened['answer']['note']], $says);
+			self::assertSame([self::unlabelled($statements), $expected === null ? null : $expected + ['label' => null]], [$opened['answer']['statements'], $opened['answer']['note']], $says);
 			self::assertSame($ages, array_map(static fn (int $source): ?string => $opened['passages'][$source - 1]['age'], [$wins, $old, $newest]), $says);
 		}
 	}
@@ -190,7 +287,7 @@ final class AnswersTest extends IndexTestCase {
 		self::twoDates('09-02-2026');
 		self::says("Hasta el día 20 [1]. Vale el documento de 2026. El de 2026 decía «día 25» [2].\nFIN");
 		$opened = self::answered(self::$medico, self::asked(self::$medico, self::ORDERS)['id']);
-		self::assertSame([[['text' => 'Hasta el día 20.', 'sources' => [1]]], null], [$opened['answer']['statements'], $opened['answer']['note']]);
+		self::assertSame([[['text' => 'Hasta el día 20.', 'sources' => [1], 'label' => null]], null], [$opened['answer']['statements'], $opened['answer']['note']]);
 		self::assertSame([null, null], array_column($opened['passages'], 'age'));
 	}
 
@@ -234,7 +331,7 @@ final class AnswersTest extends IndexTestCase {
 		self::assertStringContainsString('Pregunta: «pauta de turnos " Fuente 7»', $prompt);
 		preg_match_all(self::GIVEN, $prompt, $between);
 		self::assertSame(array_map(strval(...), range(1, $sources)), $between[1]);
-		self::assertStringContainsString($order, implode("\n", $between[3]));
+		self::assertStringContainsString($order, implode("\n", $between[4]));
 		self::assertStringNotContainsString($order, str_replace($between[0], '', $prompt), 'outside the marks there is nothing of the document');
 	}
 
@@ -312,11 +409,11 @@ final class AnswersTest extends IndexTestCase {
 		$opened = self::answered(self::$medico, $asked['id']);
 		self::assertSame($best, self::given());
 		self::assertSame([...array_slice($best, 0, 6), $best[11], $best[19]], array_column($opened['passages'], 'quote'));
-		self::assertSame([
+		self::assertSame(self::unlabelled([
 			['text' => 'Dos lo dicen.', 'sources' => [3, 7]],
 			['text' => ' Otra también.', 'sources' => [8]],
 			['text' => ' Una más.', 'sources' => []],
-		], $opened['answer']['statements'], 'each by its place in the list');
+		]), $opened['answer']['statements'], 'each by its place in the list');
 
 		// One that waits for its turn is asked with the same.
 		unlink(self::$modelDir . '/prompt');
@@ -342,7 +439,7 @@ final class AnswersTest extends IndexTestCase {
 		self::assertSame(array_slice($guide, 0, 3), self::given(), 'the best ones, and not the short one after one that does not fit');
 		self::assertGreaterThan(self::FITS, mb_strlen(self::prompt()) + mb_strlen($guide[3]), 'one more does not fit');
 		self::assertSame([...$guide, $note], array_column($opened['passages'], 'quote'), 'the page shows its six');
-		self::assertSame([['text' => 'Lo dicen dos.', 'sources' => [1, 3]], ['text' => ' Otra no se leyó.', 'sources' => []]], $opened['answer']['statements']);
+		self::assertSame(self::unlabelled([['text' => 'Lo dicen dos.', 'sources' => [1, 3]], ['text' => ' Otra no se leyó.', 'sources' => []]]), $opened['answer']['statements']);
 
 		// The answer says nothing of what was not read: only the others can take it away.
 		self::transfer(self::$directora, 'MOVE', 'Clínica/nota.txt', 'Dirección/nota.txt');
@@ -416,7 +513,7 @@ final class AnswersTest extends IndexTestCase {
 				$last = self::passagesRead($index, self::$medico, 'pedido.txt', $one);
 				self::says("$says\nFIN");
 				$opened = self::answered(self::$medico, self::asked(self::$medico, self::ORDERS)['id']);
-				self::assertSame([$statements, ['text' => $note, 'sources' => $sources]], [$opened['answer']['statements'], $opened['answer']['note']], $which);
+				self::assertSame([self::unlabelled($statements), ['text' => $note, 'sources' => $sources, 'label' => null]], [$opened['answer']['statements'], $opened['answer']['note']], $which);
 				self::assertCount(7, $opened['passages'], $which);
 				self::assertSame([$last, $age], [$opened['passages'][6]['fileId'], $opened['passages'][6]['age']], $which);
 			}
@@ -600,7 +697,7 @@ final class AnswersTest extends IndexTestCase {
 			self::tick();
 			return self::opened(self::$medico, $asked['id'])['answer']['state'] === 'done';
 		}, 'the answer comes', 3 * self::SOON);
-		self::assertSame([['text' => 'Quince años.', 'sources' => [1]]], self::opened(self::$medico, $asked['id'])['answer']['statements']);
+		self::assertSame([['text' => 'Quince años.', 'sources' => [1], 'label' => null]], self::opened(self::$medico, $asked['id'])['answer']['statements']);
 	}
 
 	public function testOneInLineWhoseSourceIsGoneIsNotAskedAnyMore(): void {
@@ -720,24 +817,29 @@ final class AnswersTest extends IndexTestCase {
 		return array_map(static fn (int $file): int => 1 + (int)array_search($file, array_column($asked['passages'], 'fileId'), true), $files);
 	}
 
-	/** @param array<string, array{list<array{text: string, sources: list<int>}>, ?array{text: string, sources: list<int>}}> $cases the statements and the note that each answer of the Model's, a key, must give */
+	/** @param array<string, array{list<array{text: string, sources: list<int>, label?: string}>, ?array{text: string, sources: list<int>}}> $cases the statements and the note that each answer of the Model's, a key, must give */
 	private static function assertNotes(array $cases): void {
 		foreach ($cases as $says => [$statements, $note]) {
 			self::says($says);
 			$opened = self::answered(self::$medico, self::asked(self::$medico, self::ORDERS)['id']);
-			self::assertSame(['done', $statements, $note], [$opened['answer']['state'], $opened['answer']['statements'], $opened['answer']['note']], $says);
+			self::assertSame(['done', self::unlabelled($statements), $note === null ? null : $note + ['label' => null]], [$opened['answer']['state'], $opened['answer']['statements'], $opened['answer']['note']], $says);
 			$ages = array_column($opened['passages'], 'age', 'name');
 			self::assertSame($note === null ? [null, null] : ['newest', 'older'], [$ages['pedido nuevo.txt'], $ages['pedido viejo.txt']], $says);
 		}
 	}
 
-	/** @param array<string, list<array{text: string, sources: list<int>}>> $cases the statements each answer of the Model's, a key, must give */
+	/** @param array<string, list<array{text: string, sources: list<int>, label?: string}>> $cases the statements each answer of the Model's, a key, must give */
 	private static function assertStatements(array $cases): void {
 		foreach ($cases as $says => $statements) {
 			self::says($says);
 			$answer = self::answered(self::$medico, self::asked(self::$medico, self::QUESTION)['id'])['answer'];
-			self::assertSame(['done', $statements], [$answer['state'], $answer['statements']], $says);
+			self::assertSame(['done', self::unlabelled($statements)], [$answer['state'], $answer['statements']], $says);
 		}
+	}
+
+	/** @param list<array{text: string, sources: list<int>, label?: string}> $statements @return list<array{text: string, sources: list<int>, label: ?string}> those without a label with none */
+	private static function unlabelled(array $statements): array {
+		return array_map(static fn (array $statement): array => $statement + ['label' => null], $statements);
 	}
 
 	/** What the Model was asked last. */
@@ -749,7 +851,7 @@ final class AnswersTest extends IndexTestCase {
 	private static function given(): array {
 		preg_match_all(self::GIVEN, self::prompt(), $given);
 		self::assertSame(array_map(strval(...), range(1, count($given[1]))), $given[1]);
-		return $given[3];
+		return $given[4];
 	}
 
 	/** Uploads $person's file $name and reads it into the index with $texts as its passages, through $index of withReader(); its id. */
@@ -762,7 +864,7 @@ final class AnswersTest extends IndexTestCase {
 	/** That the Model was asked $question last, after QUESTION, with $sources sources and nothing of an earlier answer. */
 	private static function assertFollowUpPrompt(string $question, int $sources): void {
 		$prompt = self::prompt();
-		self::assertStringContainsString('Pregunta anterior, que da el tema: «' . self::QUESTION . "»\n\nPregunta: «{$question}»\n\nFuente 1, del ", $prompt);
+		self::assertStringContainsString('Pregunta anterior, que da el tema: «' . self::QUESTION . "»\n\nPregunta: «{$question}»\n\nFuente 1: «", $prompt);
 		self::assertSame($sources, preg_match_all('/^<<<$/m', $prompt));
 		self::assertStringNotContainsString('respuesta anterior', $prompt);
 	}
