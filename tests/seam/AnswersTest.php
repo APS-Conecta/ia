@@ -80,8 +80,9 @@ final class AnswersTest extends IndexTestCase {
 			'Son quince años [1]. Además, la copia se' => [['text' => 'Son quince años.', 'sources' => [1]]],
 			'Son quince años. [1] La copia se' => [['text' => 'Son quince años.', 'sources' => [1]]],
 			'[1] Son quince años. [2] La copia se' => [['text' => 'Son quince años.', 'sources' => [1]]],
-			'Son quince años' => [['text' => 'Son quince años', 'sources' => []]],
-			"Son quince años\nFIN" => [['text' => 'Son quince años', 'sources' => []]],
+			// One sentence without a source, with its END line or not.
+			'Son quince años' => [],
+			"Son quince años\nFIN" => [],
 		]);
 	}
 
@@ -227,6 +228,7 @@ final class AnswersTest extends IndexTestCase {
 			"Son quince años [1].\nQuién: El titular [3].\nFIN" => [$years],
 			// As when the sources don't answer.
 			"Son quince años.\nQuién: El titular [3].\nFIN" => [],
+			"Son quince años [9].\nFIN" => [],
 		]);
 	}
 
