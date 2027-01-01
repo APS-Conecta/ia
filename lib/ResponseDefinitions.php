@@ -366,6 +366,7 @@ namespace OCA\Ia;
  *     name: string,
  *     folder: string,
  *     type: 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro',
+ *     corrected: bool,
  *     team: IaFolder,
  *     date: string,
  * }

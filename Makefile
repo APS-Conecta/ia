@@ -83,7 +83,7 @@ define store-app
 	$(OCC) app:enable $(1)
 endef
 
-.PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality search-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest app-versions clean
+.PHONY: test style format bundles build-test-image deps instance-up instance-occ instance-down instance-logs instance-clean model-check speech-check acta-short acta-kit acta-check acta-quality search-quality test-seam test-seam-suite test-seam-phases test-browser openapi model-digest app-versions clean
 
 # The images that Dockerfile.test names are pulled first: the build needs no registry for an image that docker holds,
 # so a refused pull is tried again and a build error is not.
@@ -178,6 +178,15 @@ instance-occ:
 
 instance-down:
 	$(COMPOSE) down
+
+# What tells why a seam shard is red, for its job's log (ci.yml, job seam): what «IA» logged from warning up, and the last
+# lines of the reader, its parser and Elasticsearch. None holds a document's text: the reader and its parser print errors
+# by class, and scripts/log-lines.php says what it takes of the others. A log that isn't there leaves the rest;
+# Elasticsearch's lines go through the script in Nextcloud's container, so they need it running.
+instance-logs:
+	-$(COMPOSE) exec -T --user www-data nextcloud sh -c 'php custom_apps/ia/scripts/log-lines.php < data/nextcloud.log'
+	-$(COMPOSE) logs --timestamps --tail 50 reader reader-parser
+	-$(COMPOSE) logs --no-log-prefix --tail 50 fulltextsearch | $(COMPOSE) exec -T --user www-data nextcloud php custom_apps/ia/scripts/log-lines.php
 
 # Wipe the instance including its database. The Model stays in its own directory.
 instance-clean:

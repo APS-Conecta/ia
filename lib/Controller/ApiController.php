@@ -28,6 +28,7 @@ use OCA\Ia\Review\Reviews;
 use OCA\Ia\Run\Estado;
 use OCA\Ia\Search\Answers;
 use OCA\Ia\Search\DocumentList;
+use OCA\Ia\Search\DocumentListFile;
 use OCA\Ia\Search\Search;
 use OCA\Ia\Search\Section;
 use OCA\Ia\Settings\Admin;
@@ -832,6 +833,45 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/v1/document-list')]
 	public function documentList(?string $type = null, ?int $team = null, ?int $year = null, #[\SensitiveParameter] string $name = '', int $offset = 0): DataResponse {
 		return $this->refusable(fn (): DataResponse => new DataResponse($this->documentList->part($this->user(), $type, $team, $year, $name, $offset)));
+	}
+
+	/**
+	 * The documents that the same filters leave of the caller's list, all of them in its order, as an Excel file: the name, the type, the team, the folder and the date of each
+	 *
+	 * @param 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro'|null $type The type; without it, any
+	 * @param ?int $team The id of the team's folder; without it, any
+	 * @param ?int $year The year of the date; without it, any
+	 * @param string $name Words that are all in the document's name, whole or in part, whatever their capitals and accents; '' for any name
+	 * @return DataDownloadResponse<Http::STATUS_OK, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: The file
+	 * 422: No such type
+	 * 503: The suite's search doesn't answer, or no document was read yet
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/document-list/file')]
+	public function documentListFile(?string $type = null, ?int $team = null, ?int $year = null, #[\SensitiveParameter] string $name = ''): DataDownloadResponse|DataResponse {
+		return $this->refusable(fn (): DataDownloadResponse => new DataDownloadResponse($this->documentList->file($this->user(), $type, $team, $year, $name), DocumentListFile::NAME, DocumentListFile::MEDIA_TYPE));
+	}
+
+	/**
+	 * Correct the type of a document of the caller's list: it holds for everybody, through the file's changes and renames, until somebody corrects it again or takes the correction back
+	 *
+	 * @param int $fileId The document's file id
+	 * @param 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro'|null $type The type; null for the one that the rules say
+	 * @return DataResponse<Http::STATUS_OK, array{before: 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro'|null}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: Corrected; the type it had been corrected to until now, null for none
+	 * 404: Not a document of the caller's list now: there is none, they can't open it, or «IA» doesn't read it by itself
+	 * 422: No such type
+	 * 503: The suite's search doesn't answer, or no document was read yet
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/admin/document-list/{fileId}')]
+	public function correctType(int $fileId, ?string $type): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['before' => $this->documentList->correct($this->user(), $fileId, $type)]), self::NOT_FOUND);
 	}
 
 	/**

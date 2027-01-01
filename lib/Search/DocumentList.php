@@ -9,10 +9,12 @@ namespace OCA\Ia\Search;
 
 use OCA\Ia\Access\Access;
 use OCA\Ia\Access\TeamFolders;
+use OCA\Ia\Db\CorrectedTypes;
 use OCA\Ia\Db\IndexFileMapper;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Unavailable;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Files\File;
 
 /**
@@ -24,7 +26,8 @@ use OCP\Files\File;
  * for the first time isn't there.
  *
  * @psalm-import-type IaDocumentList from ResponseDefinitions
- * @psalm-type Listed = array{file: File, type: value-of<DocumentType::ALL>, team: int, year: int, date: string}
+ * @psalm-import-type IaListedDocument from ResponseDefinitions
+ * @psalm-type Listed = array{file: File, type: value-of<DocumentType::ALL>, corrected: bool, team: int, year: int, date: string}
  */
 class DocumentList {
 	/** Documents given at a time. */
@@ -36,6 +39,8 @@ class DocumentList {
 		private PassageIndex $index,
 		private IndexFileMapper $files,
 		private DocumentDate $dates,
+		private CorrectedTypes $corrected,
+		private DocumentListFile $excel,
 	) {
 	}
 
@@ -51,18 +56,7 @@ class DocumentList {
 	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
 	 */
 	public function part(string $userId, ?string $type, ?int $team, ?int $year, #[\SensitiveParameter] string $name, int $offset): array {
-		if ($type !== null && !in_array($type, DocumentType::ALL, true)) {
-			throw new Refused('Ese tipo de documento no existe.');
-		}
-		$folders = $this->teamFolders->split($userId);
-		// A team is called as its folder is now, so another name needs no second reading.
-		$names = array_map(static fn (string $path): string => (string)preg_replace('#^.*/#', '', $path), $folders['used']);
-		$all = $this->all($userId, array_keys($names));
-		$named = $all;
-		foreach (preg_split('/\s+/u', self::folded($name), flags: PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-			$named = array_filter($named, static fn (array $one): bool => str_contains(self::folded($one['file']->getName()), $word));
-		}
-		$filters = array_filter(compact('type', 'team', 'year'), static fn (string|int|null $value): bool => $value !== null);
+		['leftOut' => $leftOut, 'names' => $names, 'all' => $all, 'named' => $named, 'filters' => $filters, 'kept' => $kept] = $this->left($userId, $type, $team, $year, $name);
 		$count = static fn (string $field): array => array_count_values(array_column(self::kept($named, array_diff_key($filters, [$field => true])), $field))
 			+ array_fill_keys(array_column($all, $field), 0);
 		$teams = [];
@@ -73,24 +67,98 @@ class DocumentList {
 		$types = $count('type');
 		$years = $count('year');
 		krsort($years);
-		$kept = self::kept($named, $filters);
-		usort($kept, static fn (array $a, array $b): int => [$b['date'], mb_strtolower($a['file']->getName()), $a['file']->getId()] <=> [$a['date'], mb_strtolower($b['file']->getName()), $b['file']->getId()]);
 		return [
 			'count' => count($kept),
 			'ofAnyType' => array_sum($types),
 			'types' => array_replace(array_fill_keys(DocumentType::ALL, 0), $types),
 			'teams' => $teams,
 			'years' => array_map(static fn (int $year, int $count): array => compact('year', 'count'), array_keys($years), $years),
-			'documents' => array_map(fn (array $one): array => [
-				'fileId' => $one['file']->getId(),
-				'name' => $one['file']->getName(),
-				'folder' => $this->access->path($userId, $one['file']->getParent()),
-				'type' => $one['type'],
-				'team' => ['id' => $one['team'], 'name' => $names[$one['team']]],
-				'date' => $one['date'],
-			], array_slice($kept, max(0, $offset), self::PART)),
-			'leftOut' => $folders['leftOut'],
+			'documents' => $this->shown($userId, $names, array_slice($kept, max(0, $offset), self::PART)),
+			'leftOut' => $leftOut,
 		];
+	}
+
+	/**
+	 * The documents that the same filters leave of the list, all of them in its order, as an Excel file.
+	 *
+	 * @throws Refused when there is no such type
+	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
+	 */
+	public function file(string $userId, ?string $type, ?int $team, ?int $year, #[\SensitiveParameter] string $name): string {
+		['names' => $names, 'kept' => $kept] = $this->left($userId, $type, $team, $year, $name);
+		return $this->excel->content($this->shown($userId, $names, $kept));
+	}
+
+	/**
+	 * Has the document $fileId be of $type from now on, whatever the rules say, or with null of the type that they say.
+	 *
+	 * @return ?value-of<DocumentType::ALL> the type it had been corrected to until now
+	 * @throws Refused when there is no such type
+	 * @throws DoesNotExistException when it isn't on the list of $userId now, without telling whether there is such a file
+	 * @throws Unavailable
+	 */
+	public function correct(string $userId, int $fileId, ?string $type): ?string {
+		self::check($type);
+		foreach ($this->all($userId, array_keys($this->teamFolders->split($userId)['used'])) as $one) {
+			if ($one['file']->getId() === $fileId) {
+				if ($type === null) {
+					$this->corrected->forget($fileId);
+				} else {
+					$this->corrected->keep($fileId, $type);
+				}
+				return $one['corrected'] ? $one['type'] : null;
+			}
+		}
+		throw new DoesNotExistException('not on the list');
+	}
+
+	/**
+	 * What the filters of part() leave of the list: kept, the newest first. And what the counts of part() need: the folders
+	 * left out, what each team is called, every document, those of that name, and the filters given other than the name.
+	 *
+	 * @return array{leftOut: list<string>, names: array<int, string>, all: list<Listed>, named: array<Listed>, filters: array<string, string|int>, kept: list<Listed>}
+	 * @throws Refused when there is no such type
+	 * @throws Unavailable
+	 */
+	private function left(string $userId, ?string $type, ?int $team, ?int $year, #[\SensitiveParameter] string $name): array {
+		self::check($type);
+		$folders = $this->teamFolders->split($userId);
+		// A team is called as its folder is now, so another name needs no second reading.
+		$names = array_map(static fn (string $path): string => (string)preg_replace('#^.*/#', '', $path), $folders['used']);
+		$all = $this->all($userId, array_keys($names));
+		$named = $all;
+		foreach (preg_split('/\s+/u', self::folded($name), flags: PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+			$named = array_filter($named, static fn (array $one): bool => str_contains(self::folded($one['file']->getName()), $word));
+		}
+		$filters = array_filter(compact('type', 'team', 'year'), static fn (string|int|null $value): bool => $value !== null);
+		$kept = self::kept($named, $filters);
+		usort($kept, static fn (array $a, array $b): int => [$b['date'], mb_strtolower($a['file']->getName()), $a['file']->getId()] <=> [$a['date'], mb_strtolower($b['file']->getName()), $b['file']->getId()]);
+		return ['leftOut' => $folders['leftOut']] + compact('names', 'all', 'named', 'filters', 'kept');
+	}
+
+	/**
+	 * @param array<int, string> $names what each team is called
+	 * @param list<Listed> $documents
+	 * @return list<IaListedDocument> $documents as $userId is shown them
+	 */
+	private function shown(string $userId, array $names, array $documents): array {
+		return array_map(fn (array $one): array => [
+			'fileId' => $one['file']->getId(),
+			'name' => $one['file']->getName(),
+			// From its own path: a file can have thousands of them, and each would ask Nextcloud for its folder.
+			'folder' => dirname($this->access->path($userId, $one['file'])),
+			'type' => $one['type'],
+			'corrected' => $one['corrected'],
+			'team' => ['id' => $one['team'], 'name' => $names[$one['team']]],
+			'date' => $one['date'],
+		], $documents);
+	}
+
+	/** @throws Refused when $type, which can be null, is no type */
+	private static function check(?string $type): void {
+		if ($type !== null && !in_array($type, DocumentType::ALL, true)) {
+			throw new Refused('Ese tipo de documento no existe.');
+		}
 	}
 
 	/**
@@ -110,14 +178,16 @@ class DocumentList {
 		}
 		$read = $this->index->documents(array_keys($files));
 		$unread = array_fill_keys($this->files->unread(array_keys(array_diff_key($files, $read))), null);
+		$corrected = $this->corrected->all();
 		$all = [];
 		foreach ($read + $unread as $id => $document) {
 			$file = $files[$id];
 			$date = $document['date'] ?? $this->dates->of('', $file->getMTime());
 			$all[] = [
 				'file' => $file,
-				// Of an Unread file there is only its name.
-				'type' => $document['type'] ?? DocumentType::of(Indexer::title($file->getName())),
+				// What a person said wins, here alone: the index keeps what the rules say. Of an Unread file there is only its name.
+				'type' => $corrected[$id] ?? $document['type'] ?? DocumentType::of(Indexer::title($file->getName())),
+				'corrected' => isset($corrected[$id]),
 				'team' => $teamOf[$id],
 				'year' => (int)substr($date, 0, 4),
 				'date' => $date,

@@ -4,7 +4,19 @@
 -->
 <template>
 	<div class="ia-page">
-		<h2>Documentos</h2>
+		<div class="heading">
+			<h2>Documentos</h2>
+			<NcButton
+				v-if="!watched && list !== null && list.count > 0"
+				variant="secondary"
+				:disabled="documents.length === 0 || downloading"
+				@click="download">
+				<template #icon>
+					<NcIconSvgWrapper :path="mdiDownload" />
+				</template>
+				Descargar Excel
+			</NcButton>
+		</div>
 		<div
 			v-if="editor"
 			class="ia-chips choice"
@@ -18,7 +30,11 @@
 			</NcButton>
 		</div>
 		<WatchedDocuments v-if="watched" :selected="selected" @open="$emit('open', $event)" />
-		<div v-else class="list">
+		<div
+			v-else
+			ref="list"
+			tabindex="-1"
+			class="list">
 			<template v-if="list !== null">
 				<div class="types" role="group" aria-label="Tipo de documento">
 					<NcButton
@@ -77,7 +93,24 @@
 								{{ folderName(document.folder.slice(1)) }}
 							</div>
 						</td>
-						<td>{{ TYPES[document.type] }}</td>
+						<td>
+							<NcSelect
+								v-if="admin"
+								:modelValue="chosen(CHOICES, document.type)"
+								:inputId="`ia-type-${document.fileId}`"
+								:ariaLabelCombobox="`Tipo de ${document.name}`"
+								label="name"
+								:options="CHOICES"
+								:searchable="false"
+								:clearable="false"
+								@update:modelValue="correct(document.fileId, $event.id)" />
+							<template v-else>
+								{{ TYPES[document.type] }}
+							</template>
+							<div v-if="document.corrected" class="ia-hint">
+								Corregido
+							</div>
+						</td>
 						<td>{{ document.team.name }}</td>
 						<td>{{ fullDate(document.date) }}</td>
 					</tr>
@@ -106,6 +139,7 @@
 </template>
 
 <script>
+import { showError, showUndo } from '@nextcloud/dialogs'
 import { generateUrl } from '@nextcloud/router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
@@ -116,19 +150,21 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import LeftOutFolders from './LeftOutFolders.vue'
 import WatchedDocuments from './WatchedDocuments.vue'
-import { ocsPost, refusal } from './api.js'
+import { ocsPost, ocsPostBlob, ocsPut, refusal } from './api.js'
 import { fullDate } from './bulletins.js'
 import { listAddress, TYPES, WATCHED } from './documents.js'
-import { mdiFileDocumentOutline } from './icons.js'
+import { mdiDownload, mdiFileDocumentOutline } from './icons.js'
 import { number } from './page.js'
 import { folderName } from './search.js'
 
 /** Milliseconds without a key after which the person has stopped typing. */
 const TYPED = 400
+/** The Document types, as a document's choice has them. */
+const CHOICES = Object.entries(TYPES).map(([id, name]) => ({ id, name }))
 /** What no filter by team, or by year, is called. */
 const ANY = { id: null, name: 'Todos' }
 
-/** «Documentos»: the Document list, its counts and its filters, for whoever uses «IA»; and, for Editors, the documents their groups watch. */
+/** «Documentos»: the Document list, its counts and its filters, for whoever uses «IA», with the correction of a type for whoever administers it; and, for Editors, the documents their groups watch. */
 export default {
 	name: 'DocumentList',
 	components: { LeftOutFolders, NcButton, NcEmptyContent, NcIconSvgWrapper, NcLoadingIcon, NcNoteCard, NcSelect, NcTextField, WatchedDocuments },
@@ -147,9 +183,12 @@ export default {
 	},
 
 	emits: ['open'],
-	setup: () => ({ TYPES, WATCHED, folderName, fullDate, generateUrl, listAddress, mdiFileDocumentOutline }),
-	/** list: the server's last answer; documents: those shown, of all the parts asked for. */
-	data: () => ({ name: '', state: 'loading', list: null, documents: [], failure: null, asked: 0, timer: null }),
+	setup: () => ({ CHOICES, TYPES, WATCHED, folderName, fullDate, generateUrl, listAddress, mdiDownload, mdiFileDocumentOutline }),
+	/**
+	 * list: the server's last answer; documents: those shown, of all the parts asked for; turn: once the last correction, or
+	 * «Ver más», is over; toast: the last «Deshacer»; downloading: whether an Excel file is on its way; gone: whether the page is closed.
+	 */
+	data: () => ({ name: '', state: 'loading', list: null, documents: [], failure: null, asked: 0, timer: null, turn: Promise.resolve(), toast: null, downloading: false, gone: false }),
 	computed: {
 		/** What the page's address says. */
 		place() {
@@ -185,6 +224,11 @@ export default {
 
 	created() {
 		this.load()
+	},
+
+	beforeUnmount() {
+		this.gone = true
+		this.toast?.hideToast()
 	},
 
 	unmounted() {
@@ -224,14 +268,40 @@ export default {
 			this.ask()
 		},
 
-		/** Asks for the part after the documents shown. */
-		async ask() {
+		/** Downloads as an Excel file all the documents that the filters leave, not only those shown. */
+		async download() {
+			this.downloading = true
+			try {
+				const url = URL.createObjectURL(await ocsPostBlob('document-list/file', { type: this.type, team: this.team, year: this.year, name: this.name }))
+				Object.assign(document.createElement('a'), { href: url, download: 'Documentos.xlsx' }).click()
+				URL.revokeObjectURL(url)
+			} catch (error) {
+				showError(refusal(error) ?? 'No se pudo descargar la lista. Inténtalo de nuevo.')
+			}
+			this.downloading = false
+		},
+
+		/**
+		 * Asks for the part after the documents shown or, $again, for as many as are shown, which stay until all have come.
+		 *
+		 * @param again
+		 */
+		async ask(again = false) {
 			const asked = ++this.asked
-			this.state = 'loading'
+			const documents = again ? [] : [...this.documents]
+			this.state = again ? this.state : 'loading'
 			let list = null
 			let failure = null
+			let more = true
 			try {
-				list = await ocsPost('document-list', { type: this.type, team: this.team, year: this.year, name: this.name, offset: this.documents.length })
+				while (more && asked === this.asked) {
+					list = await ocsPost('document-list', { type: this.type, team: this.team, year: this.year, name: this.name, offset: documents.length })
+					// A document that came in meanwhile moves the next part: its first one is already here.
+					const had = new Set(documents.map(({ fileId }) => fileId))
+					const next = list.documents.filter(({ fileId }) => !had.has(fileId))
+					documents.push(...next)
+					more = again && next.length > 0 && documents.length < Math.min(this.documents.length, list.count)
+				}
 			} catch (error) {
 				// The status alone: the error holds the name.
 				console.error('ia: the document list did not load', error.response?.status)
@@ -241,28 +311,97 @@ export default {
 			if (asked !== this.asked) {
 				return
 			}
-			if (list !== null) {
+			if (failure === null) {
 				this.list = list
-				// A document that came in meanwhile moves the next part: its first one is already here.
-				const shown = new Set(this.documents.map(({ fileId }) => fileId))
-				this.documents.push(...list.documents.filter(({ fileId }) => !shown.has(fileId)))
+				this.documents = documents
+			} else if (again) {
+				// What they were before may not be true.
+				this.documents = []
 			}
 			this.failure = failure
 			this.state = failure === null ? 'ready' : 'failed'
 		},
 
+		/**
+		 * Does $act after what was asked for before: each asks for the list, and would drop the other's answer.
+		 *
+		 * @param act
+		 */
+		inTurn(act) {
+			this.turn = this.turn.then(act)
+		},
+
 		/** Shows the next part, with the focus on its first document. */
-		async more() {
-			const shown = this.documents.length
-			await this.ask()
-			await this.$nextTick()
-			this.$refs.rows?.querySelectorAll('a')[shown]?.focus()
+		more() {
+			this.inTurn(async () => {
+				const shown = this.documents.length
+				await this.ask()
+				await this.$nextTick()
+				this.$refs.rows?.querySelectorAll('a')[shown]?.focus()
+			})
+		},
+
+		/**
+		 * Has the document $id be of $type, null for the one that the rules say, and asks for the list again, whether the server
+		 * took it or not. «Deshacer» puts back what the server had.
+		 *
+		 * @param id
+		 * @param type
+		 * @param undoing
+		 */
+		correct(id, type, undoing = false) {
+			this.inTurn(async () => {
+				const at = this.documents.findIndex(({ fileId }) => fileId === id)
+				if (at !== -1 && type !== null) {
+					// The choice shows at once.
+					this.documents[at].type = type
+				}
+				try {
+					const { before } = await ocsPut(`admin/document-list/${id}`, { type })
+					if (!undoing && !this.gone) {
+						this.toast?.hideToast()
+						this.toast = showUndo('Tipo corregido. «IA» lo respeta desde ahora.', () => this.correct(id, before, true))
+					}
+				} catch (error) {
+					showError(refusal(error) ?? 'No se pudo guardar. Inténtalo de nuevo.')
+				}
+				if (this.gone) {
+					return
+				}
+				await this.ask(true)
+				await this.$nextTick()
+				// What had the focus left the page: «Deshacer», or a document that the filters don't hold any more.
+				if (document.activeElement === document.body) {
+					const choices = this.$refs.rows?.querySelectorAll('input') ?? []
+					const next = document.getElementById(`ia-type-${id}`) ?? choices[Math.min(at, choices.length - 1)] ?? this.$refs.list
+					next?.focus({ preventScroll: true })
+				}
+			})
 		},
 	},
 }
 </script>
 
 <style scoped>
+/* «Descargar Excel» at the end of the title's row, or under it where it doesn't fit. */
+.heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	margin-inline: 0 calc(var(--default-grid-baseline) * 3);
+}
+
+.heading h2 {
+	flex: 1;
+	padding-inline-end: calc(var(--default-grid-baseline) * 2);
+}
+
+.heading .button-vue {
+	/* The title's own. */
+	margin-block-start: var(--app-navigation-padding);
+}
+
 .choice {
 	margin-block: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 4);
 }
@@ -347,6 +486,18 @@ td:not(:first-child) {
 
 td:last-child {
 	white-space: nowrap;
+}
+
+td .v-select.select {
+	/* All alike, with «Resoluciones y oficios» in one piece. */
+	width: calc(var(--default-grid-baseline) * 58);
+	min-width: 0;
+	margin: 0;
+}
+
+.list:focus {
+	/* Only the page puts the focus here. */
+	outline: none;
 }
 
 td a {
