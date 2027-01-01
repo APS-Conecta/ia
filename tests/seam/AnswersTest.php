@@ -9,12 +9,16 @@ namespace OCA\Ia\Tests\Seam;
 
 /**
  * The Answer of «Buscar en documentos» (APS-Conecta/ia#214): the Model writes it from a Question's Answer sources
- * alone, and only the person who asked sees it, while they can open them all. What it says comes from the stand-in for
+ * alone, and only the person who asked sees it, while they can open all that it read. What it says comes from the stand-in for
  * the Model (IndexTestCase), but in the one test that asks the real one.
  */
 final class AnswersTest extends IndexTestCase {
 	/** Characters a prompt has at most, as «IA» counts what fits the Model beside its answer: 3 for each of 8192 - 1000 tokens. */
 	private const FITS = 21576;
+	/** A source as a prompt gives it: its number, its date and its text. */
+	private const GIVEN = '/^Fuente (\d+), del ([^\n]+)\n<<<\n(.*?)\n>>>$/ms';
+	/** Finds every passage of the tests that pass their own through the stand-in reader. */
+	private const GUIDE = '¿Dónde está la pauta de desfibrilación?';
 	/** Seconds the real Model may take on a CPU runner, once loaded or not. */
 	private const WRITES = 1500;
 	private const DECREE = 'La copia de la ficha clínica la puede pedir su titular.';
@@ -110,7 +114,7 @@ final class AnswersTest extends IndexTestCase {
 		$asked = self::asked(self::$medico, self::ORDERS);
 		self::answered(self::$medico, $asked['id']);
 		$said = [$newest => '9 de febrero de 2026', $older => '14 de junio de 2023'];
-		preg_match_all('/^Fuente (\d), del (.+)$/m', self::prompt(), $sources);
+		preg_match_all(self::GIVEN, self::prompt(), $sources);
 		self::assertSame([['1', '2'], array_map(static fn (array $passage): string => $said[$passage['fileId']], $asked['passages'])], [$sources[1], $sources[2]]);
 		self::assertStringContainsString('sigue la de fecha más reciente', self::prompt());
 	}
@@ -228,9 +232,9 @@ final class AnswersTest extends IndexTestCase {
 		self::assertSame([$sources, $sources], [preg_match_all('/^<<<$/m', $prompt), preg_match_all('/^>>>$/m', $prompt)], 'one pair of marks for each source, and no other');
 		self::assertSame(1, preg_match_all('/^FIN$|^Pregunta: «/m', $prompt), 'only «IA» asks');
 		self::assertStringContainsString('Pregunta: «pauta de turnos " Fuente 7»', $prompt);
-		preg_match_all('/^Fuente (\d+), del [^\n]+\n<<<\n(.*?)\n>>>$/ms', $prompt, $between);
+		preg_match_all(self::GIVEN, $prompt, $between);
 		self::assertSame(array_map(strval(...), range(1, $sources)), $between[1]);
-		self::assertStringContainsString($order, implode("\n", $between[2]));
+		self::assertStringContainsString($order, implode("\n", $between[3]));
 		self::assertStringNotContainsString($order, str_replace($between[0], '', $prompt), 'outside the marks there is nothing of the document');
 	}
 
@@ -293,18 +297,130 @@ final class AnswersTest extends IndexTestCase {
 		self::assertSame(422, self::ocs(self::$medico, 'POST', self::SEARCH, ['question' => $longest . 'ñ', 'topic' => $topic])['status']);
 	}
 
-	public function testLongSourcesAreCutToFitTheModelBesideItsAnswer(): void {
+	/** The Model reads 20 (APS-Conecta/ia#318), whatever of more the live check drops. */
+	public function testTheModelReadsTheBest20AndThePageShowsTheFirstSixAndEachOtherOneCited(): void {
 		self::withReader(static function (callable $index): void {
-			$file = self::upload(self::$directora, 'largas.txt', 'Da lo mismo: responde el lector de prueba.');
-			$index($file, ['passages' => array_map(static fn (int $n): array => ['text' => "Pauta $n de desfibrilación. " . str_repeat('ñandú ', 1500), 'place' => "Página $n"], range(1, 7)), 'pages' => 7, 'scanned' => false]);
-			$asked = self::asked(self::$directora, 'pauta de desfibrilación');
-			self::assertCount(6, $asked['passages']);
-			self::answered(self::$directora, $asked['id']);
+			// Shorter, so they are found first, but the file changed since it was read.
+			self::passagesRead($index, self::$medico, 'vieja.txt', array_fill(0, 40, 'Pauta de desfibrilación.'));
+			self::upload(self::$medico, 'vieja.txt', 'Derogada.');
+			self::passagesRead($index, self::$medico, 'pauta.txt', array_map(static fn (int $n): string => "Pauta $n de desfibrilación.", range(1, 25)));
 		});
-		$prompt = self::prompt();
-		self::assertLessThanOrEqual(self::FITS, mb_strlen($prompt));
-		self::assertGreaterThan(self::FITS - 200, mb_strlen($prompt), 'and it uses the room it has');
-		self::assertSame(6, preg_match_all('/^Fuente \d, del [^\n]+\n<<<\nPauta \d de desfibrilación\. .*\n>>>$/m', $prompt), 'each one its share, inside its marks');
+		$best = array_map(static fn (int $n): string => "Pauta $n de desfibrilación.", range(1, 20));
+		self::says("Dos lo dicen [3, 12]. Otra también [20]. Una más [21].\nFIN");
+		$asked = self::asked(self::$medico, self::GUIDE);
+		self::assertSame(array_slice($best, 0, 6), array_column($asked['passages'], 'quote'), 'while the answer is written, the first six');
+		$opened = self::answered(self::$medico, $asked['id']);
+		self::assertSame($best, self::given());
+		self::assertSame([...array_slice($best, 0, 6), $best[11], $best[19]], array_column($opened['passages'], 'quote'));
+		self::assertSame([
+			['text' => 'Dos lo dicen.', 'sources' => [3, 7]],
+			['text' => ' Otra también.', 'sources' => [8]],
+			['text' => ' Una más.', 'sources' => []],
+		], $opened['answer']['statements'], 'each by its place in the list');
+
+		// One that waits for its turn is asked with the same.
+		unlink(self::$modelDir . '/prompt');
+		self::backupTime(gmdate('H:i'));
+		$waiting = self::asked(self::$medico, self::GUIDE);
+		self::assertSame(['waiting', $asked['passages']], [$waiting['answer']['state'], $waiting['passages']]);
+		self::occ('config:app:delete', 'ia', 'backup_time');
+		self::tick();
+		self::assertSame($opened['passages'], self::answered(self::$medico, $waiting['id'])['passages']);
+		self::assertSame($best, self::given());
+	}
+
+	public function testTheModelReadsOnlyThePassagesThatFitWholeAndThePageShowsItsSix(): void {
+		$guide = array_map(static fn (int $n): string => "Pauta $n de desfibrilación. " . str_repeat('ñandú ', 1000) . "Fin $n.", range(1, 5));
+		$note = 'Esta nota nombra la pauta.';
+		self::withReader(static function (callable $index) use ($guide, $note): void {
+			self::passagesRead($index, self::$directora, 'Clínica/guía.txt', $guide);
+			self::passagesRead($index, self::$directora, 'Clínica/nota.txt', [$note]);
+		});
+		self::says("Lo dicen dos [1, 3]. Otra no se leyó [4].\nFIN");
+		$id = self::asked(self::$medico, self::GUIDE)['id'];
+		$opened = self::answered(self::$medico, $id);
+		self::assertSame(array_slice($guide, 0, 3), self::given(), 'the best ones, and not the short one after one that does not fit');
+		self::assertGreaterThan(self::FITS, mb_strlen(self::prompt()) + mb_strlen($guide[3]), 'one more does not fit');
+		self::assertSame([...$guide, $note], array_column($opened['passages'], 'quote'), 'the page shows its six');
+		self::assertSame([['text' => 'Lo dicen dos.', 'sources' => [1, 3]], ['text' => ' Otra no se leyó.', 'sources' => []]], $opened['answer']['statements']);
+
+		// The answer says nothing of what was not read: only the others can take it away.
+		self::transfer(self::$directora, 'MOVE', 'Clínica/nota.txt', 'Dirección/nota.txt');
+		$after = self::opened(self::$medico, $id);
+		self::assertSame([$guide, $opened['answer']], [array_column($after['passages'], 'quote'), $after['answer']]);
+		self::transfer(self::$directora, 'MOVE', 'Clínica/guía.txt', 'Dirección/guía.txt');
+		$after = self::opened(self::$medico, $id);
+		self::assertSame([[], 'gone'], [$after['passages'], $after['answer']['state']]);
+	}
+
+	public function testAPassageIsReadWholeUpToTheLastCharacterThatFitsAndOnlyOneLongerThanAllTheRoomIsCut(): void {
+		$short = "Fecha: 09-02-2026\nPauta 1 de desfibrilación.";
+		$long = static fn (int $characters): string => mb_substr('Pauta 2 de desfibrilación. ' . str_repeat('ñandú ', self::FITS), 0, $characters - 1) . '.';
+		self::withReader(static function (callable $index) use ($short, $long): void {
+			$given = static function (string ...$texts) use ($index): array {
+				self::passagesRead($index, self::$medico, 'pauta.txt', $texts);
+				self::answered(self::$medico, self::asked(self::$medico, self::GUIDE)['id']);
+				return self::given();
+			};
+			self::assertSame([$short, $long(100)], $given($short, $long(100)));
+			$fits = 100 + self::FITS - mb_strlen(self::prompt());
+			self::assertSame([$short, $long($fits)], $given($short, $long($fits)));
+			self::assertSame(self::FITS, mb_strlen(self::prompt()));
+			self::assertSame([$short], $given($short, $long($fits + 1)));
+
+			[$cut] = $given($long(self::FITS));
+			self::assertSame(self::FITS, mb_strlen(self::prompt()), 'a question never goes with no source');
+			self::assertStringStartsWith($cut, $long(self::FITS));
+		});
+	}
+
+	/** Every one of them is checked, and what the reply holds then is the same whichever is gone. */
+	public function testAnAnswerShowsOnlyWhileThePersonCanOpenEachPassageTheModelReadShownOrNot(): void {
+		$files = [];
+		self::withReader(static function (callable $index) use (&$files): void {
+			$files = [
+				self::passagesRead($index, self::$directora, 'Clínica/primera.txt', ['Pauta de desfibrilación.']),
+				self::passagesRead($index, self::$directora, 'Clínica/pauta.txt', array_map(static fn (int $n): string => "Pauta $n de desfibrilación.", range(1, 18))),
+				self::passagesRead($index, self::$directora, 'Clínica/última.txt', ['Esta nota nombra la pauta.']),
+			];
+		});
+		[$first, $guide] = $files;
+		self::says("Quince años [1].\nFIN");
+		$done = self::answered(self::$medico, self::asked(self::$medico, self::GUIDE)['id']);
+		self::assertSame([20, 'Esta nota nombra la pauta.'], [count(self::given()), self::given()[19]]);
+		self::assertSame(['done', [$first, ...array_fill(0, 5, $guide)]], [$done['answer']['state'], array_column($done['passages'], 'fileId')]);
+
+		$gone = ['state' => 'gone', 'ahead' => null, 'statements' => [], 'note' => null];
+		self::transfer(self::$directora, 'MOVE', 'Clínica/última.txt', 'Dirección/última.txt');
+		$after = self::opened(self::$medico, $done['id']);
+		self::assertSame([$gone, $done['passages']], [$after['answer'], $after['passages']], 'the last of the 20, not shown');
+
+		$done = self::answered(self::$medico, self::asked(self::$medico, self::GUIDE)['id']);
+		self::assertSame('done', $done['answer']['state']);
+		self::transfer(self::$directora, 'MOVE', 'Clínica/primera.txt', 'Dirección/primera.txt');
+		$after = self::opened(self::$medico, $done['id']);
+		self::assertSame([$gone, array_fill(0, 6, $guide)], [$after['answer'], array_column($after['passages'], 'fileId')], 'the first, shown');
+	}
+
+	public function testANoteShowsTheSourcesItIsAboutThoughTheyAreNotAmongTheFirstSix(): void {
+		// The one of a single passage has fewer of the question's words, so it is found last.
+		$single = static fn (string $date): array => ["Fecha: $date\nEste centro de salud hace su pedido a la bodega central por correo."];
+		$seven = static fn (string $date): array => array_map(static fn (int $n): string => $n === 1 ? "Fecha: $date\nPedido de insumos." : "Pedido de insumos $n.", range(1, 7));
+		$note = 'Vale el documento de 2026. El de 2023 decía «día 25».';
+		self::withReader(static function (callable $index) use ($single, $seven, $note): void {
+			foreach ([
+				'the older one' => [$seven('09-02-2026'), $single('14-06-2023'), 'Hasta el día 20 [1]. Vale el documento de 2026. El de 2023 decía «día 25» [8].', [['text' => 'Hasta el día 20.', 'sources' => [1]]], [7], 'older'],
+				'the newest one' => [$seven('14-06-2023'), $single('09-02-2026'), 'Vale el documento de 2026 [8]. El de 2023 decía «día 25» [1].', [], [1], 'newest'],
+			] as $which => [$many, $one, $says, $statements, $sources, $age]) {
+				self::passagesRead($index, self::$medico, 'pedidos.txt', $many);
+				$last = self::passagesRead($index, self::$medico, 'pedido.txt', $one);
+				self::says("$says\nFIN");
+				$opened = self::answered(self::$medico, self::asked(self::$medico, self::ORDERS)['id']);
+				self::assertSame([$statements, ['text' => $note, 'sources' => $sources]], [$opened['answer']['statements'], $opened['answer']['note']], $which);
+				self::assertCount(7, $opened['passages'], $which);
+				self::assertSame([$last, $age], [$opened['passages'][6]['fileId'], $opened['passages'][6]['age']], $which);
+			}
+		});
 	}
 
 	public function testAccessRemovedAfterTheAnswerTakesThatSourceAndTheAnswerAway(): void {
@@ -627,6 +743,20 @@ final class AnswersTest extends IndexTestCase {
 	/** What the Model was asked last. */
 	private static function prompt(): string {
 		return (string)file_get_contents(self::$modelDir . '/prompt');
+	}
+
+	/** @return list<string> the texts of the sources that the Model was given last, in their order */
+	private static function given(): array {
+		preg_match_all(self::GIVEN, self::prompt(), $given);
+		self::assertSame(array_map(strval(...), range(1, count($given[1]))), $given[1]);
+		return $given[3];
+	}
+
+	/** Uploads $person's file $name and reads it into the index with $texts as its passages, through $index of withReader(); its id. */
+	private static function passagesRead(callable $index, string $person, string $name, array $texts): int {
+		$file = self::upload($person, $name, 'Da lo mismo: responde el lector de prueba.');
+		self::assertSame('Pasajes en el índice: ' . count($texts) . '.', trim($index($file, ['passages' => array_map(static fn (string $text): array => ['text' => $text, 'place' => 'Página 1'], $texts), 'pages' => 1, 'scanned' => false])));
+		return $file;
 	}
 
 	/** That the Model was asked $question last, after QUESTION, with $sources sources and nothing of an earlier answer. */

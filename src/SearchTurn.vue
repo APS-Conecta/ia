@@ -98,7 +98,8 @@ export default {
 			}
 			this.lost = question === null
 			if (question !== null) {
-				if (question.passages.length < this.question.passages.length && this.selected?.question === question.id) {
+				const moved = this.question.passages.some(({ fileId, position }, index) => question.passages[index]?.fileId !== fileId || question.passages[index].position !== position)
+				if (moved && this.selected?.question === question.id) {
 					// The panel shows one of this Question's: it may not open any more, and the others' numbers change.
 					this.$emit('read', null)
 				}
