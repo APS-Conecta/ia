@@ -8,6 +8,8 @@ declare(strict_types=1);
 namespace OCA\Ia\Search;
 
 use OCA\Ia\Access\Access;
+use OCA\Ia\Db\IndexFile;
+use OCA\Ia\Db\IndexFileMapper;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Unavailable;
@@ -18,10 +20,12 @@ use OCP\Files\File;
  * A question answered with passages of the documents its person can open (ADR 0008), found by its words and by its
  * meaning: the index is asked only for what is under their Files, and each file is then checked live, as them, before any
  * of its text leaves. What the check drops is not told, and the next best takes its place. Without the question's vector
- * the words alone answer, and nobody is told.
+ * the words alone answer, and ask() says so. What waits for Off hours is counted under the same check.
  *
  * @psalm-import-type IaPassage from ResponseDefinitions
  * @psalm-import-type IaPassageText from ResponseDefinitions
+ * @psalm-import-type IaWaitingCount from ResponseDefinitions
+ * @psalm-import-type IaWaitingDocuments from ResponseDefinitions
  * @psalm-import-type Hit from PassageIndex
  */
 class Search {
@@ -39,6 +43,8 @@ class Search {
 	private const AROUND = 2;
 	/** Bytes at a passage's end within which the reader takes what the next one repeats: up to 52 tokens. */
 	private const REPEATED = 600;
+	/** Documents that wait for Off hours counted at most, so that thousands take no longer. */
+	private const COUNTED = 100;
 	/** An article's number, as a question names it and as a passage opens with it: «artículo 35 bis». */
 	private const NUMBER = 'art[íi]culo\s+(\d+)(?:\s*[º°])?(?:\s+(bis|ter|qu[áa]ter|quinquies|sexies|septies|octies|nonies|decies))?\b';
 	/** The name of its article that a passage opens with, as the reader writes it: «Artículo 13.-», «Artículo 5 bis.-». */
@@ -48,6 +54,7 @@ class Search {
 		private Access $access,
 		private PassageIndex $index,
 		private Embeddings $embeddings,
+		private IndexFileMapper $files,
 	) {
 	}
 
@@ -69,7 +76,7 @@ class Search {
 	/**
 	 * @param string $question as words() gives it
 	 * @param ?list<int> $within the ids of the team folders to look in alone, or null for all that is theirs
-	 * @return list<IaPassage> the best first
+	 * @return array{list<IaPassage>, bool} the best first, and whether the words alone found them, as there was no vector
 	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
 	 */
 	public function ask(string $userId, #[\SensitiveParameter] string $question, ?array $within): array {
@@ -89,12 +96,12 @@ class Search {
 				}
 				$passages[] = $this->passage($userId, $hit, $file);
 				if (count($passages) === self::PASSAGES) {
-					return $passages;
+					return [$passages, $vector === null];
 				}
 			}
 			// Too few: again, without the files that were dropped.
 		} while ($dropped !== array_keys($files, false, true));
-		return $passages;
+		return [$passages, $vector === null];
 	}
 
 	/**
@@ -126,7 +133,7 @@ class Search {
 	/**
 	 * The file of $hit, or null when $userId can't open it now or it changed since it was read, as it may no longer say this.
 	 *
-	 * @param Hit $hit
+	 * @param array{file: int, etag: string, ...} $hit
 	 * @param array<int, File|false> $files what this search found of each file so far, false for one it drops
 	 */
 	private function opened(string $userId, #[\SensitiveParameter] array $hit, array &$files): ?File {
@@ -136,6 +143,72 @@ class Search {
 			return null;
 		}
 		return $file;
+	}
+
+	/**
+	 * How many of the documents that $userId can open now wait for Off hours: to get their vectors, and until then only
+	 * their words find them, or to be read, and until then nothing does. It tells of no other document.
+	 *
+	 * @return IaWaitingDocuments
+	 * @throws Unavailable when Elasticsearch doesn't answer
+	 */
+	public function waiting(string $userId): array {
+		$roots = $this->access->roots($userId);
+		return ['toPrepare' => self::counted($this->toPrepare($userId, $roots)), 'toRead' => self::counted($this->toRead($userId, $roots))];
+	}
+
+	/**
+	 * @param list<int> $roots
+	 * @return iterable<File> those read as they are now that lack a vector, when there are too many for the day
+	 * @throws Unavailable
+	 */
+	private function toPrepare(string $userId, array $roots): iterable {
+		$model = $this->embeddings->model();
+		if ($model === null || $this->index->countUnembedded($model) <= Upkeep::EMBEDDED_BY_DAY) {
+			return;
+		}
+		$files = [];
+		// shortcut: one live check for each, also of those under their roots that they can't open; narrower when a centre has thousands of these.
+		foreach ($this->index->unembeddedFiles($model, $roots) as $passage) {
+			$file = $this->opened($userId, $passage, $files);
+			if ($file !== null) {
+				yield $file;
+			}
+		}
+	}
+
+	/**
+	 * @param list<int> $roots
+	 * @return iterable<File>
+	 */
+	private function toRead(string $userId, array $roots): iterable {
+		$night = array_flip($this->files->byState()[IndexFile::NIGHT]);
+		// From their own files: those in line can be everybody's.
+		foreach ($night === [] ? [] : $roots as $root) {
+			foreach ($this->access->filesAt($root) as $id => $entry) {
+				$file = isset($night[$id]) ? $this->access->file($userId, $id) : null;
+				// Two of the roots can hold it.
+				unset($night[$id]);
+				if ($file !== null) {
+					yield $file;
+				}
+			}
+		}
+	}
+
+	/**
+	 * @param iterable<File> $files
+	 * @return IaWaitingCount
+	 */
+	private static function counted(iterable $files): array {
+		$count = 0;
+		foreach ($files as $file) {
+			if ($count === self::COUNTED) {
+				return ['count' => $count, 'more' => true];
+			}
+			$count++;
+		}
+		return ['count' => $count, 'more' => false];
 	}
 
 	/**

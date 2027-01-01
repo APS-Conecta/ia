@@ -138,7 +138,7 @@ class Answers implements Kind {
 		} elseif ($picked !== null && array_diff($picked, $usable) !== []) {
 			throw new DoesNotExistException('No such folder');
 		}
-		$passages = $this->search->ask($userId, $searched, $picked === null ? null : array_values(array_intersect($usable, $picked)));
+		[$passages, $wordsOnly] = $this->search->ask($userId, $searched, $picked === null ? null : array_values(array_intersect($usable, $picked)));
 		[$prompt, $read] = self::prompt($question, $opening?->getQuestion(), $passages);
 		$passages = array_slice($passages, 0, max($read, self::SHOWN));
 		$asked = new Question();
@@ -160,7 +160,8 @@ class Answers implements Kind {
 		if ($run !== null) {
 			$this->steps->ask($run, $prompt);
 		}
-		return $this->view($asked, $run, $passages, $folders);
+		// Told here alone, as it is not kept.
+		return $this->view($asked, $run, $passages, $folders) + ['wordsOnly' => $wordsOnly];
 	}
 
 	/**

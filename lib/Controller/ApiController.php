@@ -83,6 +83,7 @@ use OCP\IUserSession;
  * @psalm-import-type IaQuestion from ResponseDefinitions
  * @psalm-import-type IaPassageText from ResponseDefinitions
  * @psalm-import-type IaSearchSettings from ResponseDefinitions
+ * @psalm-import-type IaWaitingDocuments from ResponseDefinitions
  * @psalm-import-type IaTeamFolder from ResponseDefinitions
  * @psalm-import-type IaTopic from ResponseDefinitions
  * @psalm-import-type IaUnreadFile from ResponseDefinitions
@@ -1366,6 +1367,9 @@ class ApiController extends OCSController {
 	 * A follow-up is searched with its own words and those of the question that opened its topic; `searched` says them. It
 	 * is searched in its topic's team folders too, and `folders` given with it are not looked at.
 	 *
+	 * `wordsOnly` says whether it was searched by its words alone, as no embedding model answered in time or the server has
+	 * none. Only this answer has it: it is not kept.
+	 *
 	 * @param string $question The question, in the caller's words, up to 1000 characters
 	 * @param ?int $topic The id of the caller's question that opened the topic this one follows; null opens another
 	 * @param ?list<int> $folders The ids of the team folders to look in, of those GET search/folders gives; null for all that the caller can open
@@ -1405,6 +1409,26 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * How many of the documents the caller can open wait for the night, each number up to 100
+	 *
+	 * `toPrepare` are those already read that get their vectors at night, as there are too many for the day: until then only
+	 * their words find them. `toRead` are those not read yet: until then no question finds them. `more` says that there
+	 * are more than `count`.
+	 *
+	 * @return DataResponse<Http::STATUS_OK, IaWaitingDocuments, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: The two numbers; they say nothing of a document that the caller can't open
+	 * 403: «Buscar en documentos» is off for the caller
+	 * 503: Elasticsearch doesn't answer
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/search/waiting')]
+	public function searchWaiting(): DataResponse {
+		return $this->searching(fn (): DataResponse => new DataResponse($this->search->waiting($this->user())));
+	}
+
+	/**
 	 * A question the caller asked, its sources checked again: the first six they can still open and each other one its answer cites, and that answer while they can open all that the Model read
 	 *
 	 * The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not
@@ -1416,7 +1440,8 @@ class ApiController extends OCSController {
 	 *
 	 * `folders` are the paths of its topic's team folders that the caller can still pick, or null when it was asked of all
 	 * that is theirs. `leftOut` are those of the folders «IA» doesn't read by itself among all that the caller can open now,
-	 * the same for every question: they say nothing of where an answer is.
+	 * the same for every question: they say nothing of where an answer is. How it was searched is not kept, so there is no
+	 * `wordsOnly`.
 	 *
 	 * @param int $id The question's id
 	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
