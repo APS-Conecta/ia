@@ -434,7 +434,8 @@ test('the answer is one sentence and then its details, each with its label and i
 		{ text: 'El formulario se pide en la bodega de insumos del centro, en el primer piso.', sources: [1], label: '' },
 	]
 	const note = { text: 'Vale el documento de 2026. El de 2023 decía «día 25».', sources: [2], label: null }
-	await page.route(SEARCH, (route) => route.fulfill(asked({ state: 'done', statements, note })))
+	let now = asked({ state: 'done', statements, note })
+	await page.route(SEARCH, (route) => route.fulfill(now))
 	await page.route(TEXT, (route) => route.fulfill(ocsAnswer({ before: '', quote: 'Texto de la fuente.', after: '' })))
 	await page.setViewportSize({ width: 320, height: 640 })
 	await login(page, who, '#buscar')
@@ -478,6 +479,22 @@ test('the answer is one sentence and then its details, each with its label and i
 		await answer(page).getByRole('button', { name: 'Copiar', exact: true }).click()
 		await shows(page, 'Respuesta copiada.')
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${statements[0].text}\n- Si llega después: ${statements[1].text}\n- Excepción: ${statements[2].text}\n- ${statements[3].text}\n${note.text}`)
+	})
+
+	await test.step('one sentence alone is as large as one with details, and several sentences or lines are not', async () => {
+		const large = await size(sentence)
+		const sizeOf = async (statements) => {
+			now = asked({ state: 'done', statements })
+			await startOver(page)
+			await ask(page, QUESTION)
+			const shown = answer(page).getByText(statements.at(-1).text.trim(), { exact: false })
+			await expect(shown).toBeVisible()
+			await expect(details).toHaveCount(0)
+			return size(shown)
+		}
+		expect(await sizeOf([{ text: 'Abre de lunes a viernes.\nA las 8:30 y a las 14:00.', sources: [1] }])).toBeLessThan(large)
+		expect(await sizeOf([{ text: 'Son quince años.', sources: [1] }, { text: ' La pide el titular.', sources: [2] }])).toBeLessThan(large)
+		expect(await sizeOf([{ text: 'Hasta el día 20 de cada mes.', sources: [1] }])).toBe(large)
 	})
 })
 
