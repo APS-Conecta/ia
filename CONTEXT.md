@@ -293,7 +293,8 @@ _Avoid_: categoría, clase
 The documents of the team folders that a person can open now, each with its Document type, its team (its folder's) and its
 Document date, and how many there are of each type, team and year; a count is always the length of its list. Unread files are
 on it. Personal files, what is only shared with the person, Protected folders, the «Recursos Humanos» folder, the formats that «IA»
-doesn't read and what still waits to be read are not. Whoever uses «IA» has it, in «Documentos».
+doesn't read and what still waits to be read are not. Whoever uses «IA» has it, in «Documentos», and downloads it as an
+Excel file as they have it filtered.
 _Avoid_: inventario, catálogo
 
 **Answer** (respuesta):

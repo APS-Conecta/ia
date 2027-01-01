@@ -25,6 +25,8 @@ class DocumentType {
 	public const OTHER = 'otro';
 	/** Every type, in the order in which they show. */
 	public const ALL = ['acta', 'protocolo', 'instructivo', 'informe', 'resolucion', self::OTHER];
+	/** What each is called, as the page says it (src/documents.js). */
+	public const NAMES = ['acta' => 'Actas', 'protocolo' => 'Protocolos', 'instructivo' => 'Instructivos y guías', 'informe' => 'Informes', 'resolucion' => 'Resoluciones y oficios', self::OTHER => 'Otros'];
 	/** Characters of the text that are its first lines. */
 	private const OPENING = 400;
 
