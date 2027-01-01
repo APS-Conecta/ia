@@ -28,6 +28,6 @@ The Model runs on the suite server, so no data leaves the establishment.
 
 - Patient data may appear in Reviews and Editions, under the same live checks.
 - «IA» can't answer "who looked at this data".
-- Chile's Ley 21.719 treats health data as sensitive from 15 October 2027, the date that Ley 21.855 (Diario Oficial,
-  23 November 2026, publication 2907953) gives its first transitory article; counsel confirms it on the official text
-  (`docs/legal/counsel-brief.md`). So «IA» has a privacy review of its own (ADR 0006).
+- Chile's Ley 21.719 treats health data as sensitive from 15 October 2027, the date in its first transitory article as
+  changed by Ley 21.855 (Diario Oficial, 23 November 2026, publication 2907953); counsel confirms it on the official
+  text (`docs/legal/counsel-brief.md`). So «IA» has a privacy review of its own (ADR 0006).
