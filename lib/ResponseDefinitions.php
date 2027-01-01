@@ -69,6 +69,7 @@ namespace OCA\Ia;
  * @psalm-type IaStatement = array{
  *     text: string,
  *     sources: list<int>,
+ *     label: ?string,
  * }
  *
  * @psalm-type IaQuestion = array{

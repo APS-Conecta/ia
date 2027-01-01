@@ -31,29 +31,26 @@
 				<WrittenByAi />
 				<strong>Verifica la fuente.</strong>
 			</div>
-			<p v-if="answer.statements.length > 0" class="ia-written">
-				<template v-for="(statement, index) in answer.statements" :key="index">
+			<p v-if="sentences.length > 0" class="ia-written" :class="{ direct: details.length > 0 }">
+				<template v-for="(statement, index) in sentences" :key="index">
 					{{ statement.text }}
-					<NcButton
-						v-for="number in statement.sources"
-						:key="number"
-						size="small"
-						variant="secondary"
-						@click="$emit('read', number)">
-						Fuente {{ number }}
-					</NcButton>
+					<SourceButtons :sources="statement.sources" @read="$emit('read', $event)" />
 				</template>
 			</p>
+			<dl v-if="details.length > 0" class="details">
+				<div v-for="(detail, index) in details" :key="index">
+					<dt class="ia-written">
+						{{ detail.label }}
+					</dt>
+					<dd class="ia-written">
+						{{ detail.text }}
+						<SourceButtons :sources="detail.sources" @read="$emit('read', $event)" />
+					</dd>
+				</div>
+			</dl>
 			<NcNoteCard v-if="answer.note" type="warning" class="ia-written">
 				{{ answer.note.text }}
-				<NcButton
-					v-for="number in answer.note.sources"
-					:key="number"
-					size="small"
-					variant="secondary"
-					@click="$emit('read', number)">
-					Fuente {{ number }}
-				</NcButton>
+				<SourceButtons :sources="answer.note.sources" @read="$emit('read', $event)" />
 			</NcNoteCard>
 			<NcButton variant="tertiary" @click="copy">
 				<template #icon>
@@ -67,6 +64,7 @@
 
 <script>
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { h } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -75,10 +73,22 @@ import { mdiContentCopy } from './icons.js'
 import { underWay } from './reviews.js'
 import { lineText } from './search.js'
 
-/** A Question's Answer: where it stands, then what the Model wrote, each statement with its sources, and its note on an older one. */
+/**
+ * «Fuente n» for each source of a statement.
+ *
+ * @param root0
+ * @param root0.sources
+ * @param root1
+ * @param root1.emit
+ */
+const SourceButtons = ({ sources }, { emit }) => sources.map((number) => h(NcButton, { key: number, size: 'small', variant: 'secondary', onClick: () => emit('read', number) }, () => `Fuente ${number}`))
+SourceButtons.props = ['sources']
+SourceButtons.emits = ['read']
+
+/** A Question's Answer: where it stands, then what the Model wrote, its details as a list, each statement with its sources, and its note on an older one. */
 export default {
 	name: 'SearchAnswer',
-	components: { NcButton, NcIconSvgWrapper, NcNoteCard, WrittenByAi },
+	components: { NcButton, NcIconSvgWrapper, NcNoteCard, SourceButtons, WrittenByAi },
 	props: {
 		/** The Answer: its state, how many go before it, its statements, and its note or null. */
 		answer: { type: Object, required: true },
@@ -88,11 +98,21 @@ export default {
 
 	emits: ['read'],
 	setup: () => ({ lineText, mdiContentCopy, underWay }),
+	computed: {
+		sentences() {
+			return this.answer.statements.filter(({ label }) => !label)
+		},
+
+		details() {
+			return this.answer.statements.filter(({ label }) => label)
+		},
+	},
+
 	methods: {
 		async copy() {
 			try {
-				const { statements, note } = this.answer
-				await navigator.clipboard.writeText([statements.map(({ text }) => text).join(''), note?.text].filter(Boolean).join('\n'))
+				const details = this.details.map(({ label, text }) => `- ${label}: ${text}`)
+				await navigator.clipboard.writeText([this.sentences.map(({ text }) => text).join(''), ...details, this.answer.note?.text].filter(Boolean).join('\n'))
 				showSuccess('Respuesta copiada.')
 			} catch {
 				// Without HTTPS, or where the browser does not allow it.
@@ -113,8 +133,41 @@ export default {
 	overflow-wrap: anywhere;
 }
 
-.ia-written .button-vue {
+.ia-written :deep(.button-vue) {
 	display: inline-flex;
 	vertical-align: middle;
+}
+
+.direct {
+	font-size: 1.35em;
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.details {
+	margin-block: calc(var(--default-grid-baseline) * 3);
+	border-block-start: 1px solid var(--color-border);
+}
+
+.details > div {
+	display: grid;
+	gap: var(--default-grid-baseline) calc(var(--default-grid-baseline) * 3);
+	padding-block: calc(var(--default-grid-baseline) * 2);
+	border-block-end: 1px solid var(--color-border);
+}
+
+.details .ia-written {
+	margin: 0;
+}
+
+.details dt {
+	font-weight: 700;
+}
+
+/* Of the turn (SearchTurn): on a narrow one the label goes above its text. */
+@container (min-width: 760px) {
+	.details > div {
+		grid-template-columns: minmax(96px, 30%) minmax(0, 1fr);
+	}
 }
 </style>

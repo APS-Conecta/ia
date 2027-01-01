@@ -121,6 +121,7 @@ final class AnswersTest extends IndexTestCase {
 			"**Se conserva quince años.** [1]\n\n- **Desde cuándo:** Desde la última atención. [1]\n- **Quién**: El titular, o su representante. (Fuentes 2 y 1)\nFIN" => $answer,
 			"[1] Se conserva quince años.\n[1] Desde cuándo: Desde la última atención.\n[2, 1] Quién: El titular, o su representante.\nFIN" => $answer,
 			"Se conserva quince años [1].\n1. Desde cuándo: Desde la última atención [1].\n2. [2][1] Quién: El titular, o su representante.\nFIN" => $answer,
+			"Se conserva quince años [1].\nEtiquetas:\n* Desde cuándo: Desde la última atención [1].\n* Quién: El titular, o su representante [2], [1].\nFIN" => $answer,
 			// Without its END line, whole and cut half-way.
 			"Se conserva quince años [1].\nDesde cuándo: Desde la última atención [1].\nQuién: El titular, o su representante [2, 1]." => $answer,
 			"Se conserva quince años [1].\nDesde cuándo: Desde la última atención [1].\nQuién: El titular, o su representante [2, 1].\nCómo: Con una carta a la Direcc" => $answer,
@@ -134,6 +135,8 @@ final class AnswersTest extends IndexTestCase {
 			"Son quince años [1]. La pide el titular [2].\nCuándo: Siempre [9].\nFIN" => [
 				['text' => 'Son quince años.', 'sources' => [1]], ['text' => ' La pide el titular.', 'sources' => [2]], ['text' => "\nCuándo: Siempre.", 'sources' => []],
 			],
+			// A list in place of its first sentence.
+			"La piden:\nTitular: Siempre [1].\nFIN" => [['text' => "La piden:\nTitular: Siempre.", 'sources' => [1]]],
 			// A detail without its label.
 			"Son quince años.\nCuándo: Siempre [1].\nLa pide el titular [2].\nFIN" => [
 				['text' => "Son quince años.\nCuándo: Siempre.", 'sources' => [1]], ['text' => "\nLa pide el titular.", 'sources' => [2]],
@@ -193,7 +196,7 @@ final class AnswersTest extends IndexTestCase {
 		$said = [$newest => '9 de febrero de 2026', $older => '14 de junio de 2023'];
 		preg_match_all(self::GIVEN, self::prompt(), $sources);
 		self::assertSame([['1', '2'], array_map(static fn (array $passage): string => $said[$passage['fileId']], $asked['passages'])], [$sources[1], $sources[3]]);
-		self::assertStringContainsString('sigue la de fecha más reciente', self::prompt());
+		self::assertStringContainsString('responde con la más reciente', self::prompt());
 	}
 
 	public function testWhatTheModelSaysOfAnOlderSourceIsANoteAndMarksTheTwo(): void {

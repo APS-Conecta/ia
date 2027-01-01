@@ -2069,7 +2069,8 @@
                 "type": "object",
                 "required": [
                     "text",
-                    "sources"
+                    "sources",
+                    "label"
                 ],
                 "properties": {
                     "text": {
@@ -2081,6 +2082,10 @@
                             "type": "integer",
                             "format": "int64"
                         }
+                    },
+                    "label": {
+                        "type": "string",
+                        "nullable": true
                     }
                 }
             },
