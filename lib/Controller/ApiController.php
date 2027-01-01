@@ -835,6 +835,25 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Correct the type of a document of the caller's list: it holds for everybody, through the file's changes and renames, until somebody corrects it again or takes the correction back
+	 *
+	 * @param int $fileId The document's file id
+	 * @param 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro'|null $type The type; null for the one that the rules say
+	 * @return DataResponse<Http::STATUS_OK, array{before: 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro'|null}, array{}>|DataResponse<Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
+	 *
+	 * 200: Corrected; the type it had been corrected to until now, null for none
+	 * 404: Not a document of the caller's list now: there is none, they can't open it, or «IA» doesn't read it by itself
+	 * 422: No such type
+	 * 503: The suite's search doesn't answer, or no document was read yet
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	#[UserRateLimit(limit: self::WRITE_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/admin/document-list/{fileId}')]
+	public function correctType(int $fileId, ?string $type): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse(['before' => $this->documentList->correct($this->user(), $fileId, $type)]), self::NOT_FOUND);
+	}
+
+	/**
 	 * «Acciones automáticas»: the Automatic actions of the caller's Editor groups, and the admin's
 	 * Flow rules «Revisar con IA», read-only
 	 *
