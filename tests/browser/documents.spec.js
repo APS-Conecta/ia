@@ -241,6 +241,7 @@ test('the page says that it loads, that there is nothing, and what the server re
 	})
 	await login(page, who, '#documentos')
 	await expect(page.getByRole('img', { name: 'Cargando los documentos', exact: true })).toBeVisible()
+	await expect(excel(page)).toHaveCount(0)
 	first.release()
 	await expect(page.getByText('Ningún documento', { exact: true })).toBeVisible()
 	await expect(page.getByText('Aquí verás los de las carpetas de equipo que puedes abrir, cuando «IA» los haya leído.', { exact: true })).toBeVisible()
@@ -288,8 +289,11 @@ test('«Descargar Excel» waits for its file, says what the server refuses, and 
 	await expect(excel(page)).toBeEnabled()
 
 	const down = 'La búsqueda de la suite no responde. Prueba de nuevo más tarde.'
-	for (const [answer, says] of [[{ status: 503, json: refused(down) }, down], [{ status: 500, body: '' }, 'No se pudo descargar la lista. Inténtalo de nuevo.']]) {
-		await page.route(EXCEL, (route) => route.fulfill(answer))
+	const failed = 'No se pudo descargar la lista. Inténtalo de nuevo.'
+	for (const [answer, says] of [[(route) => route.fulfill({ status: 503, json: refused(down) }), down], [(route) => route.fulfill({ status: 500, body: '' }), failed], [(route) => route.abort(), failed]]) {
+		await page.route(EXCEL, answer)
+		// Afresh: two of them say the same.
+		await open(page, '#documentos')
 		await excel(page).click()
 		await expect(notice(page, says)).toBeVisible()
 		await expect(excel(page)).toBeEnabled()
