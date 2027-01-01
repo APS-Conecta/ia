@@ -407,7 +407,8 @@ class PassageIndex {
 		$this->ask('POST', self::name() . '/_delete_by_query?refresh=true&conflicts=proceed', json_encode(['query' => $query], JSON_THROW_ON_ERROR), self::LONG_TIMEOUT);
 	}
 
-	private static function name(): string {
+	/** Its name, which carries the number of its format. */
+	public static function name(): string {
 		return self::NAME . self::FORMAT;
 	}
 
