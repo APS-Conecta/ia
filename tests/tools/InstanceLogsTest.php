@@ -25,12 +25,10 @@ final class InstanceLogsTest extends ToolTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		mkdir("$this->dir/bin");
 		mkdir("$this->dir/data");
 		mkdir("$this->dir/custom_apps");
 		symlink((string)realpath(self::ROOT), "$this->dir/custom_apps/ia");
-		file_put_contents("$this->dir/bin/docker", self::DOCKER);
-		chmod("$this->dir/bin/docker", 0755);
+		$this->standInDocker(self::DOCKER);
 	}
 
 	/** @param list<array<string, mixed>> $entries */
@@ -39,11 +37,8 @@ final class InstanceLogsTest extends ToolTestCase {
 	}
 
 	private function printed(): string {
-		$make = proc_open(['make', '-s', '-C', self::ROOT, 'instance-logs'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null,
-			['HOME' => $this->dir, 'PATH' => "$this->dir/bin:" . getenv('PATH')]);
-		self::assertIsResource($make);
-		$output = (string)stream_get_contents($pipes[1]);
-		self::assertSame(0, proc_close($make), $output);
+		[$exit, $output] = $this->runMake(['-s', 'instance-logs']);
+		self::assertSame(0, $exit, $output);
 		return $output;
 	}
 

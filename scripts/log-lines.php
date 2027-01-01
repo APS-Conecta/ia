@@ -6,9 +6,10 @@ declare(strict_types=1);
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /*
- * What the Makefile's instance-logs prints of a log of JSON lines on its standard input, Nextcloud's or Elasticsearch's:
- * of each entry from warning up, and of Nextcloud's only «IA»'s, its time, who logged it, its level and its message. The
- * rest of an entry, an exception with its arguments or a request among it, can hold a document's text and is left out.
+ * What the Makefile's instance-logs prints of a log of JSON lines on its standard input: of Nextcloud's log, the entries
+ * of «IA» from warning up; of Elasticsearch's, every entry, as compose.dev.yaml has it log from warning up
+ * (AIO_LOG_LEVEL: warn); of each, its time, who logged it, its level and its message. The rest of an entry, an exception
+ * with its arguments or a request among it, can hold a document's text and is left out.
  *
  * Usage: php log-lines.php < <log>
  */

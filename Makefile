@@ -181,7 +181,8 @@ instance-down:
 
 # What tells why a seam shard is red, for its job's log (ci.yml, job seam): what «IA» logged from warning up, and the last
 # lines of the reader, its parser and Elasticsearch. None holds a document's text: the reader and its parser print errors
-# by class, and scripts/log-lines.php says what it takes of the others. One that can't be read leaves the rest.
+# by class, and scripts/log-lines.php says what it takes of the others. A log that isn't there leaves the rest;
+# Elasticsearch's lines go through the script in Nextcloud's container, so they need it running.
 instance-logs:
 	-$(COMPOSE) exec -T --user www-data nextcloud sh -c 'php custom_apps/ia/scripts/log-lines.php < data/nextcloud.log'
 	-$(COMPOSE) logs --timestamps --tail 50 reader reader-parser
