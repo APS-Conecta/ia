@@ -128,6 +128,75 @@ final class AnswersTest extends IndexTestCase {
 		]);
 	}
 
+	/** As E4B writes one answer of five: «Detalles:» and a list without labels (APS-Conecta/ia#320). */
+	public function testALineOfAListWithoutALabelIsADetailWithoutALabel(): void {
+		self::twoSources();
+		$shouted = ['text' => 'Un usuario gritó e insultó a una administrativa.', 'sources' => [1]];
+		$replaced = ['text' => 'Rosa la reemplazó en la ventanilla y la acompañó.', 'sources' => [1], 'label' => ''];
+		$protocol = ['text' => 'Rodrigo tiene listo un borrador de protocolo.', 'sources' => [2], 'label' => ''];
+		$called = ['text' => 'De las 208 personas del primer grupo, 195 volvieron.', 'sources' => [2]];
+		$came = ['text' => 'Vinieron entre el 13 y el 15 de julio.', 'sources' => [2], 'label' => 'Cuándo'];
+		self::assertStatements([
+			"Un usuario gritó e insultó a una administrativa [1].\nDetalles:\n- Rosa la reemplazó en la ventanilla y la acompañó [1].\n- Rodrigo tiene listo un borrador de protocolo [2].\n\nFIN" => [$shouted, $replaced, $protocol],
+			"Un usuario gritó e insultó a una administrativa [1].\n\n*   [1] Rosa la reemplazó en la ventanilla y la acompañó.\n[2] * Rodrigo tiene listo un borrador de protocolo.\nFIN" => [$shouted, $replaced, $protocol],
+			"Un usuario gritó e insultó a una administrativa [1].\n1. Rosa la reemplazó en la ventanilla y la acompañó [1].\n2. Rodrigo tiene listo un borrador de protocolo.\nFIN" => [$shouted, $replaced],
+			// With a label and without one.
+			"De las 208 personas del primer grupo, 195 volvieron [2].\nCuándo: Vinieron entre el 13 y el 15 de julio [2].\nDetalles:\n* A cuatro se les llevó el medicamento a la casa [2].\nFIN" => [$called, $came, ['text' => 'A cuatro se les llevó el medicamento a la casa.', 'sources' => [2], 'label' => '']],
+			"Daniela Oyarzún está dispuesta a abrir la farmacia de 11:00 a 13:00 [1].\nDetalles:\n- La respuesta debe ser dada en enero [1].\n- Daniela Oyarzún pidió plazo hasta enero para ver sus turnos [1].\nFIN" => [
+				['text' => 'Daniela Oyarzún está dispuesta a abrir la farmacia de 11:00 a 13:00.', 'sources' => [1]],
+				['text' => 'La respuesta debe ser dada en enero.', 'sources' => [1], 'label' => ''],
+				['text' => 'Daniela Oyarzún pidió plazo hasta enero para ver sus turnos.', 'sources' => [1], 'label' => ''],
+			],
+			"Existe una propuesta para llevar los medicamentos crónicos a casa [1].\nDetalles:\n* Solo se cubren 428 de las 2.568 entregas al año [1].\n* 1.5 horas por sector [2].\nFIN" => [
+				['text' => 'Existe una propuesta para llevar los medicamentos crónicos a casa.', 'sources' => [1]],
+				['text' => 'Solo se cubren 428 de las 2.568 entregas al año.', 'sources' => [1], 'label' => ''],
+				['text' => '1.5 horas por sector.', 'sources' => [2], 'label' => ''],
+			],
+			// Neither a mark nor a label.
+			"La entrega comenzó el viernes 17 de julio [1].\nCuándo: A las 8:00 [1].\nDetalles:\nSe pidió un préstamo a otro CESFAM [1].\nFIN" => [
+				['text' => 'La entrega comenzó el viernes 17 de julio.', 'sources' => [1]], ['text' => "\nCuándo: A las 8:00.", 'sources' => [1]], ['text' => "\nDetalles:\nSe pidió un préstamo a otro CESFAM.", 'sources' => [1]],
+			],
+			"La entrega dura esto [1].\n1.5 horas por sector [1].\nFIN" => [['text' => 'La entrega dura esto.', 'sources' => [1]], ['text' => "\n1.5 horas por sector.", 'sources' => [1]]],
+			// A list from its first line.
+			"- Se pidió un préstamo [1].\n- Dos TENS se ofrecieron [2].\nFIN" => [['text' => '- Se pidió un préstamo.', 'sources' => [1]], ['text' => "\n- Dos TENS se ofrecieron.", 'sources' => [2]]],
+		]);
+	}
+
+	/** The Models repeat themselves even when they are told not to (APS-Conecta/ia#320). */
+	public function testADetailWhoseWordsWereAllSaidBeforeIsNotShown(): void {
+		self::twoSources();
+		$waited = ['text' => 'El guardia sí notó el corte, pero creyó que era general y esperó a que volviera la luz.', 'sources' => [1]];
+		$started = ['text' => 'La entrega de losartán para 15 días comenzó el viernes 17 de julio a las 8:00.', 'sources' => [1]];
+		$friday = ['text' => 'La entrega comenzó el viernes 17 de julio.', 'sources' => [1]];
+		$allows = ['text' => 'La jefatura autoriza los cambios con aviso.', 'sources' => [1]];
+		self::assertStatements([
+			"El guardia sí notó el corte, pero creyó que era general y esperó a que volviera la luz [1].\nDetalles adicionales:\nCuándo: El corte ocurrió en la madrugada [1].\nCómo: El guardia notó el corte [1].\nQué: El guardia esperó a que volviera la luz [1].\n\nFIN" => [
+				$waited, ['text' => 'El corte ocurrió en la madrugada.', 'sources' => [1], 'label' => 'Cuándo'],
+			],
+			"La entrega de losartán para 15 días comenzó el viernes 17 de julio a las 8:00 [1].\n\nEtiquetas:\n*   Fecha de inicio: VIERNES 17 de julio [1]\n*   Hora de inicio: Desde las 8:00 [2]\n*   Decisión tomada: Se decidió entregar para 15 días [1]\n*   Responsable: Daniela Oyarzún [2]\nFIN" => [
+				$started, ['text' => 'Se decidió entregar para 15 días', 'sources' => [1], 'label' => 'Decisión tomada'], ['text' => 'Daniela Oyarzún', 'sources' => [2], 'label' => 'Responsable'],
+			],
+			// It was said in an earlier detail; without a label too.
+			"La entrega comenzó el viernes 17 de julio [1].\nQuién: La hizo Daniela Oyarzún [1].\n- Daniela Oyarzún entregó [2].\nFIN" => [$friday, ['text' => 'La hizo Daniela Oyarzún.', 'sources' => [1], 'label' => 'Quién']],
+			// Every detail goes.
+			"La entrega comenzó el viernes 17 de julio [1].\nCuándo: El viernes 17 [1].\n- Comenzó la entrega [1].\nFIN" => [$friday],
+			// One that only adds an hour, or says the contrary.
+			"La entrega comenzó el viernes 17 de julio [1].\nCuándo: El viernes 17 de julio a las 8:00 [1].\nFIN" => [$friday, ['text' => 'El viernes 17 de julio a las 8:00.', 'sources' => [1], 'label' => 'Cuándo']],
+			"La jefatura autoriza los cambios con aviso [1].\nFarmacia: La jefatura no autoriza los cambios [1].\nSOME: Ni la jefatura autoriza [1].\nUrgencia: Los cambios sin aviso [1].\nFIN" => [
+				$allows,
+				['text' => 'La jefatura no autoriza los cambios.', 'sources' => [1], 'label' => 'Farmacia'],
+				['text' => 'Ni la jefatura autoriza.', 'sources' => [1], 'label' => 'SOME'],
+				['text' => 'Los cambios sin aviso.', 'sources' => [1], 'label' => 'Urgencia'],
+			],
+			// Numbers are compared whole.
+			"Hay 1.234.567 registros [1].\nDetalle: Los registros eran 1.234.560 [1].\nFIN" => [['text' => 'Hay 1.234.567 registros.', 'sources' => [1]], ['text' => 'Los registros eran 1.234.560.', 'sources' => [1], 'label' => 'Detalle']],
+			// None of its words is long enough to compare.
+			"La entrega comenzó el viernes 17 de julio [1].\nQuién: El SAR [1].\nFIN" => [$friday, ['text' => 'El SAR.', 'sources' => [1], 'label' => 'Quién']],
+			// What said it before isn't shown.
+			"La entrega comenzó el viernes 17 de julio.\nCuándo: El viernes 17 [9].\nQué: Comenzó la entrega el viernes 17 [1].\nFIN" => [['text' => 'Comenzó la entrega el viernes 17.', 'sources' => [1], 'label' => 'Qué']],
+		]);
+	}
+
 	public function testAnAnswerWrittenInAnotherWayShowsWhole(): void {
 		self::twoSources();
 		self::assertStatements([
@@ -229,6 +298,9 @@ final class AnswersTest extends IndexTestCase {
 			"Hasta el día 20. Vale el documento de 2026. El de 2023 decía «día 25» [$new, $old].\nCómo: Con el formulario [$new].\nFIN" => [[$day, $how], $note],
 			"Hasta el día 20 [$new].\nVale el documento de 2026 [$new].\nEl de 2023 decía «día 25» [$old].\nCómo: Con el formulario [$new].\nFIN" => [[$day, $how], $note],
 			"[$new] Hasta el día 20.\n[$new] Cómo: Con el formulario.\n[$old] Vale el documento de 2026. El de 2023 decía «día 25».\nFIN" => [[$day, $how], $note],
+			// In the list of its details, and with its words already said.
+			"Hasta el día 20 [$new].\nDetalles:\n- Con el formulario [$new].\n- Vale el documento de 2026 [$new].\n- El de 2023 decía «día 25» [$old].\nFIN" => [[$day, array_replace($how, ['label' => ''])], $note],
+			"El documento de 2026 vale; el de 2023 decía 25 [$new].\nCómo: Con el formulario [$new].\nVale el documento de 2026. El de 2023 decía «día 25» [$old].\nFIN" => [[['text' => 'El documento de 2026 vale; el de 2023 decía 25.', 'sources' => [$new]], $how], $note],
 			// It names no older source: the answer goes without it.
 			"Hasta el día 20 [$new].\nCómo: Con el formulario [$new].\nVale el documento de 2026. El de 2023 decía «día 25».\nFIN" => [[$day, $how], null],
 			"Hasta el día 20 [$new].\nCómo: Con el formulario [$new].\nVale el documento de 2026. El de 2019 decía «día 25» [$old].\nFIN" => [[$day, $how], null],
