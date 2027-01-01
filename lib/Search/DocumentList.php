@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace OCA\Ia\Search;
 
 use OCA\Ia\Access\Access;
+use OCA\Ia\Access\TeamFolders;
 use OCA\Ia\Db\IndexFileMapper;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
@@ -31,6 +32,7 @@ class DocumentList {
 
 	public function __construct(
 		private Access $access,
+		private TeamFolders $teamFolders,
 		private PassageIndex $index,
 		private IndexFileMapper $files,
 		private DocumentDate $dates,
@@ -38,36 +40,45 @@ class DocumentList {
 	}
 
 	/**
-	 * What $type, $team and $year leave of the list, null for any: how many documents they are, all of them counted, and
-	 * those from the number $offset on, the newest first. Of each type, team and year it says how many the other two filters leave.
+	 * What $type, $team, $year and $name leave of the list, null for any: how many documents they are, all of them counted,
+	 * and those from the number $offset on, the newest first. Of each type, team and year it says how many the other filters
+	 * leave, and of the types together too. And the folders left out, whatever the filters (TeamFolders::split).
 	 *
 	 * @param ?int $team the id of the team's folder
+	 * @param string $name words that are all in the document's name, whole or in part, whatever their capitals and accents
 	 * @return IaDocumentList
 	 * @throws Refused when there is no such type
 	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
 	 */
-	public function part(string $userId, ?string $type, ?int $team, ?int $year, int $offset): array {
+	public function part(string $userId, ?string $type, ?int $team, ?int $year, #[\SensitiveParameter] string $name, int $offset): array {
 		if ($type !== null && !in_array($type, DocumentType::ALL, true)) {
 			throw new Refused('Ese tipo de documento no existe.');
 		}
+		$folders = $this->teamFolders->split($userId);
 		// A team is called as its folder is now, so another name needs no second reading.
-		$names = array_map(static fn (string $path): string => (string)preg_replace('#^.*/#', '', $path), $this->access->teamFoldersOf($userId));
+		$names = array_map(static fn (string $path): string => (string)preg_replace('#^.*/#', '', $path), $folders['used']);
 		$all = $this->all($userId, array_keys($names));
+		$named = $all;
+		foreach (preg_split('/\s+/u', self::folded($name), flags: PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+			$named = array_filter($named, static fn (array $one): bool => str_contains(self::folded($one['file']->getName()), $word));
+		}
 		$filters = array_filter(compact('type', 'team', 'year'), static fn (string|int|null $value): bool => $value !== null);
-		$count = static fn (string $field): array => array_count_values(array_column(self::kept($all, array_diff_key($filters, [$field => true])), $field))
+		$count = static fn (string $field): array => array_count_values(array_column(self::kept($named, array_diff_key($filters, [$field => true])), $field))
 			+ array_fill_keys(array_column($all, $field), 0);
 		$teams = [];
 		foreach ($count('team') as $id => $documents) {
 			$teams[] = ['id' => $id, 'name' => $names[$id], 'count' => $documents];
 		}
 		usort($teams, static fn (array $a, array $b): int => mb_strtolower($a['name']) <=> mb_strtolower($b['name']));
+		$types = $count('type');
 		$years = $count('year');
 		krsort($years);
-		$kept = self::kept($all, $filters);
+		$kept = self::kept($named, $filters);
 		usort($kept, static fn (array $a, array $b): int => [$b['date'], mb_strtolower($a['file']->getName()), $a['file']->getId()] <=> [$a['date'], mb_strtolower($b['file']->getName()), $b['file']->getId()]);
 		return [
 			'count' => count($kept),
-			'types' => array_replace(array_fill_keys(DocumentType::ALL, 0), $count('type')),
+			'ofAnyType' => array_sum($types),
+			'types' => array_replace(array_fill_keys(DocumentType::ALL, 0), $types),
 			'teams' => $teams,
 			'years' => array_map(static fn (int $year, int $count): array => compact('year', 'count'), array_keys($years), $years),
 			'documents' => array_map(fn (array $one): array => [
@@ -78,6 +89,7 @@ class DocumentList {
 				'team' => ['id' => $one['team'], 'name' => $names[$one['team']]],
 				'date' => $one['date'],
 			], array_slice($kept, max(0, $offset), self::PART)),
+			'leftOut' => $folders['leftOut'],
 		];
 	}
 
@@ -114,8 +126,13 @@ class DocumentList {
 		return $all;
 	}
 
+	/** $text as a name is looked for. */
+	private static function folded(#[\SensitiveParameter] string $text): string {
+		return mb_strtolower(DocumentType::unaccented($text));
+	}
+
 	/**
-	 * @param list<Listed> $all
+	 * @param array<Listed> $all
 	 * @param array<string, string|int> $filters what each of these fields must be
 	 * @return list<Listed>
 	 */

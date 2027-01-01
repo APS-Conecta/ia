@@ -480,13 +480,19 @@
                 "type": "object",
                 "required": [
                     "count",
+                    "ofAnyType",
                     "types",
                     "teams",
                     "years",
-                    "documents"
+                    "documents",
+                    "leftOut"
                 ],
                 "properties": {
                     "count": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "ofAnyType": {
                         "type": "integer",
                         "format": "int64"
                     },
@@ -575,6 +581,12 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ListedDocument"
+                        }
+                    },
+                    "leftOut": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
                         }
                     }
                 }
@@ -8496,9 +8508,10 @@
             }
         },
         "/ocs/v2.php/apps/ia/api/v1/document-list": {
-            "get": {
+            "post": {
                 "operationId": "api-document-list",
                 "summary": "The documents of the team folders that the caller can open, each with its type, its team and its date, and how many there are: those that the filters leave, in parts of 50, the newest first",
+                "description": "The filters go in the body, so that no access log holds the name. `ofAnyType` are all that the filters other than the type leave. `leftOut` are the folders «IA» doesn't read by itself among all that the caller can open now, whatever the filters.",
                 "tags": [
                     "api"
                 ],
@@ -8510,57 +8523,58 @@
                         "basic_auth": []
                     }
                 ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "enum": [
+                                            "acta",
+                                            "protocolo",
+                                            "instructivo",
+                                            "informe",
+                                            "resolucion",
+                                            "otro"
+                                        ],
+                                        "description": "The type; without it, any"
+                                    },
+                                    "team": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The id of the team's folder; without it, any"
+                                    },
+                                    "year": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The year of the date; without it, any"
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Words that are all in the document's name, whole or in part, whatever their capitals and accents; '' for any name"
+                                    },
+                                    "offset": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "default": 0,
+                                        "description": "How many documents to leave out before the first one given"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "parameters": [
-                    {
-                        "name": "type",
-                        "in": "query",
-                        "description": "The type; without it, any",
-                        "schema": {
-                            "type": "string",
-                            "nullable": true,
-                            "default": null,
-                            "enum": [
-                                "acta",
-                                "protocolo",
-                                "instructivo",
-                                "informe",
-                                "resolucion",
-                                "otro"
-                            ]
-                        }
-                    },
-                    {
-                        "name": "team",
-                        "in": "query",
-                        "description": "The id of the team's folder; without it, any",
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64",
-                            "nullable": true,
-                            "default": null
-                        }
-                    },
-                    {
-                        "name": "year",
-                        "in": "query",
-                        "description": "The year of the date; without it, any",
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64",
-                            "nullable": true,
-                            "default": null
-                        }
-                    },
-                    {
-                        "name": "offset",
-                        "in": "query",
-                        "description": "How many documents to leave out before the first one given",
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64",
-                            "default": 0
-                        }
-                    },
                     {
                         "name": "OCS-APIRequest",
                         "in": "header",
@@ -8574,7 +8588,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "A part of the documents, how many there are in all, and how many of each type, team and year the other two filters leave",
+                        "description": "A part of the documents, how many there are in all, and how many of each type, team and year the other filters leave",
                         "content": {
                             "application/json": {
                                 "schema": {

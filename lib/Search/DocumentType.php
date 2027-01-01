@@ -69,9 +69,13 @@ class DocumentType {
 
 	/** $text in letters without accents and digits alone, a space around each word and each end of a line, without articles nor «copia de». */
 	private static function plain(#[\SensitiveParameter] string $text): string {
-		// A name written on a Mac has its accents apart, as marks.
-		$text = strtr((string)preg_replace('/\p{Mn}/u', '', $text), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n', 'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U', 'Ñ' => 'N']);
-		$text = (string)preg_replace(['/[^A-Za-z0-9\n]+/', '/ *\n */'], [' ', " \n "], "\n$text\n");
+		$text = (string)preg_replace(['/[^A-Za-z0-9\n]+/', '/ *\n */'], [' ', " \n "], "\n" . self::unaccented($text) . "\n");
 		return (string)preg_replace(['/ (?:el|la|los|las|su|sus|un|una)(?= )/i', '/ (?:copia|borrador|version final) de(?= )/i'], '', $text);
+	}
+
+	/** $text without the accents of its letters. */
+	public static function unaccented(#[\SensitiveParameter] string $text): string {
+		// A name written on a Mac has its accents apart, as marks.
+		return strtr((string)preg_replace('/\p{Mn}/u', '', $text), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n', 'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U', 'Ñ' => 'N']);
 	}
 }
