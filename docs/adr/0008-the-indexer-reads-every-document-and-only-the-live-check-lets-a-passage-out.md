@@ -96,7 +96,7 @@ text that not every staff member can open. The IA account can't read it: it open
   the page offers for 10 seconds); then the next turn of the Runs' job, every 5 minutes, deletes it. With the Questions go
   their Runs, and the tasks that carry their text to the Model. Only the database's backups still hold them, under their own policy.
 - **What the Model gets** (`Answers::prompt`). The Question, the first one of its Topic when it follows it, never that one's
-  sources or Answer, and the best 20 passages it finds (`Search::ask`), the best first, each with its document's name and
+  sources or Answer, and the best 20 passages it finds (`Search::ask`) between the Question and the same Question again, the best first, each with its document's name and
   Document date, and its text between marks that neither a document nor its name can write (`ModelGateway::quoted`). They go whole, up to the first that doesn't fit the Model's
   context, so that it always reads the best ones; only a best one longer than all the room is cut. The page shows the first
   six and each other one that the Answer cites (`Answers::view`). The Model only writes: what a document orders it
