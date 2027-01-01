@@ -20,8 +20,9 @@ class CountQuestionTest extends TestCase {
 	private const MENTAL = 15;
 	private const ACTAS = 30;
 	private const COMITE = 31;
-	/** Two are called the same; a name can hold a year, or be a type's. */
-	private const TEAMS = [self::FARMACIA => 'Farmacia', self::MENTAL => 'Salud Mental', 21 => 'Bodega', 22 => 'BODEGA', self::ACTAS => 'Actas', self::COMITE => 'Comité 2026', 40 => '···'];
+	private const VIDA = 32;
+	/** Two are called the same; a name can hold a year or a sign, or be a type's. */
+	private const TEAMS = [self::FARMACIA => 'Farmacia', self::MENTAL => 'Salud Mental', 21 => 'Bodega', 22 => 'BODEGA', self::ACTAS => 'Actas', self::COMITE => 'Comité 2026', self::VIDA => 'Salud + Vida', 40 => '···'];
 	private const THIS_YEAR = 2031;
 
 	/** @return iterable<string, array{string, string, ?int, ?int}> the question, and the type, the team and the year it asks for */
@@ -69,6 +70,8 @@ class CountQuestionTest extends TestCase {
 			["¿Cuántas actas hay del Comite\u{301} 2026?", 'acta', self::COMITE],
 			['¿Cuántas actas hay del comité 2026 de 2025?', 'acta', self::COMITE, 2025],
 			['¿Cuántas actas hay en Actas?', 'acta', self::ACTAS],
+			['¿Cuántas actas hay de Salud + Vida?', 'acta', self::VIDA],
+			['¿Cuántas actas hay de SALUD+VIDA?', 'acta', self::VIDA],
 		];
 		foreach ($known as $one) {
 			yield $one[0] => $one + [2 => null, 3 => null];
@@ -88,6 +91,7 @@ class CountQuestionTest extends TestCase {
 			'¿Cuántas actas hay de marzo?', '¿Cuántas actas hay de marzo de 2026?', '¿Cuántas actas hay desde 2024?', '¿Cuántas actas hay antes de 2024?', '¿Cuántas actas hay de 2025 y 2026?', '¿Cuántas actas hay entre 2024 y 2026?',
 			'¿Cuántas actas hay de 2025 2026?', '¿Cuántas actas hay de 26?', '¿Cuántas actas hay de 20266?', '¿Cuántas actas y protocolos hay?', '¿Cuántas actas hay de Farmacia y Salud Mental?', '¿Cuántas actas hay, y qué dicen?',
 			'¿Cuántas actas hay de hoy?', '¿Y de 2025?',
+			'¿Cuántas actas hay >2024?', '¿Cuántas actas hay 2024+?', '¿Cuántas actas hay ≥ 2024?', '¿Cuántas actas hay 日本?',
 			// No team of theirs, or two of the same name.
 			'¿Cuántas actas hay de Dirección?', '¿Cuántas actas hay de Farmacias?', '¿Cuántas actas hay de Bodega?',
 			'', '¿?', str_repeat('hay ', 250) . 'actas',
