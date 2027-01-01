@@ -220,7 +220,7 @@ final class DocumentListTest extends IndexTestCase {
 		self::assertSame([['otro', false], ['protocolo' => 1, 'otro' => 1]], self::typed(self::$medico, $file));
 
 		self::asDelegatedAdmin(self::$direccion, static function () use ($file): void {
-			self::assertSame(['status' => 200, 'data' => ['before' => null]], self::correct(self::$directora, $file, 'acta'));
+			self::assertSame(['status' => 200, 'data' => ['before' => null]], self::correctType(self::$directora, $file, 'acta'));
 			foreach ([self::$directora, self::$medico] as $person) {
 				self::assertSame([['acta', true], ['acta' => 1, 'protocolo' => 1]], self::typed($person, $file));
 				self::assertEachCountIsItsLists($person);
@@ -239,15 +239,15 @@ final class DocumentListTest extends IndexTestCase {
 			self::atNight();
 			self::assertSame($acta, self::typed(self::$medico, $file), 'with the index built again');
 
-			self::assertSame(['before' => 'acta'], self::correct(self::$directora, $file, 'protocolo')['data']);
-			self::assertSame(['before' => 'protocolo'], self::correct(self::$directora, $file, 'acta')['data'], 'undone');
+			self::assertSame(['before' => 'acta'], self::correctType(self::$directora, $file, 'protocolo')['data']);
+			self::assertSame(['before' => 'protocolo'], self::correctType(self::$directora, $file, 'acta')['data'], 'undone');
 			self::assertSame($acta, self::typed(self::$medico, $file));
-			self::assertSame(['before' => 'acta'], self::correct(self::$directora, $file, null)['data']);
+			self::assertSame(['before' => 'acta'], self::correctType(self::$directora, $file, null)['data']);
 			self::assertSame([['informe', false], ['protocolo' => 1, 'informe' => 1]], self::typed(self::$medico, $file), 'what the rules say');
-			self::assertSame(['before' => null], self::correct(self::$directora, $file, null)['data'], 'there was none to take back');
+			self::assertSame(['before' => null], self::correctType(self::$directora, $file, null)['data'], 'there was none to take back');
 
 			// What the rules say today is a correction too.
-			self::correct(self::$directora, $file, 'informe');
+			self::correctType(self::$directora, $file, 'informe');
 			self::transfer(self::$directora, 'MOVE', self::$put[0], self::FARMACIA . '/Acta 3.txt');
 			self::$put[0] = self::FARMACIA . '/Acta 3.txt';
 			self::indexJob();
@@ -270,14 +270,14 @@ final class DocumentListTest extends IndexTestCase {
 		self::protectedFolders(self::FARMACIA);
 		self::until(static fn (): bool => self::documentList(self::$medico)['count'] === 1, 'the folder is protected');
 
-		self::assertSame(403, self::correct(self::$medico, $file, 'informe')['status'], 'he only uses «IA»');
+		self::assertSame(403, self::correctType(self::$medico, $file, 'informe')['status'], 'he only uses «IA»');
 		self::asDelegatedAdmin(self::$personal, static function () use ($file, $others): void {
 			foreach ($others as $which => [$person, $other]) {
-				self::assertSame(['status' => 404, 'data' => ['message' => 'No encontramos ese documento, o ya no puedes abrirlo.']], self::correct($person, $other, 'informe'), $which);
+				self::assertSame(['status' => 404, 'data' => ['message' => 'No encontramos ese documento, o ya no puedes abrirlo.']], self::correctType($person, $other, 'informe'), $which);
 			}
-			self::assertSame(['status' => 422, 'data' => ['message' => 'Ese tipo de documento no existe.']], self::correct(self::$medico, $file, 'minuta'));
+			self::assertSame(['status' => 422, 'data' => ['message' => 'Ese tipo de documento no existe.']], self::correctType(self::$medico, $file, 'minuta'));
 			self::assertSame([], self::rows('ia_corrected_types'), 'a refusal keeps nothing');
-			self::assertSame(200, self::correct(self::$medico, $file, 'informe')['status']);
+			self::assertSame(200, self::correctType(self::$medico, $file, 'informe')['status']);
 		});
 		self::assertSame([['informe', true], ['acta' => 1, 'informe' => 1]], self::typed(self::$directora, $file));
 	}
@@ -293,7 +293,7 @@ final class DocumentListTest extends IndexTestCase {
 		$stay = array_slice($files, 0, 4);
 		self::asDelegatedAdmin(self::$direccion, static function () use ($files): void {
 			foreach ($files as $file) {
-				self::assertSame(200, self::correct(self::$directora, $file, 'acta')['status']);
+				self::assertSame(200, self::correctType(self::$directora, $file, 'acta')['status']);
 			}
 		});
 		self::migrate('000400Date20270101010000');
@@ -396,7 +396,7 @@ final class DocumentListTest extends IndexTestCase {
 	}
 
 	/** @return array{status: int, data: mixed} what $person is answered when they say that the document $file is of $type, or of none with null */
-	private static function correct(string $person, int $file, ?string $type): array {
+	private static function correctType(string $person, int $file, ?string $type): array {
 		return self::ocs($person, 'PUT', self::TYPE_OF . $file, ['type' => $type]);
 	}
 

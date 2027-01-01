@@ -52,7 +52,7 @@ async function choose(page, label, option) {
 async function correct(page, name, label) {
 	await typeOf(page, name).click()
 	const save = saved(page, CORRECTION)
-	await asking(page, () => page.getByRole('option', { name: label, exact: true }).click())
+	await asking(page, () => page.getByRole('option').filter({ hasText: label }).click())
 	return save
 }
 
