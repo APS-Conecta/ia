@@ -84,6 +84,8 @@ class DocumentListFile {
 	 * @param list<string> $texts
 	 */
 	private static function texts(array $texts, int $look = 0): string {
+		// A sheet reads «_x0041_» as the code of an «A»: the first «_» is written as its own code, «_x005F_».
+		$texts = preg_replace('/_(?=x[0-9A-Fa-f]{4}_)/', '_x005F_', $texts);
 		// A character that XML can't hold, with which no program would open the file, becomes U+FFFD, and then goes.
 		return implode('', array_map(static fn (string $text): string => "<c s=\"$look\" t=\"inlineStr\"><is><t xml:space=\"preserve\">"
 			. str_replace("\u{FFFD}", '', htmlspecialchars($text, ENT_XML1 | ENT_SUBSTITUTE | ENT_DISALLOWED, 'UTF-8')) . '</t></is></c>', $texts));
