@@ -40,8 +40,8 @@ Cada fila es una forma de buscar:
 Cada columna es algo que se busca: el documento correcto (`document`) o el pasaje correcto (`passage`). Así se lee `actas, passage 12 / 30 / 45 of 64`, un ejemplo inventado, de 64 preguntas:
 
 - en 12, el pasaje correcto es el primero;
-- en 30, está entre los 6 primeros, los que recibe el modelo;
-- en 45, está entre los 20 primeros, los que recibirá con APS-Conecta/ia#318.
+- en 30, está entre los 6 primeros, los que muestra la página;
+- en 45, está entre los 20 primeros, los que recibe el modelo.
 
 El documento correcto cuenta desde el primero de sus pasajes, aunque no sea el que responde. Las leyes tienen dos números, el primero y los 6 primeros. Una diferencia de una o dos preguntas es ruido.
 

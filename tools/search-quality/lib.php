@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../lib/Search/Search.php';
 
-/** The embedding model's tag, the first six passages the Model gets (spec ia#208), and the 20 of spec ia#309. */
+/** The embedding model's tag, the first six passages, which the page shows (spec ia#208), and the first 20, which the Model gets (spec ia#309). */
 const EMBEDDING_MODEL = 'bge-m3';
 const TOP = 6;
 const MOST = 20;

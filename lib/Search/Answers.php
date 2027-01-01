@@ -34,14 +34,17 @@ use OCP\TaskProcessing\Task;
  * - **When.** At once, as a manual Review: the sources are answered without waiting for it. A Question with no source
  *   asks the Model nothing. After a failed attempt it waits until the Model has answered again, however long, so that an
  *   outage spends one attempt.
- * - **From what.** The Question's Answer sources alone, read again as its person if the ask had to wait; when they can't
- *   open one any more, the Run ends without an Answer. A follow-up goes with the Question that opened its Topic, never
- *   with that one's sources or Answer. Their text goes between marks that no document can write
- *   (ModelGateway::quoted).
- * - **What is kept.** The Model's statements, each with the numbers of its sources; a number of no source is dropped.
+ * - **From what.** The best passages that the Question finds, whole, as many as fit the Model (prompt), read again as its
+ *   person if the ask had to wait; when they can't open one any more, the Run ends without an Answer. A follow-up goes
+ *   with the Question that opened its Topic, never with that one's sources or Answer. Their text goes between marks that
+ *   no document can write (ModelGateway::quoted).
+ * - **What is kept.** The Model's statements, each with the numbers of its sources; a number of none that it read is dropped.
+ * - **What shows.** The first SHOWN passages that its person can open, and each other one that the Answer or its note
+ *   cites; there a source's number is its place among those (view).
  * - **Which wins.** The newest source, by its Document date: the Model is told so, and to end with what an older one said.
  *   That shows as the note, and marks the documents of the two, only when their dates bear it out; it is left out otherwise.
- * - **Who sees it.** The person who asked, while they can open every source as it was read: it is checked each time.
+ * - **Who sees it.** The person who asked, while they can open every passage that the Model read, shown or not, as it was
+ *   read: it is checked each time. One that shows but didn't fit the Model takes no Answer away. Nothing tells which is gone.
  * - **Until when.** A Topic is deleted whole, with its Runs and the tasks that carry its text (forget): 90 days after its
  *   last Question, with its person's account, or once they erased it and the moment to bring it back is over.
  *
@@ -53,6 +56,8 @@ use OCP\TaskProcessing\Task;
 class Answers implements Kind {
 	use TTransactional;
 
+	/** The passages the page shows at least, when the Question finds as many (spec ia#208). */
+	private const SHOWN = 6;
 	/** Seconds in which an erased Topic can come back: the page offers «Deshacer» for 10, and a request can be slow. */
 	private const UNDO = 60;
 	/** What the Model writes when the sources don't answer. */
@@ -108,12 +113,15 @@ class Answers implements Kind {
 		$opening = $topic === null ? null : $this->opening($userId, $topic);
 		$searched = Search::words($question, $opening?->getQuestion());
 		$passages = $this->search->ask($userId, $searched);
+		[$prompt, $read] = self::prompt($question, $opening?->getQuestion(), $passages);
+		$passages = array_slice($passages, 0, max($read, self::SHOWN));
 		$asked = new Question();
 		$asked->setUserId($userId);
 		$asked->setQuestion($question);
 		$asked->setSearched($searched);
 		$asked->setTopic($topic);
-		$asked->setSources(json_encode(array_map(static fn (array $passage): array => ['fileId' => $passage['fileId'], 'position' => $passage['position'], 'etag' => $passage['etag']], $passages), JSON_THROW_ON_ERROR));
+		$asked->setSources(json_encode(array_map(static fn (array $passage, int $at): array => ['fileId' => $passage['fileId'], 'position' => $passage['position'], 'etag' => $passage['etag']]
+			+ ($at < $read ? [] : ['read' => false]), $passages, array_keys($passages)), JSON_THROW_ON_ERROR));
 		$asked->setAskedAt($this->time->getTime());
 		$run = $this->atomic(function () use ($asked, $passages, $topic, $userId): ?Run {
 			if ($topic !== null) {
@@ -123,7 +131,7 @@ class Answers implements Kind {
 			return $passages === [] ? null : $this->open($asked, $userId);
 		}, $this->db);
 		if ($run !== null) {
-			$this->steps->ask($run, self::prompt($question, $opening?->getQuestion(), $passages));
+			$this->steps->ask($run, $prompt);
 		}
 		return $this->view($asked, $run, $passages);
 	}
@@ -212,12 +220,12 @@ class Answers implements Kind {
 			return;
 		}
 		$question = $this->questions->byId((int)$run->getTarget());
-		$sources = self::sources($question);
-		$passages = $this->search->again($question->getUserId(), $sources);
-		if (count($passages) === count($sources)) {
+		$read = self::read($question);
+		$passages = $this->search->again($question->getUserId(), $read);
+		if (count($passages) === count($read)) {
 			$topic = $question->getTopic();
 			$opening = $topic === null ? null : $this->questions->byId($topic)->getQuestion();
-			$this->steps->ask($run, self::prompt($question->getQuestion(), $opening, $passages));
+			$this->steps->ask($run, self::prompt($question->getQuestion(), $opening, $passages)[0]);
 			return;
 		}
 		$run->setState(Run::DONE);
@@ -230,7 +238,7 @@ class Answers implements Kind {
 			return;
 		}
 		$question = $this->questions->byId((int)$run->getTarget());
-		$statements = self::statements((string)($task->getOutput()['output'] ?? ''), count(self::sources($question)));
+		$statements = self::statements((string)($task->getOutput()['output'] ?? ''), count(self::read($question)));
 		if ($error !== null || $statements === null) {
 			$this->steps->failed($run, $error ?? 'El modelo respondió vacío.');
 			return;
@@ -301,36 +309,48 @@ class Answers implements Kind {
 		return $this->runs->insert($run);
 	}
 
-	/** @return list<array{fileId: int, position: int, etag: string}> */
+	/** @return list<array{fileId: int, position: int, etag: string, read?: false}> */
 	private static function sources(Question $question): array {
 		return json_decode($question->getSources(), true, flags: JSON_THROW_ON_ERROR);
 	}
 
+	/** @return list<array{fileId: int, position: int, etag: string}> those that the Model reads, the first of sources() */
+	private static function read(Question $question): array {
+		return array_filter(self::sources($question), static fn (array $source): bool => $source['read'] ?? true);
+	}
+
 	/**
-	 * $question with $passages, those of its sources that its person can open now, and its Answer when they are all there.
+	 * $question with those of $passages that show, and its Answer when all that the Model read are there.
 	 *
-	 * @param list<IaPassage> $passages
+	 * @param array<int, IaPassage> $passages those of its sources that its person can open now, each at its place among them
 	 * @return IaQuestion
 	 */
 	private function view(Question $question, ?Run $run, array $passages): array {
-		$sources = count(self::sources($question));
+		$read = self::read($question);
 		$ahead = null;
 		$state = match (true) {
-			$sources === 0 => 'none',
-			$run === null, count($passages) < $sources, $run->getState() === Run::DONE && $question->getAnswer() === null => 'gone',
+			$read === [] => 'none',
+			$run === null, array_diff_key($read, $passages) !== [], $run->getState() === Run::DONE && $question->getAnswer() === null => 'gone',
 			default => $run->getState(),
 		};
 		if ($state === Run::WORKING) {
 			$ahead = $this->model->ahead((int)$run->getTaskId());
 			$state = $ahead === null ? Run::WORKING : Run::WAITING;
 		}
-		[$statements, $note, $passages] = self::noted($state === Run::DONE ? json_decode((string)$question->getAnswer(), true, flags: JSON_THROW_ON_ERROR) : [], $passages);
+		$written = $state === Run::DONE ? json_decode((string)$question->getAnswer(), true, flags: JSON_THROW_ON_ERROR) : [];
+		[$statements, $note, $passages] = self::noted($written, $passages);
+		// A note is of all that the Model cites: the newest source too, which it needn't name as its own.
+		$cited = array_merge(...array_column($note === null ? $statements : $written, 'sources'));
+		$first = array_slice(array_keys($passages), 0, self::SHOWN);
+		$shown = array_filter($passages, static fn (int $at): bool => in_array($at, $first, true) || in_array($at + 1, $cited, true), ARRAY_FILTER_USE_KEY);
+		$places = array_flip(array_keys($shown));
+		$placed = static fn (array $statement): array => ['text' => $statement['text'], 'sources' => array_map(static fn (int $source): int => $places[$source - 1] + 1, $statement['sources'])];
 		return [
 			'id' => $question->getId(),
 			'question' => $question->getQuestion(),
 			'searched' => $question->getSearched(),
-			'passages' => $passages,
-			'answer' => ['state' => $state, 'ahead' => $ahead, 'statements' => $statements, 'note' => $note],
+			'passages' => array_values($shown),
+			'answer' => ['state' => $state, 'ahead' => $ahead, 'statements' => array_map($placed, $statements), 'note' => $note === null ? null : $placed($note)],
 		];
 	}
 
@@ -340,8 +360,8 @@ class Answers implements Kind {
 	 * no note, no mark and none of its sources; what it says stays only if it is the whole Answer.
 	 *
 	 * @param list<IaStatement> $statements
-	 * @param list<IaPassage> $passages all the sources, when there are statements
-	 * @return array{list<IaStatement>, ?IaStatement, list<IaPassage>}
+	 * @param array<int, IaPassage> $passages all that the Model read, when there are statements
+	 * @return array{list<IaStatement>, ?IaStatement, array<int, IaPassage>}
 	 */
 	private static function noted(#[\SensitiveParameter] array $statements, #[\SensitiveParameter] array $passages): array {
 		foreach ($statements as $at => ['text' => $text, 'sources' => $sources]) {
@@ -392,25 +412,29 @@ class Answers implements Kind {
 	}
 
 	/**
-	 * The sources go last, the best first and each with its date, cut to an equal share of what fits the Model beside the
-	 * rest and its answer.
+	 * The sources go last, the best first and each with its date, whole, up to the first that doesn't fit the Model beside
+	 * the rest and its answer. Only one longer than all the room is cut, when it is the best: a Question never goes with none.
 	 *
 	 * @param list<IaPassage> $passages
+	 * @return array{string, int} the prompt, and how many of $passages it has
 	 */
-	private static function prompt(#[\SensitiveParameter] string $question, #[\SensitiveParameter] ?string $opening, #[\SensitiveParameter] array $passages): string {
+	private static function prompt(#[\SensitiveParameter] string $question, #[\SensitiveParameter] ?string $opening, #[\SensitiveParameter] array $passages): array {
 		$dates = new IntlDateFormatter('es_CL', IntlDateFormatter::LONG, IntlDateFormatter::NONE, 'UTC', null, "d 'de' MMMM 'de' yyyy");
-		$written = static function (int $share) use ($question, $opening, $passages, $dates): string {
-			$prompt = self::PROMPT;
-			if ($opening !== null) {
-				$prompt .= "\n\nPregunta anterior, que da el tema: «" . ModelGateway::quotedLine($opening) . '»';
+		$prompt = self::PROMPT;
+		if ($opening !== null) {
+			$prompt .= "\n\nPregunta anterior, que da el tema: «" . ModelGateway::quotedLine($opening) . '»';
+		}
+		$prompt .= "\n\nPregunta: «" . ModelGateway::quotedLine($question) . '»';
+		foreach ($passages as $index => $passage) {
+			$heading = "\n\nFuente " . ($index + 1) . ', del ' . $dates->format(new DateTimeImmutable($passage['date'], new DateTimeZone('UTC'))) . "\n<<<\n";
+			$text = ModelGateway::quoted($passage['quote']);
+			$room = ModelGateway::room("$prompt$heading\n>>>");
+			if ($index > 0 && mb_strlen($text) > $room) {
+				return [$prompt, $index];
 			}
-			$prompt .= "\n\nPregunta: «" . ModelGateway::quotedLine($question) . '»';
-			foreach ($passages as $index => $passage) {
-				$prompt .= "\n\nFuente " . ($index + 1) . ', del ' . $dates->format(new DateTimeImmutable($passage['date'], new DateTimeZone('UTC'))) . "\n<<<\n" . mb_substr(ModelGateway::quoted($passage['quote']), 0, $share) . "\n>>>";
-			}
-			return $prompt;
-		};
-		return $written(intdiv(ModelGateway::room($written(0)), count($passages)));
+			$prompt .= $heading . mb_substr($text, 0, $room) . "\n>>>";
+		}
+		return [$prompt, count($passages)];
 	}
 
 	/**

@@ -11,10 +11,11 @@ use OCP\AppFramework\Db\Entity;
 
 /**
  * A Question of «Buscar en documentos», for the person who asked it alone (ADR 0008): what they asked, the words that
- * were searched, its Answer sources as JSON, a list of {fileId, position, etag}, and its Answer as JSON, null until it is
- * written. Never the text of a source. A follow-up has the id of the Question that opened its Topic, which has none.
- * That one answers for the whole Topic: its askedAt is when the last of them was asked, and its erasedAt when the
- * person erased it, null while they have not.
+ * were searched, its sources as JSON, and its Answer as JSON, null until it is written, which numbers them from 1. The
+ * sources are a list of {fileId, position, etag}, the best first: the Passages that the Model reads and, when those are
+ * fewer than the page shows, the rest of what it shows, each with `read` false. Never the text of a source. A follow-up
+ * has the id of the Question that opened its Topic, which has none. That one answers for the whole Topic: its askedAt is
+ * when the last of them was asked, and its erasedAt when the person erased it, null while they have not.
  *
  * @method string getUserId()
  * @method void setUserId(string $userId)

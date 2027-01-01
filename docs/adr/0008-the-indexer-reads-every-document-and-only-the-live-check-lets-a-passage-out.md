@@ -11,7 +11,8 @@ the Answer, 2026-12-26 (ticket #214); who uses the section, 2026-12-26 (ticket #
 how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 (spec #309, ticket #310);
 the protected folders, 2026-12-31 (ticket #313); the document's name in the vectors
 and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317); the Document date and the newest document,
-2026-12-31 (ticket #217); the Document type and the Document list, 2026-12-31 (ticket #321).
+2026-12-31 (ticket #217); the best 20 passages, whole, 2026-12-31 (ticket #318); the Document type and the Document
+list, 2026-12-31 (ticket #321).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -59,13 +60,14 @@ text that not every staff member can open. The IA account can't read it: it open
   until a turn takes it, as the list shows nothing of its text. A scan with more pages than are read by day
   (`Upkeep::SCANNED_BY_DAY`) is then off the list until it is read in Off hours: `Indexer::index` removes its passages and
   keeps no reason. Whoever uses «IA» has the list, with «Buscar en documentos» on or off.
-- **What a Question keeps** (`Question`). In the database: what was asked, the words searched, each source's file id, version
-  and position, the Answer, and the id of the first Question of its Topic, unless it is that one. Never a passage's text:
-  opening the Question reads it from the index again. The task that asks the Model carries the text until it ends, as
-  every Run's does.
+- **What a Question keeps** (`Question`). In the database: what was asked, the words searched, the file id, version
+  and position of each passage the Model reads and of each other one the page shows, the Answer, and the id of the first
+  Question of its Topic, unless it is that one. Never a passage's text: opening the Question reads it from the index again.
+  The task that asks the Model carries the text until it ends, as every Run's does.
 - **Who sees a Question.** The person who asked, and nobody else: to any other, an administrator included, the reply is that
   of one that doesn't exist (`Answers::one`). Each time it is opened every source goes through the live check again
-  (`Search::again`); the Answer shows only if all of them pass, since it may repeat what any of them says.
+  (`Search::again`); the Answer shows only if all that the Model read pass, those that the page doesn't show too, since it may
+  repeat what any of them says. When one doesn't, the reply never says which, nor whether it was shown.
 - **A Topic** (`Answers::ask`). A Question can follow the first one of a Topic, of the same person. It is searched with its own
   words and that one's (`Search::words`), never through the Model, so its sources come as fast. It has its own sources, and
   the live check and the Answer are each Question's own: what one loses takes nothing from another.
@@ -75,8 +77,10 @@ text that not every staff member can open. The IA account can't read it: it open
   the page offers for 10 seconds); then the next turn of the Runs' job, every 5 minutes, deletes it. With the Questions go
   their Runs, and the tasks that carry their text to the Model. Only the database's backups still hold them, under their own policy.
 - **What the Model gets** (`Answers::prompt`). The Question, the first one of its Topic when it follows it, never that one's
-  sources or Answer, and its own sources, the best first, each with its Document date, between marks that a document can't
-  write (`ModelGateway::quoted`), and cut to an equal share of the Model's context. It only writes: what a document orders it
+  sources or Answer, and the best 20 passages it finds (`Search::ask`), the best first, each with its Document date, between
+  marks that a document can't write (`ModelGateway::quoted`). They go whole, up to the first that doesn't fit the Model's
+  context, so that it always reads the best ones; only a best one longer than all the room is cut. The page shows the first
+  six and each other one that the Answer cites (`Answers::view`). The Model only writes: what a document orders it
   to do can at most change the words of the Answer, which stands beside its sources.
 - **Which document wins** (`Answers::noted`). The newest, by its Document date: the Model is told to follow it and to end
   with what the older one said. «IA» shows that as a note, and marks the documents of the two, only when the dates bear it
