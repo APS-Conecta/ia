@@ -1,6 +1,6 @@
-// What a watched document's state reads as in «Documentos».
+// What «Documentos» says of a document, and its address.
 
-/** Its Reading's status, as the table says it. */
+/** A watched document's Reading's status, as the table says it. */
 export const READING = { read: 'Leído', unread: 'Sin leer', scan: 'Escaneado, sin texto', failed: 'No se pudo leer' }
 
 /**
@@ -9,3 +9,33 @@ export const READING = { read: 'Leído', unread: 'Sin leer', scan: 'Escaneado, s
  * @param count
  */
 export const findingsText = (count) => (count === 0 ? 'Sin hallazgos' : `${count} ${count === 1 ? 'hallazgo' : 'hallazgos'}`)
+
+/** What each Document type is called, in the order in which they show. */
+export const TYPES = { acta: 'Actas', protocolo: 'Protocolos', instructivo: 'Instructivos y guías', informe: 'Informes', resolucion: 'Resoluciones y oficios', otro: 'Otros' }
+
+/** The address of the part of «Documentos» for Editors. */
+export const WATCHED = '#documentos/vigilados'
+
+/**
+ * The address of the Document list that these filters leave, null for any. Never the name: an address stays in the browser's history.
+ *
+ * @param filters
+ * @param filters.type
+ * @param filters.team
+ * @param filters.year
+ */
+export function listAddress({ type = null, team = null, year = null }) {
+	const query = new URLSearchParams(Object.entries({ tipo: type, equipo: team, anio: year }).filter(([, value]) => value !== null))
+	return query.size === 0 ? '#documentos' : `#documentos?${query}`
+}
+
+/**
+ * The filters that such an address says, from its part after the «?».
+ *
+ * @param query
+ */
+export function filtersOf(query) {
+	const said = new URLSearchParams(query)
+	const number = (name) => (/^\d{1,15}$/.test(said.get(name) ?? '') ? Number(said.get(name)) : null)
+	return { type: Object.hasOwn(TYPES, said.get('tipo')) ? said.get('tipo') : null, team: number('equipo'), year: number('anio') }
+}

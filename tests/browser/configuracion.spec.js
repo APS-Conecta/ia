@@ -182,8 +182,8 @@ test('«Configuración» shows its tabs once the server says the person administ
 	await test.step('staff for whom «Escriba Virtual» is off have nothing in it, and no way in', async () => {
 		await changeAnswer(page, ME, (data) => ({ ...data, admin: false, escriba: false, editorGroups: [{ id: 'editores', name: 'Editores' }] }))
 		await open(page)
-		// «Documentos» comes from the same answer.
-		await expect(page.getByRole('link', { name: 'Documentos', exact: true })).toBeVisible()
+		// «Acciones automáticas» comes from the same answer.
+		await expect(page.getByRole('link', { name: 'Acciones automáticas', exact: true })).toBeVisible()
 		await expect(page.locator('a[href="#configuracion"]')).toHaveCount(0)
 		await page.unroute(ME)
 	})

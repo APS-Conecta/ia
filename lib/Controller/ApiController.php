@@ -774,8 +774,9 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Documentos»: the documents the caller's Editor groups watch (their Bulletins' Sources and their
-	 * Automatic actions' folders) that the caller can open, each with its Reading and latest Review
+	 * The part of «Documentos» for Editors: the documents the caller's Editor groups watch (their
+	 * Bulletins' Sources and their Automatic actions' folders) that the caller can open, each with its
+	 * Reading and latest Review
 	 *
 	 * @param 'all'|'changed'|'expiring'|'findings' $filter Which: all, changed in the last week, expiring within 30 days or undated, or with findings
 	 * @return DataResponse<Http::STATUS_OK, IaDocuments, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
@@ -812,21 +813,25 @@ class ApiController extends OCSController {
 	 * The documents of the team folders that the caller can open, each with its type, its team and its date, and how many
 	 * there are: those that the filters leave, in parts of 50, the newest first
 	 *
+	 * The filters go in the body, so that no access log holds the name. `ofAnyType` are all that the filters other than the
+	 * type leave. `leftOut` are the folders «IA» doesn't read by itself among all that the caller can open now, whatever the filters.
+	 *
 	 * @param 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro'|null $type The type; without it, any
 	 * @param ?int $team The id of the team's folder; without it, any
 	 * @param ?int $year The year of the date; without it, any
+	 * @param string $name Words that are all in the document's name, whole or in part, whatever their capitals and accents; '' for any name
 	 * @param int $offset How many documents to leave out before the first one given
 	 * @return DataResponse<Http::STATUS_OK, IaDocumentList, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
-	 * 200: A part of the documents, how many there are in all, and how many of each type, team and year the other two filters leave
+	 * 200: A part of the documents, how many there are in all, and how many of each type, team and year the other filters leave
 	 * 422: No such type
 	 * 503: The suite's search doesn't answer, or no document was read yet
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
-	#[ApiRoute(verb: 'GET', url: '/api/v1/document-list')]
-	public function documentList(?string $type = null, ?int $team = null, ?int $year = null, int $offset = 0): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse($this->documentList->part($this->user(), $type, $team, $year, $offset)));
+	#[ApiRoute(verb: 'POST', url: '/api/v1/document-list')]
+	public function documentList(?string $type = null, ?int $team = null, ?int $year = null, #[\SensitiveParameter] string $name = '', int $offset = 0): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->documentList->part($this->user(), $type, $team, $year, $name, $offset)));
 	}
 
 	/**

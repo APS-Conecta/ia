@@ -371,10 +371,12 @@ namespace OCA\Ia;
  *
  * @psalm-type IaDocumentList = array{
  *     count: int,
+ *     ofAnyType: int,
  *     types: array{acta: int, protocolo: int, instructivo: int, informe: int, resolucion: int, otro: int},
  *     teams: list<array{id: int, name: string, count: int}>,
  *     years: list<array{year: int, count: int}>,
  *     documents: list<IaListedDocument>,
+ *     leftOut: list<string>,
  * }
  *
  * @psalm-type IaCarryOver = array{

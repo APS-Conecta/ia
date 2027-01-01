@@ -87,17 +87,10 @@ import GroupPicker from './GroupPicker.vue'
 import SearchFolders from './SearchFolders.vue'
 import { ocsGet, ocsPost, ocsPut, refusal } from './api.js'
 import { mdiRefresh } from './icons.js'
-import { OUTSIDE } from './page.js'
+import { number, OUTSIDE } from './page.js'
 
 /** Who may use the section while it is on. */
 const WHO = { all: 'Todos los que usan «IA»', some: 'Algunos grupos' }
-
-/**
- * $count with its thousands apart: «4.812», which Spanish by default writes «4812».
- *
- * @param count
- */
-const number = (count) => count.toLocaleString('es-CL', { useGrouping: 'always' })
 
 /**
  * «Configuración»'s «Buscar en documentos», for those who administer «IA»: «Carpetas», who uses it, how many of its documents are

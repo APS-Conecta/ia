@@ -105,6 +105,9 @@ function changeAnswer(page, pattern, change) {
 	})
 }
 
+/** Has the page take its person for an Editor, as the server would say it. */
+const asEditor = (page) => changeAnswer(page, /\/api\/v1\/me$/, (data) => ({ ...data, editorGroups: [{ id: 'editores', name: 'Editores' }] }))
+
 /** The Unix time $seconds as the page writes a date and time (reviews.js when), in the browser's locale and zone. */
 const shownAt = (page, seconds) => page.evaluate((at) => new Date(at * 1000).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }), seconds)
 
@@ -292,4 +295,4 @@ const DESTINATIONS = /\/api\/v1\/destinations$/
 /** The Meeting's live Transcript. */
 const transcript = (page) => page.getByRole('list', { name: 'Transcripción en vivo' })
 
-module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, OFFLINE, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, asked, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, inputs, listening, meetingStarted, menuItems, meter, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, select, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads, watchMicrophone }
+module.exports = { DESTINATION, DESTINATIONS, END, LOOK, MEETINGS, MICROPHONE_REFUSED, OFFLINE, PIECE, SPOKEN_WAV, SWITCH_FAILED, act, answered, asEditor, asked, back, begin, changeAnswer, end, endsAlone, expect, fill, go, hold, inputs, listening, meetingStarted, menuItems, meter, microphone, pick, piecePut, played, refuseMicrophone, allowMicrophone, refused, seconds, select, settled, shown, shownAt, shows, silence, start, test, timer, tone, transcript, uploads, watchMicrophone }
