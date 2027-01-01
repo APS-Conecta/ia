@@ -17,6 +17,6 @@ while (($line = fgets(STDIN)) !== false) {
 	$entry = json_decode($line, true);
 	$elastic = isset($entry['log.level']);
 	if ($elastic || (($entry['app'] ?? null) === 'ia' && $entry['level'] >= 2)) {
-		echo implode(' ', $elastic ? [$entry['@timestamp'], $entry['log.logger'] ?? '-', $entry['log.level'], $entry['message'] ?? ''] : [$entry['time'], 'ia', $entry['level'], $entry['message']]), "\n";
+		echo implode(' ', $elastic ? [$entry['@timestamp'], $entry['log.logger'], $entry['log.level'], $entry['message']] : [$entry['time'], 'ia', $entry['level'], $entry['message']]), "\n";
 	}
 }
