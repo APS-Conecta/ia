@@ -925,7 +925,7 @@ test('a person picks a folder for a question, its follow-up keeps it, and the pa
 			await expect(where(page)).toHaveText('Buscar en: todas mis carpetas')
 			await expect(where(page)).toHaveAttribute('aria-expanded', 'false')
 			await expect(page.getByRole('checkbox')).toHaveCount(0)
-			await ask(page, QUESTION)
+			await askServer(page, QUESTION)
 			await expect(sources(page)).toHaveCount(3)
 			await expect(leftOut(page)).toHaveText(says)
 			await expect(seeFolders(page), 'only for those who administer «IA»').toHaveCount(0)
@@ -942,7 +942,7 @@ test('a person picks a folder for a question, its follow-up keeps it, and the pa
 			await list.getByText(named(farmacia), { exact: true }).click()
 			await expect(list.getByRole('checkbox', { name: named(farmacia), exact: true })).toBeChecked()
 			await expect(where(page)).toHaveText('Buscar en: 1 carpeta')
-			await ask(page, QUESTION)
+			await askServer(page, QUESTION)
 			await expect(sources(page)).toHaveCount(1)
 			await expect(sources(page).getByText('reglamento de farmacia.txt', { exact: true })).toBeVisible()
 			await expect(leftOut(page)).toHaveText(says)
@@ -950,7 +950,7 @@ test('a person picks a folder for a question, its follow-up keeps it, and the pa
 
 		await test.step('a follow-up says its topic\'s folder and searches there', async () => {
 			await expect(page.getByText(`Buscar en: ${named(farmacia)}`, { exact: true })).toBeVisible()
-			await ask(page, FOLLOW_UP, next(page))
+			await askServer(page, FOLLOW_UP, next(page))
 			await expect(turn(page, FOLLOW_UP)).toBeFocused()
 			await expect(sources(turn(page, FOLLOW_UP))).toHaveCount(1)
 		})
@@ -958,7 +958,7 @@ test('a person picks a folder for a question, its follow-up keeps it, and the pa
 		await test.step('«Nueva pregunta» starts with all again, and 0 results say it too', async () => {
 			await startOver(page)
 			await expect(where(page)).toHaveText('Buscar en: todas mis carpetas')
-			await ask(page, 'xilófono')
+			await askServer(page, 'xilófono')
 			await expect(page.getByText('0 resultados en tus documentos', { exact: true })).toBeVisible()
 			await expect(leftOut(page)).toHaveText(says)
 		})

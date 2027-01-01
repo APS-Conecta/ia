@@ -6,6 +6,7 @@
 // so the page shows none whatever it is sent.
 
 const { expect } = require('@playwright/test')
+const { asEditor } = require('./escriba')
 const { DOCUMENTS, login, ocsAnswer, test } = require('./instance')
 
 /** «Para ti»'s answer. */
@@ -21,7 +22,8 @@ test('«Documentos» offers no Cargo filter and shows no Cargos', async ({ page,
 		documents: [{ ...named(7, 'protocolo-curaciones.txt', '2031-03-01'), folder: 'Protocolos', review: null, modifiedAt: 1_700_000_000 }],
 		counts: { all: 1, changed: 0, expiring: 0, findings: 0, cargo: 1 },
 	})))
-	await login(page, who, '#documentos')
+	await asEditor(page)
+	await login(page, who, '#documentos/vigilados')
 
 	const filters = page.getByRole('group', { name: 'Filtrar documentos' }).getByRole('button')
 	await expect(filters).toHaveText([/^Todos/, /^Nuevos y cambiados/, /^Por vencer/, /^Con hallazgos/])

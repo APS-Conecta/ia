@@ -7,9 +7,9 @@ declare(strict_types=1);
 namespace OCA\Ia\Tests\Seam;
 
 /**
- * «Documentos» (APS-Conecta/ia#15): an Editor's table of the documents their Editor group watches,
- * in its Bulletins' Sources and its Automatic actions' folders, each with its Reading and latest
- * Review, and a document's own view with the Bulletins it appears in.
+ * The part of «Documentos» for Editors (APS-Conecta/ia#15): the table of the documents their Editor
+ * group watches, in its Bulletins' Sources and its Automatic actions' folders, each with its Reading
+ * and latest Review, and a document's own view with the Bulletins it appears in.
  */
 final class DocumentsTest extends SeamTestCase {
 	private const API = '/apps/ia/api/v1';

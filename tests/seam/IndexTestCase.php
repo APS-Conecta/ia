@@ -194,7 +194,7 @@ abstract class IndexTestCase extends SeamTestCase {
 	 * @return array<string, mixed> the Document list that $filters leave $person
 	 */
 	protected static function documentList(string $person, array $filters = []): array {
-		$answer = self::ocs($person, 'GET', self::DOCUMENT_LIST . '?' . http_build_query($filters));
+		$answer = self::ocs($person, 'POST', self::DOCUMENT_LIST, $filters);
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
 		return $answer['data'];
 	}

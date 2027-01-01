@@ -16,6 +16,13 @@ export function openHere(event, hash) {
 	window.location.hash = hash
 }
 
+/**
+ * $count with its thousands apart: «4.812», which Spanish by default writes «4812».
+ *
+ * @param count
+ */
+export const number = (count) => count.toLocaleString('es-CL', { useGrouping: 'always' })
+
 /** What «Quién la usa» of each section says of whoever is outside «Quiénes usan «IA»». */
 export const OUTSIDE = 'Quien no está en «Quiénes usan «IA»», en «General», no tiene «IA» aunque elijas aquí uno de sus grupos.'
 
