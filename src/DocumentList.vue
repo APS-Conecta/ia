@@ -11,6 +11,9 @@
 				variant="secondary"
 				:disabled="documents.length === 0 || downloading"
 				@click="download">
+				<template #icon>
+					<NcIconSvgWrapper :path="mdiDownload" />
+				</template>
 				Descargar Excel
 			</NcButton>
 		</div>
@@ -150,7 +153,7 @@ import WatchedDocuments from './WatchedDocuments.vue'
 import { ocsPost, ocsPostBlob, ocsPut, refusal } from './api.js'
 import { fullDate } from './bulletins.js'
 import { listAddress, TYPES, WATCHED } from './documents.js'
-import { mdiFileDocumentOutline } from './icons.js'
+import { mdiDownload, mdiFileDocumentOutline } from './icons.js'
 import { number } from './page.js'
 import { folderName } from './search.js'
 
@@ -180,7 +183,7 @@ export default {
 	},
 
 	emits: ['open'],
-	setup: () => ({ CHOICES, TYPES, WATCHED, folderName, fullDate, generateUrl, listAddress, mdiFileDocumentOutline }),
+	setup: () => ({ CHOICES, TYPES, WATCHED, folderName, fullDate, generateUrl, listAddress, mdiDownload, mdiFileDocumentOutline }),
 	/**
 	 * list: the server's last answer; documents: those shown, of all the parts asked for; turn: once the last correction, or
 	 * «Ver más», is over; toast: the last «Deshacer»; downloading: whether an Excel file is on its way; gone: whether the page is closed.
