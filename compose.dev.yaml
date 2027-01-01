@@ -106,11 +106,10 @@ services:
     network_mode: none
     environment:
       READER_PART: parser
+    # None, as on the suite: after each file the parser ends every process in its container, and a check that starts at
+    # that moment makes it drop the file, so the supervisor answers 503 (#349).
     healthcheck:
-      test: ["CMD", "test", "-e", "/work/alive"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+      disable: true
 
   nextcloud:
     image: nextcloud:34-apache
