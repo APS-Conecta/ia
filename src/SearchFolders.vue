@@ -48,6 +48,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import { ocsGet, ocsPut, refusal } from './api.js'
 import { mdiFolderOutline, mdiLockOutline } from './icons.js'
+import { folderName } from './search.js'
 
 /**
  * «Carpetas»: the team folders the person can open, those «IA» uses and the Protected ones, each with who is responsible
@@ -83,7 +84,7 @@ export default {
 	},
 
 	methods: {
-		name: (folder) => folder.path.split('/').join(' / '),
+		name: (folder) => folderName(folder.path),
 
 		async change(folder) {
 			const protect = !folder.protected

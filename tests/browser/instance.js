@@ -14,7 +14,7 @@ const BASE = `http://localhost:${process.env.DEV_PORT || '8093'}`
 const COMPOSE = ['compose', '-f', path.join(__dirname, '..', '..', 'compose.dev.yaml'), '-p', process.env.DEV_PROJECT || 'ia-dev']
 /** «IA»'s page. */
 const IA = '/index.php/apps/ia/'
-/** «Documentos»' listing, whatever its filter. */
+/** The documents that an Editor's groups watch, whatever the filter. */
 const DOCUMENTS = /\/api\/v1\/documents\?filter=/
 /** What «Quién la usa» of each section says of a group outside «Quiénes usan «IA»». */
 const OUTSIDE = 'Quien no está en «Quiénes usan «IA»», en «General», no tiene «IA» aunque elijas aquí uno de sus grupos.'
@@ -129,6 +129,14 @@ async function download(who, path) {
 	return { status: response.status, body: Buffer.from(await response.arrayBuffer()) }
 }
 
+/** Puts $content at $who's file $name and reads it into the index; its file id. */
+async function indexed(who, name, content) {
+	await put(who, name, content)
+	const id = await fileId(who, name)
+	occ(['ia:index', String(id)])
+	return id
+}
+
 /** $data in the OCS envelope, as «IA»'s API answers, for a page.route stub's fulfil. */
 const ocsAnswer = (data) => ({ json: { ocs: { meta: { status: 'ok', statuscode: 200, message: 'OK' }, data } } })
 
@@ -160,6 +168,23 @@ async function destination(who, id) {
 	expect([200, 201], 'adding a Destination').toContain(added.status)
 }
 
+/** Makes the group $group with $who in it, and a team folder at each of $paths that it reads and writes in; their ids. */
+function teamFolders(who, group, paths) {
+	occ(['group:add', group])
+	occ(['group:adduser', group, who.uid])
+	return paths.map((path) => {
+		const id = occ(['groupfolders:create', path]).trim()
+		occ(['groupfolders:group', id, group, 'read', 'write'])
+		return id
+	})
+}
+
+/** Deletes what teamFolders() made: the team folders $ids, with all that is in them, and the group $group. */
+function removeTeamFolders(group, ids) {
+	ids.forEach((id) => occ(['groupfolders:delete', '--force', id]))
+	occ(['group:delete', group])
+}
+
 /** Opens «IA» at $hash afresh: a goto that only changes the hash keeps the page and asks nothing again. */
 async function open(page, hash = '') {
 	await page.goto('about:blank')
@@ -168,6 +193,30 @@ async function open(page, hash = '') {
 
 /** Whether the part of the page $selector names and the page's tabs fit the window with no sideways scroll. */
 const fits = (page, selector = 'main') => page.evaluate((selector) => [document.querySelector(selector), ...document.querySelectorAll('[role=tab]')].every((element) => element.getBoundingClientRect().right <= window.innerWidth && element.scrollWidth <= element.clientWidth + 1), selector)
+
+/** Presses Tab until $target has the focus, at most $limit times. */
+async function tabTo(page, target, limit = 25) {
+	for (let pressed = 0; pressed < limit; pressed++) {
+		if (await target.evaluate((element) => element === document.activeElement)) {
+			return
+		}
+		await page.keyboard.press('Tab')
+	}
+	await expect(target).toBeFocused()
+}
+
+/** The texts and controls under $selector that cover one another, as pairs; fails when there are none to look at. */
+function covered(page, selector) {
+	return page.evaluate((selector) => {
+		const parts = [...document.querySelectorAll(selector)].flatMap((root) => [...root.querySelectorAll('a, button, input, label, strong, blockquote, .ia-hint, .nc-chip')])
+			.filter((part) => part.getClientRects().length > 0)
+		if (parts.length === 0) {
+			throw new Error(`nothing to look at under ${selector}`)
+		}
+		const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+		return parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => !a.contains(b) && !b.contains(a) && over(a.getBoundingClientRect(), b.getBoundingClientRect())).map((b) => `${a.textContent.trim()} / ${b.textContent.trim()}`))
+	}, selector)
+}
 
 /** What «Estado» and «General» show beside one of their terms («Modelo de voz», «Libre» …). */
 const shown = (page, term) => page.locator('dt', { hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')
@@ -212,4 +261,4 @@ async function flip(page, label, address) {
 	return save
 }
 
-module.exports = { BASE, DOCUMENTS, IA, OUTSIDE, closeAndRemove, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, login, notice, occ, ocs, ocsAnswer, offered, open, person, put, remove, saved, shown, sidebar, test, tick, undo }
+module.exports = { BASE, DOCUMENTS, IA, OUTSIDE, closeAndRemove, covered, credentials, dav, destination, download, failedSignIns, fileId, fits, flip, folder, indexed, login, notice, occ, ocs, ocsAnswer, offered, open, person, put, remove, removeTeamFolders, saved, shown, sidebar, tabTo, teamFolders, test, tick, undo }

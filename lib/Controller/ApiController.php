@@ -774,8 +774,9 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Documentos»: the documents the caller's Editor groups watch (their Bulletins' Sources and their
-	 * Automatic actions' folders) that the caller can open, each with its Reading and latest Review
+	 * The part of «Documentos» for Editors: the documents the caller's Editor groups watch (their
+	 * Bulletins' Sources and their Automatic actions' folders) that the caller can open, each with its
+	 * Reading and latest Review
 	 *
 	 * @param 'all'|'changed'|'expiring'|'findings' $filter Which: all, changed in the last week, expiring within 30 days or undated, or with findings
 	 * @return DataResponse<Http::STATUS_OK, IaDocuments, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>
@@ -812,21 +813,25 @@ class ApiController extends OCSController {
 	 * The documents of the team folders that the caller can open, each with its type, its team and its date, and how many
 	 * there are: those that the filters leave, in parts of 50, the newest first
 	 *
+	 * The filters go in the body, so that no access log holds the name. `ofAnyType` are all that the filters other than the
+	 * type leave. `leftOut` are the folders «IA» doesn't read by itself among all that the caller can open now, whatever the filters.
+	 *
 	 * @param 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion'|'otro'|null $type The type; without it, any
 	 * @param ?int $team The id of the team's folder; without it, any
 	 * @param ?int $year The year of the date; without it, any
+	 * @param string $name Words that are all in the document's name, whole or in part, whatever their capitals and accents; '' for any name
 	 * @param int $offset How many documents to leave out before the first one given
 	 * @return DataResponse<Http::STATUS_OK, IaDocumentList, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
-	 * 200: A part of the documents, how many there are in all, and how many of each type, team and year the other two filters leave
+	 * 200: A part of the documents, how many there are in all, and how many of each type, team and year the other filters leave
 	 * 422: No such type
 	 * 503: The suite's search doesn't answer, or no document was read yet
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
-	#[ApiRoute(verb: 'GET', url: '/api/v1/document-list')]
-	public function documentList(?string $type = null, ?int $team = null, ?int $year = null, int $offset = 0): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse($this->documentList->part($this->user(), $type, $team, $year, $offset)));
+	#[ApiRoute(verb: 'POST', url: '/api/v1/document-list')]
+	public function documentList(?string $type = null, ?int $team = null, ?int $year = null, #[\SensitiveParameter] string $name = '', int $offset = 0): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->documentList->part($this->user(), $type, $team, $year, $name, $offset)));
 	}
 
 	/**
@@ -1318,23 +1323,45 @@ class ApiController extends OCSController {
 	 * At most 6. The question goes in the body, so that no access log holds it. It is kept for the caller alone with its
 	 * sources' files and places, never their text, and the Model is asked for its answer, which GET questions/{id} gives.
 	 *
-	 * A follow-up is searched with its own words and those of the question that opened its topic; `searched` says them.
+	 * A follow-up is searched with its own words and those of the question that opened its topic; `searched` says them. It
+	 * is searched in its topic's team folders too, and `folders` given with it are not looked at.
 	 *
 	 * @param string $question The question, in the caller's words, up to 1000 characters
 	 * @param ?int $topic The id of the caller's question that opened the topic this one follows; null opens another
+	 * @param ?list<int> $folders The ids of the team folders to look in, of those GET search/folders gives; null for all that the caller can open
 	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
 	 * 200: The question with its passages, each with its text, its file as the caller sees it, the version read, its place in it, whether the file was read from a scan and the document's date (YYYY-MM-DD), which is its file's when its text says none
 	 * 403: «Buscar en documentos» is off for the caller
-	 * 404: The same for a topic of another person's, for a question that follows another and for one that doesn't exist
+	 * 404: The same for a topic of another person's, for a question that follows another and for one that doesn't exist; and the same for any folder that is not among those the caller can pick, whatever the reason, and for one that doesn't exist
 	 * 422: The question is empty or too long
 	 * 503: Elasticsearch doesn't answer, or no document was read yet
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::SEARCH_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/search')]
-	public function search(#[\SensitiveParameter] string $question, ?int $topic = null): DataResponse {
-		return $this->searching(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question, $topic)), self::NO_QUESTION);
+	public function search(#[\SensitiveParameter] string $question, ?int $topic = null, ?array $folders = null): DataResponse {
+		$picked = $folders === null ? null : array_map(intval(...), array_values($folders));
+		// What isn't there is the topic given or, without one, a folder.
+		return $this->searching(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question, $topic, $picked)), $topic === null ? self::NO_TEAM_FOLDER : self::NO_QUESTION);
+	}
+
+	/**
+	 * The team folders the caller can pick for a question: those they can open and that «IA» uses, by path
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{folders: list<array{id: int, path: string}>}, array{}>|DataResponse<Http::STATUS_FORBIDDEN, array{message: string}, array{}>
+	 *
+	 * 200: The folders; neither the protected ones nor the «Recursos Humanos» folder
+	 * 403: «Buscar en documentos» is off for the caller
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/search/folders')]
+	public function searchFolders(): DataResponse {
+		return $this->searching(function (): DataResponse {
+			$used = $this->teamFolders->split($this->user())['used'];
+			return new DataResponse(['folders' => array_map(static fn (int $id, string $path): array => compact('id', 'path'), array_keys($used), $used)]);
+		});
 	}
 
 	/**
@@ -1346,6 +1373,10 @@ class ApiController extends OCSController {
 	 *
 	 * A done answer has a note when an older passage says otherwise than the newest one it cites, and only then those of the two
 	 * documents have an age.
+	 *
+	 * `folders` are the paths of its topic's team folders that the caller can still pick, or null when it was asked of all
+	 * that is theirs. `leftOut` are those of the folders «IA» doesn't read by itself among all that the caller can open now,
+	 * the same for every question: they say nothing of where an answer is.
 	 *
 	 * @param int $id The question's id
 	 * @return DataResponse<Http::STATUS_OK, IaQuestion, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>

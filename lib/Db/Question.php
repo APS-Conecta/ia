@@ -15,7 +15,8 @@ use OCP\AppFramework\Db\Entity;
  * sources are a list of {fileId, position, etag}, the best first: the Passages that the Model reads and, when those are
  * fewer than the page shows, the rest of what it shows, each with `read` false. Never the text of a source. A follow-up
  * has the id of the Question that opened its Topic, which has none. That one answers for the whole Topic: its askedAt is
- * when the last of them was asked, and its erasedAt when the person erased it, null while they have not.
+ * when the last of them was asked, its erasedAt when the person erased it, null while they have not, and its folders the
+ * team folders picked for the Topic, a list of ids as JSON, null for all that is the person's.
  *
  * @method string getUserId()
  * @method void setUserId(string $userId)
@@ -32,6 +33,8 @@ use OCP\AppFramework\Db\Entity;
  * @method int getAskedAt()
  * @method void setAskedAt(int $askedAt)
  * @method int|null getErasedAt()
+ * @method string|null getFolders()
+ * @method void setFolders(?string $folders)
  */
 class Question extends Entity {
 	// Null until set: Entity writes only the fields a setter changed.
@@ -43,6 +46,7 @@ class Question extends Entity {
 	protected ?string $answer = null;
 	protected ?int $askedAt = null;
 	protected ?int $erasedAt = null;
+	protected ?string $folders = null;
 
 	public function __construct() {
 		$this->addType('topic', 'integer');

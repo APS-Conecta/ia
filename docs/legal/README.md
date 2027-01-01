@@ -2,7 +2,7 @@
 
 Status: **drafts for review. Nothing here is legal advice or a sign-off.**
 
-The package covers «IA», the app that reviews documents and writes Bulletins with the suite's local Model (APS-Conecta/gestion-aio#164). Each file has a part for «IA» and, after it, a part for «Escriba Virtual», the section of «IA» that records Meetings and writes their Actas (APS-Conecta/ia#68).
+The package covers «IA», the app that reviews documents, writes Bulletins and answers Questions about the documents («Buscar en documentos») with the suite's local Model (APS-Conecta/gestion-aio#164). Each file has a part for «IA» and, after it, a part for «Escriba Virtual», the section of «IA» that records Meetings and writes their Actas (APS-Conecta/ia#68).
 
 | File | For | What it is |
 |---|---|---|

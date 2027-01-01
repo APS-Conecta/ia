@@ -6,6 +6,7 @@
 // without asking the Model.
 
 const { expect } = require('@playwright/test')
+const { asEditor } = require('./escriba')
 const { DOCUMENTS, login, ocsAnswer, test } = require('./instance')
 
 /** One Review's report. */
@@ -90,7 +91,8 @@ test('a Reading that is gone says so', async ({ page, who }) => {
 test('a Review\'s findings in «Documentos»\' «Revisión» tab are marked «Escrito por IA»', async ({ page, who }) => {
 	await page.route(DOCUMENTS, (route) => route.fulfill(ocsAnswer({ documents: [WATCHED], counts: { all: 1, changed: 0, expiring: 0, findings: 1 } })))
 	await page.route(DOCUMENT, (route) => route.fulfill(ocsAnswer({ document: { ...WATCHED, summary: READ_DOCUMENT.summary, readAt: READ_DOCUMENT.readAt, latestReview: DONE_REVIEW, appearsIn: [] } })))
-	await login(page, who, '#documentos')
+	await asEditor(page)
+	await login(page, who, '#documentos/vigilados')
 
 	await page.getByText(WATCHED.name, { exact: true }).click()
 	await page.getByRole('tab', { name: 'Revisión' }).click()

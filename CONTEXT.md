@@ -100,8 +100,10 @@ Everyone's start page: what is ahead in the Personal lists of the Bulletins the 
 ended), merged.
 
 **«Documentos»**:
-An Editor's view of the documents their Editor group watches, in its Bulletins' Sources and its Automatic actions'
-folders, each with its Reading and latest Review.
+The page where whoever uses «IA» sees their Document list: how many documents of each Document type there are, the filters
+by name, team and year, and the documents behind each number. An Editor also has in it, under «De tus boletines y acciones»,
+the documents their Editor group watches, in its Bulletins' Sources and its Automatic actions' folders, each with its
+Reading and latest Review.
 
 **Editor group** (grupo editor):
 A group whose members jointly own Bulletins and Automatic actions.
@@ -232,12 +234,16 @@ _Avoid_: buscador, chat
 
 **Question** (pregunta):
 What a person asks «Buscar en documentos», in their own words. It is kept with its Answer and with the files and places
-of its Answer sources, never their text, for that person alone.
+of its Answer sources, never their text, for that person alone. «Buscar en» says where it is searched: in all that the person
+can open («todas mis carpetas», their own files and what is shared with them too), or in the team folders they pick, of those
+that «IA» uses. The page says which Protected folders, and the «Recursos Humanos» folder, that they can open were left out, the
+same ones for every Question.
 _Avoid_: consulta
 
 **Topic** (tema):
 A Question and those its person asks under it with «Sigue preguntando sobre este tema». Each of those is searched with its
-own words and the first one's, which «Busqué» shows, and has its own Answer sources and Answer. «Nueva pregunta» opens another.
+own words and the first one's, which «Busqué» shows, in the folders picked for the first one, and has its own Answer sources
+and Answer. «Nueva pregunta» opens another.
 It is deleted whole 90 days after its last Question, when its person erases it, or with their account.
 _Avoid_: conversación, hilo
 
@@ -285,7 +291,7 @@ _Avoid_: categoría, clase
 The documents of the team folders that a person can open now, each with its Document type, its team (its folder's) and its
 Document date, and how many there are of each type, team and year; a count is always the length of its list. Unread files are
 on it. Personal files, what is only shared with the person, Protected folders, the «Recursos Humanos» folder, the formats that «IA»
-doesn't read and what still waits to be read are not. Not «Documentos», which is an Editor's.
+doesn't read and what still waits to be read are not. Whoever uses «IA» has it, in «Documentos».
 _Avoid_: inventario, catálogo
 
 **Answer** (respuesta):

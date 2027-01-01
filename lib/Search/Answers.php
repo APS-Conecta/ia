@@ -10,6 +10,7 @@ namespace OCA\Ia\Search;
 use DateTimeImmutable;
 use DateTimeZone;
 use IntlDateFormatter;
+use OCA\Ia\Access\TeamFolders;
 use OCA\Ia\Db\Question;
 use OCA\Ia\Db\QuestionMapper;
 use OCA\Ia\Db\Run;
@@ -38,6 +39,9 @@ use OCP\TaskProcessing\Task;
  *   person if the ask had to wait; when they can't open one any more, the Run ends without an Answer. A follow-up goes
  *   with the Question that opened its Topic, never with that one's sources or Answer. Their text goes between marks that
  *   no document can write (ModelGateway::quoted).
+ * - **Where.** In all that its person can open or in the team folders they picked, which its Topic keeps by their ids. A
+ *   follow-up is searched in those of them that are left, in none when none is, and never in more. Each Question tells its
+ *   person the same folders left out, all those that they can open and «IA» doesn't read by itself, as they are when it is opened.
  * - **What is kept.** The Model's statements, each with the numbers of its sources; a number of none that it read is dropped.
  * - **What shows.** The first SHOWN passages that its person can open, and each other one that the Answer or its note
  *   cites; there a source's number is its place among those (view).
@@ -90,6 +94,7 @@ class Answers implements Kind {
 
 	public function __construct(
 		private Search $search,
+		private TeamFolders $teamFolders,
 		private QuestionMapper $questions,
 		private RunMapper $runs,
 		private Steps $steps,
@@ -104,15 +109,23 @@ class Answers implements Kind {
 	 * Asks $question for $userId, in the Topic that their Question $topic opened or in a new one, and the Model for its
 	 * Answer; the sources come at once.
 	 *
+	 * @param ?list<int> $picked the ids of the team folders to look in, null for all that is theirs; a follow-up has its Topic's
 	 * @return IaQuestion
-	 * @throws DoesNotExistException as opening
+	 * @throws DoesNotExistException as opening, or the same for any of $picked that isn't one of those they can pick
 	 * @throws Refused as Search::words
 	 * @throws Unavailable as Search::ask
 	 */
-	public function ask(string $userId, #[\SensitiveParameter] string $question, ?int $topic): array {
+	public function ask(string $userId, #[\SensitiveParameter] string $question, ?int $topic, ?array $picked): array {
 		$opening = $topic === null ? null : $this->opening($userId, $topic);
 		$searched = Search::words($question, $opening?->getQuestion());
-		$passages = $this->search->ask($userId, $searched);
+		$folders = $this->teamFolders->split($userId);
+		$usable = array_keys($folders['used']);
+		if ($opening !== null) {
+			$picked = self::picked($opening);
+		} elseif ($picked !== null && array_diff($picked, $usable) !== []) {
+			throw new DoesNotExistException('No such folder');
+		}
+		$passages = $this->search->ask($userId, $searched, $picked === null ? null : array_values(array_intersect($usable, $picked)));
 		[$prompt, $read] = self::prompt($question, $opening?->getQuestion(), $passages);
 		$passages = array_slice($passages, 0, max($read, self::SHOWN));
 		$asked = new Question();
@@ -120,6 +133,7 @@ class Answers implements Kind {
 		$asked->setQuestion($question);
 		$asked->setSearched($searched);
 		$asked->setTopic($topic);
+		$asked->setFolders($opening !== null || $picked === null ? null : json_encode(array_values(array_unique($picked)), JSON_THROW_ON_ERROR));
 		$asked->setSources(json_encode(array_map(static fn (array $passage, int $at): array => ['fileId' => $passage['fileId'], 'position' => $passage['position'], 'etag' => $passage['etag']]
 			+ ($at < $read ? [] : ['read' => false]), $passages, array_keys($passages)), JSON_THROW_ON_ERROR));
 		$asked->setAskedAt($this->time->getTime());
@@ -133,7 +147,7 @@ class Answers implements Kind {
 		if ($run !== null) {
 			$this->steps->ask($run, $prompt);
 		}
-		return $this->view($asked, $run, $passages);
+		return $this->view($asked, $run, $passages, $folders);
 	}
 
 	/**
@@ -144,10 +158,20 @@ class Answers implements Kind {
 	 * @throws Unavailable when Elasticsearch doesn't answer
 	 */
 	public function one(string $userId, int $id): array {
+		return $this->shown($userId, $id, $this->teamFolders->split($userId));
+	}
+
+	/**
+	 * one(), with the team folders of $userId as they are now.
+	 *
+	 * @param array{used: array<int, string>, leftOut: list<string>} $folders
+	 * @return IaQuestion
+	 */
+	private function shown(string $userId, int $id, array $folders): array {
 		// The Run first: a Question read before its Run could lack the Answer that the Run says is written.
 		$run = $this->runs->of(Run::ANSWER, (string)$id);
 		$question = $this->questions->byId($id, $userId);
-		return $this->view($question, $run, $this->search->again($userId, self::sources($question)));
+		return $this->view($question, $run, $this->search->again($userId, self::sources($question)), $folders);
 	}
 
 	/** @return list<IaTopic> $userId's Topics, the last asked first */
@@ -171,7 +195,8 @@ class Answers implements Kind {
 	public function topic(string $userId, int $topic): array {
 		$this->opening($userId, $topic);
 		$followUps = array_filter($this->questions->followUps($userId), static fn (array $one): bool => $one['topic'] === $topic);
-		return array_map(fn (int $id): array => $this->one($userId, $id), [$topic, ...array_column($followUps, 'id')]);
+		$folders = $this->teamFolders->split($userId);
+		return array_map(fn (int $id): array => $this->shown($userId, $id, $folders), [$topic, ...array_column($followUps, 'id')]);
 	}
 
 	/**
@@ -319,13 +344,20 @@ class Answers implements Kind {
 		return array_filter(self::sources($question), static fn (array $source): bool => $source['read'] ?? true);
 	}
 
+	/** @return ?list<int> the ids of the team folders picked for the Topic that $opening opened, or null for all that is its person's */
+	private static function picked(Question $opening): ?array {
+		return $opening->getFolders() === null ? null : json_decode($opening->getFolders(), true, flags: JSON_THROW_ON_ERROR);
+	}
+
 	/**
 	 * $question with those of $passages that show, and its Answer when all that the Model read are there.
 	 *
 	 * @param array<int, IaPassage> $passages those of its sources that its person can open now, each at its place among them
+	 * @param array{used: array<int, string>, leftOut: list<string>} $folders the team folders of its person as they are now
 	 * @return IaQuestion
 	 */
-	private function view(Question $question, ?Run $run, array $passages): array {
+	private function view(Question $question, ?Run $run, array $passages, array $folders): array {
+		$picked = self::picked($question->getTopic() === null ? $question : $this->questions->byId($question->getTopic()));
 		$read = self::read($question);
 		$ahead = null;
 		$state = match (true) {
@@ -351,6 +383,8 @@ class Answers implements Kind {
 			'searched' => $question->getSearched(),
 			'passages' => array_values($shown),
 			'answer' => ['state' => $state, 'ahead' => $ahead, 'statements' => array_map($placed, $statements), 'note' => $note === null ? null : $placed($note)],
+			'folders' => $picked === null ? null : array_values(array_intersect_key($folders['used'], array_flip($picked))),
+			'leftOut' => $folders['leftOut'],
 		];
 	}
 

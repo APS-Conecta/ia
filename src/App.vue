@@ -26,6 +26,11 @@
 					</template>
 					<NcAppNavigationItem name="Tus preguntas" href="#buscar/preguntas" :active="view.name === 'preguntas'" />
 				</NcAppNavigationItem>
+				<NcAppNavigationItem name="Documentos" href="#documentos" :active="view.name === 'documentos'">
+					<template #icon>
+						<NcIconSvgWrapper :path="mdiFileDocumentOutline" />
+					</template>
+				</NcAppNavigationItem>
 				<NcAppNavigationItem
 					name="Boletines"
 					href="#boletines"
@@ -60,11 +65,6 @@
 				<!-- Only Editors see this part. -->
 				<template v-if="editorGroups.length > 0">
 					<NcAppNavigationCaption name="Para editores" />
-					<NcAppNavigationItem name="Documentos" href="#documentos" :active="view.name === 'documentos'">
-						<template #icon>
-							<NcIconSvgWrapper :path="mdiFileDocumentOutline" />
-						</template>
-					</NcAppNavigationItem>
 					<NcAppNavigationItem name="Acciones automáticas" href="#acciones" :active="view.name === 'acciones'">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiRobotOutline" />
@@ -98,6 +98,7 @@
 			<SearchHome
 				v-else-if="view.name === 'buscar'"
 				:topic="view.topic"
+				:admin="admin"
 				:selected="sidebar?.kind === 'passage' ? sidebar.source : null"
 				@read="read" />
 			<SearchHistory v-else-if="view.name === 'preguntas'" />
@@ -120,6 +121,12 @@
 				@edit="sidebar = { kind: 'action', id: $event }" />
 			<DocumentList
 				v-else-if="view.name === 'documentos'"
+				:type="view.type"
+				:team="view.team"
+				:year="view.year"
+				:editor="editorGroups.length > 0"
+				:watched="view.watched && editorGroups.length > 0"
+				:admin="admin"
 				:selected="sidebar?.kind === 'document' ? sidebar.id : null"
 				@open="sidebar = { kind: 'document', id: $event }" />
 			<ReviewList v-else-if="view.name === 'revisiones'" />
@@ -191,6 +198,7 @@ import ReviewReport from './ReviewReport.vue'
 import SearchHistory from './SearchHistory.vue'
 import SearchHome from './SearchHome.vue'
 import { ocsGet, ocsPost } from './api.js'
+import { filtersOf, WATCHED } from './documents.js'
 import { clock, recording } from './escriba.js'
 import { mdiCogOutline, mdiFileDocumentCheckOutline, mdiFileDocumentOutline, mdiMagnify, mdiMicrophoneMessage, mdiNewspaperVariantOutline, mdiPause, mdiPlus, mdiRecordRec, mdiRobotOutline, mdiStarOutline } from './icons.js'
 import { askInstructions } from './reviewInstructions.js'
@@ -203,13 +211,14 @@ const HEADINGS = { 'para-ti': 'Para ti', buscar: 'Buscar en documentos', pregunt
 
 /**
  * The page's place, from the URL's hash: a section, one Bulletin or one Review in it, one of a
- * Bulletin's Editions, «Tus preguntas» or one Topic, «Escriba Virtual»'s «Nueva acta» or one Meeting, or one tab of
+ * Bulletin's Editions, «Tus preguntas» or one Topic, «Documentos» with its filters or its part for Editors, «Escriba Virtual»'s «Nueva acta» or one Meeting, or one tab of
  * «Configuración», where the address «Escriba Virtual»'s own had also leads.
  *
  * @param hash
  */
 function viewOf(hash) {
-	const [section, id, edition] = hash.replace(/^#\/?/, '').split('/')
+	const [path, query] = hash.replace(/^#\/?/, '').split('?')
+	const [section, id, edition] = path.split('/')
 	if (section === 'escriba' && id === 'configuracion') {
 		return { name: 'configuracion', tab: 'escriba' }
 	}
@@ -219,7 +228,10 @@ function viewOf(hash) {
 	if (section === 'buscar') {
 		return id === 'preguntas' ? { name: 'preguntas' } : { name: section, topic: /^\d+$/.test(id ?? '') ? Number(id) : null }
 	}
-	if (['acciones', 'documentos'].includes(section)) {
+	if (section === 'documentos') {
+		return { name: section, watched: `#${path}` === WATCHED, ...filtersOf(query) }
+	}
+	if (section === 'acciones') {
 		return { name: section }
 	}
 	if (section === 'escriba') {

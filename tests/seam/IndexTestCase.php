@@ -15,6 +15,7 @@ use ZipArchive;
  */
 abstract class IndexTestCase extends SeamTestCase {
 	protected const SEARCH = '/apps/ia/api/v1/search';
+	protected const SEARCH_FOLDERS = self::SEARCH . '/folders';
 	protected const QUESTIONS = '/apps/ia/api/v1/questions/';
 	protected const TOPICS = '/apps/ia/api/v1/topics';
 	protected const DOCUMENT_LIST = '/apps/ia/api/v1/document-list';
@@ -193,7 +194,7 @@ abstract class IndexTestCase extends SeamTestCase {
 	 * @return array<string, mixed> the Document list that $filters leave $person
 	 */
 	protected static function documentList(string $person, array $filters = []): array {
-		$answer = self::ocs($person, 'GET', self::DOCUMENT_LIST . '?' . http_build_query($filters));
+		$answer = self::ocs($person, 'POST', self::DOCUMENT_LIST, $filters);
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
 		return $answer['data'];
 	}
@@ -210,9 +211,12 @@ abstract class IndexTestCase extends SeamTestCase {
 		return $held;
 	}
 
-	/** @return array<string, mixed> the Question $question of $person's as asking it answers, in the Topic that the Question $topic opened, or in one of its own */
-	protected static function asked(string $person, string $question, ?int $topic = null): array {
-		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question] + ($topic === null ? [] : ['topic' => $topic]));
+	/**
+	 * @param ?list<int> $folders the ids of the team folders picked, sent only when given
+	 * @return array<string, mixed> the Question $question of $person's as asking it answers, in the Topic that the Question $topic opened, or in one of its own
+	 */
+	protected static function asked(string $person, string $question, ?int $topic = null, ?array $folders = null): array {
+		$answer = self::ocs($person, 'POST', self::SEARCH, ['question' => $question] + ($topic === null ? [] : ['topic' => $topic]) + ($folders === null ? [] : ['folders' => $folders]));
 		self::assertSame(200, $answer['status'], json_encode($answer['data']));
 		return $answer['data'];
 	}

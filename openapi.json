@@ -480,13 +480,19 @@
                 "type": "object",
                 "required": [
                     "count",
+                    "ofAnyType",
                     "types",
                     "teams",
                     "years",
-                    "documents"
+                    "documents",
+                    "leftOut"
                 ],
                 "properties": {
                     "count": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "ofAnyType": {
                         "type": "integer",
                         "format": "int64"
                     },
@@ -575,6 +581,12 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ListedDocument"
+                        }
+                    },
+                    "leftOut": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
                         }
                     }
                 }
@@ -1670,7 +1682,9 @@
                     "question",
                     "searched",
                     "passages",
-                    "answer"
+                    "answer",
+                    "folders",
+                    "leftOut"
                 ],
                 "properties": {
                     "id": {
@@ -1728,6 +1742,19 @@
                                     }
                                 ]
                             }
+                        }
+                    },
+                    "folders": {
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "leftOut": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
                         }
                     }
                 }
@@ -8120,7 +8147,7 @@
         "/ocs/v2.php/apps/ia/api/v1/documents": {
             "get": {
                 "operationId": "api-documents",
-                "summary": "«Documentos»: the documents the caller's Editor groups watch (their Bulletins' Sources and their Automatic actions' folders) that the caller can open, each with its Reading and latest Review",
+                "summary": "The part of «Documentos» for Editors: the documents the caller's Editor groups watch (their Bulletins' Sources and their Automatic actions' folders) that the caller can open, each with its Reading and latest Review",
                 "tags": [
                     "api"
                 ],
@@ -8481,9 +8508,10 @@
             }
         },
         "/ocs/v2.php/apps/ia/api/v1/document-list": {
-            "get": {
+            "post": {
                 "operationId": "api-document-list",
                 "summary": "The documents of the team folders that the caller can open, each with its type, its team and its date, and how many there are: those that the filters leave, in parts of 50, the newest first",
+                "description": "The filters go in the body, so that no access log holds the name. `ofAnyType` are all that the filters other than the type leave. `leftOut` are the folders «IA» doesn't read by itself among all that the caller can open now, whatever the filters.",
                 "tags": [
                     "api"
                 ],
@@ -8495,57 +8523,58 @@
                         "basic_auth": []
                     }
                 ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "enum": [
+                                            "acta",
+                                            "protocolo",
+                                            "instructivo",
+                                            "informe",
+                                            "resolucion",
+                                            "otro"
+                                        ],
+                                        "description": "The type; without it, any"
+                                    },
+                                    "team": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The id of the team's folder; without it, any"
+                                    },
+                                    "year": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The year of the date; without it, any"
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "Words that are all in the document's name, whole or in part, whatever their capitals and accents; '' for any name"
+                                    },
+                                    "offset": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "default": 0,
+                                        "description": "How many documents to leave out before the first one given"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "parameters": [
-                    {
-                        "name": "type",
-                        "in": "query",
-                        "description": "The type; without it, any",
-                        "schema": {
-                            "type": "string",
-                            "nullable": true,
-                            "default": null,
-                            "enum": [
-                                "acta",
-                                "protocolo",
-                                "instructivo",
-                                "informe",
-                                "resolucion",
-                                "otro"
-                            ]
-                        }
-                    },
-                    {
-                        "name": "team",
-                        "in": "query",
-                        "description": "The id of the team's folder; without it, any",
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64",
-                            "nullable": true,
-                            "default": null
-                        }
-                    },
-                    {
-                        "name": "year",
-                        "in": "query",
-                        "description": "The year of the date; without it, any",
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64",
-                            "nullable": true,
-                            "default": null
-                        }
-                    },
-                    {
-                        "name": "offset",
-                        "in": "query",
-                        "description": "How many documents to leave out before the first one given",
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64",
-                            "default": 0
-                        }
-                    },
                     {
                         "name": "OCS-APIRequest",
                         "in": "header",
@@ -8559,7 +8588,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "A part of the documents, how many there are in all, and how many of each type, team and year the other two filters leave",
+                        "description": "A part of the documents, how many there are in all, and how many of each type, team and year the other filters leave",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -13843,7 +13872,7 @@
             "post": {
                 "operationId": "api-search",
                 "summary": "«Buscar en documentos»: the passages of the documents the caller can open that answer a question, best first",
-                "description": "At most 6. The question goes in the body, so that no access log holds it. It is kept for the caller alone with its sources' files and places, never their text, and the Model is asked for its answer, which GET questions/{id} gives.\nA follow-up is searched with its own words and those of the question that opened its topic; `searched` says them.",
+                "description": "At most 6. The question goes in the body, so that no access log holds it. It is kept for the caller alone with its sources' files and places, never their text, and the Model is asked for its answer, which GET questions/{id} gives.\nA follow-up is searched with its own words and those of the question that opened its topic; `searched` says them. It is searched in its topic's team folders too, and `folders` given with it are not looked at.",
                 "tags": [
                     "api"
                 ],
@@ -13875,6 +13904,16 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "The id of the caller's question that opened the topic this one follows; null opens another"
+                                    },
+                                    "folders": {
+                                        "type": "array",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The ids of the team folders to look in, of those GET search/folders gives; null for all that the caller can open",
+                                        "items": {
+                                            "type": "integer",
+                                            "format": "int64"
+                                        }
                                     }
                                 }
                             }
@@ -13963,7 +14002,7 @@
                         }
                     },
                     "404": {
-                        "description": "The same for a topic of another person's, for a question that follows another and for one that doesn't exist",
+                        "description": "The same for a topic of another person's, for a question that follows another and for one that doesn't exist; and the same for any folder that is not among those the caller can pick, whatever the reason, and for one that doesn't exist",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14107,11 +14146,162 @@
                 }
             }
         },
+        "/ocs/v2.php/apps/ia/api/v1/search/folders": {
+            "get": {
+                "operationId": "api-search-folders",
+                "summary": "The team folders the caller can pick for a question: those they can open and that «IA» uses, by path",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The folders; neither the protected ones nor the «Recursos Humanos» folder",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "folders"
+                                                    ],
+                                                    "properties": {
+                                                        "folders": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "required": [
+                                                                    "id",
+                                                                    "path"
+                                                                ],
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer",
+                                                                        "format": "int64"
+                                                                    },
+                                                                    "path": {
+                                                                        "type": "string"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "«Buscar en documentos» is off for the caller",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": []
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/ocs/v2.php/apps/ia/api/v1/questions/{id}": {
             "get": {
                 "operationId": "api-question",
                 "summary": "A question the caller asked, its sources checked again: the first six they can still open and each other one its answer cites, and that answer while they can open all that the Model read",
-                "description": "The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source changed or can no longer be opened, or the section was turned off for the caller while the answer was in line).\nA done answer has a note when an older passage says otherwise than the newest one it cites, and only then those of the two documents have an age.",
+                "description": "The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source changed or can no longer be opened, or the section was turned off for the caller while the answer was in line).\nA done answer has a note when an older passage says otherwise than the newest one it cites, and only then those of the two documents have an age.\n`folders` are the paths of its topic's team folders that the caller can still pick, or null when it was asked of all that is theirs. `leftOut` are those of the folders «IA» doesn't read by itself among all that the caller can open now, the same for every question: they say nothing of where an answer is.",
                 "tags": [
                     "api"
                 ],

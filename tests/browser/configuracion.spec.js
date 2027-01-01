@@ -182,8 +182,8 @@ test('«Configuración» shows its tabs once the server says the person administ
 	await test.step('staff for whom «Escriba Virtual» is off have nothing in it, and no way in', async () => {
 		await changeAnswer(page, ME, (data) => ({ ...data, admin: false, escriba: false, editorGroups: [{ id: 'editores', name: 'Editores' }] }))
 		await open(page)
-		// «Documentos» comes from the same answer.
-		await expect(page.getByRole('link', { name: 'Documentos', exact: true })).toBeVisible()
+		// «Acciones automáticas» comes from the same answer.
+		await expect(page.getByRole('link', { name: 'Acciones automáticas', exact: true })).toBeVisible()
 		await expect(page.locator('a[href="#configuracion"]')).toHaveCount(0)
 		await page.unroute(ME)
 	})
@@ -379,12 +379,11 @@ test('«Modelo» says that the graphics card is not used, without making the pag
 	await test.step('the answer about the replaced Model, come late, changes nothing', async () => {
 		now = { switch: switching('check', 100) }
 		const held = hold()
-		await changeAnswer(page, GPU, async () => {
-			if (now.model === E4B.model) {
-				return { unused: true }
-			}
-			await held.until
-			return { unused: false }
+		const asked = []
+		await page.route(GPU, async (route) => {
+			const first = asked.push(route.request()) === 1
+			await (first ? held.until : null)
+			await route.fulfill(ocsAnswer({ unused: !first }))
 		})
 		const late = page.waitForRequest(GPU)
 		await open(page, '#configuracion')
@@ -393,7 +392,10 @@ test('«Modelo» says that the graphics card is not used, without making the pag
 		await page.clock.runFor(5_000)
 		await expect(notice).toBeVisible()
 		held.release()
-		await (await (await late).response()).finished()
+		expect(asked).toHaveLength(2)
+		for (const request of asked) {
+			await (await request.response()).finished()
+		}
 		await expect(notice).toBeVisible()
 		await page.unroute(GPU)
 	})

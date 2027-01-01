@@ -22,6 +22,7 @@
             <file>tests/seam/BulletinsTest.php</file>
             <file>tests/seam/DestinationsTest.php</file>
             <file>tests/seam/MenuTest.php</file>
+            <file>tests/seam/PickedFoldersTest.php</file>
             <file>tests/seam/ReadsAsIaAccountTest.php</file>
             <file>tests/seam/ReadyActaTest.php</file>
             <file>tests/seam/UpkeepTest.php</file>
