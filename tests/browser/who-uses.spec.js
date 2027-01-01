@@ -49,6 +49,8 @@ const test = shared.extend({
 		const [direccion, jefaturas, tecnicos] = [group('direccion', 'Dirección', who), group('jefaturas', 'Jefaturas', who), group('tecnicos', 'Técnicos', staff)]
 		const contract = (key, { id }) => occ(['config:app:set', 'ia', key, '--type=array', `--value=${JSON.stringify([id])}`])
 		contract('escriba_managers', direccion)
+		// The account's first request, in which Nextcloud copies its example files, can take longer than the poll below waits.
+		await ocs(staff, 'GET', 'me')
 		contract('ia_groups', jefaturas)
 		occ(['admin-delegation:add', ADMIN_PAGE, jefaturas.id])
 		// The web server keeps app config in APCu for 3 s.
