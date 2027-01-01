@@ -7,12 +7,17 @@ declare(strict_types=1);
 
 namespace OCA\Ia\Tests\Seam;
 
+use ZipArchive;
+
 /**
  * The Document list (APS-Conecta/ia#321, ADR 0008): the documents of the team folders each person can open now, with their
- * type, team and date, and how many there are. A count is always the length of its list.
+ * type, team and date, and how many there are. A count is always the length of its list. And the correction of a type
+ * (APS-Conecta/ia#323), which is the file's and not the index's, and the list as an Excel file (APS-Conecta/ia#324).
  */
 final class DocumentListTest extends IndexTestCase {
 	private const FARMACIA = 'Unidades/Farmacia';
+	private const EXCEL = self::DOCUMENT_LIST . '/file';
+	private const HEADINGS = ['Nombre', 'Tipo', 'Equipo', 'Carpeta', 'Fecha'];
 	/** The files' own dates: 10 May 2024 and 9 February 2023, at noon in Chile. */
 	private const MAY = 1715356800;
 	private const FEBRUARY = 1675954800;
@@ -34,6 +39,7 @@ final class DocumentListTest extends IndexTestCase {
 		self::offHoursLater();
 		// What earlier tests, of other classes too, left in line.
 		self::sql('DELETE FROM *PREFIX*ia_index_files');
+		self::sql('DELETE FROM *PREFIX*ia_corrected_types');
 	}
 
 	protected function tearDown(): void {
@@ -119,7 +125,38 @@ final class DocumentListTest extends IndexTestCase {
 		$typed = 'zafiro' . bin2hex(random_bytes(4));
 		$none = self::documentList(self::$medico, ['name' => $typed]);
 		self::assertSame([0, 0, []], [$none['count'], $none['ofAnyType'], $none['documents']]);
+		self::assertSame([self::HEADINGS], self::sheet(self::downloaded(self::$medico, ['name' => $typed])));
 		self::assertSame([], self::logsHolding($typed));
+	}
+
+	public function testTheExcelFileHasWhatTheFiltersLeaveItsPersonAndEveryNameAsItIs(): void {
+		self::$put[] = 'Clínica/=1+1.docx';
+		self::upload(self::$directora, 'Clínica/=1+1.docx', self::docx('', "ACTA DE REUNIÓN\nFecha: 12-11-2025\n" . self::$tag));
+		self::put(self::FARMACIA . '/Protocolo & pauta <de riego>.txt', 'Sin fecha en el texto.', self::MAY);
+		self::put('Clínica/2024.txt', 'Sin fecha en el texto.', self::FEBRUARY);
+		// XML can't hold this character, and the whole file would be unreadable.
+		self::put("Dirección/Informe\u{FFFF} de dotación.txt", 'Sin fecha en el texto.', self::MAY);
+		// A sheet reads «_x0041_» as the code of an «A», so the file escapes its first «_».
+		self::put('Clínica/plano_x0041_.txt', 'Sin fecha en el texto.', self::FEBRUARY);
+		self::indexJob();
+
+		// A date is the number of its day, counted as a sheet does: 45,422 is 10 May 2024.
+		$formula = ['=1+1.docx', 'Actas', 'Clínica', 'Clínica', 45973];
+		$riego = ['Protocolo & pauta <de riego>.txt', 'Protocolos', 'Farmacia', 'Unidades / Farmacia', 45422];
+		$number = ['2024.txt', 'Otros', 'Clínica', 'Clínica', 44966];
+		$code = ['plano_x005F_x0041_.txt', 'Otros', 'Clínica', 'Clínica', 44966];
+		$his = self::downloaded(self::$medico);
+		self::assertSame([self::HEADINGS, $formula, $riego, $number, $code], self::sheet($his));
+		self::assertSame([self::HEADINGS, $formula, ['Informe de dotación.txt', 'Informes', 'Dirección', 'Dirección', 45422], $riego, $number, $code], self::sheet(self::downloaded(self::$directora)));
+		$farmacia = array_column(self::documentList(self::$medico)['teams'], 'id', 'name')['Farmacia'];
+		self::assertSame([self::HEADINGS, $riego], self::sheet(self::downloaded(self::$medico, ['type' => 'protocolo', 'team' => $farmacia, 'year' => 2024, 'name' => 'RIEGO'])));
+
+		// The suite's reader opens it too, and finds the names.
+		self::$put[] = 'Clínica/Documentos.xlsx';
+		self::index(self::upload(self::$directora, 'Clínica/Documentos.xlsx', $his));
+		foreach ([$formula, $riego, $number] as [$name]) {
+			self::assertNotSame([], self::stored($name), $name);
+		}
 	}
 
 	public function testTheListTellsTheProtectedFoldersThatItsPersonCanOpenWhateverItsFilters(): void {
@@ -140,6 +177,9 @@ final class DocumentListTest extends IndexTestCase {
 		$hers = self::documentList(self::$directora);
 		self::assertSame(['Dirección', self::FARMACIA, 'Unidades/Recursos Humanos'], $hers['leftOut']);
 		self::assertSame(['Clínica' => 1], array_column($hers['teams'], 'count', 'name'));
+		$rows = self::sheet(self::downloaded(self::$directora));
+		self::assertSame(['Acta.txt', 'Actas', 'Clínica', 'Clínica'], array_slice($rows[1], 0, 4));
+		self::assertCount(2, $rows, 'the Excel file names none of them');
 	}
 
 	public function testADocumentThatIsDeletedMovedOrProtectedLeavesTheCountAndTheListAtOnce(): void {
@@ -211,12 +251,122 @@ final class DocumentListTest extends IndexTestCase {
 		self::assertSame(['Informe 3.pdf' => $unread, 'doc002.txt' => ['/Clínica', 'protocolo', 'Clínica', '2024-02-01']], self::seen(self::$medico));
 	}
 
+	public function testACorrectedTypeIsTheFilesThroughChangesAnotherNameAndANewIndex(): void {
+		$file = self::put('Clínica/Reunión 3 de diciembre.txt', 'Temas tratados.');
+		self::put('Clínica/Protocolo de caídas.txt', 'Sin fecha en el texto.');
+		self::indexJob();
+		self::assertSame([['otro', false], ['protocolo' => 1, 'otro' => 1]], self::typed(self::$medico, $file));
+
+		self::asDelegatedAdmin(self::$direccion, static function () use ($file): void {
+			self::assertSame(['status' => 200, 'data' => ['before' => null]], self::correctType(self::$directora, $file, 'acta'));
+			foreach ([self::$directora, self::$medico] as $person) {
+				self::assertSame([['acta', true], ['acta' => 1, 'protocolo' => 1]], self::typed($person, $file));
+				self::assertEachCountIsItsLists($person);
+			}
+			self::assertSame([$file], array_column(self::documentList(self::$medico, ['type' => 'acta'])['documents'], 'fileId'));
+			self::assertSame([['Nombre', 'Tipo'], ['Reunión 3 de diciembre.txt', 'Actas']], array_map(static fn (array $row): array => array_slice($row, 0, 2), self::sheet(self::downloaded(self::$medico, ['type' => 'acta']))));
+
+			// Another text, another name and another team: the rules say «informe» from then on.
+			self::upload(self::$directora, 'Clínica/Reunión 3 de diciembre.txt', 'PROTOCOLO DE RIEGO');
+			self::transfer(self::$directora, 'MOVE', 'Clínica/Reunión 3 de diciembre.txt', self::FARMACIA . '/Informe de gestión.txt');
+			self::$put[0] = self::FARMACIA . '/Informe de gestión.txt';
+			$acta = [['acta', true], ['acta' => 1, 'protocolo' => 1]];
+			self::assertSame($acta, self::typed(self::$medico, $file), 'at once');
+			self::indexJob();
+			self::assertSame($acta, self::typed(self::$medico, $file), 'once it is read');
+			self::emptied();
+			self::atNight();
+			self::assertSame($acta, self::typed(self::$medico, $file), 'with the index built again');
+
+			self::assertSame(['before' => 'acta'], self::correctType(self::$directora, $file, 'protocolo')['data']);
+			self::assertSame(['before' => 'protocolo'], self::correctType(self::$directora, $file, 'acta')['data'], 'undone');
+			self::assertSame($acta, self::typed(self::$medico, $file));
+			self::assertSame(['before' => 'acta'], self::correctType(self::$directora, $file, null)['data']);
+			self::assertSame([['informe', false], ['protocolo' => 1, 'informe' => 1]], self::typed(self::$medico, $file), 'what the rules say');
+			self::assertSame(['before' => null], self::correctType(self::$directora, $file, null)['data'], 'there was none to take back');
+
+			// What the rules say today is a correction too.
+			self::correctType(self::$directora, $file, 'informe');
+			self::transfer(self::$directora, 'MOVE', self::$put[0], self::FARMACIA . '/Acta 3.txt');
+			self::$put[0] = self::FARMACIA . '/Acta 3.txt';
+			self::indexJob();
+			self::assertSame([['informe', true], ['protocolo' => 1, 'informe' => 1]], self::typed(self::$medico, $file));
+		});
+	}
+
+	public function testOnlyWhoAdministersIaCorrectsATypeAndOnlyOfADocumentOnTheirList(): void {
+		$file = self::put('Clínica/Acta.txt', 'Acta de equipo.');
+		$others = [
+			'of a folder he can\'t open' => [self::$medico, self::put('Dirección/Acta.txt', 'Acta de equipo.')],
+			'of Recursos Humanos, which she can open' => [self::$directora, self::put('Unidades/Recursos Humanos/Acta.txt', 'Acta de equipo.')],
+			'of a protected folder, which he can open' => [self::$medico, self::put(self::FARMACIA . '/Acta.txt', 'Acta de equipo.')],
+			'of a format «IA» doesn\'t read' => [self::$medico, self::put('Clínica/Acta.json', '{}')],
+			'his own' => [self::$medico, self::upload(self::$medico, 'Acta.txt', 'Acta de equipo.')],
+			'the folder itself' => [self::$medico, self::$folders['Clínica']],
+			'no file' => [self::$medico, PHP_INT_MAX],
+		];
+		self::indexJob();
+		self::protectedFolders(self::FARMACIA);
+		self::until(static fn (): bool => self::documentList(self::$medico)['count'] === 1, 'the folder is protected');
+
+		self::assertSame(403, self::correctType(self::$medico, $file, 'informe')['status'], 'he only uses «IA»');
+		self::asDelegatedAdmin(self::$personal, static function () use ($file, $others): void {
+			foreach ($others as $which => [$person, $other]) {
+				self::assertSame(['status' => 404, 'data' => ['message' => 'No encontramos ese documento, o ya no puedes abrirlo.']], self::correctType($person, $other, 'informe'), $which);
+			}
+			self::assertSame(['status' => 422, 'data' => ['message' => 'Ese tipo de documento no existe.']], self::correctType(self::$medico, $file, 'minuta'));
+			self::assertSame([], self::rows('ia_corrected_types'), 'a refusal keeps nothing');
+			self::assertSame(200, self::correctType(self::$medico, $file, 'informe')['status']);
+		});
+		self::assertSame([['informe', true], ['acta' => 1, 'informe' => 1]], self::typed(self::$directora, $file));
+	}
+
+	public function testACorrectedTypeWaitsForAFileThatCanComeBackAndGoesWithOneThatIsGone(): void {
+		$unread = self::put('Clínica/Res. Ex. N° 45.pdf', self::fixture('protegido.pdf'));
+		$protected = self::put(self::FARMACIA . '/doc1.txt', 'Temas tratados.');
+		$format = self::put('Clínica/doc2.txt', 'Temas tratados.');
+		$trashed = self::uploadTagged('Clínica/doc3.txt', 'Temas tratados.');
+		$gone = self::uploadTagged('Clínica/doc4.txt', 'Temas tratados.');
+		self::indexJob();
+		$files = [$unread, $protected, $format, $trashed, $gone];
+		$stay = array_slice($files, 0, 4);
+		self::asDelegatedAdmin(self::$direccion, static function () use ($files): void {
+			foreach ($files as $file) {
+				self::assertSame(200, self::correctType(self::$directora, $file, 'acta')['status']);
+			}
+		});
+		self::migrate('000400Date20270101010000');
+		self::assertSame([['acta', true], ['acta' => 5]], self::typed(self::$medico, $unread), 'an Unread file too, and an upgrade over them keeps them');
+
+		self::protectedFolders(self::FARMACIA);
+		self::transfer(self::$directora, 'MOVE', 'Clínica/doc2.txt', 'Clínica/doc2.json');
+		self::remove(self::$directora, 'Clínica/doc3.txt');
+		self::remove(self::$directora, 'Clínica/doc4.txt');
+		self::atNight();
+		self::assertEqualsCanonicalizing($files, self::corrected(), 'all of them can come back');
+		self::erased(self::$directora, 'doc4.txt');
+		self::atNight();
+		self::assertEqualsCanonicalizing($stay, self::corrected());
+
+		self::occ('config:app:delete', 'ia', 'protected_folders');
+		self::transfer(self::$directora, 'MOVE', 'Clínica/doc2.json', 'Clínica/doc2.txt');
+		self::restored(self::$directora, 'doc3.txt');
+		self::$put[] = 'Clínica/doc3.txt';
+		self::atNight();
+		self::until(static fn (): bool => self::documentList(self::$medico)['count'] === 4, 'they are back');
+		foreach ($stay as $file) {
+			self::assertSame([['acta', true], ['acta' => 4]], self::typed(self::$medico, $file));
+		}
+	}
+
 	public function testWhatCannotBeListedSaysSo(): void {
 		self::put('Clínica/Acta.txt', 'Acta de equipo.');
 		self::put('Dirección/Acta.txt', 'Acta de equipo.');
 		self::indexJob();
-		$answer = static fn (array $filters = []): array => self::ocs(self::$medico, 'POST', self::DOCUMENT_LIST, $filters);
-		self::assertSame(['status' => 422, 'data' => ['message' => 'Ese tipo de documento no existe.']], $answer(['type' => 'minuta']));
+		$answer = static fn (array $filters = [], string $path = self::DOCUMENT_LIST): array => self::ocs(self::$medico, 'POST', $path, $filters);
+		foreach ([self::DOCUMENT_LIST, self::EXCEL] as $path) {
+			self::assertSame(['status' => 422, 'data' => ['message' => 'Ese tipo de documento no existe.']], $answer(['type' => 'minuta'], $path));
+		}
 		// A team they can't open is as one that doesn't exist.
 		$direccion = self::documentList(self::$directora)['teams'][1];
 		self::assertSame('Dirección', $direccion['name']);
@@ -226,7 +376,9 @@ final class DocumentListTest extends IndexTestCase {
 		self::assertSame(self::documentList(self::$medico), self::documentList(self::$medico, ['offset' => -1]));
 
 		self::emptied();
-		self::assertSame(['status' => 503, 'data' => ['message' => '«IA» todavía no ha leído los documentos. Prueba de nuevo más tarde.']], $answer());
+		foreach ([self::DOCUMENT_LIST, self::EXCEL] as $path) {
+			self::assertSame(['status' => 503, 'data' => ['message' => '«IA» todavía no ha leído los documentos. Prueba de nuevo más tarde.']], $answer(path: $path));
+		}
 		try {
 			self::elasticAt('http://' . self::NOWHERE);
 			// The web server keeps app config for some seconds.
@@ -273,6 +425,14 @@ final class DocumentListTest extends IndexTestCase {
 		$parts = array_map(static fn (int $offset): array => array_column(self::documentList(self::$medico, ['offset' => $offset])['documents'], 'fileId'), [0, 50, $his['count'] - 1, $his['count']]);
 		self::assertSame([50, 50, 1, 0], array_map(count(...), $parts));
 		self::assertCount(101, array_unique(array_merge(...$parts)));
+
+		// The Excel file has all of them, in the order of the list: «Acta 17-10.txt» is one of 11 in each of 10 folders, 9 for him.
+		self::assertCount($his['count'] + 1, self::sheet(self::downloaded(self::$medico)));
+		foreach ([[self::$medico, 99], [self::$directora, 110]] as [$person, $count]) {
+			$listed = array_merge(...array_map(static fn (int $offset): array => array_column(self::documentList($person, ['name' => '7-1', 'offset' => $offset])['documents'], 'name'), [0, 50, 100]));
+			self::assertCount($count, $listed);
+			self::assertSame(['Nombre', ...$listed], array_column(self::sheet(self::downloaded($person, ['name' => '7-1'])), 0));
+		}
 	}
 
 	/** Last: every text of this class held the tag. */
@@ -284,6 +444,61 @@ final class DocumentListTest extends IndexTestCase {
 	private static function put(string $path, string $text, ?int $modified = null): int {
 		self::$put[] = $path;
 		return self::upload(self::$directora, $path, "$text\n" . self::$tag, $modified);
+	}
+
+	/** @return array{status: int, data: mixed} what $person is answered when they say that the document $file is of $type, or of none with null */
+	private static function correctType(string $person, int $file, ?string $type): array {
+		return self::ocs($person, 'PUT', self::TYPE_OF . $file, ['type' => $type]);
+	}
+
+	/** @return array{array{string, bool}, array<string, int>} the type of the document $file as $person lists it and whether it was corrected, and how many of each type there are */
+	private static function typed(string $person, int $file): array {
+		$list = self::documentList($person);
+		$document = array_column($list['documents'], null, 'fileId')[$file];
+		return [[$document['type'], $document['corrected']], array_filter($list['types'])];
+	}
+
+	/**
+	 * @param array<string, int|string> $filters
+	 * @return string the Excel file of what $filters leave $person of the Document list
+	 */
+	private static function downloaded(string $person, array $filters = []): string {
+		[$status, $file, $type] = self::http($person, 'POST', self::BASE . self::EXCEL, ['OCS-APIRequest: true', 'Accept: application/json', 'Content-Type: application/json'], json_encode($filters));
+		self::assertSame([200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], [$status, $type]);
+		return $file;
+	}
+
+	/** @return list<list<string|int>> the cells of each row of the sheet in the Excel file $file: a string for a text, a number for a date */
+	private static function sheet(string $file): array {
+		$path = tempnam(sys_get_temp_dir(), 'xlsx');
+		file_put_contents($path, $file);
+		$zip = new ZipArchive();
+		self::assertTrue($zip->open($path));
+		$xml = (string)$zip->getFromName('xl/worksheets/sheet1.xml');
+		$styles = simplexml_load_string((string)$zip->getFromName('xl/styles.xml'));
+		$zip->close();
+		unlink($path);
+		self::assertStringNotContainsString('<f', $xml, 'no formula');
+		$rows = [];
+		foreach (simplexml_load_string($xml)->sheetData->row as $row) {
+			$cells = [];
+			foreach ($row->c as $cell) {
+				if ((string)$cell['t'] === 'inlineStr') {
+					$cells[] = (string)$cell->is->t;
+				} else {
+					self::assertSame((string)$styles->numFmts->numFmt['numFmtId'], (string)$styles->cellXfs->xf[(int)$cell['s']]['numFmtId']);
+					self::assertSame('dd-mm-yyyy', (string)$styles->numFmts->numFmt['formatCode']);
+					$cells[] = (int)$cell->v;
+				}
+			}
+			$rows[] = $cells;
+		}
+		return $rows;
+	}
+
+	/** @return list<int> the files whose corrected type is kept */
+	private static function corrected(): array {
+		return array_map(intval(...), array_column(self::rows('ia_corrected_types'), 'file_id'));
 	}
 
 	/** @return array<string, array{string, string, string, string}> the folder, type, team and date of each document $person lists, by its name */

@@ -81,6 +81,13 @@ text that not every staff member can open. The IA account can't read it: it open
   until a turn takes it, as the list shows nothing of its text. A scan with more pages than are read by day
   (`Upkeep::SCANNED_BY_DAY`) is then off the list until it is read in Off hours: `Indexer::index` removes its passages and
   keeps no reason. Whoever uses «IA» has the list, with «Buscar en documentos» on or off.
+- **A corrected type** (`DocumentList::correct`). Whoever administers «IA» says what a document of their own list is, and the
+  list says it to everybody who can open it. Any file that isn't on that list now, one in a Protected folder included, is
+  refused as one that doesn't exist. Only the list reads the correction (`DocumentList::all`), over what the index holds, so
+  neither a change, another name nor an index built again touches it. It is kept by the file's id with the type, and nothing of
+  who corrected it nor when. It goes once the file is gone for good: one in a trash bin, in a Protected folder or with a
+  format that «IA» doesn't read can come back, and keeps it. No event tells of all the ways a file goes, so the night's
+  comparison looks (`Upkeep::compareAll`).
 - **What a Question keeps** (`Question`). In the database: what was asked, the words searched, the file id, version
   and position of each passage the Model reads and of each other one the page shows, the Answer, and the id of the first
   Question of its Topic, unless it is that one, which has the ids of the team folders picked for the Topic, never their names, or
@@ -99,7 +106,7 @@ text that not every staff member can open. The IA account can't read it: it open
   the page offers for 10 seconds); then the next turn of the Runs' job, every 5 minutes, deletes it. With the Questions go
   their Runs, and the tasks that carry their text to the Model. Only the database's backups still hold them, under their own policy.
 - **What the Model gets** (`Answers::prompt`). The Question, the first one of its Topic when it follows it, never that one's
-  sources or Answer, and the best 20 passages it finds (`Search::ask`), the best first, each with its document's name and
+  sources or Answer, and the best 20 passages it finds (`Search::ask`) between the Question and the same Question again, the best first, each with its document's name and
   Document date, and its text between marks that neither a document nor its name can write (`ModelGateway::quoted`). They go whole, up to the first that doesn't fit the Model's
   context, so that it always reads the best ones; only a best one longer than all the room is cut. The page shows the first
   six and each other one that the Answer cites (`Answers::view`). The Model only writes: what a document orders it
@@ -121,7 +128,8 @@ text that not every staff member can open. The IA account can't read it: it open
   lines that the index holds, and its vectors are made again (`Indexer::renamed`), whether a note or the night's comparison
   tells of its new name; the old ones answer until then. Another name of a folder changes none.
 - **It is a copy.** Elasticsearch holds what is indexed; the database, only what is left to do and the Unread files
-  (`IndexFile`), by id. The index's name carries its format's number: when it is missing or the number changed, it is made
+  (`IndexFile`), and the corrected types (`CorrectedTypes`), by id: only a person knows those, so an index built again can't
+  find them. The index's name carries its format's number: when it is missing or the number changed, it is made
   anew, the old one is deleted, and the night's comparison finds every file to read. `occ ia:index` reads one or all without
   waiting for their turn.
 

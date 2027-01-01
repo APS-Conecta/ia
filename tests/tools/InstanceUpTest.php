@@ -68,13 +68,11 @@ final class InstanceUpTest extends ToolTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		mkdir("$this->dir/bin");
 		mkdir("$this->dir/apps/ia", recursive: true);
 		mkdir("$this->dir/images");
-		file_put_contents("$this->dir/bin/docker", self::DOCKER);
+		$this->standInDocker(self::DOCKER);
 		// The wait between two attempts is written down, not waited.
 		file_put_contents("$this->dir/bin/sleep", "#!/bin/sh\necho \"\$1\" >> \"\$HOME/waits\"\n");
-		chmod("$this->dir/bin/docker", 0755);
 		chmod("$this->dir/bin/sleep", 0755);
 		file_put_contents("$this->dir/server.php", self::SERVER);
 		foreach (['integration_openai', 'groupfolders'] as $app) {
@@ -100,18 +98,9 @@ final class InstanceUpTest extends ToolTestCase {
 	/** @return array{int, string} the target's exit code and output, with that app, or the registry, refused that many times */
 	private function make(string $target, string $refused = '', int $refusals = 0, string $refusal = '', string ...$variables): array {
 		[$this->server, $address] = self::phpServer("$this->dir/server.php", ['REFUSED' => $refused, 'REFUSALS' => (string)$refusals, 'REFUSAL' => $refusal]);
-		$make = proc_open(
-			['make', '-C', dirname(__DIR__, 2), $target, "APP_RELEASES=$address",
-				'CONNECTOR_SHA256=' . hash_file('sha256', "$this->dir/integration_openai.tar.gz"),
-				'GROUPFOLDERS_SHA256=' . hash_file('sha256', "$this->dir/groupfolders.tar.gz"), ...$variables],
-			[1 => ['pipe', 'w'], 2 => ['redirect', 1]],
-			$pipes,
-			null,
-			['HOME' => $this->dir, 'PATH' => "$this->dir/bin:" . getenv('PATH'), 'RELEASES' => $address],
-		);
-		self::assertIsResource($make);
-		$output = (string)stream_get_contents($pipes[1]);
-		return [proc_close($make), $output];
+		return $this->runMake([$target, "APP_RELEASES=$address",
+			'CONNECTOR_SHA256=' . hash_file('sha256', "$this->dir/integration_openai.tar.gz"),
+			'GROUPFOLDERS_SHA256=' . hash_file('sha256', "$this->dir/groupfolders.tar.gz"), ...$variables], ['RELEASES' => $address]);
 	}
 
 	/** @return list<string> the addresses asked for that app's archive, or of the registry */

@@ -12,8 +12,10 @@ use OCA\Ia\Access\ProtectedFolders;
 use OCA\Ia\AppInfo\Application;
 use OCA\Ia\BackgroundJob\Lock;
 use OCA\Ia\BackgroundJob\RunJob;
+use OCA\Ia\Db\CorrectedTypes;
 use OCA\Ia\Db\IndexFile;
 use OCA\Ia\Db\IndexFileMapper;
+use OCA\Ia\Db\Places;
 use OCA\Ia\Model\Health;
 use OCA\Ia\Refused;
 use OCA\Ia\Run\Runs;
@@ -33,7 +35,8 @@ use Throwable;
  *    since: what nobody can open now, or is in «Recursos Humanos» or a protected folder, is erased from the index; what
  *    moved gets its new place; what the index lacks goes in line.
  * 2. **Compares**, once a night, every file with what the index holds, for what no event told: the first pass and an index
- *    that was lost are this too. What it finds waits for Off hours.
+ *    that was lost are this too. What it finds waits for Off hours. It also forgets the corrected type of a file
+ *    that is gone for good, out of the trash bins too.
  * 3. **Reads** the files in line one at a time, behind all other work of «IA» (Runs::busy), by day only those that were
  *    noted and no scan of over SCANNED_BY_DAY pages. No file is begun during the nightly backup's pause (Health::paused).
  * 4. **Embeds**, with no file left to read and under the same rules, the passages that lack their vector, one at a time;
@@ -62,6 +65,8 @@ class Upkeep {
 		private PassageIndex $index,
 		private Embeddings $embeddings,
 		private IndexFileMapper $files,
+		private CorrectedTypes $corrected,
+		private Places $places,
 		private Runs $runs,
 		private Health $health,
 		private Settings $settings,
@@ -184,6 +189,11 @@ class Upkeep {
 			if (!isset($seen[$row->getFileId()])) {
 				$this->files->note($row->getFileId());
 			}
+		}
+		// One in a trash bin, in a protected folder or of another format still has a place, and can come back.
+		$corrected = array_keys($this->corrected->all());
+		foreach (array_diff($corrected, array_keys($this->places->of($corrected))) as $gone) {
+			$this->corrected->forget($gone);
 		}
 		$this->config->setValueString(Application::APP_ID, self::COMPARED, $night);
 	}
