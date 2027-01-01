@@ -9,10 +9,12 @@ namespace OCA\Ia\Search;
 
 use OCA\Ia\Access\Access;
 use OCA\Ia\Access\TeamFolders;
+use OCA\Ia\Db\CorrectedTypes;
 use OCA\Ia\Db\IndexFileMapper;
 use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Unavailable;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Files\File;
 
 /**
@@ -24,7 +26,7 @@ use OCP\Files\File;
  * for the first time isn't there.
  *
  * @psalm-import-type IaDocumentList from ResponseDefinitions
- * @psalm-type Listed = array{file: File, type: value-of<DocumentType::ALL>, team: int, year: int, date: string}
+ * @psalm-type Listed = array{file: File, type: value-of<DocumentType::ALL>, corrected: bool, team: int, year: int, date: string}
  */
 class DocumentList {
 	/** Documents given at a time. */
@@ -36,6 +38,7 @@ class DocumentList {
 		private PassageIndex $index,
 		private IndexFileMapper $files,
 		private DocumentDate $dates,
+		private CorrectedTypes $corrected,
 	) {
 	}
 
@@ -51,9 +54,7 @@ class DocumentList {
 	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
 	 */
 	public function part(string $userId, ?string $type, ?int $team, ?int $year, #[\SensitiveParameter] string $name, int $offset): array {
-		if ($type !== null && !in_array($type, DocumentType::ALL, true)) {
-			throw new Refused('Ese tipo de documento no existe.');
-		}
+		self::check($type);
 		$folders = $this->teamFolders->split($userId);
 		// A team is called as its folder is now, so another name needs no second reading.
 		$names = array_map(static fn (string $path): string => (string)preg_replace('#^.*/#', '', $path), $folders['used']);
@@ -86,11 +87,42 @@ class DocumentList {
 				'name' => $one['file']->getName(),
 				'folder' => $this->access->path($userId, $one['file']->getParent()),
 				'type' => $one['type'],
+				'corrected' => $one['corrected'],
 				'team' => ['id' => $one['team'], 'name' => $names[$one['team']]],
 				'date' => $one['date'],
 			], array_slice($kept, max(0, $offset), self::PART)),
 			'leftOut' => $folders['leftOut'],
 		];
+	}
+
+	/**
+	 * Has the document $fileId be of $type from now on, whatever the rules say, or with null of the type that they say.
+	 *
+	 * @return ?value-of<DocumentType::ALL> the type it had been corrected to until now
+	 * @throws Refused when there is no such type
+	 * @throws DoesNotExistException when it isn't on the list of $userId now, without telling whether there is such a file
+	 * @throws Unavailable
+	 */
+	public function correct(string $userId, int $fileId, ?string $type): ?string {
+		self::check($type);
+		foreach ($this->all($userId, array_keys($this->teamFolders->split($userId)['used'])) as $one) {
+			if ($one['file']->getId() === $fileId) {
+				if ($type === null) {
+					$this->corrected->forget($fileId);
+				} else {
+					$this->corrected->keep($fileId, $type);
+				}
+				return $one['corrected'] ? $one['type'] : null;
+			}
+		}
+		throw new DoesNotExistException('not on the list');
+	}
+
+	/** @throws Refused when $type, which can be null, is no type */
+	private static function check(?string $type): void {
+		if ($type !== null && !in_array($type, DocumentType::ALL, true)) {
+			throw new Refused('Ese tipo de documento no existe.');
+		}
 	}
 
 	/**
@@ -110,14 +142,16 @@ class DocumentList {
 		}
 		$read = $this->index->documents(array_keys($files));
 		$unread = array_fill_keys($this->files->unread(array_keys(array_diff_key($files, $read))), null);
+		$corrected = $this->corrected->all();
 		$all = [];
 		foreach ($read + $unread as $id => $document) {
 			$file = $files[$id];
 			$date = $document['date'] ?? $this->dates->of('', $file->getMTime());
 			$all[] = [
 				'file' => $file,
-				// Of an Unread file there is only its name.
-				'type' => $document['type'] ?? DocumentType::of(Indexer::title($file->getName())),
+				// What a person said wins, here alone: the index keeps what the rules say. Of an Unread file there is only its name.
+				'type' => $corrected[$id] ?? $document['type'] ?? DocumentType::of(Indexer::title($file->getName())),
+				'corrected' => isset($corrected[$id]),
 				'team' => $teamOf[$id],
 				'year' => (int)substr($date, 0, 4),
 				'date' => $date,

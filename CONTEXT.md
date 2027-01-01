@@ -101,9 +101,9 @@ ended), merged.
 
 **«Documentos»**:
 The page where whoever uses «IA» sees their Document list: how many documents of each Document type there are, the filters
-by name, team and year, and the documents behind each number. An Editor also has in it, under «De tus boletines y acciones»,
-the documents their Editor group watches, in its Bulletins' Sources and its Automatic actions' folders, each with its
-Reading and latest Review.
+by name, team and year, and the documents behind each number. Whoever administers «IA» corrects a document's type there. An
+Editor also has in it, under «De tus boletines y acciones», the documents their Editor group watches, in its Bulletins'
+Sources and its Automatic actions' folders, each with its Reading and latest Review.
 
 **Editor group** (grupo editor):
 A group whose members jointly own Bulletins and Automatic actions.
@@ -284,7 +284,9 @@ _Avoid_: fecha de modificación
 What a document is, the same six in every centre: Actas (`acta`), Protocolos (`protocolo`), Instructivos y guías
 (`instructivo`), Informes (`informe`), Resoluciones y oficios (`resolucion`) and Otros (`otro`). Rules find it by its name, and
 by its first lines when the name says nothing; never the Model. What no rule knows is `otro`, and so is a document that only
-mentions one of another type. Here an acta is any document that calls itself one, not only an Acta of «Escriba Virtual».
+mentions one of another type. Whoever administers «IA» can correct it, for everybody: the page then says «Corregido», and the
+correction stays with the file whatever its text, its name and its folder, until someone takes it back. Here an acta is any
+document that calls itself one, not only an Acta of «Escriba Virtual».
 _Avoid_: categoría, clase
 
 **Document list** (lista de documentos):
