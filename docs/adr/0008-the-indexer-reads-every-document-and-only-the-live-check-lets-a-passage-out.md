@@ -119,8 +119,8 @@ text that not every staff member can open. The IA account can't read it: it open
 - **It is a copy.** Elasticsearch holds what is indexed; the database, only what is left to do and the Unread files
   (`IndexFile`), and the corrected types (`CorrectedTypes`), by id: only a person knows those, so an index built again can't
   find them. The index's name carries its format's number: when it is missing or the number changed, it is made
-  anew, the old one is deleted, and the night's comparison finds every file to read. `occ ia:index` reads one or all without
-  waiting for their turn.
+  anew, the old one is deleted, and the night's comparison finds every file to read; a night that was compared with an index
+  of another format is compared again (`Upkeep::compareAll`). `occ ia:index` reads one or all without waiting for their turn.
 
 ## Considered Options
 
