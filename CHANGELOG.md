@@ -7,6 +7,41 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+### Added
+
+- Cuando dos documentos dicen cosas distintas, vale el más nuevo: la respuesta lo sigue y termina con lo que decía el anterior, y las fuentes llevan «Más reciente» y «Anterior». La fecha de cada fuente es la que dice el documento («Santiago, 12 de noviembre de 2026», «Fecha: 12-11-2026»); si no dice ninguna, es la de su archivo (#217).
+- «IA» puede ser solo para algunos grupos, y siempre para los administradores de Nextcloud: la lista está en `ia_groups` y, mientras el servidor no tenga una, la usa todo el personal. A quien no tiene acceso, «IA» no le aparece en el menú, en Archivos ni en el Dashboard, y su página le dice quién puede abrirla (#310).
+- «Configuración» › «General» muestra «Quiénes usan «IA»». Dirección, Subdirección y los administradores de Nextcloud agregan y quitan grupos, con «Deshacer»; las demás personas que administran «IA» solo ven la lista. En un servidor sin lista, el primer grupo la empieza, y la página lo pregunta antes. Ninguna lista puede dejar a Dirección o Subdirección sin «IA» (#312).
+- Una carpeta de equipo puede estar protegida: «IA» no la lee por su cuenta para nadie, ni siquiera para la dirección. Sus documentos dejan de aparecer en «Buscar en documentos», en los boletines y en las acciones automáticas, y las respuestas y ediciones que los usaron no se muestran mientras siga protegida. Pedir una revisión a mano y guardar actas en ella funciona igual que siempre. La lista está en `protected_folders` (#313).
+- «Configuración» › «Buscar en documentos» muestra «Carpetas»: las carpetas de equipo que puedes abrir, las que «IA» usa y las protegidas, y quién responde por cada una. La jefatura de un equipo protege o permite la carpeta de su equipo; Dirección y Subdirección, cualquiera, con «Deshacer». Recursos Humanos aparece siempre protegida (#314).
+- En «Buscar en documentos» eliges en qué carpetas de equipo buscar, con «Buscar en: todas mis carpetas». Lo que preguntas después sobre el mismo tema se busca en las mismas. Junto a las fuentes, y cuando hay 0 resultados, la página dice qué carpetas protegidas que puedes abrir quedaron fuera (#315).
+- `make search-quality` also asks 112 questions on 100 made-up documents, 64 of them on their actas: how often the right document and the right passage are first, among the first 6 and among the first 20, for words, for meaning and for both (#316).
+- «Buscar en documentos» te dice cuando buscó solo por las palabras que usaste, porque el motor no respondió a tiempo o tu servidor no tiene un modelo de vectores. En el inicio ves cuántos de los documentos que puedes abrir se preparan esta noche, y hasta mañana se encuentran solo por las palabras que usan, y cuántos se leen esta noche y todavía no se encuentran (#319).
+- «IA» sabe de qué tipo es cada documento de las carpetas de equipo (acta, protocolo, instructivo o guía, informe, resolución u oficio, u otro), de qué equipo y de qué fecha. Su API le da a cada persona la lista de los que puede abrir y cuántos hay por tipo, equipo y año, sin las carpetas protegidas. El tipo sale del nombre del archivo o, si no lo dice, de sus primeras líneas (#321).
+- «Documentos» es para todos los que usan «IA»: cuántos documentos de cada tipo hay en las carpetas de equipo que puedes abrir, con filtros por nombre, equipo y año, y la lista detrás de cada número. Si una carpeta protegida que puedes abrir quedó sin contar, la página lo dice. Si eres editor, los documentos que siguen tus boletines y acciones automáticas están en la misma página, en «De tus boletines y acciones» (#322).
+- Si administras «IA», puedes corregir en «Documentos» el tipo de un documento, con «Deshacer». La corrección vale para todos, dice «Corregido» y se mantiene aunque el archivo cambie de contenido, de nombre o de carpeta (#323).
+- En «Documentos», «Descargar Excel» te da la lista como la tienes filtrada, completa: nombre, tipo, equipo, carpeta y fecha de cada documento (#324).
+- En «Buscar en documentos», «¿cuántas actas hay de 2026?» te da la cifra contada, por equipo, con «Ver la lista»: es la misma de «Documentos» y no la escribe el modelo. Vale para actas, protocolos, instructivos y guías, informes, y resoluciones y oficios, de un equipo o de un año si lo dices, y en las carpetas que elegiste. Se cuenta de nuevo cada vez que abres la pregunta (#325).
+
+### Changed
+
+- Al actualizar, «IA» lee de nuevo todos los documentos durante algunas noches. Mientras tanto, «Buscar en documentos» responde por palabras, y los documentos que faltan por leer no están en la búsqueda, en las cifras, en «Documentos» ni en su Excel (#217, #317).
+- Los boletines llegan solo a quienes usan «IA»: a los demás no se les avisa de una edición, y «Llega a N personas» no los cuenta. Si después se les abre «IA», los reciben sin cambiar nada en el boletín. A los editores sin acceso tampoco les llegan los avisos de sus boletines (#311).
+- Quien no tiene acceso a «IA» no ve ninguno de sus avisos, tampoco los de revisiones y actas. Si vuelve a tenerlo, los encuentra (#311).
+- «Buscar en documentos» y «Escriba Virtual» sin grupos elegidos son para todos los que usan «IA», y su configuración lo dice así (#312).
+- Si el Secretario de actas pierde el acceso a «IA» mientras graba una reunión, esta queda interrumpida, con lo que alcanzó a grabarse, y la encuentra si lo recupera (#312).
+- «Buscar en documentos» encuentra más con otras palabras: cada pasaje se busca también por el nombre de su documento, y si le cambias el nombre a un archivo, lo encuentras por el nuevo. El nombre no se guarda en el índice. Una pregunta espera hasta 10 segundos, y no 2, para buscar por significado (#317).
+- El modelo lee los 20 mejores pasajes de los documentos, y no 6, para responder tu pregunta: enteros, o tantos como le quepan. La página muestra los seis primeros y cualquier otro que la respuesta cite. La respuesta se ve solo mientras puedas abrir todo lo que el modelo leyó (#318).
+- La respuesta empieza con una oración que responde tu pregunta. Los detalles, cuando los hay, vienen después, con sus fuentes y, a veces, una etiqueta («Cuándo», «Quién», «Cómo»); lo que no tiene una fuente válida y los detalles que repiten lo ya dicho no se muestran. El modelo también recibe el nombre del documento de cada fuente, así distingue el acta de abril de la de octubre (#320).
+- Las preguntas de «Buscar en documentos» se responden primero: van antes que las revisiones, y las revisiones antes que los boletines y las lecturas de la noche. Lo que el modelo ya está escribiendo no se corta (#326).
+- Si en la tarjeta gráfica del servidor no caben los dos modelos, «Buscar en documentos» busca por significado con el procesador y deja la tarjeta para el modelo que escribe (#327).
+
+### Fixed
+
+- Al cambiar de modelo, el anterior también deja libre la memoria del servidor, y no solo el disco (#328).
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

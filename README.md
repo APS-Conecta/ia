@@ -32,7 +32,7 @@ templates/          plantillas PHP de la página y de la administración
 tests/              compuertas estáticas, pruebas de tools/, primera costura (API OCS y occ) y segunda (navegador)
 tools/              pruebas de calidad de las lecturas, de las actas y de la búsqueda
 AGENTS.md           reglas para agentes, en inglés
-CHANGELOG.md        registro de cambios, en inglés
+CHANGELOG.md        registro de cambios
 CONTEXT.md          vocabulario del dominio, en inglés
 Makefile            compuertas, instancia de desarrollo y paquetes
 NOVEDADES.md        novedades de cada versión, en español
@@ -94,7 +94,7 @@ El reinicio es necesario donde APCu es la caché local: los procesos web guardan
    ```
 
 2. Regenera `openapi.json` con la instancia levantada: `make openapi`.
-3. Pasa las entradas de `[Unreleased]` de `CHANGELOG.md` a una sección `[0.2.0]` con la fecha, escribe en `NOVEDADES.md` la sección `## 0.2.0 - AAAA-MM-DD` con lo que nota una persona (sin ella, `release.yml` falla), y fusiona el cambio en `main` por pull request.
+3. Reúne las notas de `changelog.d/` en una sección `[0.2.0]` de `CHANGELOG.md` con la fecha, agrupadas por su título (`### Added`, `### Changed`, `### Fixed` o `### Removed`), borra esos archivos, escribe en `NOVEDADES.md` la sección `## 0.2.0 - AAAA-MM-DD` con lo que nota una persona (sin ella, `release.yml` falla), y fusiona el cambio en `main` por pull request.
 4. Crea y sube la etiqueta:
 
    ```bash

@@ -2,6 +2,22 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de «IA»
 
+## 0.5.0 - 2027-01-01
+
+- En la suite, «IA» queda solo para las jefaturas, Dirección, Subdirección, el cargo Secretario/a de Dirección y los administradores. Al resto del personal ya no le aparece en el menú ni le llegan boletines. Dirección, Subdirección y los administradores la abren a otros grupos en «Configuración» › «General» › «Quiénes usan «IA»».
+- Después de actualizar, «IA» lee de nuevo todos los documentos y tarda algunas noches. Hasta que termine, «Buscar en documentos» busca solo por las palabras que usas, y los documentos que faltan por leer no aparecen en la búsqueda, en las cifras, en «Documentos» ni en su Excel.
+- Una carpeta de equipo puede estar protegida: «IA» no la lee por su cuenta para nadie, y no la usa en «Buscar en documentos», «Documentos», los boletines ni las acciones automáticas. En la suite comienzan protegidas las de Dirección y Subdirección. La de Recursos Humanos lo está siempre.
+- En «Configuración» › «Buscar en documentos» › «Carpetas», cada jefatura protege o permite la carpeta de su equipo, y Dirección y Subdirección, cualquiera.
+- En una carpeta protegida todavía puedes pedir una revisión a mano y guardar actas, salvo en la de Recursos Humanos.
+- «Documentos» es para todos los que usan «IA»: muestra cuántas actas, protocolos, informes y otros documentos hay en las carpetas de equipo que puedes abrir, con filtros por nombre, equipo y año. «Descargar Excel» te da la lista como la tienes filtrada.
+- Si preguntas «¿cuántas actas hay de 2026?» en «Buscar en documentos», ves la cifra por equipo, contada y no escrita por el modelo. «Ver la lista» abre esos documentos.
+- Si administras «IA» y un documento aparece con un tipo equivocado, corrígelo en «Documentos». El cambio vale para todos.
+- La respuesta empieza con la oración que responde tu pregunta y agrega detalles solo cuando aportan algo.
+- Si un documento más nuevo cambia lo que decía otro, la respuesta sigue al más nuevo y te dice qué decía el anterior.
+- Con «Buscar en» eliges en qué carpetas de equipo buscar. La página te dice qué carpetas protegidas, de las que puedes abrir, quedaron fuera.
+- Las preguntas pasan antes que las revisiones y los boletines que esperan en la fila.
+- Para quienes administran la suite: después de actualizar, solo puedes volver a la versión 0.4.0 con un respaldo hecho antes.
+
 ## 0.4.0 - 2026-12-27
 
 - En «Buscar en documentos», en el menú de «IA», escribes una pregunta y ves en qué documentos está lo que buscas, con la cita, el archivo y la fecha. Al lado, «IA» escribe una respuesta breve y dice de qué fuente sale cada parte.
