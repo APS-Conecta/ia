@@ -136,15 +136,18 @@ final class DocumentListTest extends IndexTestCase {
 		self::put('Clínica/2024.txt', 'Sin fecha en el texto.', self::FEBRUARY);
 		// XML can't hold this character, and the whole file would be unreadable.
 		self::put("Dirección/Informe\u{FFFF} de dotación.txt", 'Sin fecha en el texto.', self::MAY);
+		// A sheet reads «_x0041_» as the code of an «A», so the file escapes its first «_».
+		self::put('Clínica/plano_x0041_.txt', 'Sin fecha en el texto.', self::FEBRUARY);
 		self::indexJob();
 
 		// A date is the number of its day, counted as a sheet does: 45,422 is 10 May 2024.
 		$formula = ['=1+1.docx', 'Actas', 'Clínica', 'Clínica', 45973];
 		$riego = ['Protocolo & pauta <de riego>.txt', 'Protocolos', 'Farmacia', 'Unidades / Farmacia', 45422];
 		$number = ['2024.txt', 'Otros', 'Clínica', 'Clínica', 44966];
+		$code = ['plano_x005F_x0041_.txt', 'Otros', 'Clínica', 'Clínica', 44966];
 		$his = self::downloaded(self::$medico);
-		self::assertSame([self::HEADINGS, $formula, $riego, $number], self::sheet($his));
-		self::assertSame([self::HEADINGS, $formula, ['Informe de dotación.txt', 'Informes', 'Dirección', 'Dirección', 45422], $riego, $number], self::sheet(self::downloaded(self::$directora)));
+		self::assertSame([self::HEADINGS, $formula, $riego, $number, $code], self::sheet($his));
+		self::assertSame([self::HEADINGS, $formula, ['Informe de dotación.txt', 'Informes', 'Dirección', 'Dirección', 45422], $riego, $number, $code], self::sheet(self::downloaded(self::$directora)));
 		$farmacia = array_column(self::documentList(self::$medico)['teams'], 'id', 'name')['Farmacia'];
 		self::assertSame([self::HEADINGS, $riego], self::sheet(self::downloaded(self::$medico, ['type' => 'protocolo', 'team' => $farmacia, 'year' => 2024, 'name' => 'RIEGO'])));
 
