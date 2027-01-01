@@ -513,7 +513,8 @@ class Answers implements Kind {
 
 	/**
 	 * What the Model answered: one sentence and then its details, each with its label or '', when it is written so (formed), or
-	 * the statements as they come. None when the sources don't answer; null when the Model wrote nothing.
+	 * the statements as they come. None when the sources don't answer, or when it is one sentence alone, on one line, without a
+	 * valid source; null when the Model wrote nothing.
 	 *
 	 * @param int $sources how many the Model read
 	 * @return ?list<IaStatement>
@@ -528,7 +529,18 @@ class Answers implements Kind {
 		if ($statements === []) {
 			return null;
 		}
-		return preg_match(self::SAYS_NOTHING, implode('', array_column($statements, 'text'))) === 1 ? [] : self::formed($text, $sources) ?? $statements;
+		$texts = array_column($statements, 'text');
+		$unsourced = array_merge(...array_column($statements, 'sources')) === [] && preg_match('/\R/u', trim($text)) === 0 && self::oneSentence($texts);
+		return $unsourced || preg_match(self::SAYS_NOTHING, implode('', $texts)) === 1 ? [] : self::formed($text, $sources) ?? $statements;
+	}
+
+	/**
+	 * Whether $texts, of the statements of one line, are one sentence: none before the last ends one.
+	 *
+	 * @param list<string> $texts
+	 */
+	private static function oneSentence(#[\SensitiveParameter] array $texts): bool {
+		return preg_grep('/[.!?…]$/u', array_slice($texts, 0, -1)) === [];
 	}
 
 	/**
@@ -562,7 +574,7 @@ class Answers implements Kind {
 			} elseif ($of > 0) {
 				$texts = array_slice($texts, 0, $of);
 				$one = ['text' => implode('', $texts), 'sources' => array_values(array_unique(array_merge(...array_column(array_splice($own, 0, $of), 'sources')))), 'label' => null];
-				if ($at === 0 && preg_grep('/[.!?…]$/u', array_slice($texts, 0, -1)) !== [] || $at > 0 && preg_match(self::LABEL, $one['text'], $detail) !== 1 && $listed === 0) {
+				if ($at === 0 && !self::oneSentence($texts) || $at > 0 && preg_match(self::LABEL, $one['text'], $detail) !== 1 && $listed === 0) {
 					return null;
 				}
 				$statements[] = $at === 0 ? $one : ['text' => $detail['text'] ?? $one['text'], 'label' => $detail['label'] ?? ''] + $one;
