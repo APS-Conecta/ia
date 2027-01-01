@@ -80,6 +80,17 @@ namespace OCA\Ia;
  *     answer: array{state: 'none'|'waiting'|'working'|'done'|'failed'|'gone', ahead: ?int, statements: list<IaStatement>, note: ?IaStatement},
  *     folders: ?list<string>,
  *     leftOut: list<string>,
+ *     wordsOnly?: bool,
+ * }
+ *
+ * @psalm-type IaWaitingCount = array{
+ *     count: int,
+ *     more: bool,
+ * }
+ *
+ * @psalm-type IaWaitingDocuments = array{
+ *     toPrepare: IaWaitingCount,
+ *     toRead: IaWaitingCount,
  * }
  *
  * @psalm-type IaTopic = array{

@@ -9,6 +9,10 @@
 		<p v-if="question.searched !== question.question" class="ia-hint">
 			Busqué: {{ question.searched }}
 		</p>
+		<!-- Only what asking answered says it: a later look at the Question doesn't. -->
+		<p v-if="asked.wordsOnly" class="ia-hint">
+			Busqué solo por las palabras que usaste. Prueba con las que usaría el documento.
+		</p>
 		<NcEmptyContent
 			v-if="sources.length === 0"
 			name="0 resultados en tus documentos"
@@ -52,7 +56,7 @@ import { mdiMagnify } from './icons.js'
 import { POLL, underWay } from './reviews.js'
 import { goTo } from './search.js'
 
-/** A Question of a Topic: the words searched when they are not its own, its Answer sources, the folders left out, and its Answer, looked at until it is written. */
+/** A Question of a Topic: the words searched when they are not its own, that only they were searched when it was so, its Answer sources, the folders left out, and its Answer, looked at until it is written. */
 export default {
 	name: 'SearchTurn',
 	components: { LeftOutFolders, NcEmptyContent, NcIconSvgWrapper, SearchAnswer, SearchSources },

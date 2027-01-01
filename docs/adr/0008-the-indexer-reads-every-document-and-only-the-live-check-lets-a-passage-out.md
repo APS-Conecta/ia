@@ -13,7 +13,8 @@ the protected folders, 2026-12-31 (ticket #313); the document's name in the vect
 and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317); the Document date and the newest document,
 2026-12-31 (ticket #217); the best 20 passages, whole, 2026-12-31 (ticket #318); the Document type and the Document
 list, 2026-12-31 (ticket #321); the folders a person picks and those left out, 2026-12-31 (ticket #315); the documents' names
-in what the Model gets, 2027-01-01 (ticket #320).
+in what the Model gets, 2027-01-01 (ticket #320); what is told of a search by words alone and of what waits for the night, 2027-01-01
+(ticket #319).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -38,13 +39,22 @@ text that not every staff member can open. The IA account can't read it: it open
   APS-Conecta/ia#209 and, with the names in the vectors, in APS-Conecta/ia#317, but an article whose number the Question names («artículo 35 bis») comes first, since to a vector «35»
   and «35 bis» are nearly the same. A Question finds by meaning only when its nearest passage, of those the person can open, has a
   least likeness to it (`Search::near`), or every Question would find something; the others then come by their rank, however far they are.
-  A Question waits up to 10 seconds for its vector (`Embeddings`); without one the words alone answer, and nobody is told.
+  A Question waits up to 10 seconds for its vector (`Embeddings`); without one the words alone answer, and the page says so
+  above the sources. Only the reply to asking tells it (`Answers::ask`): it is not kept, so a Question looked at again or opened
+  from «Tus preguntas» doesn't say how it was searched.
 - **Who gets a passage.** The index is asked only for what is under the person's own roots: their home, and each share and
   team folder they have now (`Access::roots`). That narrows; it decides nothing. Then, and for the text
   around a quote too (`Search::around`, whose reply is the same for a file that is not theirs, one that changed and one
   that doesn't exist), `Access::file` opens each file as
   that person, before any of its text leaves the server, and the version read must be the one the file has now
   (`Search::ask`). What is dropped gives its place to the next best, and the answer never says so.
+- **What is told of the documents that wait for the night** (`Search::waiting`). The start says how many are read and wait for
+  their vectors, which until then only their words find, and how many wait to be read, which nothing finds yet. Each number
+  counts only what the person can open now, file by file by the same `Access::file`, never a total. The first asks the index
+  only for what is under their own roots, and leaves out a file that changed since it was read, as the search does; the second
+  looks in the line (`IndexFile::NIGHT`) only for the files under those roots. Both stop at 100, and the page then says «Más de
+  100». The first is 0 while the whole index lacks at most 100 vectors, which a turn makes by day, and on a server without
+  an embedding model. So one over 0 also says that the server has more than 100 passages without a vector, and nothing of whose they are.
 - **In which folders** (`Answers::ask`). In all that the person can open or, when they pick some («Buscar en»), in those team
   folders alone: the index is asked with their ids in place of the person's roots, and the live check stays. They pick from the
   team folders that they can open and «IA» uses, those that «Carpetas» shows them as in use (`TeamFolders::split`). Any

@@ -46,6 +46,12 @@
 		<!-- Outside the form: there, Enter on a folder would ask. -->
 		<SearchFoldersPicker v-if="state !== 'opening' && turns.length === 0" v-model="picked" />
 
+		<template v-if="state === 'start'">
+			<p v-for="line in night" :key="line" class="ia-night">
+				<NcIconSvgWrapper :path="mdiClockOutline" />
+				<span class="ia-hint">{{ line }}</span>
+			</p>
+		</template>
 		<section v-if="state === 'start' && saved.topics?.length > 0">
 			<h3>Retoma una pregunta</h3>
 			<ul aria-label="Retoma una pregunta">
@@ -88,9 +94,9 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import SearchFoldersPicker from './SearchFoldersPicker.vue'
 import SearchTurn from './SearchTurn.vue'
 import { ocsGet, ocsPost, refusal } from './api.js'
-import { mdiMagnify, mdiOpenInNew, mdiPlus, mdiTextBoxOutline } from './icons.js'
+import { mdiClockOutline, mdiMagnify, mdiOpenInNew, mdiPlus, mdiTextBoxOutline } from './icons.js'
 import { openHere } from './page.js'
-import { dayText, folderName, goTo, loadTopics, saved } from './search.js'
+import { dayText, folderName, goTo, loadTopics, nightLines, saved } from './search.js'
 
 /** What a person does here, before their first Question. */
 const STEPS = [
@@ -113,9 +119,12 @@ export default {
 	},
 
 	emits: ['read'],
-	setup: () => ({ STEPS, dayText, folderName, mdiMagnify, mdiPlus, openHere, saved }),
-	/** picked: the ids of the team folders to search the next Topic in, none for all that is theirs. */
-	data: () => ({ question: '', picked: [], state: 'start', turns: [], failure: null, asked: 0 }),
+	setup: () => ({ STEPS, dayText, folderName, mdiClockOutline, mdiMagnify, mdiPlus, openHere, saved }),
+	/**
+	 * picked: the ids of the team folders to search the next Topic in, none for all that is theirs; night: what the start
+	 * says of the documents that wait for it.
+	 */
+	data: () => ({ question: '', picked: [], night: [], state: 'start', turns: [], failure: null, asked: 0 }),
 	computed: {
 		/** How many Answer sources the last Question found. */
 		found() {
@@ -151,6 +160,7 @@ export default {
 			if (this.topic === null) {
 				this.state = 'start'
 				loadTopics()
+				this.loadNight()
 				return
 			}
 			this.state = 'opening'
@@ -172,6 +182,23 @@ export default {
 			if (failure === null) {
 				await this.$nextTick()
 				goTo(this.$refs.turns.firstElementChild)
+			}
+		},
+
+		/** Reads what waits for the night, once the start is drawn: the question doesn't wait for it. */
+		async loadNight() {
+			const asked = this.asked
+			this.night = []
+			await this.$nextTick()
+			let night = []
+			try {
+				night = nightLines(await ocsGet('search/waiting'))
+			} catch (error) {
+				console.error('ia: what waits for the night did not load', error.response?.status)
+			}
+			// What comes after a question was asked or the start was opened again is dropped.
+			if (asked === this.asked) {
+				this.night = night
 			}
 		},
 
@@ -247,6 +274,13 @@ export default {
 .ia-ask__row > :first-child {
 	flex: 1 1 calc(var(--default-grid-baseline) * 50);
 	width: auto;
+}
+
+.ia-night {
+	display: flex;
+	gap: calc(var(--default-grid-baseline) * 2);
+	align-items: center;
+	overflow-wrap: anywhere;
 }
 
 .ia-steps,

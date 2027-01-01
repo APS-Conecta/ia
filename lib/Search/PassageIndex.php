@@ -292,12 +292,50 @@ class PassageIndex {
 	public function unembedded(string $model, ?int $most): ?array {
 		$left = $this->ask('POST', self::name() . '/_search', json_encode([
 			'size' => 1,
-			'query' => ['bool' => ['must_not' => [['term' => ['embedded' => $model]]]]],
+			'query' => ['bool' => self::lacking($model)],
 			'sort' => [['file' => 'asc'], ['position' => 'asc']],
 			'_source' => array_keys(self::FIELDS),
 			'seq_no_primary_term' => true,
 		], JSON_THROW_ON_ERROR))['hits'] ?? null;
 		return $left === null || ($most !== null && $left['total']['value'] > $most) ? null : $left['hits'][0] ?? null;
+	}
+
+	/**
+	 * How many passages there are whose vector $model was not asked for.
+	 *
+	 * @throws Unavailable
+	 */
+	public function countUnembedded(string $model): int {
+		return $this->ask('POST', self::name() . '/_count', json_encode(['query' => ['bool' => self::lacking($model)]], JSON_THROW_ON_ERROR))['count'] ?? 0;
+	}
+
+	/**
+	 * The files under $roots with any of those passages, each with its version when it was read; asked for as they are taken.
+	 *
+	 * @param list<int> $roots the ids of the folders and files to look in
+	 * @return iterable<array{file: int, etag: string}>
+	 * @throws Unavailable
+	 */
+	public function unembeddedFiles(string $model, array $roots): iterable {
+		$query = [
+			'size' => self::PAGE,
+			'query' => ['bool' => ['filter' => [['terms' => ['above' => $roots]]]] + self::lacking($model)],
+			'collapse' => ['field' => 'file'],
+			'sort' => [['file' => 'asc']],
+			'_source' => ['file', 'etag'],
+		];
+		do {
+			$hits = $this->ask('POST', self::name() . '/_search', json_encode($query, JSON_THROW_ON_ERROR))['hits']['hits'] ?? [];
+			foreach ($hits as ['_source' => $passage, 'sort' => $last]) {
+				yield $passage;
+				$query['search_after'] = $last;
+			}
+		} while (count($hits) === self::PAGE);
+	}
+
+	/** @return array<string, list<mixed>> the clauses of a query for the passages whose vector $model was not asked for */
+	private static function lacking(string $model): array {
+		return ['must_not' => [['term' => ['embedded' => $model]]]];
 	}
 
 	/**

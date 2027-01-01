@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 APS Conecta
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// What an Answer source of «Buscar en documentos», an Answer in line and a team folder read as, how the page goes to a part of it, and
+// What an Answer source of «Buscar en documentos», an Answer in line, a team folder and the documents that wait for the night read as, how the page goes to a part of it, and
 // the person's Topics.
 
 import { showError, showUndo } from '@nextcloud/dialogs'
@@ -34,6 +34,24 @@ export function lineText(answer) {
 		return 'Escribiendo…'
 	}
 	return answer.ahead ? `En fila: ${answer.ahead} antes` : 'En fila'
+}
+
+/**
+ * What the start says of the person's documents that wait for the night, a line for each number over 0.
+ *
+ * @param waiting - how many get their vectors then, and how many are read
+ */
+export function nightLines({ toPrepare, toRead }) {
+	const line = ({ count, more }, [one, untilThenOne], [many, untilThen]) => {
+		if (more) {
+			return `Más de ${count} ${many} de noche. Mientras tanto, ${untilThen}`
+		}
+		return count === 1 ? `1 ${one} esta noche. Hasta mañana, ${untilThenOne}` : `${count} ${many} esta noche. Hasta mañana, ${untilThen}`
+	}
+	return [
+		toPrepare.count > 0 && line(toPrepare, ['documento nuevo se prepara', 'búscalo con las palabras que usa.'], ['documentos nuevos se preparan', 'búscalos con las palabras que usan.']),
+		toRead.count > 0 && line(toRead, ['documento se lee', 'no lo encontrarás aquí.'], ['documentos se leen', 'no los encontrarás aquí.']),
+	].filter(Boolean)
 }
 
 /**
