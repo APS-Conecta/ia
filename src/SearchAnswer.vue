@@ -31,7 +31,7 @@
 				<WrittenByAi />
 				<strong>Verifica la fuente.</strong>
 			</div>
-			<p v-if="sentences.length > 0" class="ia-written" :class="{ direct: details.length > 0 }">
+			<p v-if="sentences.length > 0" class="ia-written" :class="{ direct }">
 				<template v-for="(statement, index) in sentences" :key="index">
 					{{ statement.text }}
 					<SourceButtons :sources="statement.sources" @read="$emit('read', $event)" />
@@ -105,6 +105,12 @@ export default {
 
 		details() {
 			return this.answer.statements.filter(({ label }) => label !== null)
+		},
+
+		/** Whether the sentences are the one that answers: it has details, or is alone, on one line. */
+		direct() {
+			const texts = this.sentences.map(({ text }) => text)
+			return this.details.length > 0 || (!texts.slice(0, -1).some((text) => /[.!?…]$/.test(text)) && !texts.some((text) => text.includes('\n')))
 		},
 	},
 
