@@ -260,19 +260,20 @@ abstract class IndexTestCase extends SeamTestCase {
 		return array_values(array_filter(array_column(array_column($hits, '_source'), 'text'), static fn (string $text): bool => str_contains($text, $needle)));
 	}
 
-	/** The Off hours of a night not compared yet, with $run in them: by default, the turns it takes to look at and read all that waits. */
+	/** The Off hours of a night not compared yet, with $run in them: by default, allIsRead(). */
 	protected static function atNight(?callable $run = null): void {
 		self::occExit([], 'config:app:delete', 'ia', 'index_compared');
 		self::offHoursNow();
-		if ($run !== null) {
-			$run();
-		} else {
-			self::until(static function (): bool {
-				self::indexJob();
-				return self::rows('ia_index_files', 'state < 3') === [];
-			}, 'every file is read', self::NIGHT);
-		}
+		($run ?? self::allIsRead(...))();
 		self::offHoursLater();
+	}
+
+	/** Runs the turns it takes, in Off hours, to look at and read all that waits. */
+	protected static function allIsRead(): void {
+		self::until(static function (): bool {
+			self::indexJob();
+			return self::rows('ia_index_files', 'state < 3') === [];
+		}, 'every file is read', self::NIGHT);
 	}
 
 	/** Runs $run while the Speech model has a Piece of a Meeting: work of «IA» that goes before the index's. */

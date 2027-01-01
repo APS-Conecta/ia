@@ -380,6 +380,33 @@ final class SearchTest extends IndexTestCase {
 		}
 	}
 
+	public function testTheNightOfAnUpdateIsComparedAgainWithTheNewIndexAndOnlyOnce(): void {
+		$files = [
+			self::indexed(self::$directora, 'vertiente.txt', 'Catastro de vertientes, propio.'),
+			self::indexed(self::$directora, 'Clínica/vertiente.txt', 'Catastro de vertientes, del equipo.'),
+		];
+		// What v0.4.0 leaves: its own index, and nothing in line. Work that other classes left would go before the index's.
+		self::emptied();
+		self::elastic('PUT', 'ia-passages-3');
+		self::sql('DELETE FROM *PREFIX*ia_index_files');
+		self::sql("DELETE FROM *PREFIX*ia_runs WHERE state IN ('waiting', 'working')");
+		self::atNight(static function () use ($files): void {
+			// And the night it compared: the date on which these Off hours end (offHoursNow).
+			self::occ('config:app:set', 'ia', 'index_compared', '--type=string', '--value=' . self::now()->modify('+3 hours')->format('Y-m-d'));
+			self::allIsRead();
+			self::assertEqualsCanonicalizing($files, self::found(self::$directora, 'catastro de vertientes'));
+			$indexes = self::elastic('GET', 'ia-passages-*');
+			self::assertCount(1, $indexes);
+			self::assertArrayNotHasKey('ia-passages-3', $indexes);
+
+			// What is lost after this version compared the night waits for the next one.
+			self::emptied();
+			self::indexJob();
+			self::assertSame([], self::rows('ia_index_files', 'state < 3'));
+			self::assertSame([], self::elastic('GET', 'ia-passages-*'), 'nothing was read');
+		});
+	}
+
 	public function testAQuestionIsWrittenAndHasAtMostAThousandCharacters(): void {
 		self::indexed(self::$directora, 'pregunta.txt', 'La pregunta más larga.');
 		self::assertSame(200, self::answer(self::$directora, str_repeat('ñ ', 500))['status']);
