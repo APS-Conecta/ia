@@ -35,8 +35,9 @@ use Throwable;
  *    since: what nobody can open now, or is in «Recursos Humanos» or a protected folder, is erased from the index; what
  *    moved gets its new place; what the index lacks goes in line.
  * 2. **Compares**, once a night, every file with what the index holds, for what no event told: the first pass and an index
- *    that was lost are this too. What it finds waits for Off hours. It also forgets the corrected type of a file
- *    that is gone for good, out of the trash bins too.
+ *    that was lost are this too. An update that changes the index's format has the same night compared again. What it
+ *    finds waits for Off hours. It also forgets the corrected type of a file that is gone for good, out of the trash
+ *    bins too.
  * 3. **Reads** the files in line one at a time, behind all other work of «IA» (Runs::busy), by day only those that were
  *    noted and no scan of over SCANNED_BY_DAY pages. No file is begun during the nightly backup's pause (Health::paused).
  * 4. **Embeds**, with no file left to read and under the same rules, the passages that lack their vector, one at a time;
@@ -54,7 +55,7 @@ class Upkeep {
 	/** Passages without a vector that wait for Off hours when there are more: a day's documents have less, a first pass and another model more. */
 	private const EMBEDDED_BY_DAY = 100;
 	/** The date of the last night whose comparison ended, as Settings::offHoursDate gives it. */
-	private const COMPARED = 'index_compared';
+	private const COMPARED = 'index_compared'; // And then the name of the index it was compared with (compareAll).
 	/** The protected folders as the last turn that looked at them found them. */
 	private const PROTECTED = 'index_protected';
 
@@ -180,8 +181,9 @@ class Upkeep {
 	}
 
 	private function compareAll(): void {
-		$night = $this->settings->offHoursDate($this->time->getDateTime());
-		if ($this->config->getValueString(Application::APP_ID, self::COMPARED) === $night) {
+		// With the index's name: an update in the middle of the night can bring another format, whose index holds nothing yet.
+		$compared = $this->settings->offHoursDate($this->time->getDateTime()) . ' ' . PassageIndex::name();
+		if ($this->config->getValueString(Application::APP_ID, self::COMPARED) === $compared) {
 			return;
 		}
 		$seen = $this->compare($this->access->everyones(), $this->index->held(), IndexFile::NIGHT);
@@ -195,7 +197,7 @@ class Upkeep {
 		foreach (array_diff($corrected, array_keys($this->places->of($corrected))) as $gone) {
 			$this->corrected->forget($gone);
 		}
-		$this->config->setValueString(Application::APP_ID, self::COMPARED, $night);
+		$this->config->setValueString(Application::APP_ID, self::COMPARED, $compared);
 	}
 
 	/** Reads the next file in line. False when there is none, or «IA» has other work or a backup ahead. */
