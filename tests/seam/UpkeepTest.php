@@ -173,13 +173,8 @@ final class UpkeepTest extends IndexTestCase {
 		self::assertSame(['Informe de brote, queda. ' . self::$tag], self::stored('Informe de brote'));
 
 		// Back from the trash, they are read again.
-		$trash = '/remote.php/dav/trashbin/' . self::$directora;
-		[, $list] = self::davTo(self::$directora, 'PROPFIND', "$trash/trash");
-		preg_match_all("~$trash/trash/((?:botado\.txt|carpeta)\.d\d+)/?<~", $list, $found);
-		self::assertCount(2, $found[1]);
-		foreach ($found[1] as $item) {
-			self::assertSame(201, self::davTo(self::$directora, 'MOVE', "$trash/trash/$item", "$trash/restore/$item")[0]);
-		}
+		self::restored(self::$directora, 'botado.txt');
+		self::restored(self::$directora, 'carpeta');
 		self::indexJob();
 		self::assertEqualsCanonicalizing([$stays, $trashed, $under], self::found(self::$medico, 'informe de brote'));
 	}

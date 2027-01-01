@@ -19,6 +19,7 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected const QUESTIONS = '/apps/ia/api/v1/questions/';
 	protected const TOPICS = '/apps/ia/api/v1/topics';
 	protected const DOCUMENT_LIST = '/apps/ia/api/v1/document-list';
+	protected const TYPE_OF = '/apps/ia/api/v1/admin/document-list/';
 	protected const NOT_FOUND = ['status' => 404, 'data' => ['message' => 'Esta pregunta ya no está. Pregunta de nuevo.']];
 	/** What a document says, the question it answers, and one that follows it. */
 	protected const LAW = 'Los prestadores deben conservar la ficha clínica por al menos quince años.';
@@ -141,6 +142,25 @@ abstract class IndexTestCase extends SeamTestCase {
 		foreach ($groups as $group) {
 			self::occ('groupfolders:group', (string)self::$folders[$name], $group, ...self::PERMISSIONS);
 		}
+	}
+
+	/** Where $person's trash bin has the one file or folder that was called $name. */
+	private static function trashed(string $person, string $name): string {
+		$trash = "/remote.php/dav/trashbin/$person/trash";
+		[, $list] = self::davTo($person, 'PROPFIND', $trash);
+		self::assertSame(1, preg_match_all("~$trash/(" . preg_quote($name, '~') . '\.d\d+)/?<~', $list, $found), "$name is in the trash");
+		return "$trash/{$found[1][0]}";
+	}
+
+	/** Brings the file or folder that was called $name back from $person's trash bin. */
+	protected static function restored(string $person, string $name): void {
+		$item = self::trashed($person, $name);
+		self::assertSame(201, self::davTo($person, 'MOVE', $item, str_replace('/trash/', '/restore/', $item))[0]);
+	}
+
+	/** Erases it from there for good. */
+	protected static function erased(string $person, string $name): void {
+		self::assertSame(204, self::davTo($person, 'DELETE', self::trashed($person, $name))[0]);
 	}
 
 	/** Has the médico not open the folder $name of «Clínica», which stays one of his team folders. */

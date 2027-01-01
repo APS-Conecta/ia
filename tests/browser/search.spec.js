@@ -227,7 +227,7 @@ test('at 1280 px the panel stands beside the sources, and moves from one to anot
 
 	// Another question closes it.
 	await reads(page, 1).click()
-	await expect(sidebar(page, 'reglamento.txt')).toBeVisible()
+	await expect(sidebar(page, 'reglamento.txt').getByRole('mark')).toBeVisible()
 	await askServer(page, 'norma', next(page))
 	await expect(sidebar(page, 'reglamento.txt')).toHaveCount(0)
 })
