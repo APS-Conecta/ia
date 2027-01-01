@@ -91,6 +91,9 @@ jobs:
       - name: openapi.json regenerates without drift
         if: matrix.shard == 'phases'
         run: make openapi && git diff --exit-code openapi.json
+      - name: What «IA», the reader and Elasticsearch logged
+        if: failure()
+        run: make instance-logs
       - name: Tear down
         if: always()
         run: make instance-clean
