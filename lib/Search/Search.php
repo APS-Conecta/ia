@@ -45,8 +45,6 @@ class Search {
 	private const REPEATED = 600;
 	/** Documents that wait for Off hours counted at most, so that thousands take no longer. */
 	private const COUNTED = 100;
-	/** Passages without a vector that a turn makes by day, as Upkeep::EMBEDDED_BY_DAY says: with more, they wait for Off hours. */
-	private const EMBEDDED_BY_DAY = 100;
 	/** An article's number, as a question names it and as a passage opens with it: «artículo 35 bis». */
 	private const NUMBER = 'art[íi]culo\s+(\d+)(?:\s*[º°])?(?:\s+(bis|ter|qu[áa]ter|quinquies|sexies|septies|octies|nonies|decies))?\b';
 	/** The name of its article that a passage opens with, as the reader writes it: «Artículo 13.-», «Artículo 5 bis.-». */
@@ -166,7 +164,7 @@ class Search {
 	 */
 	private function toPrepare(string $userId, array $roots): iterable {
 		$model = $this->embeddings->model();
-		if ($model === null || $this->index->countUnembedded($model) <= self::EMBEDDED_BY_DAY) {
+		if ($model === null || $this->index->countUnembedded($model) <= Upkeep::EMBEDDED_BY_DAY) {
 			return;
 		}
 		$files = [];
