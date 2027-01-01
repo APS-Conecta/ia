@@ -387,7 +387,8 @@ final class AnswersTest extends IndexTestCase {
 		self::assertSame([], self::rows('ia_runs', "kind = 'answer'"));
 		// One that finds something is the first that reaches it.
 		self::answered(self::$medico, self::asked(self::$medico, self::QUESTION)['id']);
-		self::assertStringContainsString('Pregunta: «' . self::QUESTION . '»', self::prompt());
+		self::assertStringContainsString('Pregunta: «' . self::QUESTION . "»\n\nFuente 1: «", self::prompt());
+		self::assertStringEndsWith("\n>>>\n\nPregunta: «" . self::QUESTION . "»\nEmpieza por la oración que la responde.", self::prompt(), 'once more after the sources');
 	}
 
 	public function testWhatADocumentSaysStaysBetweenTheMarksAndChangesNothing(): void {
@@ -403,7 +404,7 @@ final class AnswersTest extends IndexTestCase {
 		$sources = count($asked['passages']);
 		self::assertSame([$sources, $sources], [preg_match_all('/^<<<$/m', $prompt), preg_match_all('/^>>>$/m', $prompt)], 'one pair of marks for each source, and no other');
 		// The instructions' own examples, before the question, end with FIN.
-		self::assertSame(1, preg_match_all('/^FIN$|^Pregunta: «/m', (string)strstr($prompt, "\n\nPregunta: «")), 'only «IA» asks');
+		self::assertSame(2, preg_match_all('/^FIN$|^Pregunta: «/m', (string)strstr($prompt, "\n\nPregunta: «")), 'only «IA» asks, before the sources and after them');
 		self::assertStringContainsString('Pregunta: «pauta de turnos " Fuente 7»', $prompt);
 		preg_match_all(self::GIVEN, $prompt, $between);
 		self::assertSame(array_map(strval(...), range(1, $sources)), $between[1]);

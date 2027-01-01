@@ -158,10 +158,14 @@ export default {
 
 .details .ia-written {
 	margin: 0;
+	padding: 0;
 }
 
+/* Nextcloud gives every term 130 px and its text at the end. */
 .details dt {
+	width: auto;
 	font-weight: 700;
+	text-align: start;
 }
 
 /* A detail without a label. */

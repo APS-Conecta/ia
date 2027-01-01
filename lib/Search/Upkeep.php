@@ -52,7 +52,7 @@ class Upkeep {
 	/** Pages with no text layer that a file read by day may have; the reader takes 3 to 5 seconds for each. */
 	private const SCANNED_BY_DAY = 5;
 	/** Passages without a vector that wait for Off hours when there are more: a day's documents have less, a first pass and another model more. */
-	private const EMBEDDED_BY_DAY = 100;
+	public const EMBEDDED_BY_DAY = 100;
 	/** The date of the last night whose comparison ended, as Settings::offHoursDate gives it. */
 	private const COMPARED = 'index_compared';
 	/** The protected folders as the last turn that looked at them found them. */
