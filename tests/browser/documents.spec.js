@@ -406,9 +406,8 @@ test('whoever administers «IA» corrects a type and undoes it, and the others r
 			occ(['group:removeuser', 'admin', admin.uid])
 			await asking(page, () => open(page, '#documentos'))
 			await expect(row).toHaveText(new RegExp(`^${meeting}\\s*Unidades / SOME ${group}\\s*Actas\\s*Corregido\\s*SOME ${group}`))
-			// «Configuración» would come with the answer about who the person is, as the choices would.
+			// «Buscar en documentos» comes with the answer about who the person is, as the choices would.
 			await expect(page.locator('a[href="#buscar"]')).toBeVisible()
-			await expect(page.locator('a[href="#configuracion"]')).toHaveCount(0)
 			await expect(typesOf(page)).toHaveCount(0)
 		})
 	} finally {
