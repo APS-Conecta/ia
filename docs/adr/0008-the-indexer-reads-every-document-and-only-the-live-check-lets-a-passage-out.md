@@ -12,7 +12,8 @@ how long a Topic is kept, 2026-12-26 (ticket #216); who uses «IA», 2026-12-31 
 the protected folders, 2026-12-31 (ticket #313); the document's name in the vectors
 and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317); the Document date and the newest document,
 2026-12-31 (ticket #217); the best 20 passages, whole, 2026-12-31 (ticket #318); the Document type and the Document
-list, 2026-12-31 (ticket #321); the folders a person picks and those left out, 2026-12-31 (ticket #315).
+list, 2026-12-31 (ticket #321); the folders a person picks and those left out, 2026-12-31 (ticket #315); the documents' names
+in what the Model gets, 2027-01-01 (ticket #320).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -95,8 +96,8 @@ text that not every staff member can open. The IA account can't read it: it open
   the page offers for 10 seconds); then the next turn of the Runs' job, every 5 minutes, deletes it. With the Questions go
   their Runs, and the tasks that carry their text to the Model. Only the database's backups still hold them, under their own policy.
 - **What the Model gets** (`Answers::prompt`). The Question, the first one of its Topic when it follows it, never that one's
-  sources or Answer, and the best 20 passages it finds (`Search::ask`), the best first, each with its Document date, between
-  marks that a document can't write (`ModelGateway::quoted`). They go whole, up to the first that doesn't fit the Model's
+  sources or Answer, and the best 20 passages it finds (`Search::ask`) between the Question and the same Question again, the best first, each with its document's name and
+  Document date, and its text between marks that neither a document nor its name can write (`ModelGateway::quoted`). They go whole, up to the first that doesn't fit the Model's
   context, so that it always reads the best ones; only a best one longer than all the room is cut. The page shows the first
   six and each other one that the Answer cites (`Answers::view`). The Model only writes: what a document orders it
   to do can at most change the words of the Answer, which stands beside its sources.
