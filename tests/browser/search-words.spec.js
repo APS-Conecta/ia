@@ -7,15 +7,13 @@
 
 const { expect } = require('@playwright/test')
 const { go, hold, refused } = require('./escriba')
-const { fits, login, ocsAnswer, open, test } = require('./instance')
+const { fits, login, ocsAnswer, open, SEARCH, test, TOPIC } = require('./instance')
 
 /** How many documents wait for the night. */
 const WAITING = /\/api\/v1\/search\/waiting$/
-/** A question, a look at one, the person's topics and one of them. */
-const SEARCH = /\/api\/v1\/search$/
+/** A look at a question, and the person's topics. */
 const QUESTIONS = /\/api\/v1\/questions\/\d+$/
 const TOPICS = /\/api\/v1\/topics$/
-const TOPIC = /\/api\/v1\/topics\/\d+$/
 /** Longer than the page's 5 seconds between two looks. */
 const LOOKED = 15_000
 

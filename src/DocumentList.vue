@@ -73,6 +73,13 @@
 						:clearable="false"
 						@update:modelValue="filter({ year: $event.id })" />
 				</div>
+				<div v-if="folders !== null" class="ia-chips">
+					<NcIconSvgWrapper :path="mdiFolderOutline" />
+					<span class="ia-hint">Solo en {{ folders.length === 1 ? '1 carpeta elegida' : `${folders.length} carpetas elegidas` }}.</span>
+					<NcButton variant="secondary" @click="everyFolder">
+						Ver todas
+					</NcButton>
+				</div>
 				<LeftOutFolders start="Sin contar" :folders="list.leftOut" :admin="admin" />
 			</template>
 			<table v-if="documents.length > 0">
@@ -153,7 +160,7 @@ import WatchedDocuments from './WatchedDocuments.vue'
 import { ocsPost, ocsPostBlob, ocsPut, refusal } from './api.js'
 import { fullDate } from './bulletins.js'
 import { listAddress, TYPES, WATCHED } from './documents.js'
-import { mdiDownload, mdiFileDocumentOutline } from './icons.js'
+import { mdiDownload, mdiFileDocumentOutline, mdiFolderOutline } from './icons.js'
 import { number } from './page.js'
 import { folderName } from './search.js'
 
@@ -173,6 +180,8 @@ export default {
 		type: { type: String, default: null },
 		team: { type: Number, default: null },
 		year: { type: Number, default: null },
+		/** The ids of the team folders to list alone, those picked for a question, or null for all. */
+		folders: { type: Array, default: null },
 		/** Whether the person is an Editor, and whether they see the documents their groups watch. */
 		editor: { type: Boolean, default: false },
 		watched: { type: Boolean, default: false },
@@ -183,16 +192,21 @@ export default {
 	},
 
 	emits: ['open'],
-	setup: () => ({ CHOICES, TYPES, WATCHED, folderName, fullDate, generateUrl, listAddress, mdiDownload, mdiFileDocumentOutline }),
+	setup: () => ({ CHOICES, TYPES, WATCHED, folderName, fullDate, generateUrl, listAddress, mdiDownload, mdiFileDocumentOutline, mdiFolderOutline }),
 	/**
 	 * list: the server's last answer; documents: those shown, of all the parts asked for; turn: once the last correction, or
 	 * «Ver más», is over; toast: the last «Deshacer»; downloading: whether an Excel file is on its way; gone: whether the page is closed.
 	 */
 	data: () => ({ name: '', state: 'loading', list: null, documents: [], failure: null, asked: 0, timer: null, turn: Promise.resolve(), toast: null, downloading: false, gone: false }),
 	computed: {
-		/** What the page's address says. */
+		/** What the page's address says of the list. */
+		filters() {
+			return { type: this.type, team: this.team, year: this.year, folders: this.folders }
+		},
+
+		/** All that it says. */
 		place() {
-			return [this.watched, this.type, this.team, this.year].join()
+			return [this.watched, listAddress(this.filters)].join()
 		},
 
 		types() {
@@ -208,7 +222,7 @@ export default {
 		},
 
 		hint() {
-			return this.type === null && this.team === null && this.year === null && this.name.trim() === ''
+			return Object.values(this.filters).every((value) => value === null) && this.name.trim() === ''
 				? 'Aquí verás los de las carpetas de equipo que puedes abrir, cuando «IA» los haya leído.'
 				: 'Cambia el nombre, el tipo, el equipo o el año.'
 		},
@@ -254,7 +268,13 @@ export default {
 		},
 
 		filter(changed) {
-			this.go(listAddress({ type: this.type, team: this.team, year: this.year, ...changed }))
+			this.go(listAddress({ ...this.filters, ...changed }))
+		},
+
+		/** Lists all the person's folders again, with the focus on the list: the button leaves. */
+		everyFolder() {
+			this.filter({ folders: null })
+			this.$refs.list.focus({ preventScroll: true })
 		},
 
 		/** Shows the first part of what the filters leave. */
@@ -272,7 +292,7 @@ export default {
 		async download() {
 			this.downloading = true
 			try {
-				const url = URL.createObjectURL(await ocsPostBlob('document-list/file', { type: this.type, team: this.team, year: this.year, name: this.name }))
+				const url = URL.createObjectURL(await ocsPostBlob('document-list/file', { ...this.filters, name: this.name }))
 				Object.assign(document.createElement('a'), { href: url, download: 'Documentos.xlsx' }).click()
 				URL.revokeObjectURL(url)
 			} catch (error) {
@@ -295,7 +315,7 @@ export default {
 			let more = true
 			try {
 				while (more && asked === this.asked) {
-					list = await ocsPost('document-list', { type: this.type, team: this.team, year: this.year, name: this.name, offset: documents.length })
+					list = await ocsPost('document-list', { ...this.filters, name: this.name, offset: documents.length })
 					// A document that came in meanwhile moves the next part: its first one is already here.
 					const had = new Set(documents.map(({ fileId }) => fileId))
 					const next = list.documents.filter(({ fileId }) => !had.has(fileId))

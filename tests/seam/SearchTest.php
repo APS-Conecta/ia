@@ -34,7 +34,7 @@ final class SearchTest extends IndexTestCase {
 		foreach (['¿Qué acuerda el comité directivo?', 'xilófono'] as $question) {
 			$answer = self::answer(self::$medico, $question);
 			unset($answer['data']['id']);
-			self::assertSame(['status' => 200, 'data' => ['question' => $question, 'searched' => $question, 'passages' => [], 'answer' => ['state' => 'none', 'ahead' => null, 'statements' => [], 'note' => null], 'folders' => null, 'leftOut' => [], 'wordsOnly' => true]], $answer);
+			self::assertSame(['status' => 200, 'data' => ['question' => $question, 'searched' => $question, 'passages' => [], 'answer' => ['state' => 'none', 'ahead' => null, 'statements' => [], 'note' => null], 'count' => null, 'folders' => null, 'leftOut' => [], 'wordsOnly' => true]], $answer);
 		}
 	}
 

@@ -200,11 +200,6 @@ final class FoldersSettingTest extends IndexTestCase {
 		return $code === 0 ? json_decode($list, true) : null;
 	}
 
-	/** The id of the team folder $path, as the directora, who opens them all, finds it. */
-	private static function id(string $path): int {
-		return self::file(self::$directora, $path)['fileId'];
-	}
-
 	/** @return array{status: int, data: mixed} the answer to $person protecting or allowing the team folder $path */
 	private static function changes(string $person, string $path, bool $protect): array {
 		return self::ocs($person, 'PUT', self::FOLDERS . '/' . self::id($path), ['protected' => $protect]);

@@ -22,6 +22,7 @@ use OCA\Ia\Refused;
 use OCA\Ia\ResponseDefinitions;
 use OCA\Ia\Run\Kind;
 use OCA\Ia\Run\Steps;
+use OCA\Ia\Settings\Settings;
 use OCA\Ia\Unavailable;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
@@ -42,6 +43,8 @@ use OCP\TaskProcessing\Task;
  * - **Where.** In all that its person can open or in the team folders they picked, which its Topic keeps by their ids. A
  *   follow-up is searched in those of them that are left, in none when none is, and never in more. Each Question tells its
  *   person the same folders left out, all those that they can open and «IA» doesn't read by itself, as they are when it is opened.
+ * - **What is counted.** A Question that asks how many documents of a type there are (CountQuestion) is not searched: it has no
+ *   source and no Run. The Document list is counted in the same folders, each time it is opened (counted).
  * - **What is kept.** The Model's statements, each with the numbers of its sources and, if it is a detail, its label or ''; a
  *   number of none that it read is dropped.
  * - **What shows.** The first SHOWN passages that its person can open, and each other one that the Answer or its note
@@ -55,10 +58,12 @@ use OCP\TaskProcessing\Task;
  * - **Until when.** A Topic is deleted whole, with its Runs and the tasks that carry its text (forget): 90 days after its
  *   last Question, with its person's account, or once they erased it and the moment to bring it back is over.
  *
+ * @psalm-import-type IaCount from ResponseDefinitions
  * @psalm-import-type IaPassage from ResponseDefinitions
  * @psalm-import-type IaQuestion from ResponseDefinitions
  * @psalm-import-type IaStatement from ResponseDefinitions
  * @psalm-import-type IaTopic from ResponseDefinitions
+ * @psalm-import-type Listed from DocumentList
  */
 class Answers implements Kind {
 	use TTransactional;
@@ -107,12 +112,14 @@ class Answers implements Kind {
 
 	public function __construct(
 		private Search $search,
+		private DocumentList $documentList,
 		private TeamFolders $teamFolders,
 		private QuestionMapper $questions,
 		private RunMapper $runs,
 		private Steps $steps,
 		private ModelGateway $model,
 		private Health $health,
+		private Settings $settings,
 		private ITimeFactory $time,
 		private IDBConnection $db,
 	) {
@@ -120,7 +127,7 @@ class Answers implements Kind {
 
 	/**
 	 * Asks $question for $userId, in the Topic that their Question $topic opened or in a new one, and the Model for its
-	 * Answer; the sources come at once.
+	 * Answer; the sources come at once. One that asks how many documents there are is counted instead, without the Model nor the Engine.
 	 *
 	 * @param ?list<int> $picked the ids of the team folders to look in, null for all that is theirs; a follow-up has its Topic's
 	 * @return IaQuestion
@@ -138,7 +145,17 @@ class Answers implements Kind {
 		} elseif ($picked !== null && array_diff($picked, $usable) !== []) {
 			throw new DoesNotExistException('No such folder');
 		}
-		[$passages, $wordsOnly] = $this->search->ask($userId, $searched, $picked === null ? null : array_values(array_intersect($usable, $picked)));
+		$within = $picked === null ? null : array_values(array_intersect($usable, $picked));
+		$year = (int)$this->time->getDateTime('now', new DateTimeZone($this->settings->timezone()))->format('Y');
+		$filters = CountQuestion::filters($question, DocumentList::names($folders['used']), $year);
+		$listed = null;
+		if ($filters === null) {
+			[$passages, $wordsOnly] = $this->search->ask($userId, $searched, $within);
+		} else {
+			// Read before the Question is kept: when Elasticsearch doesn't answer, it is not.
+			$listed = $this->documentList->all($userId, $within ?? $usable);
+			[$passages, $wordsOnly, $searched] = [[], false, $question];
+		}
 		[$prompt, $read] = self::prompt($question, $opening?->getQuestion(), $passages);
 		$passages = array_slice($passages, 0, max($read, self::SHOWN));
 		$asked = new Question();
@@ -149,6 +166,7 @@ class Answers implements Kind {
 		$asked->setFolders($opening !== null || $picked === null ? null : json_encode(array_values(array_unique($picked)), JSON_THROW_ON_ERROR));
 		$asked->setSources(json_encode(array_map(static fn (array $passage, int $at): array => ['fileId' => $passage['fileId'], 'position' => $passage['position'], 'etag' => $passage['etag']]
 			+ ($at < $read ? [] : ['read' => false]), $passages, array_keys($passages)), JSON_THROW_ON_ERROR));
+		$asked->setCounted($filters === null ? null : json_encode($filters, JSON_THROW_ON_ERROR));
 		$asked->setAskedAt($this->time->getTime());
 		$run = $this->atomic(function () use ($asked, $passages, $topic, $userId): ?Run {
 			if ($topic !== null) {
@@ -161,7 +179,7 @@ class Answers implements Kind {
 			$this->steps->ask($run, $prompt);
 		}
 		// Told here alone, as it is not kept.
-		return $this->view($asked, $run, $passages, $folders) + ['wordsOnly' => $wordsOnly];
+		return $this->view($asked, $run, $passages, $folders, $listed) + ['wordsOnly' => $wordsOnly];
 	}
 
 	/**
@@ -179,13 +197,14 @@ class Answers implements Kind {
 	 * one(), with the team folders of $userId as they are now.
 	 *
 	 * @param array{used: array<int, string>, leftOut: list<string>} $folders
+	 * @param ?list<Listed> $listed as counted() keeps it
 	 * @return IaQuestion
 	 */
-	private function shown(string $userId, int $id, array $folders): array {
+	private function shown(string $userId, int $id, array $folders, ?array &$listed = null): array {
 		// The Run first: a Question read before its Run could lack the Answer that the Run says is written.
 		$run = $this->runs->of(Run::ANSWER, (string)$id);
 		$question = $this->questions->byId($id, $userId);
-		return $this->view($question, $run, $this->search->again($userId, self::sources($question)), $folders);
+		return $this->view($question, $run, $this->search->again($userId, self::sources($question)), $folders, $listed);
 	}
 
 	/** @return list<IaTopic> $userId's Topics, the last asked first */
@@ -210,7 +229,10 @@ class Answers implements Kind {
 		$this->opening($userId, $topic);
 		$followUps = array_filter($this->questions->followUps($userId), static fn (array $one): bool => $one['topic'] === $topic);
 		$folders = $this->teamFolders->split($userId);
-		return array_map(fn (int $id): array => $this->shown($userId, $id, $folders), [$topic, ...array_column($followUps, 'id')]);
+		$listed = null;
+		return array_map(function (int $id) use ($userId, $folders, &$listed): array {
+			return $this->shown($userId, $id, $folders, $listed);
+		}, [$topic, ...array_column($followUps, 'id')]);
 	}
 
 	/**
@@ -368,9 +390,10 @@ class Answers implements Kind {
 	 *
 	 * @param array<int, IaPassage> $passages those of its sources that its person can open now, each at its place among them
 	 * @param array{used: array<int, string>, leftOut: list<string>} $folders the team folders of its person as they are now
+	 * @param ?list<Listed> $listed as counted() keeps it
 	 * @return IaQuestion
 	 */
-	private function view(Question $question, ?Run $run, array $passages, array $folders): array {
+	private function view(Question $question, ?Run $run, array $passages, array $folders, ?array &$listed): array {
 		$picked = self::picked($question->getTopic() === null ? $question : $this->questions->byId($question->getTopic()));
 		$read = self::read($question);
 		$ahead = null;
@@ -401,9 +424,35 @@ class Answers implements Kind {
 			'searched' => $question->getSearched(),
 			'passages' => array_values($shown),
 			'answer' => ['state' => $state, 'ahead' => $ahead, 'statements' => array_map($placed, $statements), 'note' => $note === null ? null : $placed($note)],
+			'count' => $this->counted($question, $picked, $folders['used'], $listed),
 			'folders' => $picked === null ? null : array_values(array_intersect_key($folders['used'], array_flip($picked))),
 			'leftOut' => $folders['leftOut'],
 		];
+	}
+
+	/**
+	 * What $question counts, as its person's Document list is now, or null when it was searched.
+	 *
+	 * @param ?list<int> $picked the ids of the team folders picked for its Topic
+	 * @param array<int, string> $used those that its person can open now and «IA» uses
+	 * @param ?list<Listed> $listed the documents in them, null until a Question of the Topic needs them: they are read once for all
+	 * @return ?IaCount
+	 * @throws Unavailable when Elasticsearch doesn't answer, or no document was read yet
+	 */
+	private function counted(Question $question, ?array $picked, array $used, ?array &$listed): ?array {
+		if ($question->getCounted() === null) {
+			return null;
+		}
+		['type' => $type, 'team' => $team, 'year' => $year] = json_decode($question->getCounted(), true, flags: JSON_THROW_ON_ERROR);
+		$within = $picked === null ? null : array_values(array_intersect(array_keys($used), $picked));
+		$listed ??= $this->documentList->all($question->getUserId(), $within ?? array_keys($used));
+		$names = DocumentList::names($used);
+		return [
+			'type' => $type,
+			'team' => $team === null ? null : ['id' => $team, 'name' => $names[$team] ?? null],
+			'year' => $year,
+			'folders' => $within,
+		] + DocumentList::count($listed, $names, $type, $team, $year);
 	}
 
 	/**

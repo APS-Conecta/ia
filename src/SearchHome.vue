@@ -76,7 +76,7 @@
 		<div class="ia-status" role="status">
 			<NcLoadingIcon v-if="state === 'loading'" name="Buscando" :size="44" />
 			<NcLoadingIcon v-else-if="state === 'opening'" name="Abriendo tu pregunta" :size="44" />
-			<span v-else-if="state === 'done'" class="hidden-visually">{{ found === 1 ? '1 fuente' : `${found} fuentes` }}</span>
+			<span v-else-if="state === 'done' && !turns.at(-1).count" class="hidden-visually">{{ found === 1 ? '1 fuente' : `${found} fuentes` }}</span>
 		</div>
 		<NcNoteCard v-if="state === 'failed'" type="error">
 			{{ failure }}

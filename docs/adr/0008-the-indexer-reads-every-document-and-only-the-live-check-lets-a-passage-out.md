@@ -14,7 +14,7 @@ and the least likeness of the nearest passage alone, 2026-12-31 (ticket #317); t
 2026-12-31 (ticket #217); the best 20 passages, whole, 2026-12-31 (ticket #318); the Document type and the Document
 list, 2026-12-31 (ticket #321); the folders a person picks and those left out, 2026-12-31 (ticket #315); the documents' names
 in what the Model gets, 2027-01-01 (ticket #320); what is told of a search by words alone and of what waits for the night, 2027-01-01
-(ticket #319).
+(ticket #319); the Count question, 2027-01-01 (ticket #325).
 
 «Buscar en documentos» must answer the director from Dirección's folder and a jefatura from its own, so its index holds
 text that not every staff member can open. The IA account can't read it: it opens only what all of them can (ADR 0007).
@@ -91,12 +91,20 @@ text that not every staff member can open. The IA account can't read it: it open
 - **What a Question keeps** (`Question`). In the database: what was asked, the words searched, the file id, version
   and position of each passage the Model reads and of each other one the page shows, the Answer, and the id of the first
   Question of its Topic, unless it is that one, which has the ids of the team folders picked for the Topic, never their names, or
-  none when it is searched in all. Never a passage's text: opening the Question reads it from the index again.
+  none when it is searched in all. Never a passage's text: opening the Question reads it from the index again. A Count question
+  has no passage and no Answer: what is kept of it is what its documents must be, the Document type and, when it asks for them,
+  the id of the team's folder and the year, never the number nor the team's name.
   The task that asks the Model carries the text until it ends, as every Run's does.
 - **Who sees a Question.** The person who asked, and nobody else: to any other, an administrator included, the reply is that
   of one that doesn't exist (`Answers::one`). Each time it is opened every source goes through the live check again
   (`Search::again`); the Answer shows only if all that the Model read pass, those that the page doesn't show too, since it may
   repeat what any of them says. When one doesn't, the reply never says which, nor whether it was shown.
+- **What a Count question gets** (`CountQuestion::filters`, `Answers::counted`). Rules over its words say that it is one; it
+  has no Run, and neither the Model nor the Engine gets it. Its number is the Document list's (`DocumentList::count`), of the
+  person's documents as they are each time it is opened, in the folders picked for its Topic that are left. A team is known by
+  its folder's name only among the folders that the person can pick, so one that they can't open is searched as a name of none.
+  Once its folder is none of those, the count is 0 and the page doesn't name it. «Ver la lista» gives the Document list the ids
+  of the folders picked: one that is not the person's leaves nothing, and nothing says so.
 - **A Topic** (`Answers::ask`). A Question can follow the first one of a Topic, of the same person. It is searched with its own
   words and that one's (`Search::words`), in the folders picked for that one, never through the Model, so its sources come as fast. It has its own sources, and
   the live check and the Answer are each Question's own: what one loses takes nothing from another.

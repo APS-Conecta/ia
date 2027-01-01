@@ -16,6 +16,7 @@ use ZipArchive;
  */
 final class DocumentListTest extends IndexTestCase {
 	private const FARMACIA = 'Unidades/Farmacia';
+	private const SOME = 'Unidades/SOME';
 	private const EXCEL = self::DOCUMENT_LIST . '/file';
 	private const HEADINGS = ['Nombre', 'Tipo', 'Equipo', 'Carpeta', 'Fecha'];
 	/** The files' own dates: 10 May 2024 and 9 February 2023, at noon in Chile. */
@@ -180,6 +181,58 @@ final class DocumentListTest extends IndexTestCase {
 		$rows = self::sheet(self::downloaded(self::$directora));
 		self::assertSame(['Acta.txt', 'Actas', 'Clínica', 'Clínica'], array_slice($rows[1], 0, 4));
 		self::assertCount(2, $rows, 'the Excel file names none of them');
+	}
+
+	public function testACountQuestionHasTheNumberOfTheListAndOfTheExcelFile(): void {
+		self::teamFolder(self::SOME, self::$personal);
+		self::put('Clínica/Acta de marzo.txt', 'Fecha: 12-03-2026');
+		self::put('Clínica/Acta de mayo.txt', 'Fecha: 08-05-2026');
+		self::put('Clínica/Acta de otro año.txt', 'Fecha: 12-11-2025');
+		$corrected = self::put('Clínica/Reunión de junio.txt', 'Fecha: 03-06-2026');
+		self::put(self::SOME . '/Acta de admisión.txt', 'Fecha: 09-02-2026');
+		self::put(self::FARMACIA . '/Acta de bodega.txt', 'Fecha: 10-02-2026');
+		self::put('Dirección/Acta reservada.txt', 'Fecha: 01-12-2026');
+		self::indexJob();
+		self::asDelegatedAdmin(self::$direccion, static fn () => self::assertSame(200, self::correctType(self::$directora, $corrected, 'acta')['status']));
+		self::protectedFolders(self::FARMACIA);
+		// The web server keeps app config for some seconds.
+		self::until(static fn (): bool => self::documentList(self::$medico)['count'] === 5, 'the folder is protected');
+
+		foreach ([
+			[self::$medico, null, ['Clínica' => 3, 'SOME' => 1]],
+			[self::$directora, null, ['Clínica' => 3, 'Dirección' => 1, 'SOME' => 1]],
+			[self::$medico, [self::SOME], ['SOME' => 1]],
+			[self::$directora, [self::SOME, 'Dirección'], ['Dirección' => 1, 'SOME' => 1]],
+		] as [$person, $picked, $teams]) {
+			$folders = $picked === null ? null : array_map(self::id(...), $picked);
+			$question = self::asked($person, '¿Cuántas actas hay de 2026?', folders: $folders);
+			$filters = ['type' => 'acta', 'year' => 2026] + ($folders === null ? [] : ['folders' => $folders]);
+			$list = self::documentList($person, $filters);
+			$number = array_sum($teams);
+			self::assertSame([$number, $number, $number], [$question['count']['total'], $list['count'], count($list['documents'])]);
+			self::assertSame([$teams, $teams], [array_column($question['count']['teams'], 'count', 'name'), array_column($list['teams'], 'count', 'name')]);
+			self::assertCount($number + 1, self::sheet(self::downloaded($person, $filters)), 'a row for each, and the headings');
+			self::assertSame($list['leftOut'], $question['leftOut']);
+			self::assertContains(self::FARMACIA, $question['leftOut']);
+		}
+	}
+
+	public function testTheFoldersPickedAreListedAloneAndOneThatIsNotTheirsLeavesNothingWithoutAWord(): void {
+		self::put('Clínica/Acta.txt', 'Fecha: 12-03-2026');
+		self::put(self::FARMACIA . '/Protocolo.txt', 'Fecha: 12-11-2025');
+		self::put('Dirección/Informe.txt', 'Fecha: 10-05-2024');
+		self::indexJob();
+		$farmacia = self::id(self::FARMACIA);
+		$list = self::documentList(self::$medico, ['folders' => [$farmacia]]);
+		self::assertSame([1, 1, ['protocolo' => 1]], [$list['count'], $list['ofAnyType'], array_filter($list['types'])]);
+		self::assertSame([[['id' => $farmacia, 'name' => 'Farmacia', 'count' => 1]], [['year' => 2025, 'count' => 1]]], [$list['teams'], $list['years']]);
+		self::assertSame(['Protocolo.txt'], array_column($list['documents'], 'name'));
+		self::assertSame($list, self::documentList(self::$medico, ['folders' => [$farmacia, self::id('Dirección'), 2147483647]]));
+		foreach ([['folders' => []], ['folders' => [self::id('Dirección')]], ['folders' => [$farmacia], 'team' => self::id('Clínica')]] as $filters) {
+			$none = self::documentList(self::$medico, $filters);
+			self::assertSame([0, []], [$none['count'], $none['documents']]);
+			self::assertSame([self::HEADINGS], self::sheet(self::downloaded(self::$medico, $filters)));
+		}
 	}
 
 	public function testADocumentThatIsDeletedMovedOrProtectedLeavesTheCountAndTheListAtOnce(): void {
@@ -419,6 +472,18 @@ final class DocumentListTest extends IndexTestCase {
 		self::assertSame(self::VOLUMES * self::IN_EACH, self::documentList(self::$directora)['types']['acta']);
 		self::assertLessThan(self::IN_TIME, $took);
 
+		// A Topic of several Count questions reads the list once for them all.
+		$topic = self::asked(self::$medico, '¿Cuántas actas hay?')['id'];
+		for ($followUp = 0; $followUp < 5; $followUp++) {
+			self::asked(self::$medico, '¿Cuántas actas hay de 2024?', $topic);
+		}
+		$asked = microtime(true);
+		$questions = self::ocs(self::$medico, 'GET', self::TOPICS . "/$topic")['data']['questions'];
+		$took = microtime(true) - $asked;
+		fwrite(STDERR, sprintf("\n%d Count questions opened in %.2f s\n", count($questions), $took));
+		self::assertSame(array_fill(0, 6, $his['types']['acta']), array_column(array_column($questions, 'count'), 'total'));
+		self::assertLessThan(self::IN_TIME, $took);
+
 		// The name is looked for in all of them, not in a part: «Acta 5-7.txt», «Acta 15-7.txt», to «Acta 95-7.txt».
 		self::assertSame(self::VOLUMES / 10, self::documentList(self::$directora, ['name' => 'acta 5-7'])['count']);
 
@@ -459,7 +524,7 @@ final class DocumentListTest extends IndexTestCase {
 	}
 
 	/**
-	 * @param array<string, int|string> $filters
+	 * @param array<string, int|string|list<int>> $filters
 	 * @return string the Excel file of what $filters leave $person of the Document list
 	 */
 	private static function downloaded(string $person, array $filters = []): string {

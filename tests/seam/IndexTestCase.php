@@ -31,6 +31,8 @@ abstract class IndexTestCase extends SeamTestCase {
 	protected const NOWHERE = '127.0.0.1:9';
 	/** Where a stand-in for the reader or for Elasticsearch listens. */
 	protected const STAND_IN = '127.0.0.1:8098';
+	/** Seconds in which what the engine or the web server's app config holds up shows: an account may ask 30 questions a minute. */
+	protected const SHOWS = 20;
 	/** Seconds to read all that the instance holds. */
 	private const NIGHT = 900;
 	/** What a group may do in a team folder of this class. */
@@ -144,6 +146,11 @@ abstract class IndexTestCase extends SeamTestCase {
 		}
 	}
 
+	/** The id of the team folder $path, as the directora, who opens them all, finds it. */
+	protected static function id(string $path): int {
+		return self::file(self::$directora, $path)['fileId'];
+	}
+
 	/** Where $person's trash bin has the one file or folder that was called $name. */
 	private static function trashed(string $person, string $name): string {
 		$trash = "/remote.php/dav/trashbin/$person/trash";
@@ -210,7 +217,7 @@ abstract class IndexTestCase extends SeamTestCase {
 	}
 
 	/**
-	 * @param array<string, int|string> $filters
+	 * @param array<string, int|string|list<int>> $filters
 	 * @return array<string, mixed> the Document list that $filters leave $person
 	 */
 	protected static function documentList(string $person, array $filters = []): array {

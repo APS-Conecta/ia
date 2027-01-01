@@ -823,6 +823,7 @@ class ApiController extends OCSController {
 	 * @param ?int $year The year of the date; without it, any
 	 * @param string $name Words that are all in the document's name, whole or in part, whatever their capitals and accents; '' for any name
 	 * @param int $offset How many documents to leave out before the first one given
+	 * @param ?list<int> $folders The ids of the team folders to list alone; without it, all of the caller's. One that isn't among them leaves nothing
 	 * @return DataResponse<Http::STATUS_OK, IaDocumentList, array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
 	 * 200: A part of the documents, how many there are in all, and how many of each type, team and year the other filters leave
@@ -832,8 +833,8 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/document-list')]
-	public function documentList(?string $type = null, ?int $team = null, ?int $year = null, #[\SensitiveParameter] string $name = '', int $offset = 0): DataResponse {
-		return $this->refusable(fn (): DataResponse => new DataResponse($this->documentList->part($this->user(), $type, $team, $year, $name, $offset)));
+	public function documentList(?string $type = null, ?int $team = null, ?int $year = null, #[\SensitiveParameter] string $name = '', int $offset = 0, ?array $folders = null): DataResponse {
+		return $this->refusable(fn (): DataResponse => new DataResponse($this->documentList->part($this->user(), $type, $team, $year, $name, $offset, self::ids($folders))));
 	}
 
 	/**
@@ -843,6 +844,7 @@ class ApiController extends OCSController {
 	 * @param ?int $team The id of the team's folder; without it, any
 	 * @param ?int $year The year of the date; without it, any
 	 * @param string $name Words that are all in the document's name, whole or in part, whatever their capitals and accents; '' for any name
+	 * @param ?list<int> $folders The ids of the team folders to list alone; without it, all of the caller's. One that isn't among them leaves nothing
 	 * @return DataDownloadResponse<Http::STATUS_OK, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', array{}>|DataResponse<Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_SERVICE_UNAVAILABLE, array{message: string}, array{}>
 	 *
 	 * 200: The file
@@ -852,8 +854,8 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: self::READ_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/document-list/file')]
-	public function documentListFile(?string $type = null, ?int $team = null, ?int $year = null, #[\SensitiveParameter] string $name = ''): DataDownloadResponse|DataResponse {
-		return $this->refusable(fn (): DataDownloadResponse => new DataDownloadResponse($this->documentList->file($this->user(), $type, $team, $year, $name), DocumentListFile::NAME, DocumentListFile::MEDIA_TYPE));
+	public function documentListFile(?string $type = null, ?int $team = null, ?int $year = null, #[\SensitiveParameter] string $name = '', ?array $folders = null): DataDownloadResponse|DataResponse {
+		return $this->refusable(fn (): DataDownloadResponse => new DataDownloadResponse($this->documentList->file($this->user(), $type, $team, $year, $name, self::ids($folders)), DocumentListFile::NAME, DocumentListFile::MEDIA_TYPE));
 	}
 
 	/**
@@ -1367,6 +1369,9 @@ class ApiController extends OCSController {
 	 * A follow-up is searched with its own words and those of the question that opened its topic; `searched` says them. It
 	 * is searched in its topic's team folders too, and `folders` given with it are not looked at.
 	 *
+	 * One that asks how many documents of a type there are, and at most of which team and year, is not searched: `count` has
+	 * the number of them in the caller's Document list, in the same folders, and there is no passage and no answer.
+	 *
 	 * `wordsOnly` says whether it was searched by its words alone, as no embedding model answered in time or the server has
 	 * none. Only this answer has it: it is not kept.
 	 *
@@ -1385,9 +1390,8 @@ class ApiController extends OCSController {
 	#[UserRateLimit(limit: self::SEARCH_LIMIT, period: self::PERIOD)]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/search')]
 	public function search(#[\SensitiveParameter] string $question, ?int $topic = null, ?array $folders = null): DataResponse {
-		$picked = $folders === null ? null : array_map(intval(...), array_values($folders));
 		// What isn't there is the topic given or, without one, a folder.
-		return $this->searching(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question, $topic, $picked)), $topic === null ? self::NO_TEAM_FOLDER : self::NO_QUESTION);
+		return $this->searching(fn (): DataResponse => new DataResponse($this->answers->ask($this->user(), $question, $topic, self::ids($folders))), $topic === null ? self::NO_TEAM_FOLDER : self::NO_QUESTION);
 	}
 
 	/**
@@ -1434,6 +1438,10 @@ class ApiController extends OCSController {
 	 * The answer's state: none (no source, so none is written), waiting (with how many go before it, null when that is not
 	 * known), working, done (with no statements when the sources don't answer the question), failed, or gone (a source
 	 * changed or can no longer be opened, or the section was turned off for the caller while the answer was in line).
+	 *
+	 * `count` is null unless the question asks how many documents there are: then it is counted again, as the caller's
+	 * Document list is now. `team` is the one asked for, without its name once the caller can't open its folder or «IA»
+	 * doesn't use it; `teams` are those with any, the most first; `folders` are the ids behind the question's own.
 	 *
 	 * A done answer has a note when an older passage says otherwise than the newest one it cites, and only then those of the two
 	 * documents have an age.
@@ -1617,6 +1625,14 @@ class ApiController extends OCSController {
 	/** Whether the caller changes who uses «IA»: Dirección, Subdirección and Nextcloud's admins do. */
 	private function changesWhoUses(): bool {
 		return $this->groups->isAdmin($this->user()) || $this->settings->isManager($this->user());
+	}
+
+	/**
+	 * @param ?array<mixed> $folders as a request gives them
+	 * @return ?list<int>
+	 */
+	private static function ids(?array $folders): ?array {
+		return $folders === null ? null : array_map(intval(...), array_values($folders));
 	}
 
 	/** @return IaAdminSettings */

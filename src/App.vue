@@ -124,6 +124,7 @@
 				:type="view.type"
 				:team="view.team"
 				:year="view.year"
+				:folders="view.folders"
 				:editor="editorGroups.length > 0"
 				:watched="view.watched && editorGroups.length > 0"
 				:admin="admin"

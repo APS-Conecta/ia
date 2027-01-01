@@ -17,8 +17,6 @@ final class MeaningTest extends IndexTestCase {
 	protected const QUESTION = '¿Cuánto tiempo hay que conservar la ficha clínica?';
 	private const MEANING = 'El archivo con los antecedentes médicos de cada paciente se guarda durante quince años.';
 	private const NOBODY = 'xilófono desafinado';
-	/** Seconds in which what the engine or the web server's app config holds up shows: an account may ask 30 questions a minute. */
-	private const SHOWS = 20;
 	/** Seconds after which a vector still comes in time, and those that a question may take when the engine never answers: the 10 it waits, and what a search takes on a slow machine. */
 	private const LATE = 8;
 	private const PROMPT = 13;
