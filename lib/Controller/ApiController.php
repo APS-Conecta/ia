@@ -774,8 +774,9 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * «Documentos»: the documents the caller's Editor groups watch (their Bulletins' Sources and their
-	 * Automatic actions' folders) that the caller can open, each with its Reading and latest Review
+	 * The part of «Documentos» for Editors: the documents the caller's Editor groups watch (their
+	 * Bulletins' Sources and their Automatic actions' folders) that the caller can open, each with its
+	 * Reading and latest Review
 	 *
 	 * @param 'all'|'changed'|'expiring'|'findings' $filter Which: all, changed in the last week, expiring within 30 days or undated, or with findings
 	 * @return DataResponse<Http::STATUS_OK, IaDocuments, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array{message: string}, array{}>

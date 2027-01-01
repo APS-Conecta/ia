@@ -120,6 +120,7 @@ import { ocsPost, refusal } from './api.js'
 import { fullDate } from './bulletins.js'
 import { listAddress, TYPES, WATCHED } from './documents.js'
 import { mdiFileDocumentOutline } from './icons.js'
+import { number } from './page.js'
 import { folderName } from './search.js'
 
 /** Milliseconds without a key after which the person has stopped typing. */
@@ -193,7 +194,7 @@ export default {
 	},
 
 	methods: {
-		number: (count) => count.toLocaleString('es-CL'),
+		number,
 
 		/**
 		 * The one of $options with this $id or, when no document the person can open has it, one called $name.

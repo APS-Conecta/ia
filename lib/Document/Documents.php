@@ -24,10 +24,10 @@ use OCP\Files\File;
 use OCP\Files\IRootFolder;
 
 /**
- * «Documentos» (APS-Conecta/ia#15): the documents an Editor's groups watch, those in the Sources of
- * their Bulletins and in the folders of their Automatic actions, each with its Reading and latest
- * Review, so that an Editor spots problems across them. Every row is checked live: an Editor sees
- * only documents they can open now.
+ * The part of «Documentos» for Editors (APS-Conecta/ia#15): the documents an Editor's groups watch,
+ * those in the Sources of their Bulletins and in the folders of their Automatic actions, each with
+ * its Reading and latest Review, so that an Editor spots problems across them. Every row is
+ * checked live: an Editor sees only documents they can open now.
  *
  * A document Source is listed whatever its format, and under a folder the formats «IA» reads, as
  * an Edition lists them. A version not read yet is «unread»: an Edition reads its Sources, and the
