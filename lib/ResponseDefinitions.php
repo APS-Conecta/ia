@@ -72,12 +72,22 @@ namespace OCA\Ia;
  *     label: ?string,
  * }
  *
+ * @psalm-type IaCount = array{
+ *     type: 'acta'|'protocolo'|'instructivo'|'informe'|'resolucion',
+ *     team: ?array{id: int, name: ?string},
+ *     year: ?int,
+ *     folders: ?list<int>,
+ *     total: int,
+ *     teams: list<array{id: int, name: string, count: int}>,
+ * }
+ *
  * @psalm-type IaQuestion = array{
  *     id: int,
  *     question: string,
  *     searched: string,
  *     passages: list<IaPassage>,
  *     answer: array{state: 'none'|'waiting'|'working'|'done'|'failed'|'gone', ahead: ?int, statements: list<IaStatement>, note: ?IaStatement},
+ *     count: ?IaCount,
  *     folders: ?list<string>,
  *     leftOut: list<string>,
  *     wordsOnly?: bool,

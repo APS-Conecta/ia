@@ -13,8 +13,13 @@
 		<p v-if="asked.wordsOnly" class="ia-hint">
 			Busqué solo por las palabras que usaste. Prueba con las que usaría el documento.
 		</p>
+		<SearchCount
+			v-if="question.count"
+			:count="question.count"
+			:leftOut="question.leftOut"
+			:admin="admin" />
 		<NcEmptyContent
-			v-if="sources.length === 0"
+			v-else-if="sources.length === 0"
 			name="0 resultados en tus documentos"
 			description="Prueba con otras palabras. Puede que «IA» todavía no haya leído todos los documentos.">
 			<template #icon>
@@ -50,16 +55,17 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import LeftOutFolders from './LeftOutFolders.vue'
 import SearchAnswer from './SearchAnswer.vue'
+import SearchCount from './SearchCount.vue'
 import SearchSources from './SearchSources.vue'
 import { ocsGet } from './api.js'
 import { mdiMagnify } from './icons.js'
 import { POLL, underWay } from './reviews.js'
 import { goTo } from './search.js'
 
-/** A Question of a Topic: the words searched when they are not its own, that only they were searched when it was so, its Answer sources, the folders left out, and its Answer, looked at until it is written. */
+/** A Question of a Topic: the words searched when they are not its own, that only they were searched when it was so, its Answer sources, the folders left out, and its Answer, looked at until it is written; or the documents it counts. */
 export default {
 	name: 'SearchTurn',
-	components: { LeftOutFolders, NcEmptyContent, NcIconSvgWrapper, SearchAnswer, SearchSources },
+	components: { LeftOutFolders, NcEmptyContent, NcIconSvgWrapper, SearchAnswer, SearchCount, SearchSources },
 	props: {
 		/** The Question, as asking it answered. */
 		asked: { type: Object, required: true },

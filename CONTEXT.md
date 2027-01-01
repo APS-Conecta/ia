@@ -240,6 +240,12 @@ that «IA» uses. The page says which Protected folders, and the «Recursos Huma
 same ones for every Question.
 _Avoid_: consulta
 
+**Count question** (pregunta de conteo):
+A Question that asks how many documents of a Document type there are, if it likes of one team and of one year: «¿Cuántas actas
+hay de 2026?». Rules know it, whole or not at all, and never the Model; any other is searched. It has no Answer source and no
+Answer: the page says the number in the person's Document list, in the folders picked, and the number of each team, and «Ver la
+lista» opens that list. It keeps what it asks for and not the number, which is counted each time it is opened.
+
 **Topic** (tema):
 A Question and those its person asks under it with «Sigue preguntando sobre este tema». Each of those is searched with its
 own words and the first one's, which «Busqué» shows, in the folders picked for the first one, and has its own Answer sources
@@ -294,7 +300,8 @@ The documents of the team folders that a person can open now, each with its Docu
 Document date, and how many there are of each type, team and year; a count is always the length of its list. Unread files are
 on it. Personal files, what is only shared with the person, Protected folders, the «Recursos Humanos» folder, the formats that «IA»
 doesn't read and what still waits to be read are not. Whoever uses «IA» has it, in «Documentos», and downloads it as an
-Excel file as they have it filtered.
+Excel file as they have it filtered. Opened from a Count question, it holds only the team folders picked for it: «Solo en 2
+carpetas elegidas», until «Ver todas».
 _Avoid_: inventario, catálogo
 
 **Answer** (respuesta):
