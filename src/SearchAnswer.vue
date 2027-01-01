@@ -39,7 +39,7 @@
 			</p>
 			<dl v-if="details.length > 0" class="details">
 				<div v-for="(detail, index) in details" :key="index">
-					<dt class="ia-written">
+					<dt v-if="detail.label" class="ia-written">
 						{{ detail.label }}
 					</dt>
 					<dd class="ia-written">
@@ -100,18 +100,18 @@ export default {
 	setup: () => ({ lineText, mdiContentCopy, underWay }),
 	computed: {
 		sentences() {
-			return this.answer.statements.filter(({ label }) => !label)
+			return this.answer.statements.filter(({ label }) => label === null)
 		},
 
 		details() {
-			return this.answer.statements.filter(({ label }) => label)
+			return this.answer.statements.filter(({ label }) => label !== null)
 		},
 	},
 
 	methods: {
 		async copy() {
 			try {
-				const details = this.details.map(({ label, text }) => `- ${label}: ${text}`)
+				const details = this.details.map(({ label, text }) => `- ${label && `${label}: `}${text}`)
 				await navigator.clipboard.writeText([this.sentences.map(({ text }) => text).join(''), ...details, this.answer.note?.text].filter(Boolean).join('\n'))
 				showSuccess('Respuesta copiada.')
 			} catch {
@@ -162,6 +162,11 @@ export default {
 
 .details dt {
 	font-weight: 700;
+}
+
+/* A detail without a label. */
+.details dd:only-child {
+	grid-column: 1 / -1;
 }
 
 /* Of the turn (SearchTurn): on a narrow one the label goes above its text. */
