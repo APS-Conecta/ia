@@ -36,7 +36,7 @@ const SOURCE = { quote: 'Cita de prueba.', fileId: 1, position: 0, etag: 'etag-d
 /** A stub's Answer that is still in line, after two others. */
 const WAITING = { state: 'waiting', ahead: 2, statements: [] }
 /** A question with two Answer sources and $answer, as the server gives it, for a stub; $where says the folders picked and those left out. */
-const asked = (answer, passages = [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `prueba-${id}.txt` })), id = 7, where = {}) => ocsAnswer({ id, question: QUESTION, searched: QUESTION, passages, answer: { ahead: null, statements: [], ...answer }, folders: null, leftOut: [], ...where })
+const asked = (answer, passages = [1, 2].map((id) => ({ ...SOURCE, fileId: id, name: `prueba-${id}.txt` })), id = 7, where = {}) => ocsAnswer({ id, question: QUESTION, searched: QUESTION, passages, answer: { ahead: null, ...answer, statements: (answer.statements ?? []).map((one) => ({ label: null, ...one })) }, folders: null, leftOut: [], ...where })
 /** Longer than the page's 5 seconds between two looks. */
 const LOOKED = 15_000
 
