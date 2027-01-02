@@ -7,6 +7,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1] - 2027-01-02
+
+### Fixed
+
+- «Buscar en documentos» muestra la respuesta también cuando el modelo nombra su fuente por el nombre del documento, con su fecha o sin ella, y no por su número. Si dos documentos se llaman igual y no dice la fecha, lleva las dos fuentes (#358).
+
 ## [0.5.0] - 2027-01-01
 
 ### Added
