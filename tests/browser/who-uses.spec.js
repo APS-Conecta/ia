@@ -175,6 +175,8 @@ test('one who administers «IA» without directing the centre sees the list and 
 
 test('on a server without a list, the first group is asked about before it is saved', async ({ page, admin, centre }) => {
 	const { jefaturas } = centre
+	// As for `staff` in `centre`: the account's first request can take longer than the poll below waits.
+	await ocs(admin, 'GET', 'me')
 	occ(['config:app:delete', 'ia', 'ia_groups'])
 	await expect.poll(async () => (await ocs(admin, 'GET', 'admin/settings')).data.whoUses.groups).toBe(null)
 	const sent = []
