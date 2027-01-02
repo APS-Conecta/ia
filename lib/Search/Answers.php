@@ -46,7 +46,7 @@ use OCP\TaskProcessing\Task;
  * - **What is counted.** A Question that asks how many documents of a type there are (CountQuestion) is not searched: it has no
  *   source and no Run. The Document list is counted in the same folders, each time it is opened (counted).
  * - **What is kept.** The Model's statements, each with the numbers of its sources and, if it is a detail, its label or ''; a
- *   number of none that it read is dropped.
+ *   number of none that it read is dropped. A source that it names by its document counts by its number (numbered).
  * - **What shows.** The first SHOWN passages that its person can open, and each other one that the Answer or its note
  *   cites; there a source's number is its place among those (view). Of an Answer written as it was asked for, one sentence
  *   and its details, only those with a source show, without the details that say nothing new (telling), and with none it is
@@ -299,7 +299,7 @@ class Answers implements Kind {
 			return;
 		}
 		$question = $this->questions->byId((int)$run->getTarget());
-		$statements = self::statements((string)($task->getOutput()['output'] ?? ''), count(self::read($question)));
+		$statements = self::statements($this->numbered($question, (string)($task->getOutput()['output'] ?? '')), count(self::read($question)));
 		if ($error !== null || $statements === null) {
 			$this->steps->failed($run, $error ?? 'El modelo respondió vacío.');
 			return;
@@ -541,7 +541,6 @@ class Answers implements Kind {
 	 * @return array{string, int} the prompt, and how many of $passages it has
 	 */
 	private static function prompt(#[\SensitiveParameter] string $question, #[\SensitiveParameter] ?string $opening, #[\SensitiveParameter] array $passages): array {
-		$dates = new IntlDateFormatter('es_CL', IntlDateFormatter::LONG, IntlDateFormatter::NONE, 'UTC', null, "d 'de' MMMM 'de' yyyy");
 		$prompt = self::PROMPT;
 		if ($opening !== null) {
 			$prompt .= "\n\nPregunta anterior, que da el tema: «" . ModelGateway::quotedLine($opening) . '»';
@@ -550,7 +549,8 @@ class Answers implements Kind {
 		$again = $asked . self::ASKS_AGAIN;
 		$prompt .= $asked;
 		foreach ($passages as $index => $passage) {
-			$heading = "\n\nFuente " . ($index + 1) . ': «' . ModelGateway::quotedLine(Indexer::title($passage['name'])) . '», del ' . $dates->format(new DateTimeImmutable($passage['date'], new DateTimeZone('UTC'))) . "\n<<<\n";
+			[$name, $date] = self::called($passage);
+			$heading = "\n\nFuente " . ($index + 1) . ": «{$name}», $date\n<<<\n";
 			$text = ModelGateway::quoted($passage['quote']);
 			$room = ModelGateway::room("$prompt$heading\n>>>$again");
 			if ($index > 0 && mb_strlen($text) > $room) {
@@ -559,6 +559,37 @@ class Answers implements Kind {
 			$prompt .= $heading . mb_substr($text, 0, $room) . "\n>>>";
 		}
 		return [$prompt . $again, count($passages)];
+	}
+
+	/** How a prompt calls $passage: by its document's name and its date. @param IaPassage $passage @return array{string, string} */
+	private static function called(#[\SensitiveParameter] array $passage): array {
+		$dates = new IntlDateFormatter('es_CL', IntlDateFormatter::LONG, IntlDateFormatter::NONE, 'UTC', null, "d 'de' MMMM 'de' yyyy");
+		return [ModelGateway::quotedLine(Indexer::title($passage['name'])), 'del ' . $dates->format(new DateTimeImmutable($passage['date'], new DateTimeZone('UTC')))];
+	}
+
+	/**
+	 * $answer with the number of each source that it names as the prompt calls it, with its date or without (APS-Conecta/ia#358):
+	 * the best passage of each document called so. What has the form of a number is never a name. The names are read as the
+	 * Question's person, and there is none when they can't open all that the Model read any more.
+	 *
+	 * @throws Unavailable when it has other brackets than numbers and Elasticsearch doesn't answer: the Run is then tried again
+	 */
+	private function numbered(Question $question, #[\SensitiveParameter] string $answer): string {
+		if (!str_contains((string)preg_replace('/' . self::SOURCES . '/iu', '', $answer), '[')) {
+			return $answer;
+		}
+		$read = self::read($question);
+		$passages = $this->search->again($question->getUserId(), $read);
+		$numbers = [];
+		foreach (count($passages) === count($read) ? $passages : [] as $at => $passage) {
+			[$name, $date] = self::called($passage);
+			foreach (["[$name]", "[$name, $date]", "[«{$name}»]", "[«{$name}», $date]"] as $mark) {
+				if (preg_match('/^' . self::SOURCES . '$/iuD', $mark) !== 1) {
+					$numbers[$mark][$passage['fileId']] ??= $at + 1;
+				}
+			}
+		}
+		return strtr($answer, array_map(static fn (array $of): string => '[' . implode(', ', $of) . ']', $numbers));
 	}
 
 	/**
