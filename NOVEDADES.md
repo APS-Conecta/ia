@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de «IA»
 
-## 0.5.1 - AAAA-MM-DD
+## 0.5.1 - 2027-01-02
 
 - En «Buscar en documentos», a veces la página te decía que los documentos no respondían tu pregunta, aunque uno sí la respondía. Ahora ves esa respuesta, con su fuente.
 

@@ -741,9 +741,11 @@ test('«Ir a la respuesta» leads to it on a phone, and on a wide screen it stan
 
 	await page.setViewportSize({ width: 1366, height: 768 })
 	await expect(go).toBeHidden()
-	const [left, right] = await Promise.all([page.getByRole('region', { name: 'Dónde lo dice' }), answer(page)].map((part) => part.boundingBox()))
-	expect(left.x + left.width).toBeLessThanOrEqual(right.x)
-	expect(right.y).toBe(left.y)
+	// Both in one look: the menu opens on the wide screen meanwhile, and the page scrolls with it.
+	await expect.poll(() => page.getByRole('region', { name: 'Dónde lo dice' }).or(answer(page)).evaluateAll((parts) => {
+		const [left, right] = parts.map((part) => part.getBoundingClientRect())
+		return { beside: left.right <= right.left, lower: right.top - left.top }
+	})).toEqual({ beside: true, lower: 0 })
 })
 
 test('the menu has no «Buscar en documentos» where the suite lacks its reader or Elasticsearch', async ({ page, who }) => {
