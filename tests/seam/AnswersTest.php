@@ -74,6 +74,106 @@ final class AnswersTest extends IndexTestCase {
 		]);
 	}
 
+	/** The first two are what E4B wrote of the first document (APS-Conecta/ia#358). */
+	public function testASourceNamedByItsDocumentIsItsNumber(): void {
+		$question = '¿Cada cuánto se curan las heridas infectadas?';
+		[$dressings, $visits] = self::numbersOf($question, [
+			self::indexed(self::$directora, 'Clínica/protocolo-curaciones.txt', "Protocolo de curación avanzada de heridas\nFecha: 02-01-2027\nLas heridas con tejido de granulación se curan cada 3 a 5 días y las infectadas cada 48 horas como máximo."),
+			self::indexed(self::$directora, 'Clínica/protocolo-visitas.txt', "Protocolo de visita domiciliaria\nFecha: 02-01-2027\nLas heridas infectadas se curan también en el domicilio."),
+		]);
+		$said = 'Las heridas infectadas se curan cada 48 horas como máximo';
+		$answer = static fn (int ...$sources): array => [['text' => "$said.", 'sources' => $sources]];
+		self::assertStatements([
+			"$said [protocolo-curaciones].\nFIN" => $answer($dressings),
+			"$said [protocolo-curaciones, del 2 de enero de 2027].\nFIN" => $answer($dressings),
+			"$said [«protocolo-curaciones»].\nFIN" => $answer($dressings),
+			"$said [«protocolo-curaciones», del 2 de enero de 2027].\nFIN" => $answer($dressings),
+			"$said [protocolo-visitas].\nFIN" => $answer($visits),
+			"$said [protocolo-visitas][$dressings].\nFIN" => $answer($visits, $dressings),
+			// A name or a date of none that it read.
+			"$said [protocolo-vacunatorio].\nFIN" => [],
+			"$said [protocolo-curaciones, del 3 de enero de 2027].\nFIN" => [],
+			// The text's own brackets.
+			"Las heridas [sic] se curan cada 48 horas [como máximo] [protocolo-curaciones]. Lo dice [protocolo-vacunatorio].\nFIN" => [
+				['text' => 'Las heridas [sic] se curan cada 48 horas [como máximo].', 'sources' => [$dressings]],
+				['text' => ' Lo dice [protocolo-vacunatorio].', 'sources' => []],
+			],
+		], $question);
+	}
+
+	public function testANumberIsNeverTheNameOfADocument(): void {
+		$files = [
+			self::indexed(self::$directora, 'Clínica/2.txt', "Fecha: 09-02-2026\n" . self::LAW),
+			self::indexed(self::$directora, 'Clínica/1.txt', "Fecha: 09-02-2026\n" . self::DECREE),
+		];
+		self::assertSame([1, 2], self::numbersOf(self::QUESTION, $files), 'the one named 2 is the first source');
+		self::assertStatements([
+			"Quince años [2].\nFIN" => [['text' => 'Quince años.', 'sources' => [2]]],
+			"Quince años [2, del 9 de febrero de 2026].\nFIN" => [['text' => 'Quince años.', 'sources' => [1]]],
+		]);
+	}
+
+	/** Two documents of one name are both told, as nothing says which it is, and of one document its best passage. */
+	public function testANameIsTheBestPassageOfEachDocumentThatHasItAndADateTellsThemApart(): void {
+		$files = [];
+		self::withReader(static function (callable $index) use (&$files): void {
+			$files = [
+				self::passagesRead($index, self::$medico, 'pedido.txt', ["Fecha: 09-02-2026\nEl pedido de insumos se envía hasta el día 20.", 'El pedido de insumos se envía por correo.']),
+				self::passagesRead($index, self::$directora, 'Clínica/pedido.txt', ["Fecha: 14-06-2023\nEl pedido de insumos se envía hasta el día 25."]),
+			];
+		});
+		$numbers = self::numbersOf(self::ORDERS, $files);
+		self::assertCount(3, self::given(), 'the Model read the two passages of the first one');
+		[$new, $old] = $numbers;
+		sort($numbers);
+		$answer = static fn (int ...$sources): array => [['text' => 'Hasta el día 20.', 'sources' => $sources]];
+		self::assertStatements([
+			"Hasta el día 20 [pedido].\nFIN" => $answer(...$numbers),
+			"Hasta el día 20 [pedido, del 9 de febrero de 2026].\nFIN" => $answer($new),
+			"Hasta el día 20 [pedido, del 14 de junio de 2023].\nFIN" => $answer($old),
+		], self::ORDERS);
+	}
+
+	public function testANameIsNoSourceOnceThePersonCannotOpenAllThatTheModelRead(): void {
+		self::indexed(self::$directora, 'prestada.txt', self::LAW);
+		$share = self::shareWithPerson(self::$directora, '/prestada.txt', self::$medico);
+		self::indexed(self::$medico, 'propia.txt', self::DECREE);
+		self::says("Quince años [propia].\nFIN");
+		$held = self::modelHeld();
+		$id = self::asked(self::$medico, self::QUESTION)['id'];
+		self::ocs(self::$directora, 'DELETE', "/apps/files_sharing/api/v1/shares/$share");
+		fclose($held);
+		self::until(static fn (): bool => array_column(self::rows('ia_runs', "kind = 'answer'"), 'state') === ['done'], 'the answer is taken');
+		self::assertSame('gone', self::opened(self::$medico, $id)['answer']['state']);
+		self::shareWithPerson(self::$directora, '/prestada.txt', self::$medico);
+		$answer = self::opened(self::$medico, $id)['answer'];
+		self::assertSame(['done', []], [$answer['state'], $answer['statements']], 'nor when they can open it again');
+	}
+
+	/** The names are read from the index; an answer with numbers alone needs nothing of it. */
+	public function testWithoutElasticsearchAnAnswerWithNumbersIsTakenAndOneWithANameIsAskedAgain(): void {
+		[$law] = self::numbersOf(self::QUESTION, self::twoSources());
+		$index = array_key_first(self::elastic('GET', 'ia-passages-*'));
+		foreach (["[$law]" => true, '[ley]' => false] as $source => $taken) {
+			self::says("Quince años $source.\nFIN");
+			$held = self::modelHeld();
+			$id = self::asked(self::$medico, self::QUESTION)['id'];
+			$run = self::rows('ia_runs', "kind = 'answer' AND target = '$id'")[0]['id'];
+			self::elastic('POST', "$index/_close");
+			try {
+				fclose($held);
+				self::until(static fn (): bool => $taken ? self::rows('ia_runs', "id = $run AND state = 'done'") !== [] : self::logsHolding("Taking the result of the task $run failed") !== [], "the answer with $source is handed over");
+			} finally {
+				self::elastic('POST', "$index/_open");
+			}
+			self::until(static function () use ($id): bool {
+				self::tick();
+				return self::opened(self::$medico, $id)['answer']['state'] === 'done';
+			}, 'the answer comes', 3 * self::SOON);
+			self::assertSame([['text' => 'Quince años.', 'sources' => [$law], 'label' => null]], self::opened(self::$medico, $id)['answer']['statements'], $source);
+		}
+	}
+
 	public function testAnAnswerCutHalfWayEndsWhereItsLastSentenceDoes(): void {
 		self::twoSources();
 		self::assertStatements([
@@ -279,6 +379,7 @@ final class AnswersTest extends IndexTestCase {
 			"Hasta el día 20 [$new]. Vale el documento de 2026. El de 2023 decía «día 25» [$old].\nFIN" => [$day, $note],
 			"Hasta el día 20 [$new].\n\n**Nota:** Vale el documento de 2026 [$new]. El de 2023 decía «día 25» [Fuente $old].\nFIN" => [$day, $note],
 			"Hasta el día 20. Vale el documento de 2026. El de 2023 decía «día 25» [$new, $old].\nFIN" => [$day, $note],
+			"Hasta el día 20 [pedido nuevo]. Vale el documento de 2026. El de 2023 decía «día 25» [pedido viejo, del 14 de junio de 2023].\nFIN" => [$day, $note],
 			"[$new] Hasta el día 20. [$old] Vale el documento de 2026. El de 2023 decía «día 25».\nFIN" => [$day, $note],
 			"Hasta el día 20 [$new]. Vale el documento de 2026. El de 2023 decía «día 25» [$old]. Pide con tiempo [$new].\nFIN" => [[...$day, ['text' => ' Pide con tiempo.', 'sources' => [$new]]], $note],
 			"Hasta el día 20 [$new].\nVale el documento más reciente, del 9 de febrero de 2026 [$new]. El del 14 de junio de 2023 decía «día 25» [$old].\nFIN" => [$day, ['text' => 'Vale el documento más reciente, del 9 de febrero de 2026. El del 14 de junio de 2023 decía «día 25».', 'sources' => [$old]]],
@@ -830,7 +931,7 @@ final class AnswersTest extends IndexTestCase {
 
 	/** Last: every document of this class held the tag, and its questions and answers these words. */
 	public function testNoTextNoQuestionAndNoAnswerIsInTheLog(): void {
-		foreach ([self::$tag, 'se conserva la ficha', 'pedir una copia', 'uince años', 'desfibrilación', 'ZAFIRO'] as $text) {
+		foreach ([self::$tag, 'se conserva la ficha', 'pedir una copia', 'uince años', '48 horas', 'desfibrilación', 'ZAFIRO'] as $text) {
 			self::assertSame([], self::logsHolding($text));
 		}
 	}
@@ -890,8 +991,12 @@ final class AnswersTest extends IndexTestCase {
 
 	/** twoDates(), and the numbers that the médico's Answers give them. @return array{int, int} */
 	private static function twoDatedSources(): array {
-		$files = self::twoDates();
-		$asked = self::asked(self::$medico, self::ORDERS);
+		return self::numbersOf(self::ORDERS, self::twoDates());
+	}
+
+	/** The number that each of $files, its best passage, has in the médico's Answer to $question. @param list<int> $files @return list<int> */
+	private static function numbersOf(string $question, array $files): array {
+		$asked = self::asked(self::$medico, $question);
 		self::answered(self::$medico, $asked['id']);
 		return array_map(static fn (int $file): int => 1 + (int)array_search($file, array_column($asked['passages'], 'fileId'), true), $files);
 	}
@@ -907,11 +1012,11 @@ final class AnswersTest extends IndexTestCase {
 		}
 	}
 
-	/** @param array<string, list<array{text: string, sources: list<int>, label?: string}>> $cases the statements each answer of the Model's, a key, must give */
-	private static function assertStatements(array $cases): void {
+	/** @param array<string, list<array{text: string, sources: list<int>, label?: string}>> $cases the statements each answer of the Model's to $question, a key, must give */
+	private static function assertStatements(array $cases, string $question = self::QUESTION): void {
 		foreach ($cases as $says => $statements) {
 			self::says($says);
-			$answer = self::answered(self::$medico, self::asked(self::$medico, self::QUESTION)['id'])['answer'];
+			$answer = self::answered(self::$medico, self::asked(self::$medico, $question)['id'])['answer'];
 			self::assertSame(['done', self::unlabelled($statements)], [$answer['state'], $answer['statements']], $says);
 		}
 	}

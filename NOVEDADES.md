@@ -2,6 +2,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de «IA»
 
+## 0.5.1 - AAAA-MM-DD
+
+- En «Buscar en documentos», a veces la página te decía que los documentos no respondían tu pregunta, aunque uno sí la respondía. Ahora ves esa respuesta, con su fuente.
+
 ## 0.5.0 - 2027-01-01
 
 - En la suite, «IA» queda solo para las jefaturas, Dirección, Subdirección, el cargo Secretario/a de Dirección y los administradores. Al resto del personal ya no le aparece en el menú ni le llegan boletines. Dirección, Subdirección y los administradores la abren a otros grupos en «Configuración» › «General» › «Quiénes usan «IA»».
